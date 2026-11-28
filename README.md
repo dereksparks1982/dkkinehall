@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- The Player header Settings menu opens directly below its button, matching the other application menus. Choose a settings category to open its existing controls; the playback-bar gear remains available.
+
 - Library Home opens both Movies and TV Shows shelves by default on each launch; collapse either during the current session. Media → Playback devices (also Settings → Network) discovers compatible DLNA MediaRenderer devices and lists their names and addresses. Select a discovered DLNA renderer to request playback of the current supported local file from the beginning, with remote Play, Pause, Stop and Disconnect. Direct playback depends on receiver codecs; no casting transcoding or Chromecast support yet. Casting uses a temporary receiver-specific local HTTP session. The bottom-left DK Kinehall / DK Softworks footer opens this repository in the default browser.
 
 - Russian tricolor interface: red DK, white Kine, blue hall; blue menu/navigation buttons, red primary/destructive actions and a white language selector on both Player and Library. Library Home uses blue sidebar navigation, red active-page accent and matching featured-title controls. Existing mosaic background, artwork and card dimensions retained. Continue Watching places the most recently played item at the far left and returns the shelf to the left edge when the first item changes.

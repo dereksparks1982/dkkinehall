@@ -10,14 +10,14 @@
 <link rel="icon" href="./icons/favicon.ico?v=faceted" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=faceted">
 <link rel="stylesheet" href="./player.css?v=20261128-glass-rtsp">
-<link rel="stylesheet" href="./library-home.css?v=20261128-glass-rtsp">
+<link rel="stylesheet" href="./library-home.css?v=20261128-up-next">
 <script defer src="./jellyfin-artwork.js?v=20261116-1"></script>
 <script defer src="./episode-metadata.js?v=20261127-jellyfin"></script>
-<script defer src="./library-store.js?v=20261127-person-cache"></script>
+<script defer src="./library-store.js?v=20261128-up-next"></script>
 <link rel="stylesheet" href="./live-tv.css?v=20261128-glass-rtsp">
 <script defer src="./live-tv.js?v=20261127-playlists"></script>
 <script defer src="./library-collections.js?v=20261127-boxsets"></script>
-<script defer src="./library-home.js?v=20261128-offline-renderer"></script>
+<script defer src="./library-home.js?v=20261128-up-next"></script>
 <script defer src="./i18n.js?v=20261128-tricolor"></script>
 </head>
 <body>
@@ -48,6 +48,10 @@
     <section id="continueSection" class="library-section" aria-label="Continue Watching">
       <div class="section-heading"><h2>Continue Watching</h2></div>
       <div id="continueWatching" class="library-continue" aria-live="polite"></div>
+    </section>
+    <section id="libraryUpNextSection" class="library-section" aria-label="Up Next" hidden>
+      <div class="section-heading"><h2 aria-expanded="false" aria-controls="libraryUpNext"><span id="libraryUpNextChevron" aria-hidden="true">▸</span> <span id="libraryUpNextTitle">Up Next</span></h2></div>
+      <div id="libraryUpNext" class="library-continue" aria-live="polite" hidden></div>
     </section>
     <section class="library-section" aria-label="Entire Collection">
       <div class="section-heading">
@@ -87,6 +91,7 @@
     <button type="button" role="menuitem" id="chooseBackground" hidden>Choose Background</button>
     <button type="button" role="menuitem" id="reclassifyMedia" hidden>Move to Movies</button>
     <button type="button" role="menuitem" id="removeContinueWatching" hidden>Remove from Continue Watching</button>
+    <button type="button" role="menuitem" id="removeLibraryUpNext" hidden>Remove from Up Next</button>
     <button type="button" role="menuitem" id="removeFromLibrary" hidden>Remove from Library</button>
     <button type="button" role="menuitem" id="showInFolder" hidden>Show in folder</button>
     <button type="button" role="menuitem" id="locateFile" hidden>Locate File</button>

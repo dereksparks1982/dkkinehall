@@ -85,6 +85,9 @@
   const smoothingKey="dk-kinehall.smoothing.v1";
   const savedSmoothing=standaloneDeinterlace?read(smoothingKey,"off"):"off";
   let smoothingPreference=["off","auto","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
+  const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard"];
+  const savedHdr=standaloneDeinterlace?read(hdrKey,"off"):"off";
+  let hdrPreference=hdrModes.includes(savedHdr)?savedHdr:"off";
   let reapplyCurrentFormat = null, sharedSettingsEditing=false;
   const playbackFormatInput = byId("playbackFormat");
   if(window.DKCodecBridge?.exportVideo){
@@ -1651,6 +1654,8 @@
     item.activeDeinterlace="off";
     item.smoothingMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?smoothingPreference:"off";
     item.activeSmoothing=0;
+    item.hdrMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?hdrPreference:"off";
+    item.activeHdrToneMapping="off";item.hdrUnavailable=false;
     item.deinterlacePending=false;
     item.playbackMethod = (item.compatSrc && item.requestedFormat === "auto")
       ? "Cached lossless remux" : "Original source";
@@ -1783,7 +1788,7 @@
     // Inspect field-order metadata before electing a native filtered stream.
     // Off and Original preserve the old path; Auto never transcodes solely
     // for progressive/unknown metadata. On explicitly forces the filter.
-    if((item.deinterlaceMode!=="off"||item.smoothingMode!=="off")&&item.file&&codecPlayback){
+    if((item.deinterlaceMode!=="off"||item.smoothingMode!=="off"||item.hdrMode!=="off")&&item.file&&codecPlayback){
       const epoch=item.playbackEpoch;
       const valid=()=>current()===item&&item.playbackEpoch===epoch&&!state.stopped;
       item.deinterlacePending=true;
@@ -1797,8 +1802,9 @@
             item.deinterlaceMode.startsWith("auto")&&["tt","bb","tb","bt"].includes(info.fieldOrder));
           const target=item.smoothingMode==="auto"?(info.autoSmoothing?60:0):Number(item.smoothingMode)||0;
           const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&info.sourceFps<target-0.5;
-          if(deinterlaceNeeded||smoothingNeeded){
-            status(smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
+          const hdrNeeded=info.hasVideo&&!!info.hdr&&item.hdrMode!=="off";
+          if(deinterlaceNeeded||smoothingNeeded||hdrNeeded){
+            status(hdrNeeded?"Preparing HDR tone mapping…":smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
             filtered=await tryNativeCodec(item);
             if(!filtered&&valid()&&smoothingNeeded&&deinterlaceNeeded){
               item.smoothingMode="off";item.codecAttempted=false;
@@ -1812,6 +1818,7 @@
         // Failed/unsupported filter must not prevent ordinary playback.
         item.deinterlaceMode="off";
         item.smoothingMode="off";
+        item.hdrMode="off";
         item.codecAttempted=false;
         proceedNormal();
       })();
@@ -2997,6 +3004,18 @@
     note.textContent="Automatic uses conservative hardware and video limits. 60 and 120 FPS can be demanding. Original playback bypasses interpolation. Changes apply when a video next opens.";
     section.append(title,label,select,note);
     byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
+  }
+  if(standaloneDeinterlace&&settingsDetails){
+    const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
+    const title=document.createElement("strong");title.textContent="HDR and colour management";
+    const label=document.createElement("label");label.htmlFor="hdrToneMapping";label.textContent="HDR to SDR tone mapping";
+    const select=document.createElement("select");select.id="hdrToneMapping";
+    for(const [value,text] of [["off","Off"],["auto","Automatic (Mobius)"],["hable","Hable"],["mobius","Mobius"],["reinhard","Reinhard"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
+    }
+    select.value=hdrPreference;select.addEventListener("change",()=>{hdrPreference=select.value;write(hdrKey,hdrPreference);status("HDR preference applies the next time a video opens.",true);});
+    const note=document.createElement("p");note.className="helper";note.textContent="Maps tagged PQ or HLG BT.2020 video to SDR BT.709 using the bundled decoder. SDR video and Original playback are unchanged. Requires zscale and tonemap filters; may increase CPU use.";
+    section.append(title,label,select,note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
     const section=document.createElement("section");section.id="dvdSettings";section.className="player-settings-section dk-picture-settings";
@@ -6517,6 +6536,7 @@
       byId("picture-fit")?.closest(".player-settings-section"),
       byId("deinterlaceMode")?.closest(".player-settings-section"),
       byId("smoothingMode")?.closest(".player-settings-section"),
+      byId("hdrToneMapping")?.closest(".player-settings-section"),
       byId("audioEnhancementsEnabled")?.closest(".player-settings-section")
     ].filter(Boolean);
     // Window actions from the old Picture context menu belong here too.

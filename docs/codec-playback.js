@@ -14,7 +14,7 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
   // decoding and rendering. A returned stream URL is not playback success.
   media.addEventListener("playing",()=>{
     if(active?.item && current()===active.item)
-      onStatus("Playing with included codecs.",true);
+      onStatus(active.item.hdrUnavailable?"HDR tone mapping unavailable; playing without it.":"Playing with included codecs.",!active.item.hdrUnavailable);
   });
   const enqueue=work=>{
     const task=chain.catch(()=>{}).then(work);
@@ -50,7 +50,7 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         if(token!==generation||current()!==item)return false;
         onStatus("Preparing video with included codecs…");
         const result=await bridge.start(source,Math.max(0,Number(offset)||0),
-          format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",item.file?.dvdToken&&Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly));
+          format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",item.file?.dvdToken&&Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly),item.hdrMode||"off");
         if(token!==generation||current()!==item||!result?.url)return false;
         item.historyReady=false;
         active={item,url:result.url,offset:Number(result.position)||0,
@@ -60,9 +60,12 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         item.activeDeinterlace=result.deinterlace||"off";
         item.activeSmoothing=Number(result.smoothing)||0;
         if(item.activeSmoothing)item.playbackMethod="Bundled native decoder (motion interpolation)";
+        item.activeHdrToneMapping=result.hdrToneMapping||"off";
+        item.hdrUnavailable=result.hdrUnavailable===true;
+        if(item.activeHdrToneMapping!=="off")item.playbackMethod="Bundled native decoder (HDR to SDR)";
         item.nativeOutputFormat=result.format||format;
         item.nativePassthrough={video:result.copyVideo===true,audio:result.copyAudio===true};
-        item.nativeMediaInfo={hasVideo:result.hasVideo,hasAudio:result.hasAudio,videoCodec:result.videoCodec,audioCodec:result.audioCodec,format:result.format,outputAudioChannels:Number(result.outputAudioChannels)||0};
+        item.nativeMediaInfo={hasVideo:result.hasVideo,hasAudio:result.hasAudio,videoCodec:result.videoCodec,audioCodec:result.audioCodec,format:result.format,hdr:result.hdr||null,colorTransfer:result.colorTransfer||"",colorPrimaries:result.colorPrimaries||"",colorSpace:result.colorSpace||"",outputAudioChannels:Number(result.outputAudioChannels)||0};
         if(result.hasVideo){item.audio=false;media.closest(".screen")?.classList.remove("audio");}
         else if(result.hasVideo===false&&result.hasAudio){item.audio=true;media.closest(".screen")?.classList.add("audio");}
         item.nativeAudioTracks=Array.isArray(result.audioTracks)?

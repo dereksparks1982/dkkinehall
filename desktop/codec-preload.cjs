@@ -17,7 +17,10 @@ const localPath=file=>{
 };
 contextBridge.exposeInMainWorld("DKCodecBridge",{
   status:()=>ipcRenderer.invoke("dk-codec:status"),
-  broadcastStart:(file,options)=>{const name=localPath(file);if(!name||typeof name==="object"&&name.kind!=="native")return Promise.reject(Error("Select a local media file"));return ipcRenderer.invoke("dk-codec:broadcast-start",name,{protocol:options?.protocol,host:options?.host,port:Number(options?.port),offset:Number(options?.offset),audioIndex:Number(options?.audioIndex)});},
+  broadcastStart:(file,options)=>{const name=localPath(file);if(!name||typeof name==="object"&&name.kind!=="native")return Promise.reject(Error("Select a local media file"));return ipcRenderer.invoke("dk-codec:broadcast-start",name,{protocol:options?.protocol,host:options?.host,port:Number(options?.port),route:String(options?.route||"/kinehall"),offset:Number(options?.offset),audioIndex:Number(options?.audioIndex)});},
+  broadcastChannelCreate:(file,options)=>{const name=localPath(file);if(!name||typeof name==="object"&&name.kind!=="native")return Promise.reject(Error("Select a local media file"));return ipcRenderer.invoke("dk-codec:broadcast-channel-create",name,{name:String(options?.name||""),protocol:options?.protocol,host:String(options?.host||""),port:Number(options?.port),route:String(options?.route||"/kinehall"),offset:Number(options?.offset),audioIndex:Number(options?.audioIndex),startAt:Number(options?.startAt),stopAt:Number(options?.stopAt)});},
+  broadcastChannelList:()=>ipcRenderer.invoke("dk-codec:broadcast-channel-list"),
+  broadcastChannelAction:(id,action)=>ipcRenderer.invoke("dk-codec:broadcast-channel-action",String(id),String(action)),
   broadcastStatus:()=>ipcRenderer.invoke("dk-codec:broadcast-status"),
   broadcastStop:()=>ipcRenderer.invoke("dk-codec:broadcast-stop"),
   digitalAudioDiagnostics:()=>ipcRenderer.invoke("dk-codec:digital-audio"),

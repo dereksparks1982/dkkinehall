@@ -485,6 +485,19 @@
   for(const event of ["seeking","pause","waiting","emptied","ratechange"])
     media.addEventListener(event,()=>{watchSample=null;});
   media.addEventListener("playing",sampleWatchTime);
+  media.addEventListener("playing",()=>{
+    const item=current(),catalog=window.DKLibraryStore,epoch=item?.playbackEpoch;
+    if(!window.DKLibraryBridge?.internalPages||!catalog?.markPlaybackStarted||!item?.file||item.audio||item.file.dvdToken||item.kind==="network"||state.stopped||media.readyState<2||item.sequenceStartEpoch===epoch&&item.sequenceStartRecorded)return;
+    item.sequenceStartEpoch=epoch;item.sequenceStartRecorded=true;
+    const at=Date.now();
+    item.historyWrites=(item.historyWrites||Promise.resolve()).catch(()=>{}).then(async()=>{
+      const id=item.libraryId||item.file.nativeId;
+      if(id&&await catalog.markPlaybackStarted(id,at)){item.libraryId=id;return;}
+      const row=await catalog.resolvePlaybackEntry(item.file,id);
+      if(row&&await catalog.markPlaybackStarted(row.id,at))item.libraryId=row.id;
+      else item.sequenceStartRecorded=false;
+    }).catch(()=>{item.sequenceStartRecorded=false;});
+  });
   // Keep catalog writes ordered even if playback ends during identity recovery.
   const saveLibraryProgress=(item,position,duration,completed=false)=>{
     const catalog=window.DKLibraryStore;
@@ -7038,7 +7051,6 @@
          ["Network",()=>settings("network"),()=>categoryAvailable("network")]
       ]],
       ["View",[
-        ["Library",()=>click("returnToLibrary"),()=>enabled("returnToLibrary")],
         ["Fullscreen",()=>void toggleFullscreen()],
         ["Theater Mode",()=>playerWindow?.toggleTheater(),canLayout],
         ["Float player",()=>click("floatPlayer"),()=>enabled("floatPlayer")],

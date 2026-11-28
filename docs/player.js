@@ -3514,8 +3514,14 @@
       status.setAttribute("role","status");list.className="dk-network-results";
       let revision=0,busy=false,connected=false;
       const buttons=[];
-      const setBusy=value=>{busy=value;scan.disabled=value;for(const b of buttons)b.disabled=value||!connected;for(const b of list.querySelectorAll("button"))b.disabled=value||connected;};
-      const control=async(action)=>{if(busy)return;setBusy(true);try{const result=await bridge.castControl(action);connected=result.connected;status.textContent=connected?pair("Playback command accepted.","Команда воспроизведения принята."):pair("Disconnected.","Устройство отключено.");}catch(_){status.textContent=pair("Playback command failed.","Не удалось выполнить команду.");try{connected=(await bridge.castControl("status")).connected;}catch(_){}}finally{setBusy(false);}};
+      const qualityLabel=document.createElement("label"),qualityText=document.createElement("span"),quality=document.createElement("select");
+      qualityLabel.append(qualityText,quality);
+      for(const [value,en,ru] of [["auto","Automatic","Автоматически"],["1080","1080p","1080p"],["720","720p","720p"],["480","480p","480p"]]){const option=document.createElement("option");option.value=value;option.dataset.en=en;option.dataset.ru=ru;option.textContent=pair(en,ru);quality.append(option);}
+      const info=document.createElement("p");info.className="helper";
+      const renderStatus=result=>{connected=result.connected;info.textContent=result.mode==="convert"?pair("Compatible H.264/AAC stream · seeking unavailable","Совместимый поток H.264/AAC · перемотка недоступна"):result.mode==="direct"?pair("Original file · direct playback","Исходный файл · прямое воспроизведение"):"";if(result.failure==="encoder")status.textContent=pair("Conversion failed. Disconnect and try a lower quality.","Преобразование не удалось. Отключите устройство и выберите качество ниже.");};
+      let poll=null;
+      const setBusy=value=>{busy=value;scan.disabled=value;quality.disabled=value||connected;for(const b of buttons)b.disabled=value||!connected;for(const b of list.querySelectorAll("button"))b.disabled=value||connected;};
+      const control=async(action)=>{if(busy)return;setBusy(true);try{const result=await bridge.castControl(action);renderStatus(result);status.textContent=connected?pair("Playback command accepted.","Команда воспроизведения принята."):pair("Disconnected.","Устройство отключено.");}catch(_){status.textContent=pair("Playback command failed.","Не удалось выполнить команду.");try{connected=(await bridge.castControl("status")).connected;}catch(_){}}finally{setBusy(false);}};
       const scan=makeButton("",async()=>{
         if(busy)return;const epoch=++revision;setBusy(true);list.replaceChildren();status.textContent=pair("Searching for playback devices…","Поиск устройств воспроизведения…");
         try{
@@ -3524,8 +3530,8 @@
           for(const row of rows){try{const name=first(parse(row.xml),"friendlyName")||pair("Media renderer","Медиапроигрыватель");const line=makeButton(name.slice(0,180)+" · "+new URL(row.location).host,async()=>{
             if(busy||connected)return;const item=current();if(!item?.file||item.file.dvdToken||item.kind==="network"){status.textContent=pair("Open a local media file first.","Сначала откройте локальный медиафайл.");return;}
             setBusy(true);status.textContent=pair("Connecting to playback device…","Подключение к устройству…");
-            try{let result;try{result=await bridge.castStart(row.id,item.file);}catch(error){if(!/selected local file/i.test(String(error?.message||error)))throw error;const recovered=await codecSource(item.file);if(recovered===item.file||current()!==item)throw error;result=await bridge.castStart(row.id,recovered);}connected=result.connected;status.textContent=pair("Playback requested on device. Check the television.","Воспроизведение запрошено. Проверьте телевизор.");}
-            catch(_){status.textContent=pair("Casting failed. Check device and file compatibility.","Передача не удалась. Проверьте совместимость устройства и файла.");}
+            try{let result;try{result=await bridge.castStart(row.id,item.file,quality.value);}catch(error){if(!/selected local file/i.test(String(error?.message||error)))throw error;const recovered=await codecSource(item.file);if(recovered===item.file||current()!==item)throw error;result=await bridge.castStart(row.id,recovered,quality.value);}status.textContent=pair("Playback requested on device. Check the television.","Воспроизведение запрошено. Проверьте телевизор.");renderStatus(result);}
+            catch(error){status.textContent=/encoder unavailable|inspection unavailable/i.test(String(error?.message||error))?pair("Bundled decoder or compatible encoder unavailable.","Встроенный декодер или совместимый кодировщик недоступен."):pair("Casting failed. Check device and file compatibility.","Передача не удалась. Проверьте совместимость устройства и файла.");}
             finally{setBusy(false);}
           });list.append(line);}catch(_){}}
           status.textContent=list.children.length?pair("Choose a device to play the current local file from the beginning.","Выберите устройство для воспроизведения текущего файла с начала."):pair("No compatible DLNA renderers found.","Совместимые устройства DLNA не найдены.");
@@ -3535,9 +3541,9 @@
       for(const [action,en,ru] of [["play","Play","Воспроизвести"],["pause","Pause","Пауза"],["stop","Stop","Стоп"],["disconnect","Disconnect","Отключить"]]){const b=makeButton(pair(en,ru),()=>void control(action));b.dataset.castEn=en;b.dataset.castRu=ru;buttons.push(b);}
       const closeCast=makeButton("",()=>{if(!busy)cast.close();});
       cast.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
-      cast.append(title,scan,status,list,...buttons,closeCast);document.body.append(cast);
-      cast.addEventListener("close",()=>{revision++;});
-      const showCast=()=>{if(cast.open)return;title.textContent=pair("Playback devices","Устройства воспроизведения");scan.textContent=pair("Find devices","Найти устройства");closeCast.textContent=pair("Close","Закрыть");status.textContent="";list.replaceChildren();for(const b of buttons)b.textContent=pair(b.dataset.castEn,b.dataset.castRu);cast.showModal();setBusy(true);void bridge.castControl("status").then(result=>{connected=result.connected;if(connected)status.textContent=pair("Playback device connected.","Устройство воспроизведения подключено.");}).catch(()=>{connected=false;}).finally(()=>setBusy(false));};
+      cast.append(title,qualityLabel,info,scan,status,list,...buttons,closeCast);document.body.append(cast);
+      cast.addEventListener("close",()=>{revision++;clearInterval(poll);poll=null;});
+      const showCast=()=>{if(cast.open)return;title.textContent=pair("Playback devices","Устройства воспроизведения");scan.textContent=pair("Find devices","Найти устройства");closeCast.textContent=pair("Close","Закрыть");qualityText.textContent=pair("Casting quality","Качество передачи");for(const o of quality.options)o.textContent=pair(o.dataset.en,o.dataset.ru);info.textContent="";status.textContent="";list.replaceChildren();for(const b of buttons)b.textContent=pair(b.dataset.castEn,b.dataset.castRu);cast.showModal();setBusy(true);void bridge.castControl("status").then(result=>{if(result.connected)status.textContent=pair("Playback device connected.","Устройство воспроизведения подключено.");renderStatus(result);}).catch(()=>{connected=false;}).finally(()=>setBusy(false));poll=setInterval(async()=>{if(!cast.open||busy)return;try{const result=await bridge.castControl("status");if(!cast.open||busy)return;renderStatus(result);setBusy(false);}catch(_){}},2000);};
       const button=makeButton("Playback devices",showCast);button.id="dkPlaybackDevices";section.append(button);
       const localize=()=>{button.textContent=pair("Playback devices","Устройства воспроизведения");};localize();byId("languageSelect")?.addEventListener("change",()=>queueMicrotask(localize));
     }

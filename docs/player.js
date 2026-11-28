@@ -3552,13 +3552,25 @@
       const title=document.createElement("strong");title.textContent="Stream output";
       const note=document.createElement("p");note.className="helper";note.textContent="Send the selected local file to another player. Streaming runs independently of local playback.";
       const source=document.createElement("p");source.className="helper";
-      const protocol=document.createElement("select");for(const [key,text] of [["udp","UDP (MPEG-TS)"],["rtp","RTP (MPEG-TS)"],["http","HTTP (MPEG-TS)"]]){const option=document.createElement("option");option.value=key;option.textContent=text;protocol.append(option);}
+      const protocol=document.createElement("select");for(const [key,text] of [["udp","UDP (MPEG-TS)"],["rtp","RTP (MPEG-TS)"],["http","HTTP (MPEG-TS)"],["rtsp","RTSP"]]){const option=document.createElement("option");option.value=key;option.textContent=text;protocol.append(option);}
       const host=document.createElement("input");host.type="text";host.placeholder="192.168.1.20";
       const port=document.createElement("input");port.type="number";port.min="1";port.max="65535";port.value="1234";
       const from=document.createElement("select");for(const [key,text] of [["begin","From beginning"],["position","From current position"]]){const option=document.createElement("option");option.value=key;option.textContent=text;from.append(option);}
       const field=(text,node)=>{const label=document.createElement("label");label.append(document.createTextNode(text),node);return label;};
       const hostLabel=document.createElement("label"),hostText=document.createElement("span");hostLabel.append(hostText,host);
       const portLabel=document.createElement("label"),portText=document.createElement("span");portLabel.append(portText,port);
+      const route=document.createElement("input");route.type="text";route.value="/kinehall";route.maxLength=128;
+      const routeLabel=field(streamSay("RTSP publishing path","Путь публикации RTSP"),route);
+      const stats=document.createElement("p");stats.className="helper";
+      const profileKey="dk-kinehall.broadcast.profiles.v1",profiles=document.createElement("select"),profileName=document.createElement("input");
+      profileName.type="text";profileName.maxLength=64;profileName.placeholder=streamSay("Profile name","Название профиля");
+      let saved=[];try{const rows=JSON.parse(localStorage.getItem(profileKey)||"[]");if(Array.isArray(rows))saved=rows.filter(x=>x&&typeof x.name==="string"&&["udp","rtp","http","rtsp"].includes(x.protocol)&&typeof x.host==="string"&&Number.isInteger(x.port)&&x.port>0&&x.port<=65535).slice(0,20);}catch(_){}
+      const renderProfiles=()=>{const chosen=profiles.value;profiles.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=streamSay("Saved profiles","Сохранённые профили");profiles.append(empty);saved.forEach((p,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=p.name;profiles.append(o);});if([...profiles.options].some(o=>o.value===chosen))profiles.value=chosen;};
+      const persistProfiles=()=>{try{localStorage.setItem(profileKey,JSON.stringify(saved));}catch(_){}renderProfiles();};
+      const saveProfile=makeButton(streamSay("Save profile","Сохранить профиль"),()=>{const name=profileName.value.trim().slice(0,64);if(!name||!port.checkValidity()||!port.value)return;const p={name,protocol:protocol.value,host:host.value.trim().slice(0,64),port:Number(port.value),route:route.value.slice(0,128),from:from.value};const index=saved.findIndex(x=>x.name===name);if(index>=0)saved[index]=p;else if(saved.length<20)saved.push(p);persistProfiles();profiles.value=String(saved.findIndex(x=>x.name===name));render();});
+      const deleteProfile=makeButton(streamSay("Delete profile","Удалить профиль"),()=>{if(profiles.value==="")return;saved.splice(Number(profiles.value),1);profiles.value="";persistProfiles();profileName.value="";render();});
+      profiles.addEventListener("change",()=>{if(profiles.value==="")return;const p=saved[Number(profiles.value)];if(!p||active())return;profileName.value=p.name;protocol.value=p.protocol;host.value=p.host;port.value=String(p.port);route.value=p.route||"/kinehall";from.value=p.from==="position"?"position":"begin";render();});
+      renderProfiles();
       const message=document.createElement("p");message.className="helper";message.setAttribute("role","status");
       const receive=document.createElement("input");receive.readOnly=true;receive.hidden=true;receive.setAttribute("aria-label","Receiver address");
       let busy=false,report={phase:"idle"},timer=null,revision=0;
@@ -3568,8 +3580,10 @@
       const render=()=>{
         source.textContent=selected()?.name||streamSay("Open a local media file first.","Сначала откройте локальный медиафайл.");
         start.disabled=busy||active()||!selected();stop.disabled=busy||!["starting","waiting","sending"].includes(report.phase);
-        const httpMode=protocol.value==="http";hostText.textContent=httpMode?streamSay("Local IPv4 address (optional)","Локальный адрес IPv4 (необязательно)"):streamSay("Destination IPv4 address","Адрес назначения");host.placeholder=httpMode?streamSay("Automatic","Автоматически"):"192.168.1.20";portText.textContent=httpMode?streamSay("Listening port","Порт прослушивания"):streamSay("Destination port","Порт назначения");receiverNote.textContent=httpMode?streamSay("Open the HTTP receiver address in a compatible player. One receiver per stream.","Откройте адрес HTTP в совместимом проигрывателе. Один приёмник на поток."):streamSay("Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.","Откройте адрес приёмника на устройстве назначения. Передача не подтверждает наличие принимающего устройства.");
-        for(const node of [protocol,host,port,from])node.disabled=busy||active();
+        const httpMode=protocol.value==="http",rtspMode=protocol.value==="rtsp";routeLabel.hidden=!rtspMode;hostText.textContent=httpMode?streamSay("Local IPv4 address (optional)","Локальный адрес IPv4 (необязательно)"):streamSay("Destination IPv4 address","Адрес назначения");host.placeholder=httpMode?streamSay("Automatic","Автоматически"):"192.168.1.20";if(rtspMode)hostText.textContent=streamSay("RTSP server IPv4 address","Адрес IPv4 сервера RTSP");portText.textContent=httpMode?streamSay("Listening port","Порт прослушивания"):streamSay("Destination port","Порт назначения");receiverNote.textContent=httpMode?streamSay("Open the HTTP receiver address in a compatible player. Up to four receivers; reconnect to restart.","Откройте адрес HTTP в совместимом проигрывателе. До четырёх приёмников; переподключение для повторного запуска."):streamSay("Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.","Откройте адрес приёмника на устройстве назначения. Передача не подтверждает наличие принимающего устройства.");
+        if(rtspMode)receiverNote.textContent=streamSay("Publish to an existing RTSP server that accepts TCP publishing; this does not create an RTSP server.","Публикация на существующем сервере RTSP с поддержкой TCP; новый сервер RTSP не создаётся.");
+        for(const node of [protocol,host,port,from,route,profiles,profileName,saveProfile,deleteProfile])node.disabled=busy||active();
+        stats.hidden=report.protocol!=="http"||!active();stats.textContent=streamSay("Receivers","Приёмники")+": "+(report.connections||0)+"/4 · "+streamSay("Connections","Подключения")+": "+(report.totalConnections||0)+" · "+((report.bytes||0)/1048576).toFixed(1)+streamSay(" MiB sent"," МиБ передано")+" · "+streamSay("Failures","Ошибки")+": "+(report.failures||0);
         const label=phases[report.phase]||phases.error;
         message.textContent=streamSay(...label)+(report.phase==="sending"?" · "+Math.floor(report.seconds||0)+streamSay(" s sent"," с передано"):"");
         receive.hidden=!report.receiver||!active();receive.value=report.receiver||"";
@@ -3579,16 +3593,16 @@
         const item=selected();if(!item||busy||active())return;
         if((protocol.value!=="http"&&!host.value.trim())||!port.value||!port.checkValidity()||protocol.value==="rtp"&&Number(port.value)%2){message.textContent=streamSay("Enter a destination address and valid port. RTP needs an even port.","Введите адрес и допустимый порт. Для РТП нужен чётный порт.");return;}
         busy=true;revision++;render();
-        try{report=await localCodecBridge.broadcastStart(item.file,{protocol:protocol.value,host:host.value,port:Number(port.value),offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0});}
+        try{report=await localCodecBridge.broadcastStart(item.file,{protocol:protocol.value,host:host.value,port:Number(port.value),route:route.value,offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0});}
         catch(_){report={phase:"error"};}
         finally{busy=false;render();}
       });
       const stop=makeButton("Stop stream",async()=>{if(busy)return;busy=true;revision++;render();try{report=await rawCodecBridge.broadcastStop();}catch(_){}finally{busy=false;render();}});
       const close=makeButton("Close",()=>dialog.close());
       const receiverNote=document.createElement("p");receiverNote.className="helper";receiverNote.textContent="Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.";
-      dialog.append(title,note,source,field("Output protocol",protocol),hostLabel,portLabel,field("Start position",from),start,stop,message,receiverNote,receive,close);document.body.append(dialog);
+      dialog.append(title,note,source,field("Output protocol",protocol),hostLabel,portLabel,routeLabel,field("Start position",from),profiles,profileName,saveProfile,deleteProfile,start,stop,message,stats,receiverNote,receive,close);document.body.append(dialog);
       const show=()=>{if(dialog.open)return;settingsDetails.open=false;dialog.showModal();render();void refresh();timer=setInterval(refresh,1000);window.DKLocale?.apply();};
-      protocol.addEventListener("change",()=>{host.value="";port.value=protocol.value==="http"?"8088":"1234";render();});
+      protocol.addEventListener("change",()=>{host.value="";port.value=protocol.value==="http"?"8088":protocol.value==="rtsp"?"8554":"1234";render();});
       dialog.addEventListener("close",()=>{clearInterval(timer);timer=null;});
       const button=makeButton("Stream output",show);button.id="dkStreamOutput";section.append(button);render();
     }

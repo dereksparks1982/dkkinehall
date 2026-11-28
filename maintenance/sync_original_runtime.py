@@ -15,6 +15,7 @@ import tempfile
 
 from codec_bundle import CodecBundle, InstalledCodecBundle
 from library_bundle import LibraryBundle
+from stage_faceted_art import stage as stage_faceted_art
 
 CHUNK = 70 * 1024 * 1024
 PREFIX = "resources/app/docs/"
@@ -88,6 +89,7 @@ def sync(root, codec_source=None):
         raise RuntimeError("Original desktop runtime, launcher or docs missing")
     source_root = codec_source if codec_source is not None else root
     stage_standalone_background(source_root, docs)
+    stage_faceted_art(source_root, docs)
     docs_map = {file.relative_to(docs).as_posix(): file
                 for file in docs.rglob("*") if file.is_file()}
     codec_bundle = CodecBundle(source_root)
@@ -99,7 +101,10 @@ def sync(root, codec_source=None):
                 "mkv-subtitles.js","pgs-subtitles.js","vobsub.js",
                 "queue-autoplay.js","folder-access.js","i18n.js",
                 "library.html","library-home.css","library-home.js",
-                "library-store.js","native-file.js","images/tricolour-mosaic.png"}
+                "library-store.js","native-file.js","images/tricolour-mosaic.png",
+                "icons/dk-media-player-512.png","icons/dk-media-player-128.png","icons/favicon.ico",
+                "images/faceted-buttons/blue.png","images/faceted-buttons/white.png","images/faceted-buttons/red.png",
+                "images/faceted-buttons/blue-square.png","images/faceted-buttons/white-square.png","images/faceted-buttons/red-square.png"}
     if not required.issubset(docs_map):
         raise RuntimeError("Missing original web player resources: " +
                            str(sorted(required - docs_map.keys())))

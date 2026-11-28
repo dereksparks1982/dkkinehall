@@ -34,7 +34,12 @@ class LibraryRuntimeTest(unittest.TestCase):
             # Exercise actual current repository CSS, not just fixtures.
             css.write_bytes((ROOT / "docs/player.css").read_bytes())
             stage_standalone_background(root, docs)
-            self.assertEqual(css.read_text().count(desired), 1)
+            installed = css.read_text()
+            self.assertEqual(installed.count(desired), 1)
+            root_rule = installed[installed.index("/* Paint on the unzoomed"):installed.index(".topbar {",installed.index("/* Paint on the unzoomed"))]
+            self.assertIn("html {", root_rule)
+            self.assertIn(desired, root_rule)
+            self.assertIn("body { background:transparent; }", root_rule)
             for name in ("soviet-poster.png", "vintage-film-frame.png", "tricolour-mosaic.png"):
                 for size in ("contain", "cover", "100% 100%"):
                     with self.subTest(name=name, size=size):

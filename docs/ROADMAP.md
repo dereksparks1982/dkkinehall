@@ -761,3 +761,6 @@ Mandatory owner correction (2026-11-28): permanent 2:3 portrait shape for every 
 
 
 - 2026-11-28 updater regression correction: background staging accepts the source's new 100% 100% sizing and legacy contain/cover rules, always installs the approved tricolour at 100% 100%, rejects missing or duplicated rules, and includes an actual-source plus synthetic regression test. Isolated staging fixture checks passed; owner installation rerun and visual verification pending. No version change.
+
+
+- 2026-11-28 collection artwork/background regression source fix: root canvas owns the fixed full-viewport mosaic, independent of library body CSS zoom; installer still recognizes and stages the same asset. Collection cards never request a member poster; dedicated provider collection art, TMDb Bond collection 645 seed, separate stable cache and offline collection-title covers, right-click/keyboard local artwork replacement and automatic refresh. Provider collection poster metadata retained when available. JavaScript syntax and static source/staging compatibility checked; desktop zoom/resize and online artwork availability remain unverified. Version unchanged.

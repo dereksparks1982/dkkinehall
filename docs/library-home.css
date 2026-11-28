@@ -456,3 +456,11 @@ html.dk-standalone .dk-cinema .library-posters{grid-template-columns:repeat(var(
 html.dk-standalone body #dkCinemaSidebar :is(.dk-cinema-nav-button,#dkSidebarServer,.dk-cinema-collapse):not(:disabled):is(:hover,:focus-visible){
  outline:2px solid var(--dk-russian-red,#D52B1E)!important;outline-offset:-3px!important;
 }
+
+.dk-boxset-card .dk-collection-cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:9%;gap:12%;color:#e2b956;background:radial-gradient(ellipse at 50% 25%,#3d3831 0%,#171513 55%,#090909 100%);border:1px solid #a58039;box-shadow:inset 0 0 0 5px #171513,inset 0 0 0 6px #806b42}
+.dk-collection-cover strong{font-family:Georgia,serif;font-size:clamp(.85rem,1.65vw,1.5rem);line-height:1.15;overflow-wrap:anywhere;max-width:100%}
+.dk-collection-cover small{font-size:.67rem;letter-spacing:.08em;color:#e2b956}
+.dk-collection-cover .dk-collection-cover-mark{font-size:2.4rem;line-height:1;color:#e2b956}
+.dk-boxset-card .library-poster img{z-index:1;object-fit:cover}
+.dk-collection-art-dialog{display:flex;flex-wrap:wrap;gap:10px}
+.dk-collection-art-dialog>*{max-width:100%}

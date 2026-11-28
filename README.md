@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Collection covers are separate from individual movie posters: use available Jellyfin or TMDb collection art, a collection-specific title cover offline, or right-click to refresh or choose a local image. The shared background paints on the unzoomed root rather than the zoomed library body.
+
 - Linux updates stage the approved tricolour using full-width and full-height background sizing; the updater recognizes both previous and current background rules without restoring the cropped version.
 
 - Open accessible Blu-ray BDMV folders (including mounted discs) from Open DVD, with automatic longest-playlist selection or a specific playlist number when the bundled FFmpeg and FFprobe support Blu-ray. Original disc menus and protected media are not supported by this source pass. Actual installed decoder capability and disc playback remain to be verified.

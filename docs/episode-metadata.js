@@ -433,7 +433,8 @@
      const secret=String(token()||"").trim();
      const full=Number.isSafeInteger(found.id)?await request(TM+"/movie/"+found.id,{Authorization:"Bearer "+secret}):null;
      const collectionName=detailText(full?.belongs_to_collection?.name,180);
-     const details=full?{...movieDetails(full,"TMDb"),...(collectionName?{collectionName}:{})}:undefined;
+     const collectionPoster=tmdbImage(full?.belongs_to_collection?.poster_path,"w342");
+     const details=full?{...movieDetails(full,"TMDb"),...(collectionName?{collectionName}:{}),...(collectionName&&collectionPoster?{collectionPoster}:{})}:undefined;
      return {type:"movie",still:art,series:null,title:found.title||info.title,year:Number(String(found.release_date||"").slice(0,4))||info.year,
        provider:"TMDb",credit:"https://www.themoviedb.org/movie/"+found.id,details};
    }

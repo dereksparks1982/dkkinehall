@@ -2016,6 +2016,7 @@ function collectionRows(group){
 async function refreshAutomaticCollections(force=false){
  if(collectionFetchBusy||(!force&&Date.now()-collectionFetchAt<300000))return;
  window.DKCollections.rebuildLocal(all);
+ if(force)collectionArtMisses.clear();
  collectionFetchBusy=true;collectionFetchAt=Date.now();collectionFetchError=false;
  try{
   const data=await jfCall("collections",{force:force?"1":"0"});
@@ -2026,17 +2027,92 @@ async function refreshAutomaticCollections(force=false){
  }catch(_){collectionFetchError=true;}
  finally{collectionFetchBusy=false;if(homePage==="collections")void render();}
 }
-async function paintCollectionArt(box,group,first,epoch){
- if(!group.id){imageQueue.push({id:artId(first),row:first,series:false,box,epoch});pumpArtwork();return;}
- const key="boxset:"+group.id;
- try{
-  let art=await store.artwork(key);
-  if(!art?.blob){const r=await nativeBridge.metadataRequest("dk-jellyfin://catalog/collection-image?"+new URLSearchParams({id:group.id}),"image");
-   if(r.ok&&/^image\/(jpeg|png|webp)$/.test(r.mime)){const blob=new Blob([r.bytes],{type:r.mime});await store.saveArtwork(key,blob,"Jellyfin");art={blob};}}
-  if(epoch!==renderEpoch||!box.isConnected)return;
-  if(art?.blob){displayArtwork({box,epoch},art.blob);return;}
- }catch(_){}
- if(epoch===renderEpoch&&box.isConnected){imageQueue.push({id:artId(first),row:first,series:false,box,epoch});pumpArtwork();}
+// Collection art is deliberately isolated from all member movie artwork.
+const collectionArtPending=new Map(),collectionArtMisses=new Set();
+const collectionArtKey=group=>"collection-cover:v2:"+String(group.name).normalize("NFKC").trim().toLowerCase();
+const collectionPosterURL=value=>typeof value==="string"&&/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)$/i.test(value)?value:null;
+// TMDb collection 645. Historical collection metadata provides the poster path;
+// do not confuse this collection poster with a member's poster_path.
+const collectionPosterSeeds={"james bond collection":"https://image.tmdb.org/t/p/w342/HORpg5CSkmeQlAolx3bKMrKgfi.jpg"};
+function collectionPosterSources(group){
+ const urls=[];
+ for(const row of group.rows||[]){
+  const details=row.movieDetails||{};
+  if(seriesKey(details.collectionName)===seriesKey(group.name)){
+   const url=collectionPosterURL(details.collectionPoster);if(url)urls.push(url);
+  }
+ }
+ const seed=collectionPosterSeeds[seriesKey(group.name)];if(seed)urls.push(seed);
+ return [...new Set(urls)];
+}
+function collectionCover(group){
+ const box=coverShell();
+ const art=create("span","dk-collection-cover");
+ art.append(create("span","dk-collection-cover-mark","▣"),create("strong",null,window.DKCollections.displayName(group.name)),create("small",null,say("MOVIE COLLECTION","КОЛЛЕКЦИЯ ФИЛЬМОВ")));
+ box.replaceChildren(art);
+ return box;
+}
+async function validCollectionImage(blob){
+ if(!blob||!/^image\/(jpeg|png|webp)$/.test(blob.type)||!blob.size||blob.size>3*1024*1024)return false;
+ try{const bitmap=await createImageBitmap(blob);const valid=bitmap.width>0&&bitmap.height>0&&bitmap.width<=8192&&bitmap.height<=8192;bitmap.close();return valid;}catch(_){return false;}
+}
+async function getCollectionArt(group){
+ const key=collectionArtKey(group);
+ if(collectionArtPending.has(key))return collectionArtPending.get(key);
+ const work=(async()=>{
+  const cached=await store.artwork(key);if(cached?.blob)return cached.blob;
+  if(collectionArtMisses.has(key)||!nativeBridge?.metadataRequest)return null;
+  // Only a collection provider image is allowed. Never use artId(member).
+  const urls=[];
+  if(group.id)urls.push(["dk-jellyfin://catalog/collection-image?"+new URLSearchParams({id:group.id}),"Jellyfin collection"]);
+  for(const url of collectionPosterSources(group))urls.push([url,"TMDb collection"]);
+  for(const [url,credit] of urls){
+   try{
+    const result=await nativeBridge.metadataRequest(url,"image");
+    if(!result.ok)continue;
+    const blob=new Blob([result.bytes],{type:result.mime});
+    if(!await validCollectionImage(blob))continue;
+    if(await store.saveArtwork(key,blob,credit))return blob;
+    return (await store.artwork(key))?.blob||null;
+   }catch(_){}
+  }
+  collectionArtMisses.add(key);return null;
+ })().finally(()=>collectionArtPending.delete(key));
+ collectionArtPending.set(key,work);return work;
+}
+async function paintCollectionArt(box,group,epoch){
+ try{const blob=await getCollectionArt(group);if(blob)displayArtwork({box,epoch},blob);}catch(_){}
+}
+async function collectionArtworkDialog(group){
+ const key=collectionArtKey(group),{dialog,message,close}=localEditDialog(say("Collection artwork","Обложка коллекции"));
+ const source=create("input");source.type="file";source.accept="image/jpeg,image/png,image/webp";
+ source.setAttribute("aria-label",say("Choose collection image","Выбрать изображение коллекции"));
+ const save=create("button","btn",say("Save artwork","Сохранить обложку")),refresh=create("button","btn",say("Refresh automatic artwork","Обновить автоматическую обложку"));
+ save.type=refresh.type="button";save.disabled=true;
+ const preview=create("img","dk-art-preview");preview.hidden=true;
+ let chosen=null,previewURL=null,busy=false,revision=0;
+ const setBusy=value=>{busy=value;source.disabled=close.disabled=refresh.disabled=value;save.disabled=value||!chosen;};
+ dialog.addEventListener("close",()=>{revision++;if(previewURL)URL.revokeObjectURL(previewURL);});
+ dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
+ source.addEventListener("change",async()=>{
+  const n=++revision,file=source.files?.[0];chosen=null;save.disabled=true;
+  if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;preview.hidden=true;
+  const valid=await validCollectionImage(file);if(n!==revision||!dialog.open)return;
+  if(!valid){message.textContent=say("Choose a JPEG, PNG or WebP image up to 3 MB.","Выберите изображение до 3 МБ в поддерживаемом формате.");return;}
+  chosen=file;previewURL=URL.createObjectURL(file);preview.src=previewURL;preview.hidden=false;save.disabled=false;message.textContent="";
+ });
+ save.addEventListener("click",async()=>{
+  if(busy||!chosen)return;setBusy(true);
+  try{await collectionArtPending.get(key);if(!await store.saveArtwork(key,chosen,"Manual collection",true))throw Error();collectionArtMisses.delete(key);dialog.close();await render();}
+  catch(_){message.textContent=say("Could not save artwork.","Не удалось сохранить обложку.");setBusy(false);}
+ });
+ refresh.addEventListener("click",async()=>{
+  if(busy)return;setBusy(true);
+  try{await collectionArtPending.get(key);await store.removeArtwork(key);collectionArtMisses.delete(key);dialog.close();await render();}
+  catch(_){message.textContent=say("Could not refresh artwork.","Не удалось обновить обложку.");setBusy(false);}
+ });
+ const actions=create("div","dk-collection-art-dialog");actions.append(save,refresh,close);
+ dialog.append(create("strong",null,window.DKCollections.displayName(group.name)),source,preview,message,actions);dialog.showModal();
 }
 function renderCollections(){
  const list=$("libraryCollection"),section=cinema.collection,api=window.DKCollections;
@@ -2063,9 +2139,13 @@ function renderCollections(){
   collectionBrowseId=null;$("collectionTitle").textContent=say("Your Collections","Ваши коллекции");$("collectionCount").textContent=say(groups.length+" collections",groups.length+" коллекций");
   for(const group of groups.slice(0,700)){
    const card=create("button","library-card dk-boxset-card");card.type="button";
-   const box=coverShell();card.append(box,create("span","library-card-title",api.displayName(group.name)),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
-   card.addEventListener("click",()=>{collectionBrowseId=seriesKey(group.name);void render();});list.append(card);
-   void paintCollectionArt(box,group,group.rows[0],renderEpoch);
+   const box=collectionCover(group);card.append(box,create("span","library-card-title",api.displayName(group.name)),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
+   card.addEventListener("click",()=>{collectionBrowseId=seriesKey(group.name);void render();});
+   card.addEventListener("contextmenu",event=>{event.preventDefault();void collectionArtworkDialog(group);});
+   card.addEventListener("keydown",event=>{if(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10"){event.preventDefault();void collectionArtworkDialog(group);}});
+   card.title=say("Open collection · Right-click for artwork","Открыть коллекцию · Правая кнопка для выбора обложки");
+   list.append(card);
+   void paintCollectionArt(box,group,renderEpoch);
   }
   if(!groups.length)list.append(create("p","helper",say("No collections yet. Add films from the same series or refresh their metadata.","Коллекций пока нет. Добавьте фильмы одной серии или обновите их метаданные.")));
  }

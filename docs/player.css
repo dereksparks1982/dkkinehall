@@ -79,11 +79,13 @@ button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:no
 
 /* Soviet cinema atmosphere: original vector poster is an interface backdrop,
    not part of the video, so captions and video color remain untouched. */
-html { background:#110407; }
-body {
-  background:linear-gradient(180deg,rgba(16,3,6,.34),rgba(15,3,5,.7)),
+/* Paint on the unzoomed document root, not on the zoomed library body.
+   The root canvas is viewport-sized even on short or scrolled pages. */
+html {
+  background:linear-gradient(180deg,rgba(16,3,6,.34),rgba(15,3,5,.7)) center center / 100% 100% fixed no-repeat,
     url("./images/soviet-poster.png") center center / 100% 100% fixed no-repeat #1b0508;
 }
+body { background:transparent; }
 .topbar {
   background:rgba(22,5,9,.82);
   border:1px solid rgba(var(--dk-russian-red-rgb,224,90,74),.24);

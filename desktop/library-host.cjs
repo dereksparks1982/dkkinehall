@@ -253,6 +253,102 @@ function discoverNetwork(){
   }).finally(()=>{networkScan=null;});
   return networkScan;
 }
+
+/* Session-scoped direct DLNA playback: one chosen renderer, one selected file. */
+let castDevices=new Map(),castSession=null,castBusy=false,castClosing=false;
+function castService(xml,location,host){
+ const blocks=xml.match(/<(?:[\w.-]+:)?service(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w.-]+:)?service\s*>/gi)||[];
+ for(const block of blocks){
+  const type=/<(?:[\w.-]+:)?serviceType\s*>\s*(urn:schemas-upnp-org:service:AVTransport:[1-4])\s*<\//i.exec(block)?.[1];
+  const raw=/<(?:[\w.-]+:)?controlURL\s*>\s*([^<]+?)\s*<\//i.exec(block)?.[1];
+  if(!type||!raw)continue;
+  try{return {type,control:networkURL(new URL(raw.replace(/&amp;/g,"&"),location).href,host)};}catch(_){}
+ }
+ return null;
+}
+const castTypes={".mp4":"video/mp4",".m4v":"video/mp4",".mkv":"video/x-matroska",".avi":"video/x-msvideo",".mov":"video/quicktime",".webm":"video/webm",".ts":"video/mp2t",".m2ts":"video/mp2t",".mpg":"video/mpeg",".mpeg":"video/mpeg",".mp3":"audio/mpeg",".flac":"audio/flac",".wav":"audio/wav",".m4a":"audio/mp4"};
+function castRoute(host){
+ return new Promise((resolve,reject)=>{
+  const socket=netUDP.createSocket("udp4");let done=false;
+  const finish=(error,value)=>{if(done)return;done=true;clearTimeout(timer);try{socket.close();}catch(_){}error?reject(error):resolve(value);};
+  const timer=setTimeout(()=>finish(Error("No route to playback device")),3000);
+  socket.on("error",finish);socket.connect(1900,host,()=>{try{const local=socket.address().address;if(!privateIPv4(local))throw Error("No local network route");finish(null,local);}catch(error){finish(error);}});
+ });
+}
+function castRange(value,size){
+ if(!value)return {start:0,end:size-1,partial:false};
+ const match=/^bytes=(\d{0,15})-(\d{0,15})$/.exec(value);
+ if(!match||(!match[1]&&!match[2]))return null;
+ const start=match[1]?Number(match[1]):Math.max(0,size-Number(match[2]));
+ const end=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
+ return start<=end&&start<size?{start,end,partial:true}:null;
+}
+async function castServe(session,req,res){
+ const fail=(code=404,headers={})=>{if(!res.headersSent)res.writeHead(code,headers);res.end();};
+ if(castSession!==session||session.closed||req.socket.remoteAddress!==session.device.host||req.url!==session.route||!["GET","HEAD"].includes(req.method)||session.streams.size>=8)return fail();
+ let handle;
+ try{
+  handle=await fs.promises.open(session.target,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const st=await handle.stat();
+  if(session.closed||castSession!==session||!st.isFile()||st.dev!==session.stat.dev||st.ino!==session.stat.ino||st.size!==session.stat.size||st.mtimeMs!==session.stat.mtimeMs)throw Error("Media changed");
+  const r=castRange(req.headers.range,st.size);if(!r)return fail(416,{"Content-Range":"bytes */"+st.size});
+  const headers={"Content-Type":session.mime,"Content-Length":r.end-r.start+1,"Accept-Ranges":"bytes","Cache-Control":"no-store","transferMode.dlna.org":"Streaming"};
+  if(r.partial)headers["Content-Range"]="bytes "+r.start+"-"+r.end+"/"+st.size;
+  res.writeHead(r.partial?206:200,headers);
+  if(req.method==="HEAD"){res.end();return;}
+  const stream=handle.createReadStream({start:r.start,end:r.end,autoClose:true});handle=null;session.streams.add(stream);
+  stream.on("close",()=>session.streams.delete(stream));stream.on("error",()=>res.destroy());res.on("close",()=>stream.destroy());stream.pipe(res);
+ }catch(_){if(res.headersSent)res.destroy();else fail();}
+ finally{if(handle)await handle.close().catch(()=>{});}
+}
+async function castSoap(device,action,args={}){
+ const fields=Object.entries({InstanceID:"0",...args}).map(([k,v])=>"<"+k+">"+escapeNetworkXML(String(v))+"</"+k+">").join("");
+ const body='<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:'+action+' xmlns:u="'+device.type+'">'+fields+'</u:'+action+'></s:Body></s:Envelope>';
+ return networkRequest(device.control,{method:"POST",headers:{"Content-Type":"text/xml; charset=utf-8",SOAPACTION:'"'+device.type+'#'+action+'"',"Content-Length":Buffer.byteLength(body)}},body,256*1024);
+}
+function castRelease(){
+ const session=castSession;castSession=null;if(!session)return;
+ session.closed=true;for(const stream of session.streams)stream.destroy();
+ try{session.server.close();session.server.closeAllConnections?.();}catch(_){}
+}
+async function castStart(id,source){
+ if(castClosing||castBusy||castSession)throw Error("Disconnect the current playback device first");
+ const device=castDevices.get(id);if(!device)throw Error("Find playback devices again");
+ castBusy=true;
+ try{
+  const selected=await require("./codec-source.cjs").resolveSource(source,checkPlayableSource);
+  const target=await fs.promises.realpath(selected),stat=await fs.promises.stat(target),mime=castTypes[path.extname(target).toLowerCase()];
+  if(!stat.isFile()||!stat.size||!mime)throw Error("Unsupported local casting file");
+  const host=await castRoute(device.host);
+  if(castClosing)throw Error("Player closing");
+  const session={device,target,stat,mime,route:"/media/"+randomBytes(24).toString("hex")+path.extname(target).toLowerCase(),streams:new Set(),closed:false};
+  session.server=netHTTP.createServer((req,res)=>void castServe(session,req,res));
+  castSession=session;
+  await new Promise((resolve,reject)=>{session.server.once("error",reject);session.server.listen(0,host,resolve);});
+  session.server.on("error",()=>{if(castSession===session)castRelease();});
+  if(castClosing||castSession!==session)throw Error("Player closing");
+  const uri="http://"+host+":"+session.server.address().port+session.route;
+  const meta='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeNetworkXML(path.basename(target))+'</dc:title><upnp:class>'+(mime.startsWith("audio/")?"object.item.audioItem.musicTrack":"object.item.videoItem")+'</upnp:class><res protocolInfo="http-get:*:'+mime+':*">'+escapeNetworkXML(uri)+'</res></item></DIDL-Lite>';
+  await castSoap(device,"SetAVTransportURI",{CurrentURI:uri,CurrentURIMetaData:meta});
+  if(castSession!==session)throw Error("Playback device disconnected");
+  await castSoap(device,"Play",{Speed:"1"});
+  if(castSession!==session)throw Error("Playback device disconnected");
+  return {connected:true,host:device.host};
+ }catch(error){castRelease();throw error;}finally{castBusy=false;}
+}
+async function castControl(action){
+ if(castBusy)throw Error("Playback device busy");
+ const session=castSession;if(action==="status")return {connected:!!session,host:session?.device.host||""};
+ if(!session)throw Error("No playback device connected");
+ if(!["play","pause","stop","disconnect"].includes(action))throw Error("Invalid playback command");
+ castBusy=true;
+ try{
+  if(action==="disconnect"){try{await castSoap(session.device,"Stop");}finally{castRelease();}return {connected:false};}
+  await castSoap(session.device,{play:"Play",pause:"Pause",stop:"Stop"}[action],action==="play"?{Speed:"1"}:{});
+  return {connected:true,host:session.device.host};
+ }finally{castBusy=false;}
+}
+
 let rendererScan=null;
 function discoverRenderers(){
   if(rendererScan)return rendererScan;
@@ -286,7 +382,7 @@ function discoverRenderers(){
       const msg=Buffer.from("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n");
       socket.send(msg,1900,"239.255.255.250",error=>{if(error)finish();});
     });
-  }).then(async rows=>{const verified=[];for(let i=0;i<rows.length;i+=4){await Promise.all(rows.slice(i,i+4).map(async row=>{try{const xml=await networkRequest(networkURL(row.location,row.host));if(/<!DOCTYPE|<!ENTITY/i.test(xml)||!/urn:schemas-upnp-org:service:AVTransport:\d+/i.test(xml))return;verified.push({location:row.location,xml});}catch(_){}}));}return verified;}).finally(()=>{rendererScan=null;});
+  }).then(async rows=>{const verified=[];for(let i=0;i<rows.length;i+=4){await Promise.all(rows.slice(i,i+4).map(async row=>{try{const xml=await networkRequest(networkURL(row.location,row.host));if(/<!DOCTYPE|<!ENTITY/i.test(xml)||!/urn:schemas-upnp-org:service:AVTransport:\d+/i.test(xml))return;const service=castService(xml,row.location,row.host);if(!service)return;verified.push({id:row.id,location:row.location,xml,host:row.host,service});}catch(_){}}));}castDevices=new Map(verified.map(row=>[row.id,{host:row.host,...row.service}]));return verified.map(({id,location,xml})=>({id,location,xml}));}).finally(()=>{rendererScan=null;});
   return rendererScan;
 }
 async function registerNetworkServer(value){
@@ -3928,6 +4024,12 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library"||!["status","sample"].includes(action))throw Error("Network diagnostics request rejected");
     return action==="sample"?networkDiagCapture():networkDiagSample();
   });
+  ipcMain.handle("dk-network:cast-start",(event,id,source)=>{
+    if(!onlyPlayer(event))throw Error("Network request rejected");return castStart(id,source);
+  });
+  ipcMain.handle("dk-network:cast-control",(event,action)=>{
+    if(!onlyPlayer(event))throw Error("Network request rejected");return castControl(action);
+  });
   ipcMain.handle("dk-network:renderers",event=>{
     if(!onlyPlayer(event))throw Error("Network request rejected");return discoverRenderers();
   });
@@ -4012,6 +4114,10 @@ function install(originalWindow,originalPlayer){
     entry.srtReceiver?.stop();clearTVSegments(token);networkGrants.delete(token);
     for(const client of entry.clients)client.destroy();
     return true;
+  });
+  ipcMain.handle("dk-library:open-repo",async event=>{
+    if(!allowed(event)&&!onlyPlayer(event))throw Error("External link rejected");
+    await shell.openExternal("https://github.com/dereksparks1982/dkkinehall");return true;
   });
   ipcMain.handle("dk-library:open-acp",async event=>{
     if(!allowed(event)&&!onlyPlayer(event))throw Error("External link rejected");
@@ -4402,7 +4508,7 @@ function install(originalWindow,originalPlayer){
     return showPage("library");
   });
   home.on("closed",()=>{
-    cancelAtsc();closeNetwork();scanController?.abort();
+    castClosing=true;castRelease();cancelAtsc();closeNetwork();scanController?.abort();
     if(installedWindow())player.webContents.close();
     player=null;home=null;
   });

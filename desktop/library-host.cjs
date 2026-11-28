@@ -253,6 +253,42 @@ function discoverNetwork(){
   }).finally(()=>{networkScan=null;});
   return networkScan;
 }
+let rendererScan=null;
+function discoverRenderers(){
+  if(rendererScan)return rendererScan;
+  rendererScan=new Promise(resolve=>{
+    const socket=netUDP.createSocket("udp4"),seen=new Map();let done=false;
+    const finish=()=>{
+      if(done)return;done=true;clearTimeout(timer);
+      try{socket.close();}catch(_){}
+      resolve([...seen.values()]);
+    };
+    const timer=setTimeout(finish,3200);
+    socket.on("error",finish);
+    socket.on("message",(data,remote)=>{
+      if(data.length>16384||seen.size>=32||!privateIPv4(remote.address))return;
+      const lines=data.toString("utf8").split(/\r?\n/);
+      if(!/^HTTP\/1\.[01] 200\b/i.test(lines.shift()||""))return;
+      const headers=Object.create(null);
+      for(const line of lines){
+        const split=line.indexOf(":");if(split>0)headers[line.slice(0,split).trim().toLowerCase()]=line.slice(split+1).trim();
+      }
+      if(!/^urn:schemas-upnp-org:device:MediaRenderer:\d+$/i.test(headers.st||""))return;
+      try{
+        const location=networkURL(headers.location,remote.address).href;
+        if(seen.has(location))return;
+        const id=randomBytes(18).toString("hex");
+        seen.set(location,{id,location,host:remote.address});
+      }catch(_){}
+    });
+    socket.bind(0,()=>{
+      if(done)return;
+      const msg=Buffer.from("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n");
+      socket.send(msg,1900,"239.255.255.250",error=>{if(error)finish();});
+    });
+  }).then(async rows=>{const verified=[];for(let i=0;i<rows.length;i+=4){await Promise.all(rows.slice(i,i+4).map(async row=>{try{const xml=await networkRequest(networkURL(row.location,row.host));if(/<!DOCTYPE|<!ENTITY/i.test(xml)||!/urn:schemas-upnp-org:service:AVTransport:\d+/i.test(xml))return;verified.push({location:row.location,xml});}catch(_){}}));}return verified;}).finally(()=>{rendererScan=null;});
+  return rendererScan;
+}
 async function registerNetworkServer(value){
   const url=networkURL(value);
   if(networkBrowseBusy>=4)throw Error("Network requests busy");
@@ -3891,6 +3927,9 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-network:diagnostics",(event,action)=>{
     if(!allowed(event)||activePage!=="library"||!["status","sample"].includes(action))throw Error("Network diagnostics request rejected");
     return action==="sample"?networkDiagCapture():networkDiagSample();
+  });
+  ipcMain.handle("dk-network:renderers",event=>{
+    if(!onlyPlayer(event))throw Error("Network request rejected");return discoverRenderers();
   });
   ipcMain.handle("dk-network:discover",event=>{
     if(!onlyPlayer(event)&&!(allowed(event)&&activePage==="library"))throw Error("Network request rejected");return discoverNetwork();

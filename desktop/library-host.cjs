@@ -403,16 +403,53 @@ async function castStart(id,source,quality="auto"){
   return {connected:true,host:device.host,mode};
  }catch(error){castRelease();throw error;}finally{castBusy=false;}
 }
-async function castControl(action){
+function castTime(value){
+ const m=/^(\d{1,5}):([0-5]\d):([0-5]\d)(?:\.\d+)?$/.exec(String(value||"").trim());
+ return m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]):null;
+}
+function castClock(seconds){
+ const n=Math.floor(seconds);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,"0")).join(":");
+}
+function castField(xml,tag){
+ if(typeof xml!=="string"||/<!DOCTYPE|<!ENTITY/i.test(xml))return "";
+ return new RegExp("<(?:[\\w.-]+:)?"+tag+"\\s*>\\s*([^<]{0,120})\\s*<\\/","i").exec(xml)?.[1]?.trim()||"";
+}
+function castSnapshot(session){
+ return {connected:!!session,host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||"",transport:session?.transport||"",position:session?.position??null,duration:session?.duration??null,reachable:session?.reachable??null,seekable:session?.mode==="direct"&&Number.isFinite(session.duration)&&session.duration>0};
+}
+async function castPoll(session){
+ if(session.polling||Date.now()-(session.polledAt||0)<1800)return;
+ session.polling=true;session.polledAt=Date.now();
+ try{
+  const transport=await castSoap(session.device,"GetTransportInfo");
+  if(castSession!==session)return;
+  const state=castField(transport,"CurrentTransportState");
+  session.transport=["STOPPED","PLAYING","TRANSITIONING","PAUSED_PLAYBACK","NO_MEDIA_PRESENT"].includes(state)?state:"";
+  session.reachable=true;
+  try{
+   const position=await castSoap(session.device,"GetPositionInfo");
+   if(castSession!==session)return;
+   session.position=castTime(castField(position,"RelTime"));session.duration=castTime(castField(position,"TrackDuration"));
+  }catch(_){session.position=session.duration=null;}
+ }catch(_){if(castSession===session){session.reachable=false;session.transport="";session.position=session.duration=null;}}
+ finally{session.polling=false;}
+}
+async function castControl(action,value){
+ const session=castSession;
+ if(action==="status"){if(session&&!castBusy)void castPoll(session);return castSnapshot(session);}
  if(castBusy)throw Error("Playback device busy");
- const session=castSession;if(action==="status")return {connected:!!session,host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||""};
  if(!session)throw Error("No playback device connected");
- if(!["play","pause","stop","disconnect"].includes(action))throw Error("Invalid playback command");
+ if(!["play","pause","stop","disconnect","seek"].includes(action))throw Error("Invalid playback command");
  castBusy=true;
  try{
-  if(action==="disconnect"){try{await castSoap(session.device,"Stop");}finally{castRelease();}return {connected:false};}
-  await castSoap(session.device,{play:"Play",pause:"Pause",stop:"Stop"}[action],action==="play"?{Speed:"1"}:{});
-  return {connected:true,host:session.device.host,mode:session.mode,failure:session.failure};
+  if(action==="disconnect"){try{await castSoap(session.device,"Stop");}finally{castRelease();}return castSnapshot(null);}
+  if(action==="seek"){
+   if(session.mode!=="direct"||!Number.isFinite(value)||!Number.isFinite(session.duration)||session.duration<=0||value<0||value>=session.duration)throw Error("Seeking unavailable");
+   await castSoap(session.device,"Seek",{Unit:"REL_TIME",Target:castClock(value)});
+   session.position=value;
+  }else await castSoap(session.device,{play:"Play",pause:"Pause",stop:"Stop"}[action],action==="play"?{Speed:"1"}:{});
+  session.polledAt=0;
+  return castSnapshot(session);
  }finally{castBusy=false;}
 }
 
@@ -3248,6 +3285,8 @@ async function jellyfinMetadata(raw,kind){
   }catch(_){return missing;}
 }
 
+// A failed internet provider is optional, never a prerequisite for the local catalog.
+const metadataBackoff=new Map();
 async function metadataRequest(raw,kind){
   if(typeof raw==="string"&&raw.length<=16000&&raw.startsWith("dk-jellyfin://")&&["json","image"].includes(kind)){
     if(metadataBusy>=4)return {ok:false,status:429};
@@ -3262,12 +3301,13 @@ async function metadataRequest(raw,kind){
     (h==="api.tvmaze.com"&&(/^\/search\/shows$/.test(url.pathname)||/^\/shows\/\d+\/episodes$/.test(url.pathname))));
   const image=kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(h)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(h));
   if(url.protocol!=="https:"||url.username||url.password||url.port||(!json&&!image))throw Error("Metadata provider rejected");
+  if((metadataBackoff.get(h)||0)>Date.now())return {ok:false,status:503};
   if(metadataBusy>=4)return {ok:false,status:429};
   metadataBusy++;
   try{
     let target=url,response;
     for(let hop=0;hop<4;hop++){
-      response=await fetch(target,{redirect:"manual",credentials:"omit",signal:AbortSignal.timeout(15000)});
+      response=await fetch(target,{redirect:"manual",credentials:"omit",signal:AbortSignal.timeout(6000)});
       if(![301,302,303,307,308].includes(response.status))break;
       const next=new URL(response.headers.get("location")||"",target);
       await response.body?.cancel();
@@ -3275,7 +3315,8 @@ async function metadataRequest(raw,kind){
       if(!permitted||next.protocol!=="https:"||next.username||next.password||next.port)return {ok:false,status:502};
       target=next;
     }
-    if(!response.ok)return {ok:false,status:response.status};
+    if(!response.ok){if(response.status===429||response.status>=500)metadataBackoff.set(h,Date.now()+30000);return {ok:false,status:response.status};}
+    metadataBackoff.delete(h);
     const limit=3*1024*1024;
     const mime=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
     if(kind==="image"&&!/^image\/(jpeg|png|webp)$/.test(mime))return {ok:false,status:415};
@@ -3287,7 +3328,7 @@ async function metadataRequest(raw,kind){
       if(size>limit){await reader.cancel();return {ok:false,status:413};}chunks.push(Buffer.from(value));}
     const data=Buffer.concat(chunks);
     return kind==="json"?{ok:true,status:200,text:data.toString("utf8")}:{ok:true,status:200,mime,bytes:new Uint8Array(data)};
-  }catch(_){return {ok:false,status:502};}
+  }catch(_){metadataBackoff.set(h,Date.now()+30000);return {ok:false,status:502};}
   finally{metadataBusy--;}
 }
 // User-initiated desktop capture. The renderer receives source IDs and
@@ -4094,8 +4135,8 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-network:cast-start",(event,id,source,quality)=>{
     if(!onlyPlayer(event))throw Error("Network request rejected");return castStart(id,source,quality);
   });
-  ipcMain.handle("dk-network:cast-control",(event,action)=>{
-    if(!onlyPlayer(event))throw Error("Network request rejected");return castControl(action);
+  ipcMain.handle("dk-network:cast-control",(event,action,value)=>{
+    if(!onlyPlayer(event))throw Error("Network request rejected");return castControl(action,value);
   });
   ipcMain.handle("dk-network:renderers",event=>{
     if(!onlyPlayer(event))throw Error("Network request rejected");return discoverRenderers();

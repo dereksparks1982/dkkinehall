@@ -8,6 +8,11 @@
 
 DK Kinehall (ДК Кинехолл) is a free media player made by **DK Softworks**. Watch movies and TV shows or listen to music saved on your own device.
 
+
+## Offline first: your media, your hardware, your control
+
+No mandatory account, subscription, internet activation or outside authentication is permitted for local playback, browsing the saved library, Continue Watching, local artwork/subtitles, conversion, recording or local-network viewing. Cached art and local files take priority; new online metadata and internet streams remain optional. The application must remain usable when the internet is disconnected but the home network still works. This is a permanent release acceptance requirement; a disconnected installed-system test remains pending. Local-network casting now reports receiver playback state and timing when supported and offers direct-file seeking; converted live streams remain non-seekable. Chromecast is not yet supported.
+
 ## Our direction
 
 DK Kinehall aims to match VLC's practical playback and media tools, exceed them with an integrated personal cinema and television library, support extensions from multiple media-player ecosystems, and eventually provide an optional self-hosted media server and Plex migration tools. The desktop player will remain free, ad-free and usable without a subscription, mandatory account or separate server. Third-party streams may have their own access conditions. These are development commitments, not claims of completed feature parity. See the [master roadmap](docs/ROADMAP.md) for planned work and acceptance requirements.

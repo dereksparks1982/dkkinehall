@@ -1011,6 +1011,17 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
 }
 // Independent outbound media transmission. Local playback and Jellyfin are unchanged.
 let broadcast=null;
+const broadcastChannels=new Map();
+const activeBroadcast=job=>!!job&&["scheduled","starting","waiting","sending","stopping"].includes(job.phase);
+const ownsBroadcast=job=>job.id?broadcastChannels.get(job.id)===job:broadcast===job;
+const allBroadcasts=()=>[broadcast,...broadcastChannels.values()].filter(Boolean);
+const sameDestination=(a,b)=>a.protocol===b.protocol&&a.host===b.host&&a.port===b.port&&(a.protocol!=="rtsp"||a.route===b.route);
+function reserveBroadcast(destination,except=null){
+ const active=allBroadcasts().filter(j=>j!==except&&activeBroadcast(j));
+ if(active.length>=4)throw Error("Four broadcast channels maximum");
+ if(active.some(j=>sameDestination(j.destination,destination)))throw Error("Destination already in use");
+}
+function newBroadcast(destination,extra={}){return {destination,phase:"starting",seconds:0,duration:null,speed:null,error:null,child:null,...extra};}
 function broadcastDestination(options){
  const protocol=options?.protocol,host=String(options?.host||"").trim(),port=Number(options?.port);
  if(!["udp","rtp","http","rtsp"].includes(protocol)||!Number.isInteger(port)||port<1||port>65535)throw Error("Enter a valid IPv4 destination and port");
@@ -1034,20 +1045,53 @@ function broadcastDestination(options){
  return {protocol,host,port,url:protocol+"://"+host+":"+port+(protocol==="udp"?"?pkt_size=1316":""),
   receiver:protocol+"://@"+(first>=224?host:"")+":"+port,muxer:protocol==="udp"?"mpegts":"rtp_mpegts"};
 }
-function broadcastSnapshot(){
- if(!broadcast)return {phase:"idle"};
- const {phase,destination,seconds,duration,speed,error}=broadcast;
- return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:broadcast.httpClients?.size||0,totalConnections:broadcast.totalConnections||0,bytes:broadcast.bytes||0,failures:broadcast.failures||0};
+function broadcastSnapshot(job=broadcast){
+ if(!job)return {phase:"idle"};
+ const {phase,destination,seconds,duration,speed,error}=job;
+ return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:job.httpClients?.size||0,totalConnections:job.totalConnections||0,bytes:job.bytes||0,failures:job.failures||0,id:job.id||"",name:job.name||"",source:job.sourceLabel||"",startAt:job.startAt||0,stopAt:job.stopAt||0};
 }
-function stopBroadcast(){
- if(!broadcast||!["starting","waiting","sending"].includes(broadcast.phase))return broadcastSnapshot();
- const job=broadcast;job.phase="stopping";
+function stopBroadcast(job=broadcast){
+ if(!activeBroadcast(job)||job.phase==="stopping")return broadcastSnapshot(job);
+ clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.phase="stopping";
  closeBroadcastHTTP(job);
  if(job.child){
   try{job.child.kill("SIGTERM");}catch(_){}
   const timer=setTimeout(()=>{if(job.child)try{job.child.kill("SIGKILL");}catch(_){}},2500);timer.unref();
  }else job.phase="stopped";
- return broadcastSnapshot();
+ return broadcastSnapshot(job);
+}
+function stopAllBroadcasts(){for(const job of allBroadcasts())stopBroadcast(job);broadcastChannels.clear();}
+function listBroadcasts(){return [...broadcastChannels.values()].map(job=>broadcastSnapshot(job));}
+function manageBroadcast(id,action){
+ const job=broadcastChannels.get(String(id));
+ if(!job)throw Error("Unknown broadcast channel");
+ if(action==="stop")stopBroadcast(job);
+ else if(action==="remove"){if(activeBroadcast(job))throw Error("Stop the channel first");clearInterval(job.scheduleTimer);broadcastChannels.delete(job.id);}
+ else throw Error("Invalid broadcast command");
+ return listBroadcasts();
+}
+async function createBroadcastChannel(localPath,options){
+ if(broadcastChannels.size>=20)throw Error("Remove an old channel first");
+ const name=String(options?.name||"").trim().slice(0,64);
+ if(!name)throw Error("Enter a channel name");
+ const now=Date.now(),startAt=Number(options?.startAt)||0,stopAt=Number(options?.stopAt)||0;
+ if(startAt&&(!Number.isSafeInteger(startAt)||startAt<now-60000||startAt>now+30*86400000))throw Error("Invalid start date");
+ if(stopAt&&(!Number.isSafeInteger(stopAt)||stopAt<=Math.max(now,startAt)||stopAt>now+30*86400000))throw Error("Invalid stop date");
+ const destination=broadcastDestination(options);
+ reserveBroadcast(destination);
+ const source=fs.realpathSync(selectedFile(localPath)),identity=fs.statSync(source);
+ const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,phase:"scheduled"});
+ broadcastChannels.set(job.id,job);
+ const tick=()=>{
+  if(!ownsBroadcast(job)||!activeBroadcast(job)||job.phase==="stopping"){clearInterval(job.scheduleTimer);job.scheduleTimer=null;return;}
+  const time=Date.now();
+  if(job.stopAt&&time>=job.stopAt){stopBroadcast(job);return;}
+  if(job.phase!=="scheduled"||job.startAt>time)return;
+  job.phase="starting";
+  void runBroadcast(job,source,options,identity).catch(()=>{});
+ };
+ job.scheduleTimer=setInterval(tick,500);job.scheduleTimer.unref();tick();
+ return listBroadcasts();
 }
 function closeBroadcastHTTP(job){
  const listener=job.httpServer;job.httpServer=null;
@@ -1055,18 +1099,17 @@ function closeBroadcastHTTP(job){
  job.httpClients?.clear();
  if(listener)try{listener.close();listener.closeAllConnections?.();}catch(_){}
 }
-async function serveBroadcastHTTP(job,source,args){
- const identity=await fs.promises.stat(source);
+async function serveBroadcastHTTP(job,source,args,identity){
  if(!identity.isFile())throw Error("Local media unavailable");
- if(broadcast!==job||job.phase!=="starting")return;
+ if(!ownsBroadcast(job)||job.phase!=="starting")return;
  job.httpClients=new Set();job.totalConnections=0;job.bytes=0;job.failures=0;
  const listener=http.createServer(async(req,res)=>{
   if(req.url!==job.destination.route||!["GET","HEAD"].includes(req.method)){res.writeHead(404);res.end();return;}
-  if(!["waiting","sending"].includes(job.phase)||broadcast!==job){res.writeHead(503);res.end();return;}
+  if(!["waiting","sending"].includes(job.phase)||!ownsBroadcast(job)){res.writeHead(503);res.end();return;}
   const headers={"Content-Type":"video/mp2t","Cache-Control":"no-store","Accept-Ranges":"none"};
   if(req.method==="HEAD"){res.writeHead(200,headers);res.end();return;}
   if(req.headers.range&&!/^bytes=0-$/.test(req.headers.range)){res.writeHead(416);res.end();return;}
-  if(job.httpClients.size>=4){res.writeHead(503,{"Retry-After":"3"});res.end();return;}
+  if(job.httpClients.size>=4||allBroadcasts().reduce((sum,j)=>sum+(j.httpClients?.size||0),0)>=4){res.writeHead(503,{"Retry-After":"3"});res.end();return;}
   const client={res,child:null,cancelled:false,seconds:0};job.httpClients.add(client);job.totalConnections++;job.phase="sending";
   let handle,child,done=false,started=false,timer=null;
   const finish=(code,disconnected=false)=>{
@@ -1081,7 +1124,7 @@ async function serveBroadcastHTTP(job,source,args){
   try{
    handle=await fs.promises.open(source,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
    const st=await handle.stat();
-   if(done||client.cancelled||job.httpServer!==listener||broadcast!==job||!st.isFile()||st.dev!==identity.dev||st.ino!==identity.ino||st.size!==identity.size||st.mtimeMs!==identity.mtimeMs)throw Error("Media changed");
+   if(done||client.cancelled||job.httpServer!==listener||!ownsBroadcast(job)||!st.isFile()||st.dev!==identity.dev||st.ino!==identity.ino||st.size!==identity.size||st.mtimeMs!==identity.mtimeMs)throw Error("Media changed");
    const ffargs=args.slice();ffargs[ffargs.indexOf("pipe:1")]="pipe:4";ffargs[ffargs.indexOf("-i")+1]="/proc/self/fd/3";
    child=spawn(binary("ffmpeg"),ffargs,{stdio:["ignore","pipe","pipe",handle.fd,"pipe"],windowsHide:true,env:codecEnvironment()});client.child=child;
    child.stderr.resume();let pending="";
@@ -1104,17 +1147,24 @@ async function serveBroadcastHTTP(job,source,args){
  try{await new Promise((resolve,reject)=>{listener.once("error",reject);listener.listen(job.destination.port,job.destination.host,resolve);});}
  catch(error){closeBroadcastHTTP(job);throw error;}
  listener.on("error",()=>{if(job.httpServer===listener){job.phase="error";job.error="HTTP listener failed";closeBroadcastHTTP(job);}});
- if(broadcast!==job||job.phase!=="starting"||job.httpServer!==listener){try{listener.close();}catch(_){}return;}
+ if(!ownsBroadcast(job)||job.phase!=="starting"||job.httpServer!==listener){try{listener.close();}catch(_){}return;}
  job.phase="waiting";
 }
 async function startBroadcast(localPath,options){
- if(broadcast&&["starting","waiting","sending","stopping"].includes(broadcast.phase))throw Error("A stream is already running");
- const destination=broadcastDestination(options),job={destination,phase:"starting",seconds:0,duration:null,speed:null,error:null,child:null};
- broadcast=job;
+ if(activeBroadcast(broadcast))throw Error("A stream is already running");
+ const destination=broadcastDestination(options);reserveBroadcast(destination);
+ const source=fs.realpathSync(selectedFile(localPath)),identity=fs.statSync(source);
+ const job=newBroadcast(destination);broadcast=job;
+ return runBroadcast(job,source,options,identity);
+}
+async function runBroadcast(job,source,options,identity){
+ const destination=job.destination;
+ let handle=null;
  try{
-  const source=selectedFile(localPath),info=await probe(source);
+  const before=fs.statSync(source);if(!before.isFile()||before.dev!==identity.dev||before.ino!==identity.ino||before.size!==identity.size||before.mtimeMs!==identity.mtimeMs)throw Error("Selected media changed");
+  const info=await probe(source);
   const [caps,muxers,protocols]=await Promise.all([status(),processOutput(binary("ffmpeg"),["-hide_banner","-muxers"],8000),processOutput(binary("ffmpeg"),["-hide_banner","-protocols"],8000)]);
-  if(broadcast!==job||job.phase!=="starting")return broadcastSnapshot();
+  if(!ownsBroadcast(job)||job.phase!=="starting")return broadcastSnapshot(job);
   if(!info.hasVideo&&!info.hasAudio)throw Error("No playable media");
   if(!new RegExp("^\\s*E\\s+"+destination.muxer+"\\s","m").test(muxers)||(destination.protocol!=="http"&&!protocols.split(/\r?\n/).some(line=>line.trim()===(destination.protocol==="rtsp"?"tcp":destination.protocol))))throw Error("Bundled stream output is unavailable");
   const at=Number.isFinite(options?.offset)?Math.max(0,Math.min(options.offset,info.duration?Math.max(0,info.duration-.5):0)):0;
@@ -1136,8 +1186,13 @@ async function startBroadcast(localPath,options){
   if(destination.protocol==="rtsp")args.push("-rtsp_transport","tcp");
   args.push("-f",destination.muxer,destination.url);
   job.duration=info.duration===null?null:Math.max(0,info.duration-at);
-  if(destination.protocol==="http"){await serveBroadcastHTTP(job,source,args);return broadcastSnapshot();}
-  const child=spawn(binary("ffmpeg"),args,{stdio:["ignore","pipe","pipe"],windowsHide:true,env:codecEnvironment()});job.child=child;
+  if(destination.protocol==="http"){await serveBroadcastHTTP(job,source,args,identity);return broadcastSnapshot(job);}
+  handle=await fs.promises.open(source,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const opened=await handle.stat();
+  if(!ownsBroadcast(job)||job.phase!=="starting")return broadcastSnapshot(job);
+  if(!opened.isFile()||opened.dev!==identity.dev||opened.ino!==identity.ino||opened.size!==identity.size||opened.mtimeMs!==identity.mtimeMs)throw Error("Selected media changed");
+  args[args.indexOf("-i")+1]="/proc/self/fd/3";
+  const child=spawn(binary("ffmpeg"),args,{stdio:["ignore","pipe","pipe",handle.fd],windowsHide:true,env:codecEnvironment()});job.child=child;
   let pending="",finished=false;
   child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{
    pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop().slice(-1024);
@@ -1149,11 +1204,11 @@ async function startBroadcast(localPath,options){
   child.stderr.resume();
   const finish=code=>{if(finished)return;finished=true;job.child=null;if(job.phase==="stopping")job.phase="stopped";else if(code===0)job.phase="finished";else{job.phase="error";job.error="Stream transmission failed";}};
   child.once("error",()=>finish(-1));child.once("close",finish);
-  return broadcastSnapshot();
+  return broadcastSnapshot(job);
  }catch(error){
-  if(broadcast===job&&job.phase==="starting"){closeBroadcastHTTP(job);job.phase="error";job.error="Stream could not start";throw error;}
-  return broadcastSnapshot();
- }
+  if(ownsBroadcast(job)&&job.phase==="starting"){closeBroadcastHTTP(job);job.phase="error";job.error="Stream could not start";throw error;}
+  return broadcastSnapshot(job);
+ }finally{if(handle)await handle.close().catch(()=>{});}
 }
 function onlyWindow(event) {
   return windowRef && !windowRef.isDestroyed() &&
@@ -1392,7 +1447,7 @@ function install(win,contents=win?.webContents) {
     if(windowRef&&!windowRef.isDestroyed()&&windowRef!==win)
       throw new Error("A native decoder is already attached to another player");
     windowRef=win;
-    win.once("closed",()=>{stopBroadcast();cancelStream();server?.close();server=null;windowRef=null;});
+    win.once("closed",()=>{stopAllBroadcasts();cancelStream();server?.close();server=null;windowRef=null;});
     return;
   }
   installed=true;windowRef=win;
@@ -1407,6 +1462,12 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected stream request");
     return startBroadcast(await resolveSource(source,checkVideo),options);
   });
+  ipcMain.handle("dk-codec:broadcast-channel-create",async(event,source,options)=>{
+    if(!onlyWindow(event))throw Error("Rejected broadcast request");
+    const resolved=await resolveSource(source,checkVideo);if(!onlyWindow(event))throw Error("Player closed");return createBroadcastChannel(resolved,options);
+  });
+  ipcMain.handle("dk-codec:broadcast-channel-list",event=>onlyWindow(event)?listBroadcasts():[]);
+  ipcMain.handle("dk-codec:broadcast-channel-action",(event,id,action)=>{if(!onlyWindow(event))throw Error("Rejected broadcast request");return manageBroadcast(id,action);});
   ipcMain.handle("dk-codec:broadcast-status",event=>onlyWindow(event)?broadcastSnapshot():{phase:"idle"});
   ipcMain.handle("dk-codec:broadcast-stop",event=>onlyWindow(event)?stopBroadcast():{phase:"idle"});
   ipcMain.handle("dk-codec:digital-audio",async event=>{
@@ -1470,7 +1531,7 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))return;
     cancelStream();return true;
   });
-  win.once("closed",()=>{stopBroadcast();cancelStream();server?.close();server=null;windowRef=null;});
-  app.once("before-quit",()=>{stopBroadcast();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
+  win.once("closed",()=>{stopAllBroadcasts();cancelStream();server?.close();server=null;windowRef=null;});
+  app.once("before-quit",()=>{stopAllBroadcasts();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
 }
 module.exports={install};

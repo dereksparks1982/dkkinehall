@@ -3189,6 +3189,42 @@ function conversionRun(args){
   child.once("error",reject);child.once("close",code=>code===0&&!conversionJob?.cancelled?resolve():reject(Error(conversionJob?.cancelled?"Conversion cancelled":"Media processing failed"+(errorText?": "+errorText.split("\n").filter(Boolean).slice(-1)[0]:""))));
  });
 }
+let conversionSource=null,conversionPicking=false;
+async function pickConversionSource(event){
+ if(audioExtractBusy||conversionPicking||jfClosing)throw Error("Conversion unavailable");
+ conversionPicking=true;try{
+  const ru=readInterfaceLanguage("en")==="ru",picked=await dialog.showOpenDialog(home,{title:ru?"Выберите медиафайл":"Choose media file",properties:["openFile"]});
+  if(picked.canceled||!picked.filePaths[0])return null;
+  const source=fs.realpathSync(picked.filePaths[0]),stat=fs.statSync(source);
+  if(!stat.isFile())throw Error("Invalid source");
+  const info=await new Promise((resolve,reject)=>require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-show_streams","-show_format","-of","json",source],{env:tvCodecEnv(),timeout:30000,maxBuffer:4*1024*1024},(error,stdout)=>{if(error)return reject(Error("Unable to inspect media tracks"));try{resolve(JSON.parse(stdout));}catch(e){reject(e);}}));
+  if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
+  const tracks=(info.streams||[]).filter(st=>Number.isInteger(st.index)&&["video","audio","subtitle"].includes(st.codec_type)&&!st.disposition?.attached_pic).map(st=>({index:st.index,type:st.codec_type,codec:String(st.codec_name||"").slice(0,40),language:String(st.tags?.language||"").slice(0,40),title:String(st.tags?.title||"").slice(0,160),width:Number(st.width)||0,height:Number(st.height)||0,channels:Number(st.channels)||0,default:Boolean(st.disposition?.default),forced:Boolean(st.disposition?.forced)}));
+  if(!tracks.length)throw Error("No media tracks");
+  const token=randomBytes(24).toString("hex");conversionSource={token,owner:event.sender.id,source,size:stat.size,mtime:stat.mtimeMs,tracks};return {token,name:path.basename(source),tracks};
+ }finally{conversionPicking=false;}
+}
+const conversionTextSubs=new Set(["subrip","srt","ass","ssa","webvtt","mov_text","text","microdvd","sami","subviewer","subviewer1"]);
+const conversionMkvSubs=new Set(["subrip","srt","ass","ssa","webvtt","hdmv_pgs_subtitle","dvd_subtitle","dvb_subtitle"]);
+function conversionTrackOptions(selection,profile,video,format,options){
+ const tracks=selection.tracks,find=(type,index)=>{const track=tracks.find(st=>st.type===type&&st.index===index);if(!track)throw Error("Selected track unavailable");return track;};
+ const audio=Number(profile.audioTrack??-1),v=Number(profile.videoTrack??-1),subs=Number(profile.subtitleTrack??-2);
+ if(![audio,v,subs].every(Number.isInteger))throw Error("Invalid track selection");
+ const maps=[],extra=[];
+ if(video){
+  const track=v===-1?tracks.find(st=>st.type==="video"):find("video",v);
+  if(!track)throw Error("No video track");maps.push("-map","0:"+track.index);
+ }
+ if(audio===-3&&video){for(const st of tracks.filter(st=>st.type==="audio"))maps.push("-map","0:"+st.index);}
+ else if(audio!==-2||!video){const track=audio===-1?tracks.find(st=>st.type==="audio"):find("audio",audio);if(track)maps.push("-map","0:"+track.index);else if(!video)throw Error("No audio track");}
+ if(video&&subs!==-2){
+  const chosen=subs===-3?tracks.filter(st=>st.type==="subtitle"):[find("subtitle",subs)];
+  for(const st of chosen){if(format==="mkv"?!conversionMkvSubs.has(st.codec):!["mp4","mov","webm"].includes(format)||!conversionTextSubs.has(st.codec))throw Error("Subtitle codec incompatible with output format");maps.push("-map","0:"+st.index);}
+  if(chosen.length)extra.push("-c:s",format==="mkv"?"copy":format==="webm"?"webvtt":"mov_text");
+ }
+ const rest=[];for(let i=0;i<options.length;i++){if(options[i]==="-map"){i++;continue;}if(options[i]==="-sn")continue;rest.push(options[i]);}
+ return [...maps,...rest,...extra];
+}
 async function extractAudio(event,format,profile={},id){
  const batch=profile?.batch===true;
  const formats={mp3:["libmp3lame","mp3",["-b:a","192k"]],flac:["flac","flac",[]],aac:["aac","adts",["-b:a","192k"]],wav:["pcm_s16le","wav",[]]};
@@ -3203,12 +3239,14 @@ async function extractAudio(event,format,profile={},id){
  const video=Object.hasOwn(videoFormats,format);
  const height=Number(profile?.height??0),quality=String(profile?.quality??"standard"),bitrate=Number(profile?.bitrate??0);
  if(![0,480,720,1080,1440,2160].includes(height)||!["high","standard","small"].includes(quality)||![0,64,96,128,192,256,320].includes(bitrate))throw Error("Invalid conversion profile");
- if((!video&&!Object.hasOwn(formats,format))||audioExtractBusy||jfClosing)throw Error("Conversion unavailable");
+ if((!video&&!Object.hasOwn(formats,format))||audioExtractBusy||conversionPicking||jfClosing)throw Error("Conversion unavailable");
  conversionBegin(event,id);audioExtractBusy=true;let folder=null;
  try{
   fs.accessSync(tvDecoder(),fs.constants.X_OK);
   const ru=readInterfaceLanguage("en")==="ru";
-  const input=await dialog.showOpenDialog(home,{title:batch?(ru?"Выберите медиафайлы":"Choose media files"):(ru?"Выберите исходный медиафайл":"Choose source media"),properties:batch?["openFile","multiSelections"]:["openFile"]});
+  let selection=null;
+  if(!batch&&profile.sourceToken){const selected=conversionSource;if(!selected||selected.owner!==event.sender.id||selected.token!==profile.sourceToken)throw Error("Choose the media file again");const st=fs.statSync(selected.source);if(st.size!==selected.size||st.mtimeMs!==selected.mtime)throw Error("Source changed; choose the file again");selection=selected;}
+  const input=selection?{canceled:false,filePaths:[selection.source]}:await dialog.showOpenDialog(home,{title:batch?(ru?"Выберите медиафайлы":"Choose media files"):(ru?"Выберите исходный медиафайл":"Choose source media"),properties:batch?["openFile","multiSelections"]:["openFile"]});
   if(input.canceled||!input.filePaths.length)return {cancelled:true};
   let jobs=[];
   if(batch){
@@ -3241,6 +3279,7 @@ async function extractAudio(event,format,profile={},id){
    const filter=(height?"scale=-2:min(ih\\,"+height+"),":"")+"pad=ceil(iw/2)*2:ceil(ih/2)*2";
    options=["-map","0:V:0","-map","0:a:0?","-sn","-dn","-map_metadata","-1","-vf",filter,"-pix_fmt","yuv420p",...args,"-f",muxer];
   }else{const [codec,muxer,args]=formats[format];options=["-map","0:a:0","-vn","-sn","-dn","-map_metadata","-1","-c:a",codec,...applyBitrate(args),"-f",muxer];}
+  if(selection)options=conversionTrackOptions(selection,profile,video,format,options);
   const results=[];
   for(const [index,job] of jobs.entries()){
    if(jfClosing||conversionJob.cancelled)break;
@@ -4116,6 +4155,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:screen-record-begin",(event,id,format,videoCodec,audioCodec,encoding)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Capture request rejected");return screenRecordBegin(event,id,format,videoCodec,audioCodec,encoding);});
   ipcMain.handle("dk-library:screen-record-action",(event,action,token,chunk)=>{if(!onlyPlayer(event))throw Error("Capture request rejected");return screenRecordAction(event,action,token,chunk);});
   ipcMain.handle("dk-library:edit-pick",(event,mode)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Edit request rejected");return pickEditFiles(event,mode);});
+  ipcMain.handle("dk-library:conversion-pick",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Conversion request rejected");return pickConversionSource(event);});
   ipcMain.handle("dk-library:conversion-status",(event,id)=>onlyPlayer(event)?conversionStatus(event,id):null);
   ipcMain.handle("dk-library:conversion-cancel",(event,id)=>onlyPlayer(event)?conversionCancel(event,id):false);
   ipcMain.handle("dk-library:edit-media",(event,token,order,opts,id)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Edit request rejected");return editMedia(event,token,order,opts,id);});

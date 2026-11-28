@@ -2521,7 +2521,8 @@
     const footer=document.querySelector(".footer");
     if(footer&&window.DKLibraryBridge.openACP){
       footer.classList.add("dk-branded-footer");
-      const brand=document.createElement("span"),link=document.createElement("a");
+      const brand=document.createElement("a"),link=document.createElement("a");
+      brand.className="dk-repo-link";brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openRepo().catch(()=>status("Could not open external website."));});
       brand.textContent="DK Kinehall ☭ DK Softworks";
       link.href="https://acp.us/";link.textContent="ACP";
       link.addEventListener("click",event=>{
@@ -3506,26 +3507,36 @@
     const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
     section.id="networkSettings";
     section.append(makeButton("Network media…",open));
-    if(bridge.networkRenderers){
+    if(bridge.networkRenderers&&bridge.castStart&&bridge.castControl){
       const cast=document.createElement("dialog");cast.className="dk-dvd-dialog dk-network-dialog";
       const pair=(en,ru)=>window.DKLocale?.pair(en,ru)||en;
       const title=document.createElement("strong"),status=document.createElement("p"),list=document.createElement("div");
       status.setAttribute("role","status");list.className="dk-network-results";
-      let revision=0;
+      let revision=0,busy=false,connected=false;
+      const buttons=[];
+      const setBusy=value=>{busy=value;scan.disabled=value;for(const b of buttons)b.disabled=value||!connected;for(const b of list.querySelectorAll("button"))b.disabled=value||connected;};
+      const control=async(action)=>{if(busy)return;setBusy(true);try{const result=await bridge.castControl(action);connected=result.connected;status.textContent=connected?pair("Playback command accepted.","Команда воспроизведения принята."):pair("Disconnected.","Устройство отключено.");}catch(_){status.textContent=pair("Playback command failed.","Не удалось выполнить команду.");try{connected=(await bridge.castControl("status")).connected;}catch(_){}}finally{setBusy(false);}};
       const scan=makeButton("",async()=>{
         const epoch=++revision;scan.disabled=true;list.replaceChildren();status.textContent=pair("Searching for playback devices…","Поиск устройств воспроизведения…");
         try{
           const rows=await bridge.networkRenderers();
           if(!cast.open||epoch!==revision)return;
-          for(const row of rows){try{const name=first(parse(row.xml),"friendlyName")||pair("Media renderer","Медиапроигрыватель");const line=document.createElement("p");line.textContent=name.slice(0,180)+" · "+new URL(row.location).host;list.append(line);}catch(_){}}
-          status.textContent=list.children.length?pair("Compatible devices found. Media casting is not yet available.","Совместимые устройства найдены. Передача медиа пока недоступна."):pair("No compatible DLNA renderers found.","Совместимые устройства DLNA не найдены.");
+          for(const row of rows){try{const name=first(parse(row.xml),"friendlyName")||pair("Media renderer","Медиапроигрыватель");const line=makeButton(name.slice(0,180)+" · "+new URL(row.location).host,async()=>{
+            if(busy||connected)return;const item=current();if(!item?.file||item.file.dvdToken||item.kind==="network"){status.textContent=pair("Open a local media file first.","Сначала откройте локальный медиафайл.");return;}
+            setBusy(true);status.textContent=pair("Connecting to playback device…","Подключение к устройству…");
+            try{let result;try{result=await bridge.castStart(row.id,item.file);}catch(error){if(!/selected local file/i.test(String(error?.message||error)))throw error;const recovered=await codecSource(item.file);if(recovered===item.file||current()!==item)throw error;result=await bridge.castStart(row.id,recovered);}connected=result.connected;status.textContent=pair("Playback requested on device. Check the television.","Воспроизведение запрошено. Проверьте телевизор.");}
+            catch(_){status.textContent=pair("Casting failed. Check device and file compatibility.","Передача не удалась. Проверьте совместимость устройства и файла.");}
+            finally{setBusy(false);}
+          });list.append(line);}catch(_){}}
+          status.textContent=list.children.length?pair("Choose a device to play the current local file from the beginning.","Выберите устройство для воспроизведения текущего файла с начала."):pair("No compatible DLNA renderers found.","Совместимые устройства DLNA не найдены.");
         }catch(_){if(cast.open&&epoch===revision)status.textContent=pair("Device discovery failed.","Не удалось найти устройства.");}
-        finally{scan.disabled=false;}
+        finally{setBusy(false);}
       });
+      for(const [action,en,ru] of [["play","Play","Воспроизвести"],["pause","Pause","Пауза"],["stop","Stop","Стоп"],["disconnect","Disconnect","Отключить"]]){const b=makeButton(pair(en,ru),()=>void control(action));b.dataset.castEn=en;b.dataset.castRu=ru;buttons.push(b);}
       const closeCast=makeButton("",()=>cast.close());
-      cast.append(title,scan,status,list,closeCast);document.body.append(cast);
+      cast.append(title,scan,status,list,...buttons,closeCast);document.body.append(cast);
       cast.addEventListener("close",()=>{revision++;});
-      const showCast=()=>{if(cast.open)return;title.textContent=pair("Playback devices","Устройства воспроизведения");scan.textContent=pair("Find devices","Найти устройства");closeCast.textContent=pair("Close","Закрыть");status.textContent="";list.replaceChildren();cast.showModal();};
+      const showCast=()=>{if(cast.open)return;title.textContent=pair("Playback devices","Устройства воспроизведения");scan.textContent=pair("Find devices","Найти устройства");closeCast.textContent=pair("Close","Закрыть");status.textContent="";list.replaceChildren();for(const b of buttons)b.textContent=pair(b.dataset.castEn,b.dataset.castRu);cast.showModal();setBusy(true);void bridge.castControl("status").then(result=>{connected=result.connected;if(connected)status.textContent=pair("Playback device connected.","Устройство воспроизведения подключено.");}).catch(()=>{connected=false;}).finally(()=>setBusy(false));};
       const button=makeButton("Playback devices",showCast);button.id="dkPlaybackDevices";section.append(button);
       const localize=()=>{button.textContent=pair("Playback devices","Устройства воспроизведения");};localize();byId("languageSelect")?.addEventListener("change",()=>queueMicrotask(localize));
     }

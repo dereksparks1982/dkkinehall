@@ -2,6 +2,12 @@
   "use strict";
   const byId = id => document.getElementById(id);
   const media = byId("media");
+  // Follow the actual lower action dimensions, including changes in dock width.
+  if(window.DKLibraryBridge?.internalPages&&typeof ResizeObserver==="function"){
+    const reference=byId("selectFolder");
+    if(reference){const syncActionSize=()=>{const {width,height}=reference.getBoundingClientRect();if(width>0&&height>0){document.documentElement.style.setProperty("--dk-folder-action-width",width+"px");document.documentElement.style.setProperty("--dk-folder-action-height",height+"px");}};const observer=new ResizeObserver(syncActionSize);observer.observe(reference);syncActionSize();}
+  }
+
   let translationRun=0,translationBusy=false,translationReady=false,translationOriginals=null;
   let translationSession=null;
   let resetVoiceover=()=>{},refreshVoiceover=()=>{},voiceoverOriginalFactor=()=>1,voiceoverCenterFactor=()=>null,updateVoiceoverGain=()=>{};

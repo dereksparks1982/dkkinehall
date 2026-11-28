@@ -1706,3 +1706,10 @@ html.dk-standalone body .folder-actions button#forgetFolder:is(:hover,:focus-vis
  background:var(--dk-russian-red,#D52B1E)!important;color:#fff!important;border-color:var(--dk-russian-red,#D52B1E)!important;
 }
 html.dk-standalone body .folder-actions button#forgetFolder:is(:hover,:focus-visible){outline:2px solid var(--dk-russian-red,#D52B1E)!important;outline-offset:2px!important;}
+
+/* A first-class Settings action, with compact eight-button header. */
+html.dk-standalone .dk-app-menu-trigger{padding-inline:clamp(5px,.64vw,9px);font-size:clamp(.74rem,.83vw,.82rem);}
+html.dk-standalone .topbar>.dk-application-menu{gap:5px;}
+html.dk-standalone .dk-app-menu-trigger[data-menu="settings"]{--menu-bg:#e2b956;--menu-ink:#462a25;}
+.dk-audio-visualizer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.dk-audio-visualizer[hidden]{display:none!important;}

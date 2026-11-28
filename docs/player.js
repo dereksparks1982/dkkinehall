@@ -4137,7 +4137,8 @@
   };
   const savedEQ=desktopVolume?(read(eqKey,{})||{}):{};
   const eqClamp=(value,min,max)=>Number.isFinite(Number(value))?Math.max(min,Math.min(max,Math.round(Number(value)))):0;
-  const eq={enabled:desktopVolume&&savedEQ.enabled===true,
+  const frequencyProfiles={off:[],rumble:[["highpass",80]],speech:[["highpass",120],["lowpass",6500]],hiss:[["lowpass",8500]]};
+  const eq={frequencyProfile:Object.hasOwn(frequencyProfiles,savedEQ.frequencyProfile)?savedEQ.frequencyProfile:"off",enabled:desktopVolume&&savedEQ.enabled===true,
     bands:eqFrequencies.map((_,index)=>eqClamp(savedEQ.bands?.[index],-12,12)),
     bass:eqClamp(savedEQ.bass,-12,12),treble:eqClamp(savedEQ.treble,-12,12),
     balance:eqClamp(savedEQ.balance,-100,100),headroom:savedEQ.headroom!==false,
@@ -4145,11 +4146,11 @@
     dialogue:desktopVolume&&savedEQ.dialogue===true,dialogueStrength:savedEQ.dialogueStrength==null?50:eqClamp(savedEQ.dialogueStrength,0,100)};
   const eqActive=()=>eq.enabled&&(eq.bands.some(Boolean)||eq.bass!==0||eq.treble!==0||eq.balance!==0);
   const dynamicsActive=()=>Boolean(eq.leveling&&eq.levelStrength||eq.dialogue&&eq.dialogueStrength);
-  const audioEffectsActive=()=>eqActive()||dynamicsActive();
+  const audioEffectsActive=()=>eqActive()||dynamicsActive()||eq.frequencyProfile!=="off";
   const createAudioEffects=(context,input,output=context.destination)=>{
     // Allocate filters lazily, keep the normal gain stage for 0–200%
     // independent, and use a direct connection for neutral settings.
-    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="";
+    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[];
     const nodes=()=>{
       if(filters)return;
       const make=(type,frequency)=>{
@@ -4177,9 +4178,11 @@
     const reconnect=next=>{
       if(next===route)return;
       input.disconnect();
-      for(const node of [...(filters||[]),headroom,panner,...(voiceFilters||[]),compressor,makeup])if(node)node.disconnect();
+      for(const node of [...(filters||[]),headroom,panner,...(voiceFilters||[]),compressor,makeup,...frequencyNodes])if(node)node.disconnect();
+      frequencyNodes=frequencyProfiles[eq.frequencyProfile].map(([type,hz])=>{const node=context.createBiquadFilter();node.type=type;node.frequency.value=Math.min(hz,context.sampleRate*.45);node.Q.value=.707;return node;});
       let tail=input;
       const append=node=>{tail.connect(node);tail=node;};
+      for(const node of frequencyNodes)append(node);
       if(eqActive()){
         for(const node of filters)append(node);
         append(headroom);
@@ -4230,7 +4233,7 @@
         // range compression, not measured integrated loudness normalization.
         makeup.gain.value=Math.pow(10,2*strength/20);
       }
-      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":""].join(":"));
+      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile].join(":"));
     };
     try{apply();}catch(error){
       try{input.disconnect();input.connect(output);route="direct";}catch(_){}
@@ -4313,6 +4316,48 @@
     }
     return active;
   };
+  // Visualizations tap the current decoded-audio gain without changing its
+  // destination, volume or channel routing. No animation while hidden/paused.
+  const vizKey="dk-kinehall.audio-visualization.v1",vizModes=["off","spectrum","waveform"];
+  const savedViz=desktopVolume?read(vizKey,"off"):"off";
+  let vizMode=vizModes.includes(savedViz)?savedViz:"off",vizFrame=0,vizTap=null;
+  const vizCanvas=document.createElement("canvas");vizCanvas.className="dk-audio-visualizer";vizCanvas.hidden=true;vizCanvas.setAttribute("aria-hidden","true");
+  screen.querySelector(".audio-art")?.append(vizCanvas);
+  const disconnectViz=()=>{if(vizTap){try{vizTap.gain.disconnect(vizTap.analyser);}catch(_){}try{vizTap.analyser.disconnect();}catch(_){}vizTap=null;}};
+  const stopViz=()=>{if(vizFrame)cancelAnimationFrame(vizFrame);vizFrame=0;disconnectViz();vizCanvas.hidden=true;};
+  const canViz=()=>desktopVolume&&vizMode!=="off"&&!document.hidden&&!media.paused&&!media.ended&&current()?.audio&&!state.stopped;
+  const drawViz=()=>{
+    vizFrame=0;if(!canViz()){stopViz();return;}
+    const source=mkvAudio?.active()?mkvAudio.visualizationSource?.():volumeAudioGraph;
+    if(!source?.context||!source.gain||source.context.state==="closed"){disconnectViz();vizCanvas.hidden=true;vizFrame=requestAnimationFrame(drawViz);return;}
+    if(vizTap?.gain!==source.gain){
+      disconnectViz();
+      try{const analyser=source.context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.82;source.gain.connect(analyser);vizTap={gain:source.gain,analyser,data:new Uint8Array(analyser.fftSize)};}
+      catch(_){stopViz();return;}
+    }
+    vizCanvas.hidden=false;
+    const rect=vizCanvas.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1),w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));
+    if(vizCanvas.width!==w||vizCanvas.height!==h){vizCanvas.width=w;vizCanvas.height=h;}
+    const ctx=vizCanvas.getContext("2d");if(!ctx){stopViz();return;}
+    ctx.clearRect(0,0,w,h);ctx.fillStyle="#211b18";ctx.fillRect(0,0,w,h);
+    const {analyser,data}=vizTap;
+    if(vizMode==="waveform"){
+      analyser.getByteTimeDomainData(data);ctx.strokeStyle="#e2b956";ctx.lineWidth=2*ratio;ctx.beginPath();
+      for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
+    }else{
+      analyser.getByteFrequencyData(data);const bars=48,step=w/bars;
+      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=k<32?"#e2b956":"#D52B1E";ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
+    }
+    vizFrame=requestAnimationFrame(drawViz);
+  };
+  const syncViz=()=>{
+    if(!canViz()){stopViz();return;}
+    if(!mkvAudio?.active()&&!ensureVolumeBoost()){stopViz();return;}
+    if(!vizFrame)vizFrame=requestAnimationFrame(drawViz);
+  };
+  for(const name of ["play","playing","pause","ended","emptied","loadedmetadata"])media.addEventListener(name,()=>queueMicrotask(syncViz));
+  document.addEventListener("visibilitychange",syncViz);
+  window.addEventListener("pagehide",stopViz);
   const savedVolumeV2=read(store.volume,null);
   const legacyVolume=Number(read("dkmedia.web.volume.v1",1));
   let volumePercent=savedVolumeV2===null?
@@ -4323,7 +4368,7 @@
   const saveOutputVolume=()=>{if(desktopVolume){outputPrefs.levels[outputPrefs.mode]=volumePercent;write(outputKey,outputPrefs);}};
   const applyVolume = () => {
     const separateAudio=Boolean(mkvAudio?.active());
-    if(!separateAudio&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround")&&current()&&!state.stopped))){
+    if(!separateAudio&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
       if(!ensureVolumeBoost()&&volumePercent>100)volumePercent=100;
     }
     const center=setVoiceCenter(separateAudio?null:voiceoverCenterFactor());
@@ -4443,12 +4488,22 @@
     const dynamicsNote=document.createElement("p");dynamicsNote.className="helper";
     dynamicsNote.textContent="Leveling reduces loud-to-quiet differences. Dialogue enhancement emphasizes speech frequencies, not isolated voices. Leveling may downmix surround audio.";
     section.append(dynamicsNote);
+    const frequencyLabel=document.createElement("label");frequencyLabel.htmlFor="audioFrequencyProfile";frequencyLabel.textContent="Frequency filter";
+    const frequencySelect=document.createElement("select");frequencySelect.id="audioFrequencyProfile";
+    for(const [value,text] of [["off","Off"],["rumble","Low-frequency rumble reduction"],["speech","Speech band filter"],["hiss","High-frequency hiss reduction"]]){const option=document.createElement("option");option.value=value;option.textContent=text;frequencySelect.append(option);}
+    frequencySelect.addEventListener("change",()=>{eq.frequencyProfile=frequencySelect.value;applyAudioSettings();write(eqKey,eq);});
+    const vizLabel=document.createElement("label");vizLabel.htmlFor="audioVisualization";vizLabel.textContent="Audio visualization";
+    const vizSelect=document.createElement("select");vizSelect.id="audioVisualization";
+    for(const [value,text] of [["off","Off"],["spectrum","Spectrum bars"],["waveform","Waveform"]]){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
+    vizSelect.addEventListener("change",()=>{vizMode=vizSelect.value;write(vizKey,vizMode);applyAudioSettings();syncViz();});
+    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Visualizations appear during audio-only playback. Frequency filters affect playback, not the original file.";
+    section.append(frequencyLabel,frequencySelect,vizLabel,vizSelect,visualNote);
     const reset=document.createElement("button");reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset audio enhancements";
     const note=document.createElement("p");note.className="helper";note.textContent="Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.";
     section.append(reset,note);
     const applyAudioSettings=()=>{
       modeSelect.value=outputPrefs.mode;protect.checked=outputPrefs.protect;
-      enable.checked=eq.enabled;headroom.checked=eq.headroom;
+      enable.checked=eq.enabled;headroom.checked=eq.headroom;frequencySelect.value=eq.frequencyProfile;vizSelect.value=vizMode;
       for(const c of dynamicsControls){c.toggle.checked=eq[c.flag];c.input.value=String(eq[c.strength]);c.input.disabled=!eq[c.flag]||!supportsVolumeBoost;c.output.textContent=eq[c.strength]+"%";}
       const matching=Object.keys(eqPresets).find(name=>eqPresets[name].every((value,index)=>value===eq.bands[index]));
       preset.value=matching||"custom";
@@ -4484,7 +4539,8 @@
     });
     headroom.addEventListener("change",()=>{eq.headroom=headroom.checked;applyAudioSettings();write(eqKey,eq);});
     reset.addEventListener("click",()=>{
-      Object.assign(eq,{enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50});
+      Object.assign(eq,{frequencyProfile:"off",enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50});
+      vizMode="off";write(vizKey,vizMode);stopViz();
       applyAudioSettings();write(eqKey,eq);
     });
     byId("playerSettingsPanel").append(section);
@@ -6726,8 +6782,7 @@
         [window.DKLocale?.get()==="ru"?"Извлечение звука":"Extract Audio",()=>openAudioExtractor(),()=>!!window.DKLibraryBridge?.extractAudio],
         [window.DKLocale?.get()==="ru"?"Запись медиа":"Media Recording",()=>openScreenRecorder(),()=>!!window.DKLibraryBridge?.screenRecordSources&&typeof MediaRecorder==="function"],
         ["Media information",openMediaInfo,hasMedia],
-        ["Settings",()=>settings(null)],
-        ["Network",()=>settings("network"),()=>categoryAvailable("network")]
+         ["Network",()=>settings("network"),()=>categoryAvailable("network")]
       ]],
       ["View",[
         ["Library",()=>click("returnToLibrary"),()=>enabled("returnToLibrary")],
@@ -6771,6 +6826,9 @@
       trigger.addEventListener("mouseenter",()=>{if(active&&active!==row)openMenu(row);});
       group.append(trigger,panel);menu.append(group);
     });
+    const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="dk-app-menu-trigger";settingsButton.dataset.menu="settings";settingsButton.textContent="Settings";
+    settingsButton.addEventListener("click",()=>{closeMenu();settings(null);});
+    menu.append(settingsButton);
     window.addEventListener("resize",()=>closeMenu());
     document.addEventListener("pointerdown",event=>{if(active&&!menu.contains(event.target))closeMenu();},true);
     document.addEventListener("focusin",event=>{if(active&&!menu.contains(event.target))closeMenu();});

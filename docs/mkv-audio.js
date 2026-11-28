@@ -466,6 +466,7 @@
       pausedAt=0;
     });
     return {start,stop,hold,restart,active,selectedNumber,setVolume,canAttempt,
+      visualizationSource:()=>ctx&&gain?{context:ctx,gain}:null,
       applyEffects:()=>{effects?.apply();outputStage?.apply();}};
   };
   return {create,canAttempt,configFor,opusDuration,frameDuration,splitBlock,

@@ -572,8 +572,10 @@
     const delay = subtitleDelayForCurrent();
     for (const track of subtitleTracks()) sync.shiftTextTrack(track,delay);
   };
-  const dvdSubOn=item=>!!item?.file?.dvdToken&&Number.isInteger(item.dvdSubtitleIndex)&&item.dvdSubtitleIndex>=0;
-  const isDVDSubtitle=(item,track)=>!!item?.file?.dvdToken&&track?.codec==="dvd_subtitle";
+  const dvdSubOn=item=>!!item&&Number.isInteger(item.dvdSubtitleIndex)&&item.dvdSubtitleIndex>=0;
+  const isDVDSubtitle=(item,track)=>!!item&&(track?.codec==="dvb_subtitle"||!!item.file?.dvdToken&&track?.codec==="dvd_subtitle");
+  const nativeSubtitleAvailable=item=>!!item&&(codecPlayback?.isActive(item)||item.kind!=="network"&&item.file&&item.requestedFormat!=="original"&&!!item.nativeSubtitleTracks?.length);
+  const broadcastTextAllowed=(item,track)=>track?.codec!=="dvb_teletext"||!!item?.file&&!item.file.dvdToken&&item.kind!=="network";
   const subtitleIsOn = () => dvdSubOn(current()) || !!state.activePgsTrack ||
     state.activeEmbeddedTrack !== null || state.mkvSubtitlePending ||
     subtitleTracks().some(track => track.mode === "showing");
@@ -582,7 +584,7 @@
     (window.DKPGS && window.DKPGS.canRender(track.codec)) ||
     (window.DKVobSub && window.DKVobSub.canRender(track.codec)));
   const isTextNativeSubtitle = track =>
-    /^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext)$/i
+    /^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext|dvb_teletext)$/i
       .test(String(track?.codec||""));
   // Defined below with the existing subtitle-switching functions. The
   // status updater may run before menu initialization during startup.
@@ -593,8 +595,8 @@
     const on = subtitleIsOn();
     button.disabled = !item || (!on && !usableEmbeddedSubtitles(item).length &&
       !subtitleTracks().length &&
-      !(codecPlayback?.isActive(item) &&
-        (item.nativeSubtitleTracks||[]).some(track=>isTextNativeSubtitle(track)||isDVDSubtitle(item,track))));
+      !(nativeSubtitleAvailable(item) &&
+        (item.nativeSubtitleTracks||[]).some(track=>isTextNativeSubtitle(track)&&broadcastTextAllowed(item,track)||isDVDSubtitle(item,track))));
     if(window.DKLibraryBridge?.internalPages){
       if(button.dataset.ccGlyph!=="approved"){
         button.innerHTML="<svg class=\"subtitle-cc\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"1.5\" y=\"4\" width=\"21\" height=\"16\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M10 9a3.5 3.5 0 1 0 0 6M18 9a3.5 3.5 0 1 0 0 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
@@ -614,7 +616,7 @@
     const item = current();
     const detected = item && item.embeddedSubtitles ? item.embeddedSubtitles.length : 0;
     byId("subtitleLabel").textContent = state.mkvSubtitlePending ?
-      "Reading embedded MKV subtitles…" : dvdSubOn(item) ? "DVD subtitles on" : state.activePgsTrack ?
+      "Reading embedded MKV subtitles…" : dvdSubOn(item) ? "Bitmap subtitles on" : state.activePgsTrack ?
       "Subtitles: " + state.activePgsTrack.label + " · " +
         (state.activePgsTrack.codec || "PGS") : showing ?
       "Subtitles: " + (showing.label || showing.language || "On") :
@@ -791,8 +793,9 @@
     write(store.embeddedSubtitlePreferences,state.embeddedSubtitlePreferences);
   };
   const loadNativeSubtitle = async(item,track,index) => {
-    if(!codecPlayback?.isActive(item) || !isTextNativeSubtitle(track) ||
+    if(!nativeSubtitleAvailable(item) || !isTextNativeSubtitle(track) || !broadcastTextAllowed(item,track) || !item.file || item.file.dvdToken ||
        typeof window.DKCodecBridge?.subtitleVtt!=="function")return;
+    if(dvdSubOn(item)){await changeDVDSubtitle(item,-1);if(current()!==item||dvdSubOn(item))return;}
     const ticket=++state.subtitleEpoch;
     const label=track.title||track.language||"Subtitle "+(index+1);
     status("Reading embedded subtitles…");
@@ -801,7 +804,7 @@
       if(current()!==item||ticket!==state.subtitleEpoch||state.stopped)return;
       const saved={item,vtt,label,language:track.language||"und",index};
       state.nativeSubtitle=saved;
-      installSubtitleVTT(shiftedWebVtt(vtt,codecPlayback.offset(item)),
+      installSubtitleVTT(shiftedWebVtt(vtt,codecPlayback?.offset(item)||0),
         label,saved.language,null,true);
       status("Embedded subtitles loaded.",true);
     }catch(error){
@@ -1649,7 +1652,7 @@
     item.compatAttempted = false;
     item.codecAttempted = false;
     item.dvdSubtitleIndex=-1;
-    item.sourceVideoExpected=false;
+    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
     item.nativeAlternateAttempted = false;
     item.codecActive = false;
@@ -1742,9 +1745,13 @@
         if(!stillCurrent())return;
         mergeChapters(item,info.chapters);
         const preferred=state.audioPreferences[item.key];
-        const ordinal=preferred?.mode==="mkv"?
-          (item.embeddedAudio||[]).findIndex(t=>t.number===preferred.number):0;
-        const codec=info.audioTracks?.[Math.max(0,ordinal)]?.codec||info.audioCodec||"";
+        const tracks=info.audioTracks||[];
+        const explicit=preferred?.mode==="mkv"?(item.embeddedAudio||[]).findIndex(t=>t.number===preferred.number):-1;
+        const ordinal=explicit>=0?explicit:Math.max(0,tracks.findIndex(t=>t.default));
+        const track=tracks[ordinal]||{codec:info.audioCodec||""};
+        item.codecAudioIndex=ordinal;
+        item.sourceAudioExpected=info.hasAudio===true;
+        item.nativeSubtitleTracks=info.subtitleTracks||[];updateSubtitleStatus();
         item.sourceVideoExpected=info.hasVideo===true;
         if(item.sourceVideoExpected){item.audio=false;screen.classList.remove("audio");}
         else if(info.hasVideo===false&&info.hasAudio){item.audio=true;screen.classList.add("audio");}
@@ -1760,7 +1767,7 @@
           if(!stillCurrent())return;
           status("Included video decoder unavailable.");
         }
-        if(/^(ac3|eac3|dts|truehd|mlp|wma\w*|ape|alac|atrac\w*|cook|amr_\w+|speex|tta|wavpack)$/i.test(codec)){
+        if(item.sourceAudioExpected&&needsNativeAudio(track)){
           item.codecAudioIndex=Math.max(0,ordinal);
           if(await tryNativeCodec(item))return;
           if(!stillCurrent())return;
@@ -1953,6 +1960,14 @@
     if(window.DKMkvWebM?.eligible(info,item.file)) return retryAsWebM(item);
     if(window.DKMkvMP4?.eligible(info,item.file)) return retryAsMP4(item);
     return false;
+  };
+  // Conservative browser audio allowlist: an unfamiliar stream is decoded
+  // natively rather than accepting video-only playback.
+  const needsNativeAudio=track=>{
+    const codec=String(track?.codec||"").toLowerCase(),profile=String(track?.profile||"").toLowerCase();
+    if(codec==="aac")return !!profile&&!["lc","low complexity"].includes(profile);
+    if(codec==="mp3"||codec==="opus"||codec==="vorbis"||codec==="flac")return false;
+    return true;
   };
   const tryNativeCodec = async (item,overridePosition=null) => {
     if(!codecPlayback||!(item?.file||item?.networkSource)||item.codecAttempted ||
@@ -3906,6 +3921,22 @@
       if(Number.isFinite(at))item.networkLastPosition=at;
       if(Number.isFinite(duration)&&duration>0)item.networkKnownDuration=duration;
     }
+    if(item?.sourceAudioExpected&&item.file&&item.requestedFormat==="auto"&&codecPlayback&&
+       !state.stopped&&!media.paused&&!media.seeking&&!item.codecAttempted&&!item.deinterlacePending&&
+       !codecPlayback.isActive(item)&&!mkvAudio?.active()&&media.readyState>=2){
+      const bytes=media.webkitAudioDecodedByteCount,at=Number(media.currentTime);
+      // Zero decoded bytes while the picture advances is not quiet dialogue:
+      // actual silence still has decoded samples. Unsupported counters are ignored.
+      if(typeof bytes==="number"&&Number.isFinite(bytes)&&bytes===0&&Number.isFinite(at)){
+        if(!item.audioWatch||at<item.audioWatch.at||at-item.audioWatch.last>1.5)item.audioWatch={at,last:at};
+        else item.audioWatch.last=at;
+        if(at-item.audioWatch.at>=2.5){
+          item.audioWatch=null;status("Recovering missing audio with included codecs…");
+          void tryNativeCodec(item,at).then(ok=>{if(!ok&&current()===item)status("Included audio decoder unavailable.");});
+          return;
+        }
+      }else item.audioWatch=null;
+    }else if(item)item.audioWatch=null;
     if(item?.sourceVideoExpected&&item.file&&item.requestedFormat==="auto"&&
        !state.stopped&&!media.paused&&!media.seeking&&!item.codecAttempted&&
        !item.deinterlacePending&&!codecPlayback?.isActive(item)&&
@@ -4032,6 +4063,11 @@
     const item=current();
     if(item.kind==="network"){
       if(item.networkStarting||networkRetryTimer!==null)return;
+      if(dvdSubOn(item)){
+        item.dvdSubtitleIndex=-1;updateSubtitleStatus();
+        void codecPlayback.start(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0),Boolean(item.autoplayRequested),item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{if(current()===item&&!ok&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});
+        return;
+      }
       if(!item.networkError)item.networkError=code===2?"TV stream connection failed":"TV stream could not be decoded";
       if(!codecPlayback?.isActive(item)&&!item.codecAttempted&&item.requestedFormat!=="original"&&codecPlayback&&[3,4].includes(code)){
         const epoch=item.playbackEpoch;
@@ -4049,7 +4085,7 @@
         const at=playbackSeconds();
         item.dvdSubtitleIndex=-1;
         void codecPlayback.start(item,at,Boolean(item.autoplayRequested),item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{
-          if(current()===item){updateSubtitleStatus();status(ok?"DVD subtitles unavailable; restored playback without subtitles.":"Included decoder output could not be played.");}
+          if(current()===item){updateSubtitleStatus();status(ok?"Bitmap subtitles unavailable; restored playback without subtitles.":"Included decoder output could not be played.");}
         });
         return;
       }
@@ -4845,9 +4881,9 @@
       selectAudioTrack(target,false);
   };
   const changeDVDSubtitle=async(item,index)=>{
-    if(!item?.file?.dvdToken||!codecPlayback?.isActive(item)||item.dvdSubtitleBusy||state.stopped)return;
+    if(!nativeSubtitleAvailable(item)||!codecPlayback||item.dvdSubtitleBusy||state.stopped||item.requestedFormat==="original")return;
     if(index!==-1&&!isDVDSubtitle(item,item.nativeSubtitleTracks?.[index]))return;
-    const at=playbackSeconds(),playing=!media.paused,epoch=item.playbackEpoch;
+    const at=item.liveChannel?0:playbackSeconds(),playing=!media.paused,epoch=item.playbackEpoch;
     item.dvdSubtitleBusy=true;
     try{
       if(index>=0){
@@ -4856,11 +4892,12 @@
         item.lastSubtitleChoice="native:"+index;
       }
       item.dvdSubtitleIndex=index;
+      item.codecAttempted=true;
       const ok=await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);
       if(!ok&&current()===item&&item.playbackEpoch===epoch){
         item.dvdSubtitleIndex=-1;
         await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);
-        status("DVD subtitles unavailable; restored playback without subtitles.");
+        status("Bitmap subtitles unavailable; restored playback without subtitles.");
       }
     }finally{item.dvdSubtitleBusy=false;if(current()===item)updateSubtitleStatus();}
   };
@@ -4899,9 +4936,9 @@
       label:track.label||track.language||tr("Subtitle track")+" "+(index+1),
       disabled:false
     }));
-    if(item&&codecPlayback?.isActive(item)){
+    if(nativeSubtitleAvailable(item)){
       (item.nativeSubtitleTracks||[]).forEach((track,index)=>{
-        const supported=isDVDSubtitle(item,track)||isTextNativeSubtitle(track)&&
+        const supported=isDVDSubtitle(item,track)||isTextNativeSubtitle(track)&&broadcastTextAllowed(item,track)&&!!item.file&&!item.file.dvdToken&&
           typeof window.DKCodecBridge?.subtitleVtt==="function";
         options.push({
           value:"native:"+index,
@@ -5432,13 +5469,13 @@
       track.label || track.language || "Subtitle track " + (index + 1),
       () => switchSubtitles(index), {checked: track.mode === "showing"}));
     const item = current();
-    if(codecPlayback?.isActive(item)) {
+    if(nativeSubtitleAvailable(item)) {
       const nativeTracks=item.nativeSubtitleTracks||[];
       if(nativeTracks.length) {
         addMenuSubheading("Included subtitle tracks");
         nativeTracks.forEach((track,index)=>{
           const bitmap=isDVDSubtitle(item,track);
-          const supported=bitmap||isTextNativeSubtitle(track) &&
+          const supported=bitmap||isTextNativeSubtitle(track)&&broadcastTextAllowed(item,track)&&!!item.file&&!item.file.dvdToken&&
             typeof window.DKCodecBridge?.subtitleVtt==="function";
           addMenuItem((track.title||track.language||"Subtitle "+(index+1))+
             (track.codec?" · "+track.codec:""),
@@ -5744,8 +5781,8 @@
       else if (window.DKVobSub?.canRender(selected.codec)) void loadVobSubTrack(selected);
       else void loadEmbeddedTrack(selected);
     } else {
-      const nativeTrack=codecPlayback?.isActive(item)?
-        (item.nativeSubtitleTracks||[]).findIndex(track=>isDVDSubtitle(item,track)||isTextNativeSubtitle(track)):-1;
+      const nativeTrack=nativeSubtitleAvailable(item)?
+        (item.nativeSubtitleTracks||[]).findIndex(track=>isDVDSubtitle(item,track)||isTextNativeSubtitle(track)&&broadcastTextAllowed(item,track)&&!!item.file&&!item.file.dvdToken):-1;
       if(nativeTrack>=0) {
         const track=item.nativeSubtitleTracks[nativeTrack];
         if(isDVDSubtitle(item,track))void changeDVDSubtitle(item,nativeTrack);else void loadNativeSubtitle(item,track,nativeTrack);

@@ -569,7 +569,7 @@ async function probe(localPath) {
   try{
     const args=[
     "-v","error","-show_entries",
-    "format=duration,format_name,start_time:format_tags=title,artist,album:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,color_space,color_transfer,color_primaries,color_range,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title,artist",
+    "format=duration,format_name,start_time:format_tags=title,artist,album:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,color_space,color_transfer,color_primaries,color_range,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic,default:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title,artist",
     "-show_chapters","-of","json",...(network?(transport==="rtsp"?rtspInputArgs(require("./library-host.cjs").rtspOptions(localPath.token)):transport==="rtmp"?rtmpInputArgs:transport==="rtmps"?rtmpsInputArgs:transport==="dash"?dashInputArgs:transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(transport)?transferInputArgs(transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(transport)?["-f","mpegts"]:[])]):dvd?dvdArgs(dvd):[]),"-i"
     ];
     if(transport==="mms"){
@@ -626,7 +626,7 @@ async function probe(localPath) {
     width:Number(video?.width)||null,height:Number(video?.height)||null,
     audioCodec:String(streams.find(s=>s.codec_type==="audio")?.codec_name||""),
     audioTracks:streams.filter(s=>s.codec_type==="audio").map((s,index)=>({
-      index,codec:String(s.codec_name||""),profile:String(s.profile||"").slice(0,40),
+      index,codec:String(s.codec_name||""),profile:String(s.profile||"").slice(0,40),default:s.disposition?.default===1,
       channels:Number(s.channels)||null,layout:String(s.channel_layout||"").slice(0,40),sampleRate:Number(s.sample_rate)||null,
       language:String(s.tags?.language||"").slice(0,20),
       title:String(s.tags?.title||"").slice(0,100)
@@ -713,12 +713,18 @@ async function subtitleVtt(localPath,index) {
      ordinal>=info.subtitleTracks.length)
     throw new Error("Subtitle track is not available");
   const codec=info.subtitleTracks[ordinal].codec.toLowerCase();
+  const teletext=codec==="dvb_teletext";
+  if(teletext){
+    const decoders=await processOutput(binary("ffmpeg"),["-hide_banner","-decoders"],8000);
+    if(!/\blibzvbi_teletextdec\b/.test(decoders))throw Error("Bundled teletext decoder unavailable");
+  }
   // FFmpeg's WebVTT encoder converts text captions. Bitmap subtitles such
   // as PGS or DVD VobSub require the separate graphics path.
-  if(!/^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext)$/.test(codec))
+  if(!teletext&&!/^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext)$/.test(codec))
     throw new Error("This subtitle track is graphical or unsupported");
   const data=await processOutput(binary("ffmpeg"),[
     "-hide_banner","-v","error","-nostdin",
+    ...(teletext?["-c:s","libzvbi_teletextdec","-txt_format","text","-txt_page","subtitle"]:[]),
     "-i",selectedFile(localPath),"-map","0:s:"+ordinal,
     "-c:s","webvtt","-f","webvtt","pipe:1"
   ],90000,4*1024*1024);
@@ -944,7 +950,11 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   let bitmapSubtitle=null;
   if(subtitleIndex!==-1){
     const track=info.subtitleTracks[subtitleIndex];
-    if(!dvd||!info.hasVideo||!Number.isInteger(subtitleIndex)||!track||track.codec!=="dvd_subtitle"||!Number.isInteger(track.streamIndex)||track.streamIndex<0)throw Error("Unsupported DVD subtitle selection");
+    if(!info.hasVideo||!Number.isInteger(subtitleIndex)||!track||!(track.codec==="dvb_subtitle"||dvd&&track.codec==="dvd_subtitle")||!Number.isInteger(track.streamIndex)||track.streamIndex<0)throw Error("Unsupported bitmap subtitle selection");
+    if(track.codec==="dvb_subtitle"){
+      const decoders=await processOutput(binary("ffmpeg"),["-hide_banner","-decoders"],8000);
+      if(!/\bdvbsub\b/.test(decoders))throw Error("Bundled DVB subtitle decoder unavailable");
+    }
     bitmapSubtitle=track.streamIndex;
   }
   const chosen=Number(audioIndex);
@@ -982,9 +992,9 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const spatialRequested=info.hasVideo&&spatialOptions&&spatialModes.includes(spatialOptions.mode)&&spatialOptions.mode!=="off";
   const spatial=spatialRequested?spatialPlan(info,spatialOptions,await spatialAvailable()):null;
   const spatialUnavailable=!!spatialRequested&&!spatial;
-  const copyVideo=!dvd&&!filterMode&&!smoothFps&&!hdrPlan&&!restoration&&!spatial&&info.videoCodec==="h264"&&/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat)&&position===0;
+  const copyVideo=!dvd&&bitmapSubtitle===null&&!filterMode&&!smoothFps&&!hdrPlan&&!restoration&&!spatial&&info.videoCodec==="h264"&&/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat)&&position===0;
   const selectedFormat=chooseOutput(available,format,copyVideo,!info.hasVideo);
-  const hardware=await hardwarePlan(info,hardwareEnabled&&!hdrPlan&&!restoration&&!spatial,selectedFormat==="mp4"&&copyVideo,network,frameStep);
+  const hardware=await hardwarePlan(info,hardwareEnabled&&bitmapSubtitle===null&&!hdrPlan&&!restoration&&!spatial,selectedFormat==="mp4"&&copyVideo,network,frameStep);
   const audioTrack=info.audioTracks[audioOrdinal];
   const audioOutput=audioOutputPlan(audioTrack,selectedFormat,network,Boolean(dvd));
   const copyAudio=network&&selectedFormat==="mp4"&&audioTrack?.codec==="aac"&&audioTrack.profile==="LC"&&audioTrack.channels===2&&[44100,48000].includes(audioTrack.sampleRate);

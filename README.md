@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Automatic local playback now checks the selected/default audio codec conservatively and retries native decoding once if the browser reports zero decoded audio bytes while playback advances. DVB bitmap subtitles are selectable through native subtitle controls, including native-decoded TV streams, with compatible decoder support. Recorded DVB teletext subtitle tracks can be extracted as text when the bundled libzvbi decoder is available. Live teletext page browsing is not implemented.
+
 - Audio Settings includes read-only digital audio diagnostics: attached Linux HDMI receiver capability reports (ELD), advertised Dolby/DTS formats and PCM channel counts, digital endpoints and bundled FFmpeg IEC 61937/ALSA capability checks. Current playback remains decoded PCM. This is preparation for native bitstream output, not active passthrough.
 
 - Settings is a dedicated Player header button after View, opening the existing categorized settings directly. Tools retains its utilities. Audio Settings adds rumble reduction, speech band and hiss reduction filters plus spectrum bars and waveform visualization for audio-only playback. Defaults are Off; settings are remembered. The 200% master volume and existing output/EQ graph remain available.

@@ -1736,3 +1736,6 @@ html.dk-standalone body .queue .item-play .queue-item-labels :is(.item-title,.it
 html.dk-standalone body .screen .controls :is(#previous,#next,#stop,#subtitleToggle){background:var(--dk-flag-white)!important;color:var(--dk-flag-blue)!important;border-color:#647fa9!important;}
 html.dk-standalone body .screen .controls :is(#previous,#next,#stop,#subtitleToggle):not(:disabled):is(:hover,:focus-visible,:active){outline:2px solid var(--dk-flag-red)!important;outline-offset:-3px!important;}
 html.dk-standalone .library-progress>span{background:var(--dk-flag-red)}
+
+html.dk-standalone .dk-branded-footer a.dk-repo-link{font-weight:inherit;color:inherit;cursor:pointer;text-decoration:none}
+html.dk-standalone .dk-branded-footer a.dk-repo-link:hover{text-decoration:underline}

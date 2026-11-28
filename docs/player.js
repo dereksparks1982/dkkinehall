@@ -3506,6 +3506,29 @@
     const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
     section.id="networkSettings";
     section.append(makeButton("Network media…",open));
+    if(bridge.networkRenderers){
+      const cast=document.createElement("dialog");cast.className="dk-dvd-dialog dk-network-dialog";
+      const pair=(en,ru)=>window.DKLocale?.pair(en,ru)||en;
+      const title=document.createElement("strong"),status=document.createElement("p"),list=document.createElement("div");
+      status.setAttribute("role","status");list.className="dk-network-results";
+      let revision=0;
+      const scan=makeButton("",async()=>{
+        const epoch=++revision;scan.disabled=true;list.replaceChildren();status.textContent=pair("Searching for playback devices…","Поиск устройств воспроизведения…");
+        try{
+          const rows=await bridge.networkRenderers();
+          if(!cast.open||epoch!==revision)return;
+          for(const row of rows){try{const name=first(parse(row.xml),"friendlyName")||pair("Media renderer","Медиапроигрыватель");const line=document.createElement("p");line.textContent=name.slice(0,180)+" · "+new URL(row.location).host;list.append(line);}catch(_){}}
+          status.textContent=list.children.length?pair("Compatible devices found. Media casting is not yet available.","Совместимые устройства найдены. Передача медиа пока недоступна."):pair("No compatible DLNA renderers found.","Совместимые устройства DLNA не найдены.");
+        }catch(_){if(cast.open&&epoch===revision)status.textContent=pair("Device discovery failed.","Не удалось найти устройства.");}
+        finally{scan.disabled=false;}
+      });
+      const closeCast=makeButton("",()=>cast.close());
+      cast.append(title,scan,status,list,closeCast);document.body.append(cast);
+      cast.addEventListener("close",()=>{revision++;});
+      const showCast=()=>{if(cast.open)return;title.textContent=pair("Playback devices","Устройства воспроизведения");scan.textContent=pair("Find devices","Найти устройства");closeCast.textContent=pair("Close","Закрыть");status.textContent="";list.replaceChildren();cast.showModal();};
+      const button=makeButton("Playback devices",showCast);button.id="dkPlaybackDevices";section.append(button);
+      const localize=()=>{button.textContent=pair("Playback devices","Устройства воспроизведения");};localize();byId("languageSelect")?.addEventListener("change",()=>queueMicrotask(localize));
+    }
     if(rawCodecBridge?.broadcastStart){
       const dialog=document.createElement("dialog");dialog.className="dk-dvd-dialog dk-network-dialog";
       const title=document.createElement("strong");title.textContent="Stream output";
@@ -6882,7 +6905,8 @@
         ["Import local playlist…",()=>click("addQueuePlaylist"),()=>enabled("addQueuePlaylist")],
         ["Open DVD…",()=>click("dkOpenDVD"),()=>enabled("dkOpenDVD")],
         ["Network media…",()=>click("dkOpenNetwork"),()=>enabled("dkOpenNetwork")],
-        ["Stream output",()=>click("dkStreamOutput"),()=>enabled("dkStreamOutput")]
+        ["Stream output",()=>click("dkStreamOutput"),()=>enabled("dkStreamOutput")],
+        ["Playback devices",()=>click("dkPlaybackDevices"),()=>enabled("dkPlaybackDevices")]
       ]],
       ["Playback",[
         ["Play or pause",togglePlayback,()=>Boolean(current())],

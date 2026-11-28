@@ -375,6 +375,7 @@
     start:(file,...args)=>codecCall("start",file,...args),
     recognizeSpeech:typeof rawCodecBridge.recognizeSpeech==="function"?(file,...args)=>codecCall("recognizeSpeech",file,...args):null,
     broadcastStart:(file,...args)=>codecCall("broadcastStart",file,...args),
+    broadcastChannelCreate:(file,...args)=>codecCall("broadcastChannelCreate",file,...args),
     subtitleVtt:(file,...args)=>codecCall("subtitleVtt",file,...args)
   }:null;
   const codecPlayback = window.DKCodecPlayback?.attach({
@@ -3569,7 +3570,7 @@
       const persistProfiles=()=>{try{localStorage.setItem(profileKey,JSON.stringify(saved));}catch(_){}renderProfiles();};
       const saveProfile=makeButton(streamSay("Save profile","Сохранить профиль"),()=>{const name=profileName.value.trim().slice(0,64);if(!name||!port.checkValidity()||!port.value)return;const p={name,protocol:protocol.value,host:host.value.trim().slice(0,64),port:Number(port.value),route:route.value.slice(0,128),from:from.value};const index=saved.findIndex(x=>x.name===name);if(index>=0)saved[index]=p;else if(saved.length<20)saved.push(p);persistProfiles();profiles.value=String(saved.findIndex(x=>x.name===name));render();});
       const deleteProfile=makeButton(streamSay("Delete profile","Удалить профиль"),()=>{if(profiles.value==="")return;saved.splice(Number(profiles.value),1);profiles.value="";persistProfiles();profileName.value="";render();});
-      profiles.addEventListener("change",()=>{if(profiles.value==="")return;const p=saved[Number(profiles.value)];if(!p||active())return;profileName.value=p.name;protocol.value=p.protocol;host.value=p.host;port.value=String(p.port);route.value=p.route||"/kinehall";from.value=p.from==="position"?"position":"begin";render();});
+      profiles.addEventListener("change",()=>{if(profiles.value==="")return;const p=saved[Number(profiles.value)];if(!p||busy)return;profileName.value=p.name;protocol.value=p.protocol;host.value=p.host;port.value=String(p.port);route.value=p.route||"/kinehall";from.value=p.from==="position"?"position":"begin";render();});
       renderProfiles();
       const message=document.createElement("p");message.className="helper";message.setAttribute("role","status");
       const receive=document.createElement("input");receive.readOnly=true;receive.hidden=true;receive.setAttribute("aria-label","Receiver address");
@@ -3582,7 +3583,7 @@
         start.disabled=busy||active()||!selected();stop.disabled=busy||!["starting","waiting","sending"].includes(report.phase);
         const httpMode=protocol.value==="http",rtspMode=protocol.value==="rtsp";routeLabel.hidden=!rtspMode;hostText.textContent=httpMode?streamSay("Local IPv4 address (optional)","Локальный адрес IPv4 (необязательно)"):streamSay("Destination IPv4 address","Адрес назначения");host.placeholder=httpMode?streamSay("Automatic","Автоматически"):"192.168.1.20";if(rtspMode)hostText.textContent=streamSay("RTSP server IPv4 address","Адрес IPv4 сервера RTSP");portText.textContent=httpMode?streamSay("Listening port","Порт прослушивания"):streamSay("Destination port","Порт назначения");receiverNote.textContent=httpMode?streamSay("Open the HTTP receiver address in a compatible player. Up to four receivers; reconnect to restart.","Откройте адрес HTTP в совместимом проигрывателе. До четырёх приёмников; переподключение для повторного запуска."):streamSay("Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.","Откройте адрес приёмника на устройстве назначения. Передача не подтверждает наличие принимающего устройства.");
         if(rtspMode)receiverNote.textContent=streamSay("Publish to an existing RTSP server that accepts TCP publishing; this does not create an RTSP server.","Публикация на существующем сервере RTSP с поддержкой TCP; новый сервер RTSP не создаётся.");
-        for(const node of [protocol,host,port,from,route,profiles,profileName,saveProfile,deleteProfile])node.disabled=busy||active();
+        for(const node of [protocol,host,port,from,route,profiles,profileName,saveProfile,deleteProfile])node.disabled=busy;
         stats.hidden=report.protocol!=="http"||!active();stats.textContent=streamSay("Receivers","Приёмники")+": "+(report.connections||0)+"/4 · "+streamSay("Connections","Подключения")+": "+(report.totalConnections||0)+" · "+((report.bytes||0)/1048576).toFixed(1)+streamSay(" MiB sent"," МиБ передано")+" · "+streamSay("Failures","Ошибки")+": "+(report.failures||0);
         const label=phases[report.phase]||phases.error;
         message.textContent=streamSay(...label)+(report.phase==="sending"?" · "+Math.floor(report.seconds||0)+streamSay(" s sent"," с передано"):"");
@@ -3598,10 +3599,53 @@
         finally{busy=false;render();}
       });
       const stop=makeButton("Stop stream",async()=>{if(busy)return;busy=true;revision++;render();try{report=await rawCodecBridge.broadcastStop();}catch(_){}finally{busy=false;render();}});
+      const manager=document.createElement("section"),managerTitle=document.createElement("strong"),channelName=document.createElement("input"),startAt=document.createElement("input"),stopAt=document.createElement("input"),channelList=document.createElement("div"),channelNote=document.createElement("p"),channelMessage=document.createElement("p");
+      managerTitle.textContent=streamSay("Broadcast manager","Управление трансляциями");
+      channelName.type="text";channelName.maxLength=64;startAt.type=stopAt.type="datetime-local";channelNote.className=channelMessage.className="helper";
+      channelNote.textContent=streamSay("Use the output settings above to create independent channels. Leave the start empty for immediate streaming. Scheduled channels run while Kinehall is open.","Используйте параметры выше для создания независимых каналов. Пустое время начала означает немедленный запуск. Расписание действует, пока Кинехолл открыт.");
+      channelMessage.setAttribute("role","status");
+      channelList.style.display="grid";channelList.style.gap="8px";
+      let channels=[],channelBusy=false,channelEpoch=0;
+      const channelActive=row=>["scheduled","starting","waiting","sending","stopping"].includes(row.phase);
+      const channelPhases={...phases,scheduled:["Scheduled","По расписанию"]};
+      const paintChannels=()=>{
+        channelList.replaceChildren();
+        for(const row of channels){
+          const card=document.createElement("div"),heading=document.createElement("strong"),detail=document.createElement("p"),address=document.createElement("input");
+          card.style.border="1px solid #647fa9";card.style.borderRadius="8px";card.style.padding="8px";
+          heading.textContent=row.name+" · "+streamSay(...(channelPhases[row.phase]||channelPhases.error));
+          detail.className="helper";detail.textContent=row.source+" · "+String(row.protocol).toUpperCase()+" · "+Math.floor(row.seconds||0)+streamSay(" s sent"," с передано");
+          if(row.startAt)detail.textContent+=" · "+streamSay("Start","Начало")+": "+new Date(row.startAt).toLocaleString(document.documentElement.lang||"en");
+          if(row.stopAt)detail.textContent+=" · "+streamSay("Stop","Окончание")+": "+new Date(row.stopAt).toLocaleString(document.documentElement.lang||"en");
+          if(row.protocol==="http")detail.textContent+=" · "+streamSay("Receivers","Приёмники")+": "+row.connections+" · "+((row.bytes||0)/1048576).toFixed(1)+streamSay(" MiB sent"," МиБ передано");
+          address.readOnly=true;address.value=row.receiver||"";address.setAttribute("aria-label",streamSay("Receiver address","Адрес приёмника"));
+          const action=channelActive(row)?"stop":"remove",control=makeButton(action==="stop"?streamSay("Stop channel","Остановить канал"):streamSay("Remove channel","Удалить канал"),async()=>{
+            if(channelBusy)return;channelBusy=true;channelEpoch++;try{channels=await rawCodecBridge.broadcastChannelAction(row.id,action);channelMessage.textContent="";}catch(_){channelMessage.textContent=streamSay("Channel command failed.","Не удалось выполнить команду канала.");}finally{channelBusy=false;paintChannels();}
+          });
+          control.disabled=channelBusy||row.phase==="stopping";card.append(heading,detail,address,control);channelList.append(card);
+        }
+        if(!channels.length){const empty=document.createElement("p");empty.className="helper";empty.textContent=streamSay("No broadcast channels.","Нет каналов трансляции.");channelList.append(empty);}
+        addChannel.disabled=channelBusy||busy||!selected()||channels.filter(channelActive).length>=4;
+      };
+      const refreshChannels=async()=>{if(channelBusy||!dialog.open||!rawCodecBridge.broadcastChannelList)return;const epoch=channelEpoch;try{const rows=await rawCodecBridge.broadcastChannelList();if(epoch===channelEpoch&&!channelBusy){const changed=JSON.stringify(rows)!==JSON.stringify(channels);channels=rows;if(changed||!channelList.children.length)paintChannels();else addChannel.disabled=channelBusy||busy||!selected()||channels.filter(channelActive).length>=4;}}catch(_){}};
+      const addChannel=makeButton(streamSay("Create channel","Создать канал"),async()=>{
+        const item=selected();if(!item||channelBusy||busy)return;
+        const begin=startAt.value?new Date(startAt.value).getTime():0,end=stopAt.value?new Date(stopAt.value).getTime():0;
+        if(!channelName.value.trim()||!port.value||!port.checkValidity()||(protocol.value!=="http"&&!host.value.trim())||protocol.value==="rtp"&&Number(port.value)%2||!Number.isFinite(begin)||!Number.isFinite(end)||end&&end<=Math.max(Date.now(),begin)){
+          channelMessage.textContent=streamSay("Check channel name, output address, port and schedule.","Проверьте название канала, адрес, порт и расписание.");return;
+        }
+        channelBusy=true;channelEpoch++;addChannel.disabled=true;
+        try{channels=await localCodecBridge.broadcastChannelCreate(item.file,{name:channelName.value,protocol:protocol.value,host:host.value,port:Number(port.value),route:route.value,offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0,startAt:begin,stopAt:end});channelMessage.textContent=streamSay("Channel created.","Канал создан.");channelName.value="";startAt.value=stopAt.value="";}
+        catch(_){channelMessage.textContent=streamSay("Channel could not be created. Check the schedule, destination and four-channel limit.","Не удалось создать канал. Проверьте расписание, адрес и ограничение в четыре канала.");}
+        finally{channelBusy=false;paintChannels();}
+      });
+      manager.style.display="grid";manager.style.gap="8px";manager.style.borderTop="1px solid #647fa9";manager.style.paddingTop="12px";
+      manager.append(managerTitle,channelNote,field(streamSay("Channel name","Название канала"),channelName),field(streamSay("Start date and time (optional)","Дата и время начала (необязательно)"),startAt),field(streamSay("Stop date and time (optional)","Дата и время окончания (необязательно)"),stopAt),addChannel,channelMessage,channelList);
+      manager.hidden=!rawCodecBridge.broadcastChannelCreate;
       const close=makeButton("Close",()=>dialog.close());
       const receiverNote=document.createElement("p");receiverNote.className="helper";receiverNote.textContent="Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.";
-      dialog.append(title,note,source,field("Output protocol",protocol),hostLabel,portLabel,routeLabel,field("Start position",from),profiles,profileName,saveProfile,deleteProfile,start,stop,message,stats,receiverNote,receive,close);document.body.append(dialog);
-      const show=()=>{if(dialog.open)return;settingsDetails.open=false;dialog.showModal();render();void refresh();timer=setInterval(refresh,1000);window.DKLocale?.apply();};
+      dialog.append(title,note,source,field("Output protocol",protocol),hostLabel,portLabel,routeLabel,field("Start position",from),profiles,profileName,saveProfile,deleteProfile,start,stop,message,stats,receiverNote,receive,manager,close);document.body.append(dialog);
+      const show=()=>{if(dialog.open)return;settingsDetails.open=false;dialog.showModal();render();void refresh();void refreshChannels();paintChannels();timer=setInterval(()=>{void refresh();void refreshChannels();},1000);window.DKLocale?.apply();};
       protocol.addEventListener("change",()=>{host.value="";port.value=protocol.value==="http"?"8088":protocol.value==="rtsp"?"8554":"1234";render();});
       dialog.addEventListener("close",()=>{clearInterval(timer);timer=null;});
       const button=makeButton("Stream output",show);button.id="dkStreamOutput";section.append(button);render();

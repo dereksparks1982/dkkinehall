@@ -541,11 +541,11 @@ html.dk-standalone body:has(.library-shell) .dk-cinema .dk-hero-actions .btn.pri
 ;border-image-source:var(--dk-faceted-red)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(.library-shell) .topbar select#languageSelect.language-select,
 html.dk-standalone body:has(.library-shell) .dk-cinema .topbar select#languageSelect.language-select:is(:hover,:focus,:active,:focus-visible){
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E")!important;
-  background-position:right 6px center,center!important;background-size:10px 7px!important;background-repeat:no-repeat!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
+  background-position:right 6px center,center!important;background-size:10px 7px,100% 100%!important;background-repeat:no-repeat!important;
   background-color:transparent!important;color:#17243b!important;border-color:transparent!important;box-shadow:none!important;
   appearance:none!important;-webkit-appearance:none!important;border-radius:999px!important;
-;border-image-source:var(--dk-faceted-white)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
+border-image:none!important;}
 html.dk-standalone body:has(.library-shell) .dk-cinema .topbar select#languageSelect.language-select{
   padding-right:20px;
 }
@@ -600,13 +600,13 @@ html.dk-standalone body:has(.library-shell) .library-shell.dk-cinema>.topbar>.li
  font-weight:650!important;line-height:normal!important;white-space:nowrap;
  padding:0 calc(29px / var(--dk-library-zoom,1)) 0 calc(13px / var(--dk-library-zoom,1))!important;
  background-color:transparent!important;border:1px solid transparent!important;
- background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E")!important;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
  background-repeat:no-repeat!important;
  background-position:right calc(13px / var(--dk-library-zoom,1)) center,center!important;
- background-size:calc(12px / var(--dk-library-zoom,1)) calc(8px / var(--dk-library-zoom,1))!important;
+ background-size:calc(12px / var(--dk-library-zoom,1)) calc(8px / var(--dk-library-zoom,1)),100% 100%!important;
  border-radius:999px!important;box-shadow:none!important;
  color:#17243b!important;text-shadow:none!important;appearance:none!important;-webkit-appearance:none!important;
-;border-image-source:var(--dk-faceted-white)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
+border-image:none!important;}
 
 /* Collapsed navigation is a genuine square icon dock, not a squeezed
    expanded sidebar. Compensate the page's poster zoom. */

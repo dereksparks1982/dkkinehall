@@ -6972,6 +6972,16 @@
         ["Float player",()=>click("floatPlayer"),()=>enabled("floatPlayer")],
         ["Picture in picture",()=>click("pip"),()=>enabled("pip")&&!byId("pip").hidden],
         ["Reset player size",()=>playerWindow?.reset()]
+      ]],
+      ["Settings",[
+        ["Playback",()=>settings("playback"),()=>categoryAvailable("playback")],
+        ["Picture Settings",()=>settings("picture"),()=>categoryAvailable("picture")],
+        ["Audio",()=>settings("audio"),()=>categoryAvailable("audio")],
+        ["Subtitles",()=>settings("subtitles"),()=>categoryAvailable("subtitles")],
+        ["Voiceover",()=>settings("voiceover"),()=>categoryAvailable("voiceover")],
+        ["DVD & Disc",()=>settings("disc"),()=>categoryAvailable("disc")],
+        ["Network",()=>settings("network"),()=>categoryAvailable("network")],
+        ["General",()=>settings("general"),()=>categoryAvailable("general")]
       ]]
     ];
     let active=null;const groups=[];
@@ -7007,9 +7017,6 @@
       trigger.addEventListener("mouseenter",()=>{if(active&&active!==row)openMenu(row);});
       group.append(trigger,panel);menu.append(group);
     });
-    const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="dk-app-menu-trigger";settingsButton.dataset.menu="settings";settingsButton.textContent="Settings";
-    settingsButton.addEventListener("click",()=>{closeMenu();settings(null);});
-    menu.append(settingsButton);
     window.addEventListener("resize",()=>closeMenu());
     document.addEventListener("pointerdown",event=>{if(active&&!menu.contains(event.target))closeMenu();},true);
     document.addEventListener("focusin",event=>{if(active&&!menu.contains(event.target))closeMenu();});

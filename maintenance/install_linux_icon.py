@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the approved original ДК emblem for the existing Chromium player.
+"""Register the approved faceted DK icon for the existing Chromium player.
 
 Creates a Linux application launcher; never replaces or rebuilds the ELF.
 """
@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 # New identity bypasses GNOME's cached black-corner icon.
-DESKTOP_ID = "dk-kinehall-approved.desktop"
-OLD_DESKTOP_ID = "dk-kinehall.desktop"
-APP_ICON_NAME = "dk-kinehall-approved-transparent-v2"
+DESKTOP_ID = "dk-kinehall-faceted.desktop"
+OLD_DESKTOP_IDS = ("dk-kinehall.desktop", "dk-kinehall-approved.desktop")
+APP_ICON_NAME = "dk-kinehall-faceted-transparent-v1"
 
 def optional(*args):
     try:
@@ -71,7 +71,7 @@ def pin_to_dock():
     # instead of recycling the old opaque icon texture from its cache.
     revised = []
     for entry in favorites:
-        entry = DESKTOP_ID if entry == OLD_DESKTOP_ID else entry
+        entry = DESKTOP_ID if entry in OLD_DESKTOP_IDS else entry
         if entry == DESKTOP_ID and entry in revised:
             continue
         revised.append(entry)
@@ -94,7 +94,7 @@ def install(app_dir):
     if not binary.is_file() or not source_icon.is_file() or source_icon.stat().st_size < 16000:
         raise SystemExit("Existing DK Kinehall executable or approved icon is missing.")
     home = Path.home()
-    for size in (128, 192, 512):
+    for size in (16, 24, 32, 48, 64, 96, 128, 192, 256, 512):
         source = icons / ("dk-media-player-%d.png" % size)
         if not source.is_file():
             continue
@@ -110,11 +110,12 @@ def install(app_dir):
     write_launcher(project_launcher, content)
     write_launcher(menu_launcher, content)
     # Remove only the outdated DK Kinehall launcher, never anyone else's apps.
-    old_launcher = menu_launcher.with_name(OLD_DESKTOP_ID)
-    if old_launcher.exists():
-        previous = old_launcher.read_text(encoding="utf-8", errors="replace")
-        if "Name=DK Kinehall" in previous and "StartupWMClass=dk-kinehall" in previous:
-            old_launcher.unlink()
+    for old_id in OLD_DESKTOP_IDS:
+        old_launcher = menu_launcher.with_name(old_id)
+        if old_launcher.exists():
+            previous = old_launcher.read_text(encoding="utf-8", errors="replace")
+            if "Name=DK Kinehall" in previous and "StartupWMClass=dk-kinehall" in previous:
+                old_launcher.unlink()
     result = optional("gio", "set", "-t", "string", str(binary), "metadata::custom-icon", icon.as_uri())
     print("Executable icon in Files:", "set" if result and result.returncode == 0 else "not supported by this desktop")
     optional("gio", "set", "-t", "string", str(project_launcher), "metadata::trusted", "true")

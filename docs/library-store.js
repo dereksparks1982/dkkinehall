@@ -95,7 +95,7 @@ async function putBatch(table,rows){
         const live=request.result;
         if(live?.userHidden) return;
         s.put(live?{...row,position:live.position||0,duration:live.duration||0,
-          lastPlayed:live.lastPlayed||0,completed:!!live.completed,continueHidden:!!live.continueHidden,watchedSeconds:live.watchedSeconds,watchResetAt:live.watchResetAt,watchedChangedAt:live.watchedChangedAt}:row);
+          lastPlayed:live.lastPlayed||0,completed:!!live.completed,continueHidden:!!live.continueHidden,watchedSeconds:live.watchedSeconds,sequenceStartedAt:live.sequenceStartedAt,watchResetAt:live.watchResetAt,watchedChangedAt:live.watchedChangedAt}:row);
       };
     }
     tx.oncomplete=resolve;
@@ -337,7 +337,7 @@ async function scanFolder(folder,{manual=false,onProgress=()=>{},signal}={}){
       const from=previous[0],to=discovered[0];
       const merged={...to,
         position:from.position||0,duration:from.duration||0,
-        lastPlayed:from.lastPlayed||0,completed:from.completed||false,watchedSeconds:from.watchedSeconds,watchResetAt:from.watchResetAt,watchedChangedAt:from.watchedChangedAt,continueHidden:!!from.continueHidden,
+        lastPlayed:from.lastPlayed||0,completed:from.completed||false,watchedSeconds:from.watchedSeconds,sequenceStartedAt:from.sequenceStartedAt,watchResetAt:from.watchResetAt,watchedChangedAt:from.watchedChangedAt,continueHidden:!!from.continueHidden,
         episodeTitle:from.metadataVerified?
           from.episodeTitle:to.episodeTitle,
         metadataVerified:from.metadataVerified||false,
@@ -462,7 +462,7 @@ async function resetNativeLibrary(kind,keepHistory){
    if(kind==="all"||row.kind===kind){
     removed.push({id:row.id,filename:row.filename,size:row.size,modified:row.modified});art.delete(row.id);
     if(keepHistory){
-     const saved={};for(const key of ["id","source","kind","title","series","season","episode","year","folderId","nativePath","nativeRoot","volumeIdentity","filename","relative","size","modified","fileNode","position","duration","lastPlayed","completed","watchedSeconds","watchResetAt","watchedChangedAt","continueHidden","manualClassification"])if(row[key]!==undefined)saved[key]=row[key];
+     const saved={};for(const key of ["id","source","kind","title","series","season","episode","year","folderId","nativePath","nativeRoot","volumeIdentity","filename","relative","size","modified","fileNode","position","duration","lastPlayed","completed","watchedSeconds","sequenceStartedAt","watchResetAt","watchedChangedAt","continueHidden","manualClassification"])if(row[key]!==undefined)saved[key]=row[key];
      cursor.update({...saved,resetArchived:true,missing:true,scopeExcluded:!!row.scopeExcluded});
     }else cursor.delete();
    }cursor.continue();
@@ -600,7 +600,7 @@ async function mergeNativeRows(old,target,candidate=null){
         if(!recent.completed&&!(Number(recent.position)>2)&&
           !other.completed&&Number(other.position)>2)recent=other;
         const updated={...to,localizations:{...from.localizations,...to.localizations},position:recent.position||0,duration:recent.duration||to.duration||0,
-          lastPlayed:recent.lastPlayed||0,completed:!!recent.completed,watchedSeconds:recent.watchedSeconds,watchResetAt:recent.watchResetAt,watchedChangedAt:recent.watchedChangedAt,continueHidden:!!recent.continueHidden};
+          lastPlayed:recent.lastPlayed||0,completed:!!recent.completed,watchedSeconds:recent.watchedSeconds,sequenceStartedAt:recent.sequenceStartedAt,watchResetAt:recent.watchResetAt,watchedChangedAt:recent.watchedChangedAt,continueHidden:!!recent.continueHidden};
         const watchedSource=(from.watchedChangedAt||0)>(to.watchedChangedAt||0)?from:(to.watchedChangedAt?to:(from.completed?from:to.completed?to:recent));
         updated.completed=!!watchedSource.completed;updated.watchedChangedAt=watchedSource.watchedChangedAt;
         if(updated.completed)updated.position=0;
@@ -674,7 +674,7 @@ async function hideEntry(id){
         nativeRoot:row.nativeRoot,volumeIdentity:row.volumeIdentity,filename:row.filename,
         relative:row.relative,size:row.size,modified:row.modified,userHidden:true,
         position:row.position,duration:row.duration,lastPlayed:row.lastPlayed,
-        completed:row.completed,watchedSeconds:row.watchedSeconds,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true});
+        completed:row.completed,watchedSeconds:row.watchedSeconds,sequenceStartedAt:row.sequenceStartedAt,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true});
       tx.objectStore("art").delete(id);hidden=true;
     };
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Remove from library failed"));
@@ -729,6 +729,17 @@ async function resolvePlaybackEntry(file,preferredId=null){
   const live=matches.filter(row=>row.source==="native"&&!row.missing);
   return live.length===1?live[0]:matches.length===1?matches[0]:null;
 }
+// Actual playback start, not a click or decoder initialization.
+async function markPlaybackStarted(id,observedAt=Date.now()){
+ const db=await open();let saved=false;
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries"),req=object.get(id);
+  req.onsuccess=()=>{const row=req.result;if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
+   object.put({...row,sequenceStartedAt:Math.max(Number(row.sequenceStartedAt)||0,observedAt),lastPlayed:Math.max(Number(row.lastPlayed)||0,observedAt),continueHidden:false});saved=true;};
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not record playback start"));
+ });
+ if(saved)changed({progress:true,id});return saved;
+}
 async function setContinueHidden(id,hidden=true){
   const db=await open();let saved=false;
   await new Promise((resolve,reject)=>{
@@ -751,7 +762,7 @@ async function setWatched(ids,watched){
       request.onsuccess=()=>{
         const row=request.result;if(!row)return;
         object.put({...row,completed:!!watched,position:0,watchedSeconds:0,
-          watchResetAt:now,watchedChangedAt:now,continueHidden:false});
+          watchResetAt:now,watchedChangedAt:now,sequenceStartedAt:0,continueHidden:false});
         saved++;
       };
     }
@@ -1027,7 +1038,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,saveHierarchyMetadata,personCache,savePersonCache,artwork,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,saveHierarchyMetadata,personCache,savePersonCache,artwork,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

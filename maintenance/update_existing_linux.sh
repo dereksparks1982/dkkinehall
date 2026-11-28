@@ -138,9 +138,9 @@ mkdir -p -- "$BACKUP"
 cp -a -- "$APP/docs" "$APP/_internal" "$APP/DK Kinehall" "$BACKUP/"
 backup_ready=1
 
-echo "Updating player resources while preserving approved icons..."
-# Never overwrite approved transparent icons from repository master artwork.
-# Do not regenerate dock launchers, GIO icon metadata, or GNOME favorites.
+echo "Updating player resources and staging the approved faceted artwork..."
+# Preserve installed icon paths until the artwork staging routine generates
+# new transparent sizes from the explicitly approved masters.
 python3 - "$WORK/repo/docs" "$APP/docs" <<'PYTHON'
 from pathlib import Path
 from shutil import copy2
@@ -181,7 +181,10 @@ if [[ ! -e "$JELLYFIN" ]]; then
   fi
 fi
 
-echo "SUCCESS: Existing DK Kinehall updated; approved icons untouched."
+echo "Registering the approved faceted icon for the desktop and dock..."
+python3 "$WORK/repo/maintenance/install_linux_icon.py" "$APP"
+
+echo "SUCCESS: Existing DK Kinehall updated with approved faceted artwork."
 echo "Backup: $BACKUP"
 
 # Open the original desktop player once the update and icon registration

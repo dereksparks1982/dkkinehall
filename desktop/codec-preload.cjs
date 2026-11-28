@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
   ripAudioCD:(id,language)=>ipcRenderer.invoke("dk-codec:cd-rip",String(id),language==="ru"?"ru":"en"),
   dvdMenuList:id=>ipcRenderer.invoke("dk-codec:dvd-menu-list",String(id)),
   previewDVDMenu:(id,menu,language)=>ipcRenderer.invoke("dk-codec:dvd-menu-preview",String(id),{lu:Number(menu.lu),vts:Number(menu.vts),pgc:Number(menu.pgc),pg:Number(menu.pg)},language==="ru"?"ru":"en"),
+  blurayDirectory:id=>ipcRenderer.invoke("dk-codec:bluray-directory",String(id)),
   changeBluray:(id,playlist)=>ipcRenderer.invoke("dk-codec:bluray-change",String(id),Number(playlist)),
   changeDVD:(id,title,chapter,angle)=>ipcRenderer.invoke("dk-codec:dvd-change",String(id),Number(title),Number(chapter),Number(angle)),
   exportVideo:language=>ipcRenderer.invoke("dk-codec:export",language==="ru"?"ru":"en"),

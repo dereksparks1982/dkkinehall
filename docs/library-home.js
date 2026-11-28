@@ -1992,10 +1992,9 @@ function setupCinema(){
  const shelves=create("div","dk-cinema-shelves");shelves.id="dkCinemaShelves";
  function shelf(kind,en,ru){
   const section=create("section","library-section"),head=create("div","section-heading"),title=create("h2"),list=create("div","library-posters dk-cinema-shelf");
-  const key="dk-kinehall.cinema.shelf."+kind;let collapsed=false;
-  try{collapsed=localStorage.getItem(key)==="collapsed";}catch(_){}
+  let collapsed=false; // Both shelves open on each application launch.
   list.id="dkCinemaShelf-"+kind;
-  const toggle=cinemaButton(en,ru,()=>{collapsed=!collapsed;try{localStorage.setItem(key,collapsed?"collapsed":"expanded");}catch(_){};apply();if(!collapsed)void render();},"dk-cinema-shelf-toggle");
+  const toggle=cinemaButton(en,ru,()=>{collapsed=!collapsed;apply();if(!collapsed)void render();},"dk-cinema-shelf-toggle");
   const arrow=create("span","dk-shelf-chevron"),label=create("span","dk-shelf-label",say(en,ru));arrow.setAttribute("aria-hidden","true");toggle.replaceChildren(arrow,label);toggle.setAttribute("aria-controls",list.id);
   function apply(){list.hidden=collapsed;toggle.setAttribute("aria-expanded",String(!collapsed));arrow.textContent=collapsed?"▸":"▾";}
   title.append(toggle);head.append(title);section.append(head,list);shelves.append(section);apply();

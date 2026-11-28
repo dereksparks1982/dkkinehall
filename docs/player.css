@@ -1725,7 +1725,8 @@ html.dk-standalone body .topbar .dk-app-menu-trigger:is(:hover,:focus-visible,:a
  background:var(--dk-flag-blue)!important;color:#fff!important;border-color:#3968bc!important;
 }
 html.dk-standalone body .topbar .dk-app-menu-trigger:is(:hover,:focus-visible,[aria-expanded="true"]){outline:2px solid var(--dk-flag-red)!important;outline-offset:-3px!important}
-html.dk-standalone body .topbar #languageSelect{background:var(--dk-flag-blue)!important;color:#fff!important;border-color:#3968bc!important}
+html body .topbar select#languageSelect.language-select{background-color:#fff!important;color:#17243b!important;border-color:#647fa9!important;color-scheme:light;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E")!important}
+html body .topbar select#languageSelect option{background:#fff!important;color:#17243b!important}
 html.dk-standalone body .queue li:not(.queue-empty)>.item-play,
 html.dk-standalone body .queue li:not(.queue-empty)>.item-play:is(:hover,:focus-visible,:active){
  background:#f5f7fb!important;color:#17243b!important;border-color:#647fa9!important;

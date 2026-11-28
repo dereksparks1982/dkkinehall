@@ -777,7 +777,7 @@ function serve(req,res) {
   }else if(filters.length)args.push("-vf",filters.join(","),"-fps_mode","passthrough");
   if(active.hdrPlan)args.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range","tv");
   if(active.format==="webm") {
-    if(active.hasVideo)args.push("-c:v","libvpx-vp9","-deadline","realtime","-cpu-used",active.network?"7":"5","-b:v","0","-crf","33","-pix_fmt","yuv420p");
+    if(active.hasVideo)args.push("-c:v","libvpx-vp9","-deadline","realtime","-cpu-used","7","-b:v","0","-crf","33","-pix_fmt","yuv420p",...(!active.network&&!active.dvd?["-lag-in-frames","0"]:[]));
     if(active.hasAudio)args.push(...active.audioOutput.args);
     args.push("-f","webm","pipe:1");
   }else{
@@ -787,15 +787,15 @@ function serve(req,res) {
     if(active.copyVideo)
       args.push("-c:v","copy");
     else if(active.encoder==="libopenh264")
-      args.push("-c:v","libopenh264","-b:v","2400k");
+      args.push("-c:v","libopenh264","-b:v","2400k",...(!active.network&&!active.dvd?["-complexity","low"]:[]));
     else
-      args.push("-c:v","libx264","-preset","veryfast","-crf","23");
+      args.push("-c:v","libx264","-preset",!active.network&&!active.dvd?"ultrafast":"veryfast","-crf","23",...(!active.network&&!active.dvd?["-tune","zerolatency"]:[]));
     if(!active.copyVideo)args.push("-pix_fmt","yuv420p","-g","48");
     }
     if(active.hasAudio){if(active.copyAudio)args.push("-c:a","copy");else args.push(...active.audioOutput.args);}
     args.push(
       "-movflags","+frag_keyframe+empty_moov+default_base_moof",
-      "-frag_duration","1000000","-f","mp4","pipe:1");
+      "-frag_duration",!active.network&&!active.dvd&&!active.copyVideo?"500000":"1000000","-f","mp4","pipe:1");
   }
   let child;
   try {child=spawn(binary("ffmpeg"),args,{stdio:["ignore","pipe","pipe"],windowsHide:true,env:codecEnvironment()});}
@@ -1305,7 +1305,7 @@ function install(win,contents=win?.webContents) {
     return subtitleVtt(await resolveSource(localPath,checkVideo),index);
   });
   ipcMain.handle("dk-codec:stream-status",(event,token)=>{
-    if(!onlyWindow(event)||!session?.network||session.networkToken!==token)return null;
+    if(!onlyWindow(event)||!session||!(session.network?session.networkToken===token:session.token===token))return null;
     return {hardware:session.hardwareMode,hardwareFallback:session.hardwareFallback,decoderStalled:session.decoderStalled,speed:session.decodeSpeed};
   });
   ipcMain.handle("dk-codec:start",async(event,localPath,offset,format,audioIndex,frameStep,deinterlace,smoothing,subtitleIndex=-1,hardwareEnabled=true,hdrMode="off",restorationMode="off",spatialOptions=null)=>{

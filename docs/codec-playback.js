@@ -152,7 +152,12 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
     return start(item,at,Boolean(item.autoplayRequested),alternate,item.codecAudioIndex||0);
   }
   const sourceDuration=item=>isActive(item)&&Number.isFinite(active.duration)&&active.duration>0?active.duration:null;
-  return {start,seek,stop,isActive,position,duration,sourceDuration,offset,retryAlternate};
+  const streamStatus=item=>{
+    if(!isActive(item)||!bridge.streamStatus||item.kind==="network")return Promise.resolve(null);
+    const token=/\/media\/([a-f0-9]{48})$/.exec(active.url)?.[1];
+    return token?bridge.streamStatus(token).catch(()=>null):Promise.resolve(null);
+  };
+  return {start,seek,stop,isActive,position,duration,sourceDuration,offset,retryAlternate,streamStatus};
 }
 root.DKCodecPlayback={attach};
 })(typeof window!=="undefined"?window:globalThis);

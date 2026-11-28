@@ -1653,6 +1653,7 @@
     item.codecAttempted = false;
     item.dvdSubtitleIndex=-1;
     item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;
+    item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
     item.nativeAlternateAttempted = false;
     item.codecActive = false;
@@ -3912,6 +3913,43 @@
     updateTime();
     updateChapterMarkers();
   });
+  // Native local playback may be CPU-bound when an incompatible audio
+  // track forces conversion and optional interpolation is also active.
+  // Recover only once per load, only after observed low-buffer stalls.
+  // Preferences remain untouched; seek/reopen of this item keeps the
+  // session fallback until the next explicit load.
+  const localRecoveryEligible=item=>!!item&&item.kind!=="network"&&!!item.file&&
+    !item.file.dvdToken&&item.requestedFormat==="auto"&&codecPlayback?.isActive(item)&&
+    !item.localStallRecovery&&!item.localStallPending&&!state.stopped&&!media.paused&&!media.seeking&&!media.ended&&
+    (item.activeSmoothing>0||item.activeRestoration&&item.activeRestoration!=="off");
+  const clearLocalStall=item=>{if(item?.localStallTimer){clearTimeout(item.localStallTimer);item.localStallTimer=0;}};
+  const recoverLocalStall=async item=>{
+    if(!localRecoveryEligible(item)||media.readyState>=3||bufferedAhead()>=.75)return;
+    const epoch=item.playbackEpoch,src=media.getAttribute("src");
+    item.localStallPending=true;
+    try{
+      const report=await codecPlayback.streamStatus(item);
+      if(current()!==item||item.playbackEpoch!==epoch||media.getAttribute("src")!==src||state.stopped||media.paused||media.seeking||media.ended||media.readyState>=3||bufferedAhead()>=.75)return;
+      // A prolonged wait or repeated waits can occur even when the last
+      // recorded FFmpeg speed is stale. Prefer continuous source-rate video.
+      const at=codecPlayback.position(item);
+      if(!Number.isFinite(at))return;
+      item.localStallRecovery=true;
+      item.smoothingMode="off";item.restorationMode="off";
+      status("Keeping playback smooth with automatic decoder recovery…");
+      const ok=await codecPlayback.start(item,at,true,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);
+      if(!ok&&current()===item&&item.playbackEpoch===epoch)status("Automatic decoder recovery failed.");
+      else if(ok&&current()===item&&item.playbackEpoch===epoch)item.localRecoverySpeed=report?.speed??null;
+    }finally{if(item.playbackEpoch===epoch)item.localStallPending=false;}
+  };
+  for(const event of ["waiting","stalled"])media.addEventListener(event,()=>{
+    const item=current();if(!localRecoveryEligible(item)||bufferedAhead()>=.75||media.readyState>=3)return;
+    const now=Date.now(),events=(item.localStallEvents||[]).filter(t=>now-t<20000);
+    if(!events.length||now-events[events.length-1]>800)events.push(now);
+    item.localStallEvents=events;
+    if(!item.localStallTimer)item.localStallTimer=setTimeout(()=>{item.localStallTimer=0;if(current()===item)void recoverLocalStall(item);},events.length>=2?350:2500);
+  });
+  for(const event of ["playing","pause","seeking","ended","emptied"])media.addEventListener(event,()=>clearLocalStall(current()));
   media.addEventListener("timeupdate", () => {
     sampleWatchTime();
     if(repeatAB(false)){updateTime();return;}

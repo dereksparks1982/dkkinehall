@@ -443,6 +443,8 @@
     "Visualizations appear during audio-only playback. Frequency filters affect playback, not the original file.":"Визуализация появляется при воспроизведении только звука. Частотные фильтры влияют на воспроизведение, а не на исходный файл.",
     "Digital audio diagnostics":"Диагностика цифрового звука",
     "Check HDMI and digital audio":"Проверить цифровые звуковые выходы",
+    "Keeping playback smooth with automatic decoder recovery…":"Автоматическое восстановление плавного воспроизведения…",
+    "Automatic decoder recovery failed.":"Не удалось автоматически восстановить воспроизведение.",
     "Recovering missing audio with included codecs…":"Восстановление отсутствующего звука встроенными декодерами…",
     "Bitmap subtitles on":"Графические субтитры включены",
     "Bitmap subtitles unavailable; restored playback without subtitles.":"Графические субтитры недоступны; воспроизведение восстановлено без субтитров.",

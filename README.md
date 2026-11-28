@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Local native playback favors faster low-latency encoding when video conversion is necessary. Repeated or sustained low-buffer stalls with active motion interpolation or restoration can trigger one source-rate recovery at the current position, retaining audio selection and saved preferences. Compatible H.264 video is still copied without re-encoding when opening from the beginning with no active video filters. Accurate resumed playback may still require video encoding.
+
 - Automatic local playback now checks the selected/default audio codec conservatively and retries native decoding once if the browser reports zero decoded audio bytes while playback advances. DVB bitmap subtitles are selectable through native subtitle controls, including native-decoded TV streams, with compatible decoder support. Recorded DVB teletext subtitle tracks can be extracted as text when the bundled libzvbi decoder is available. Live teletext page browsing is not implemented.
 
 - Audio Settings includes read-only digital audio diagnostics: attached Linux HDMI receiver capability reports (ELD), advertised Dolby/DTS formats and PCM channel counts, digital endpoints and bundled FFmpeg IEC 61937/ALSA capability checks. Current playback remains decoded PCM. This is preparation for native bitstream output, not active passthrough.

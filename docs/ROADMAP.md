@@ -758,3 +758,6 @@ Mandatory owner correction (2026-11-28): permanent 2:3 portrait shape for every 
 
 
 - VLC Blu-ray source pass (2026-11-28): accessible BDMV root or BDMV directory selected natively, mounted discs through folder chooser, automatic longest playlist or explicit 00000–99999 MPLS number, native playlist validation and folder identity recheck, bundled FFmpeg/FFprobe bluray protocol capability check, existing session-only disc playback path and English/Russian controls. Based on https://ffmpeg.org/ffmpeg-protocols.html#bluray. No interactive menus, encrypted-disc support, direct device/ISO opening, PGS disc subtitle rendering or guaranteed chapter/seek accuracy. Installed libbluray availability and actual playback pending; version unchanged.
+
+
+- 2026-11-28 updater regression correction: background staging accepts the source's new 100% 100% sizing and legacy contain/cover rules, always installs the approved tricolour at 100% 100%, rejects missing or duplicated rules, and includes an actual-source plus synthetic regression test. Isolated staging fixture checks passed; owner installation rerun and visual verification pending. No version change.

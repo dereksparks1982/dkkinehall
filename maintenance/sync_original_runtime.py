@@ -57,17 +57,15 @@ def stage_standalone_background(source_root, docs):
     docs = Path(docs)
     target = docs / "images/tricolour-mosaic.png"
     css = docs / "player.css"
-    original = 'url("./images/soviet-poster.png") center center / contain fixed no-repeat'
-    replacement = 'url("./images/tricolour-mosaic.png") center center / cover fixed no-repeat'
+    replacement = 'url("./images/tricolour-mosaic.png") center center / 100% 100% fixed no-repeat'
     text = css.read_text(encoding="utf-8")
-    old = [original, 'url("./images/vintage-film-frame.png") center center / 100% 100% fixed no-repeat', 'url("./images/vintage-film-frame.png") center center / contain fixed no-repeat']
-    if replacement not in text:
-        matches = [rule for rule in old if text.count(rule) == 1]
-        if len(matches) != 1:
-            raise RuntimeError("Cannot identify the shared standalone background rule")
-        text = text.replace(matches[0], replacement, 1)
-    if text.count(replacement) != 1:
-        raise RuntimeError("Duplicate standalone background rule")
+    accepted = [f'url("./images/{name}") center center / {size} fixed no-repeat'
+                for name in ("soviet-poster.png", "vintage-film-frame.png", "tricolour-mosaic.png")
+                for size in ("contain", "cover", "100% 100%")]
+    if sum(text.count(rule) for rule in accepted) != 1:
+        raise RuntimeError("Cannot identify exactly one shared standalone background rule")
+    old = next(rule for rule in accepted if rule in text)
+    text = text.replace(old, replacement, 1)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
     css.write_text(text, encoding="utf-8")

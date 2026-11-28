@@ -8,17 +8,47 @@ import io
 import pathlib
 import sys
 import tarfile
+import tempfile
 import unittest
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"maintenance"))
 from library_bundle import LibraryBundle, ORIGINAL, LIBRARY, BOOT
 from codec_bundle import CodecBundle
-from sync_original_runtime import verify_player_settings
+from sync_original_runtime import verify_player_settings, stage_standalone_background
 
 class LibraryRuntimeTest(unittest.TestCase):
     def setUp(self):
         self.bridge=LibraryBundle(ROOT)
+
+    def test_background_staging_accepts_current_source_and_legacy_rules(self):
+        desired = 'url("./images/tricolour-mosaic.png") center center / 100% 100% fixed no-repeat'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            docs = root / "docs"
+            docs.mkdir()
+            source = root / "assets/images/Triangular Blue Red Geometric Mosaic.png"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"background fixture")
+            css = docs / "player.css"
+            # Exercise actual current repository CSS, not just fixtures.
+            css.write_bytes((ROOT / "docs/player.css").read_bytes())
+            stage_standalone_background(root, docs)
+            self.assertEqual(css.read_text().count(desired), 1)
+            for name in ("soviet-poster.png", "vintage-film-frame.png", "tricolour-mosaic.png"):
+                for size in ("contain", "cover", "100% 100%"):
+                    with self.subTest(name=name, size=size):
+                        css.write_text(f'body {{background: url("./images/{name}") center center / {size} fixed no-repeat #1b0508;}}')
+                        stage_standalone_background(root, docs)
+                        self.assertEqual(css.read_text().count(desired), 1)
+                        self.assertEqual((docs / "images/tricolour-mosaic.png").read_bytes(), b"background fixture")
+                        before = css.read_text()
+                        stage_standalone_background(root, docs)
+                        self.assertEqual(css.read_text(), before)
+            for invalid in ("body {}", desired + ";" + desired):
+                css.write_text(invalid)
+                with self.assertRaisesRegex(RuntimeError, "exactly one"):
+                    stage_standalone_background(root, docs)
 
     def test_settings_gear_only_on_video_bar(self):
         html=(ROOT/"docs"/"index.html").read_bytes()

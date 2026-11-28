@@ -5,9 +5,9 @@ import struct, zlib, re, math, sys
 
 MASTERS = {
     "icon": "Faceted DK Cinema Icon.png",
-    "blue": "blueChatGPT Image Nov 28, 2026, 11_22_07 AM-2.png",
-    "red": "redChatGPT Image Nov 28, 2026, 11_22_08 AM-3.png",
-    "white": "whiteChatGPT Image Nov 28, 2026, 11_22_06 AM-1.png",
+    "blue": "Glossy Blue Glass Button-3.png",
+    "red": "Glossy Red Pill Button-1.png",
+    "white": "Glossy White Glass Button-2.png",
 }
 SIZES = (16, 24, 32, 48, 64, 72, 96, 128, 144, 152, 180, 192, 256, 384, 512, 1024)
 SIG = b"\x89PNG\r\n\x1a\n"
@@ -54,7 +54,7 @@ def png(w,h,rows):
     return SIG+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(b"".join(b"\0"+bytes(r) for r in rows),6))+chunk(b"IEND",b"")
 
 class Art:
-    def __init__(self,filename):
+    def __init__(self,filename,button=False):
         self.w,self.h,self.bpp,self.rows=read_png(filename)
         # Remove only the black exterior of the convex rounded artwork.
         # Keep the dark internal letterforms, filmstrip and bezel intact.
@@ -67,6 +67,21 @@ class Art:
             left=next((x for x in range(self.w) if visible(x)),self.w)
             right=next((x for x in range(self.w-1,left-1,-1) if visible(x)),-1)
             self.edges.append((left,right))
+        if button:
+            # Use the connected opaque body, not stray semitransparent specks
+            # around the generated pill. Preserve alpha within its silhouette.
+            cx=self.w//2
+            for y,row in enumerate(self.rows):
+                def opaque(x):
+                    i=x*self.bpp
+                    return row[i+3]>=128 if self.bpp==4 else max(row[i:i+3])>24
+                if not opaque(cx):
+                    self.edges[y]=(self.w,-1)
+                    continue
+                l=r=cx
+                while l>0 and opaque(l-1): l-=1
+                while r+1<self.w and opaque(r+1): r+=1
+                self.edges[y]=(l,r)
         valid=[(y,l,r) for y,(l,r) in enumerate(self.edges) if l<=r]
         if not valid: raise ValueError("Empty artwork")
         self.bounds=(min(l for _,l,_ in valid),valid[0][0],max(r for _,_,r in valid)+1,valid[-1][0]+1)
@@ -83,7 +98,7 @@ class Art:
         cap=min(sh*.47,sw*.23)
         def sx(t):
             if not square: return x0+t*sw-.5
-            out=.38
+            out=.47
             if t<out: return x0+t/out*cap-.5
             if t>1-out: return x1-cap+(t-1+out)/out*cap-.5
             return x0+cap+(t-out)/(1-2*out)*(sw-2*cap)-.5
@@ -131,10 +146,10 @@ def stage(source,docs):
     (icons/"favicon.ico").write_bytes(ico)
     for file in icons.glob("*.ico"): file.write_bytes(ico)
     for color in ("white","blue","red"):
-        art=Art(source/MASTERS[color])
+        art=Art(source/MASTERS[color],button=True)
         (buttons/f"{color}.png").write_bytes(art.render(480,144,button=True))
         (buttons/f"{color}-square.png").write_bytes(art.render(144,144,button=True,square=True))
-    print("Approved faceted artwork staged: transparent icon sizes, ICO and six button textures.")
+    print("Approved glass artwork staged: original faceted app icon, ICO and six smooth button textures.")
 
 if __name__=="__main__":
     if len(sys.argv)!=3: raise SystemExit("Usage: stage_faceted_art.py SOURCE_ROOT DOCS")

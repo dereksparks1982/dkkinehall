@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- The standalone Player uses the approved red, white and blue faceted button artwork, with separate square transport textures, live text/icons and unchanged control sizes. The installer generates transparent DK app icons from the approved master (16–1024 px), replaces the header/idle artwork and registers the refreshed Ubuntu dock/window icon. No extra image software is required. Library retains its existing button style.
+
 - The Player header Settings menu opens directly below its button, matching the other application menus. Choose a settings category to open its existing controls; the playback-bar gear remains available.
 
 - Library Home opens both Movies and TV Shows shelves by default on each launch; collapse either during the current session. Media → Playback devices (also Settings → Network) discovers compatible DLNA MediaRenderer devices and lists their names and addresses. Select a discovered DLNA renderer to request playback of the current supported local file from the beginning, with remote Play, Pause, Stop and Disconnect. Direct playback depends on receiver codecs; no casting transcoding or Chromecast support yet. Casting uses a temporary receiver-specific local HTTP session. The bottom-left DK Kinehall / DK Softworks footer opens this repository in the default browser.

@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Convert an opened DVD title, Blu-ray playlist or VCD/SVCD video track to MKV (stream copy), MP4 or WebM where the bundled codecs support the format. Export retains compatible audio, chapter and subtitle streams, shows progress with cancellation, verifies the output and never overwrites an existing file. Disc playback is paused for conversion; direct protected-disc decryption is not supplied.
+
 - Up Next gold cards extend across the available panel width with a red X in the top-right corner and wrapping movie titles. Blu-ray playback can select an accessible ISO image through the native chooser when the bundled libbluray protocol supports it, list folder playlists and switch playlists on an opened disc without selecting the source again. Original interactive menus remain outstanding.
 
 - Open VCD/SVCD folders from the disc dialog, including mounted media exposing standard MPEGAV/AVSEQ.DAT or MPEG2/AVSEQ.MPG tracks. Select one track or queue all accessible tracks in order. DVD menu preview can read menu video/audio with exact title-set, language-unit, program-chain and program coordinates when the bundled dvdvideo demuxer supports it. Interactive authored menus, raw VCD sectors and playback-control menus are not implemented.

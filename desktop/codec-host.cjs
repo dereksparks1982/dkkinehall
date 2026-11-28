@@ -898,17 +898,24 @@ function onlyWindow(event) {
 
 let exportBusy=false;
 // Native-only export. Dialog-selected paths never originate from renderer IPC.
-async function exportVideo(win,language="en"){
+async function exportVideo(win,language="en",discId=null){
   const ru=language==="ru";
   const t=(en,rus)=>ru?rus:en;
   if(exportBusy||win.isDestroyed())return;
   exportBusy=true;
   let temp=null,child=null,panel=null,cancelled=false;
   try {
-    const pick=await dialog.showOpenDialog(win,{title:t("Convert video","Конвертация видео"),properties:["openFile"]});
-    if(pick.canceled)return;
-    const source=selectedFile(pick.filePaths[0]);
-    const info=await probe(source),caps=await status();
+    let source,disc=null;
+    if(discId!==null){
+      disc=await resolvePlaybackSource({kind:"dvd",id:discId});
+      if(disc.audioCD||disc.dvdMenu)throw Error("Select a video title or playlist first");
+      source=discInput(disc);
+    }else{
+      const pick=await dialog.showOpenDialog(win,{title:t("Convert video","Конвертация видео"),properties:["openFile"]});
+      if(pick.canceled||!pick.filePaths[0])return;
+      source=selectedFile(pick.filePaths[0]);
+    }
+    const info=await probe(disc||source),caps=await status();
     const copyH264=info.videoCodec==="h264"&&/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat);
     const formats=["mp4","webm","mkv"].filter(f=>f==="mkv"||caps[f]||(f==="mp4"&&copyH264&&caps.mp4Copy));
     if(!info.hasVideo||!formats.length)throw Error("No supported video export format");
@@ -917,8 +924,10 @@ async function exportVideo(win,language="en"){
       cancelId:formats.length,defaultId:0});
     if(choice.response>=formats.length)return;
     const format=formats[choice.response];
+    const discSuffix=disc?(disc.bluray?(disc.playlist>=0?"-playlist-"+String(disc.playlist).padStart(5,"0"):"-main-feature"):disc.legacyVideoCD?"-track-"+disc.title:"-title-"+disc.title+"-chapter-"+disc.chapter+"-angle-"+disc.angle):"";
+    const stem=disc?(disc.drive?"DVD":path.basename(disc.path,path.extname(disc.path))||"Disc")+discSuffix:path.basename(source,path.extname(source));
     const save=await dialog.showSaveDialog(win,{title:t("Save converted video","Сохранить видео"),
-      defaultPath:path.join(path.dirname(source),path.basename(source,path.extname(source))+"-converted."+format),
+      defaultPath:path.join(disc?app.getPath("videos"):path.dirname(source),stem+"-converted."+format),
       filters:[{name:format.toUpperCase(),extensions:[format]}]});
     if(save.canceled||!save.filePath)return;
     const target=save.filePath;
@@ -940,12 +949,13 @@ async function exportVideo(win,language="en"){
     panel=new BrowserWindow({parent:win,modal:true,width:390,height:190,resizable:false,
       title:t("Convert video","Конвертация видео"),webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
     panel.setMenu(null);
-    panel.on("close",()=>{cancelled=true;child?.kill("SIGTERM");});
+    panel.on("close",()=>{cancelled=true;if(child){const active=child;active.kill("SIGTERM");const timer=setTimeout(()=>{if(active.exitCode===null&&active.signalCode===null)active.kill("SIGKILL");},2000);timer.unref?.();}});
     await panel.loadURL("data:text/html;charset=utf-8,"+encodeURIComponent(
       '<!doctype html><meta charset=utf-8><style>body{background:#202020;color:white;font:16px sans-serif;padding:20px}progress{width:100%;accent-color:#b62525}</style><div id="label">'+t("Preparing conversion…","Подготовка…")+'</div><p><progress id="bar" max="100"></progress></p><button onclick="window.close()">'+t("Cancel","Отмена")+'</button>'));
     if(cancelled||panel.isDestroyed()||win.isDestroyed())return;
+    if(disc){verifyDVD(disc);cancelStream();}
     const args=["-hide_banner","-loglevel","error","-nostdin","-n","-progress","pipe:1","-nostats",
-      "-i",source,"-map","0:"+info.videoStreamIndex,"-map","0:a?","-map_metadata","0","-map_chapters","0","-dn"];
+      ...(disc?dvdArgs(disc):[]),"-i",source,"-map","0:"+info.videoStreamIndex,"-map","0:a?","-map_metadata","0","-map_chapters","0","-dn"];
     if(format==="mkv")args.push("-map","0:s?","-map","0:t?","-c","copy");
     else {
       for(const track of textTracks)args.push("-map","0:s:"+track.index);
@@ -982,6 +992,12 @@ async function exportVideo(win,language="en"){
       child.once("close",code=>code===0&&!cancelled?resolve():reject(Error("Conversion did not complete")));
     });
     if(cancelled)return;
+    if(disc){
+      verifyDVD(disc);
+      const checked=await probe(output);
+      if(!checked.hasVideo||!checked.duration)throw Error("Converted video could not be verified");
+      if(cancelled||win.isDestroyed())return;
+    }
     // Hard-link publication is atomic and fails if the target appeared meanwhile.
     await fs.promises.link(output,target);
     if(panel&&!panel.isDestroyed())panel.destroy();
@@ -1125,6 +1141,10 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:dvd-select",async(event,kind,title,chapter,angle,language)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return selectDVD(windowRef,kind,title,chapter,angle,language);
+  });
+  ipcMain.handle("dk-codec:disc-export",async(event,id,language)=>{
+    if(!onlyWindow(event))throw Error("Rejected disc export request");
+    return exportVideo(windowRef,language==="ru"?"ru":"en",String(id));
   });
   ipcMain.handle("dk-codec:cd-rip",async(event,id,language)=>{
     if(!onlyWindow(event))throw Error("Rejected CD request");

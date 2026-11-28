@@ -334,6 +334,8 @@
     "Blu-ray playback backend is unavailable in this installation.":"В этой установке отсутствует декодер Блю-рей.",
     "Cannot open this Blu-ray folder or playlist.":"Не удалось открыть папку или список воспроизведения Блю-рей.",
     "Blu-ray requires a compatible bundled decoder and an accessible BDMV folder. Menus are not supported.":"Для Блю-рей требуется совместимый встроенный декодер и доступная папка БДМВ. Меню не поддерживаются.",
+    "Convert current disc video…":"Преобразовать видео текущего диска…",
+    "Disc conversion failed.":"Не удалось преобразовать видео диска.",
     "Rip current Audio CD…":"Извлечь текущий аудиодиск…",
     "Audio CD extraction failed":"Не удалось извлечь аудиодиск",
     "Open Audio CD…":"Открыть аудиодиск…",

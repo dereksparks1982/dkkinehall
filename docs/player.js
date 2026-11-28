@@ -3113,6 +3113,15 @@
       }catch(_){status("Cannot open this audio CD. Check the disc and drive.");}
       finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
     });
+    const discExport=document.createElement("button");discExport.type="button";discExport.className="btn small";discExport.textContent="Convert current disc video…";discExport.hidden=true;buttons.push(discExport);section.append(discExport);
+    discExport.addEventListener("click",async()=>{
+      const item=current();
+      if(choosing||!item?.file?.dvdToken||item.file.audioCD||item.file.dvdMenu||!window.DKCodecBridge.exportDisc)return;
+      choosing=true;buttons.forEach(b=>b.disabled=true);
+      try{media.pause();await codecPlayback?.stop();await window.DKCodecBridge.exportDisc(item.file.dvdToken,window.DKLocale?.get()==="ru"?"ru":"en");}
+      catch(_){status("Disc conversion failed.");}
+      finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
+    });
     const cdRip=document.createElement("button");cdRip.type="button";cdRip.className="btn small";cdRip.textContent="Rip current Audio CD…";cdRip.hidden=true;buttons.push(cdRip);section.append(cdRip);
     cdRip.addEventListener("click",async()=>{
       const item=current();if(choosing||!item?.file?.audioCD||!window.DKCodecBridge.ripAudioCD)return;
@@ -3165,6 +3174,7 @@
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
       menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
+      discExport.hidden=!file?.dvdToken||file.audioCD||file.dvdMenu||!window.DKCodecBridge.exportDisc;
       bdChange.hidden=!file?.bluray||!window.DKCodecBridge.changeBluray;
       bdPlaylist.value=file?.bluray&&Number.isInteger(file.blurayPlaylist)&&file.blurayPlaylist>=0?String(file.blurayPlaylist):"";
       const available=file?.blurayPlaylists||[];bdKnown.hidden=!file?.bluray||!available.length;bdKnown.replaceChildren();

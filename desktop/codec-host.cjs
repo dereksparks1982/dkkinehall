@@ -484,6 +484,51 @@ async function hardwarePlan(info,enabled,copyVideo,network,frameStep){
  const device=await vaapiDevice(),key=device+":"+info.videoCodec;
  return device&&!failedHardware.has(key)?{device,key}:null;
 }
+// Read-only receiver capabilities. An ELD report describes an attached sink,
+// not a promise that the OS has routed audio to that sink.
+function parseReceiverELD(text){
+ const fields=new Map(String(text).split(/\r?\n/).map(line=>{const match=/^(\S+)\s+(.+)$/.exec(line.trim());return match?[match[1],match[2].trim()]:["",""];}));
+ const connected=fields.get("monitor_present")==="1",valid=fields.get("eld_valid")==="1";
+ if(!connected||!valid)return null;
+ const codes={1:"LPCM",2:"AC3",3:"MPEG1",4:"MP3",5:"MPEG2",6:"AAC",7:"DTS",8:"ATRAC",9:"DSD",10:"EAC3",11:"DTSHD",12:"TRUEHD",13:"DST",14:"WMA"};
+ const formats=new Set();let pcmChannels=0;
+ for(let j=0;j<32;j++){
+  const raw=fields.get("sad"+j+"_coding_type")||"",match=/^\[0x([0-9a-f]+)\]/i.exec(raw);
+  if(!match)continue;
+  const codec=codes[parseInt(match[1],16)];if(!codec)continue;
+  formats.add(codec);
+  const count=Number(fields.get("sad"+j+"_channels"));
+  if(codec==="LPCM"&&Number.isInteger(count)&&count>=1&&count<=32)pcmChannels=Math.max(pcmChannels,count);
+ }
+ return {name:(fields.get("monitor_name")||"").slice(0,100),formats:[...formats],pcmChannels};
+}
+async function digitalAudioDiagnostics(){
+ const receivers=[],devices=[];
+ if(process.platform==="linux"){
+  const root="/proc/asound";
+  try{
+   const pcm=await fs.promises.readFile(path.join(root,"pcm"),"utf8");
+   for(const line of pcm.split("\n").slice(0,128))if(/playback\s+\d+/i.test(line)&&/HDMI|IEC958|S\/PDIF|SPDIF|Digital/i.test(line))devices.push(line.slice(0,180));
+  }catch(_){}
+  try{
+   const cards=(await fs.promises.readdir(root)).filter(name=>/^card\d+$/.test(name)).slice(0,32);
+   for(const card of cards){
+    try{
+     const files=(await fs.promises.readdir(path.join(root,card))).filter(name=>/^eld#\d+\.\d+$/.test(name)).slice(0,32);
+     for(const file of files){
+      try{const value=parseReceiverELD((await fs.promises.readFile(path.join(root,card,file),"utf8")).slice(0,32768));if(value)receivers.push({...value,connector:card+"/"+file});}catch(_){}
+     }
+    }catch(_){}
+   }
+  }catch(_){}
+ }
+ const list=async flag=>{try{return await processOutput(binary("ffmpeg"),["-hide_banner",flag],5000);}catch(_){return "";}};
+ const [muxers,outputs,decoders]=await Promise.all([list("-muxers"),list("-devices"),list("-decoders")]);
+ const decoded=["ac3","eac3","dca","truehd"].filter(name=>decoders.split("\n").some(line=>new RegExp("^\\s*A\\S{5}\\s+"+name+"\\s").test(line)));
+ return {platform:process.platform,receivers:receivers.slice(0,32),devices:devices.slice(0,32),
+  spdifMuxer:/^\s*E\s+spdif\s/m.test(muxers),alsaOutput:/^\s*(?:DE|E)\s+alsa\s/m.test(outputs)||/^\s*D?\s+E\s+alsa\s/m.test(outputs),
+  decoders:decoded,backend:"decoded-pcm",passthroughActive:false};
+}
 async function status() {
   if(availability)return availability;
   const ffmpeg=binary("ffmpeg"),ffprobe=binary("ffprobe");
@@ -1202,6 +1247,10 @@ function install(win,contents=win?.webContents) {
   });
   ipcMain.handle("dk-codec:status",async event=>
     onlyWindow(event)?status():{ready:false});
+  ipcMain.handle("dk-codec:digital-audio",async event=>{
+    if(!onlyWindow(event))throw Error("Rejected digital audio request");
+    return digitalAudioDiagnostics();
+  });
   ipcMain.handle("dk-codec:dvd-select",async(event,kind,title,chapter,angle,language)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return selectDVD(windowRef,kind,title,chapter,angle,language);

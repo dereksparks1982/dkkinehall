@@ -17,6 +17,7 @@ const localPath=file=>{
 };
 contextBridge.exposeInMainWorld("DKCodecBridge",{
   status:()=>ipcRenderer.invoke("dk-codec:status"),
+  digitalAudioDiagnostics:()=>ipcRenderer.invoke("dk-codec:digital-audio"),
   selectDVD:(kind,title,chapter,angle,language)=>ipcRenderer.invoke("dk-codec:dvd-select",
     kind,Number(title),Number(chapter),Number(angle),language==="ru"?"ru":"en"),
   exportDisc:(id,language)=>ipcRenderer.invoke("dk-codec:disc-export",String(id),language==="ru"?"ru":"en"),

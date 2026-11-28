@@ -4433,6 +4433,33 @@
     outputNote.textContent=local("Choose a mode manually. Headphones and stereo speakers use stereo downmixing. Other modes follow system routing. Volume is remembered for each mode. Peak protection reduces clipping inside the player, not hardware distortion.","Выберите режим вручную. Наушники и стереодинамики используют стереосведение. Другие режимы используют системный вывод. Громкость запоминается для каждого режима. Защита уменьшает перегрузку в проигрывателе, но не искажения оборудования.");
     section.append(modeLabel,modeSelect,protectLabel,outputNote);
     const surroundNote=document.createElement("p");surroundNote.className="helper";surroundNote.textContent=local("Surround mode requests supported 5.1 or 7.1 decoded PCM output. Local native decoding retains standard 5.1 AAC or Opus and 7.1 Opus channels where supported. HDMI receiver and system routing determine actual output. Encoded Dolby/DTS bitstream passthrough is not available yet.","Режим объёмного звука запрашивает поддерживаемый декодированный вывод ИКМ 5.1 или 7.1. Локальное декодирование сохраняет стандартные каналы ААС или Опус 5.1 и Опус 7.1 при наличии поддержки. Фактический вывод зависит от приёмника и системных настроек. Передача закодированного потока Долби или ДТС пока недоступна.");section.append(surroundNote);
+    const digitalTitle=document.createElement("strong");digitalTitle.textContent="Digital audio diagnostics";
+    const digitalCheck=document.createElement("button");digitalCheck.type="button";digitalCheck.className="btn small";digitalCheck.textContent="Check HDMI and digital audio";
+    const digitalReport=document.createElement("div");digitalReport.className="helper";digitalReport.setAttribute("role","status");digitalReport.style.whiteSpace="pre-wrap";
+    const renderDigital=async()=>{
+      digitalCheck.disabled=true;digitalReport.textContent=local("Checking audio devices…","Проверка звуковых устройств…");
+      try{
+        const report=await window.DKCodecBridge.digitalAudioDiagnostics();
+        const yes=value=>value?local("Available","Доступно"):local("Unavailable","Недоступно");
+        const rows=[local("Playback output: decoded PCM","Вывод при воспроизведении: декодированный ИКМ"),
+          local("Encoded passthrough: not active","Передача закодированного потока: не активна"),
+          local("IEC 61937 muxer: ","Мультиплексор МЭК 61937: ")+yes(report.spdifMuxer),
+          local("Native ALSA output: ","Нативный звуковой вывод: ")+yes(report.alsaOutput)];
+        const codecNames={LPCM:local("LPCM","Линейный ИКМ"),AC3:local("Dolby Digital","Долби Диджитал"),EAC3:local("Dolby Digital Plus","Долби Диджитал Плюс"),DTS:local("DTS","ДТС"),DTSHD:local("DTS-HD","ДТС высокой чёткости"),TRUEHD:local("Dolby TrueHD","Долби Тру Эйч Ди"),MPEG1:local("MPEG-1","МПЕГ-1"),MPEG2:local("MPEG-2","МПЕГ-2"),MP3:local("MP3","МП3"),AAC:local("AAC","ААС"),ATRAC:local("ATRAC","АТРАК"),DSD:local("DSD","ДСД"),DST:local("DST","ДСТ"),WMA:local("WMA","ВМА")};
+        if(report.receivers.length){
+          for(const [index,receiver] of report.receivers.entries()){
+            rows.push("",local("Receiver ","Приёмник ")+(index+1)+": "+(receiver.name||local("Unnamed","Без названия")),
+              local("Advertised formats: ","Заявленные форматы: ")+(receiver.formats.map(code=>codecNames[code]||code).join(", ")||local("Unknown","Неизвестно")),
+              local("Maximum reported PCM channels: ","Заявленное максимальное число каналов ИКМ: ")+(receiver.pcmChannels||local("Unknown","Неизвестно")));
+          }
+        }else rows.push(local("No valid HDMI receiver capability report found.","Не найден действительный отчёт о возможностях приёмника."));
+        rows.push("",local("Digital playback endpoints detected: ","Обнаружено цифровых выходов: ")+report.devices.length,
+          local("These are advertised capabilities, not confirmation of active routing or bitstream support.","Это заявленные возможности, а не подтверждение активного маршрута или передачи закодированного потока."));
+        digitalReport.textContent=rows.join("\n");
+      }catch(_){digitalReport.textContent=local("Digital audio diagnostics unavailable.","Диагностика цифрового звука недоступна.");}
+      finally{digitalCheck.disabled=false;}
+    };
+    if(window.DKCodecBridge?.digitalAudioDiagnostics){digitalCheck.addEventListener("click",()=>void renderDigital());section.append(digitalTitle,digitalCheck,digitalReport);}
     const title=document.createElement("strong");title.textContent="Audio enhancements";section.append(title);
     const enable=document.createElement("input");enable.type="checkbox";enable.id="audioEnhancementsEnabled";
     const enabledLabel=document.createElement("label");enabledLabel.append(enable,document.createTextNode("Enable audio enhancements"));section.append(enabledLabel);

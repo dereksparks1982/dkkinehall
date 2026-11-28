@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Audio Settings includes read-only digital audio diagnostics: attached Linux HDMI receiver capability reports (ELD), advertised Dolby/DTS formats and PCM channel counts, digital endpoints and bundled FFmpeg IEC 61937/ALSA capability checks. Current playback remains decoded PCM. This is preparation for native bitstream output, not active passthrough.
+
 - Settings is a dedicated Player header button after View, opening the existing categorized settings directly. Tools retains its utilities. Audio Settings adds rumble reduction, speech band and hiss reduction filters plus spectrum bars and waveform visualization for audio-only playback. Defaults are Off; settings are remembered. The 200% master volume and existing output/EQ graph remain available.
 
 - Picture Settings offers optional 360-degree equirectangular projection (fixed yaw, pitch and field of view) and stereoscopic side-by-side/top-bottom eye extraction or red/cyan anaglyph playback. Requires bundled v360/stereo3d filters; default Off and Original bypass. Not a live VR viewer. The queue Forget Folder button is red.

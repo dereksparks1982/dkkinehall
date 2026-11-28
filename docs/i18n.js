@@ -441,6 +441,8 @@
     "Spectrum bars":"Столбцы спектра",
     "Waveform":"Форма звуковой волны",
     "Visualizations appear during audio-only playback. Frequency filters affect playback, not the original file.":"Визуализация появляется при воспроизведении только звука. Частотные фильтры влияют на воспроизведение, а не на исходный файл.",
+    "Digital audio diagnostics":"Диагностика цифрового звука",
+    "Check HDMI and digital audio":"Проверить цифровые звуковые выходы",
     "Audio enhancements":"Улучшение звука",
     "Volume leveling and dialogue":"Выравнивание громкости и улучшение речи",
     "Automatic volume leveling":"Автоматическое выравнивание громкости",

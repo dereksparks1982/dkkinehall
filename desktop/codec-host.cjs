@@ -1009,6 +1009,77 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
     copyVideo:session.copyVideo,copyAudio:session.copyAudio,outputAudioChannels:info.hasAudio?audioOutput.channels:0,
     url:"http://"+BIND_ADDRESS+":"+port+"/media/"+token};
 }
+// Independent outbound media transmission. Local playback and Jellyfin are unchanged.
+let broadcast=null;
+function broadcastDestination(options){
+ const protocol=options?.protocol,host=String(options?.host||"").trim(),port=Number(options?.port);
+ if(!["udp","rtp"].includes(protocol)||require("node:net").isIP(host)!==4||!Number.isInteger(port)||port<1||port>65535)throw Error("Enter a valid IPv4 destination and port");
+ const first=Number(host.split(".")[0]);
+ if(first===0||first>=240)throw Error("Invalid destination");
+ if(protocol==="rtp"&&port%2)throw Error("RTP requires an even port");
+ return {protocol,host,port,url:protocol+"://"+host+":"+port+(protocol==="udp"?"?pkt_size=1316":""),
+  receiver:protocol+"://@"+(first>=224?host:"")+":"+port,muxer:protocol==="udp"?"mpegts":"rtp_mpegts"};
+}
+function broadcastSnapshot(){
+ if(!broadcast)return {phase:"idle"};
+ const {phase,destination,seconds,duration,speed,error}=broadcast;
+ return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error};
+}
+function stopBroadcast(){
+ if(!broadcast||!["starting","sending"].includes(broadcast.phase))return broadcastSnapshot();
+ const job=broadcast;job.phase="stopping";
+ if(job.child){
+  try{job.child.kill("SIGTERM");}catch(_){}
+  const timer=setTimeout(()=>{if(job.child)try{job.child.kill("SIGKILL");}catch(_){}},2500);timer.unref();
+ }else job.phase="stopped";
+ return broadcastSnapshot();
+}
+async function startBroadcast(localPath,options){
+ if(broadcast&&["starting","sending","stopping"].includes(broadcast.phase))throw Error("A stream is already running");
+ const destination=broadcastDestination(options),job={destination,phase:"starting",seconds:0,duration:null,speed:null,error:null,child:null};
+ broadcast=job;
+ try{
+  const source=selectedFile(localPath),info=await probe(source);
+  const [caps,muxers,protocols]=await Promise.all([status(),processOutput(binary("ffmpeg"),["-hide_banner","-muxers"],8000),processOutput(binary("ffmpeg"),["-hide_banner","-protocols"],8000)]);
+  if(broadcast!==job||job.phase!=="starting")return broadcastSnapshot();
+  if(!info.hasVideo&&!info.hasAudio)throw Error("No playable media");
+  if(!new RegExp("^\\s*E\\s+"+destination.muxer+"\\s","m").test(muxers)||!protocols.split(/\r?\n/).some(line=>line.trim()===destination.protocol))throw Error("Bundled stream output is unavailable");
+  const at=Number.isFinite(options?.offset)?Math.max(0,Math.min(options.offset,info.duration?Math.max(0,info.duration-.5):0)):0;
+  const index=Number.isInteger(options?.audioIndex)&&options.audioIndex>=0&&options.audioIndex<info.audioTracks.length?options.audioIndex:Math.max(0,info.audioTracks.findIndex(track=>track.default));
+  const track=info.audioTracks[index];
+  const copyVideo=info.videoCodec==="h264"&&/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat)&&at===0;
+  const copyAudio=track?.codec==="aac"&&track.profile==="LC"&&track.channels<=2;
+  if(info.hasVideo&&!copyVideo&&!caps.h264Encoder)throw Error("Bundled H.264 encoder unavailable");
+  if(info.hasAudio&&!copyAudio&&!caps.audioMp4)throw Error("Bundled AAC encoder unavailable");
+  const args=["-hide_banner","-nostdin","-loglevel","error","-progress","pipe:1","-nostats","-re",
+   ...(at>0?["-ss",String(at)]:[]),"-i",source,
+   ...(info.hasVideo?["-map","0:"+info.videoStreamIndex]:[]),...(info.hasAudio?["-map","0:a:"+index]:[]),"-sn","-dn"];
+  if(info.hasVideo){
+   if(copyVideo)args.push("-c:v","copy");
+   else if(caps.h264Encoder==="libopenh264")args.push("-c:v","libopenh264","-complexity","low","-b:v","2400k","-pix_fmt","yuv420p","-g","48");
+   else args.push("-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-crf","23","-pix_fmt","yuv420p","-g","48");
+  }
+  if(info.hasAudio)args.push(...(copyAudio?["-c:a","copy"]:["-c:a","aac","-ac","2","-b:a","160k"]));
+  args.push("-f",destination.muxer,destination.url);
+  job.duration=info.duration===null?null:Math.max(0,info.duration-at);
+  const child=spawn(binary("ffmpeg"),args,{stdio:["ignore","pipe","pipe"],windowsHide:true,env:codecEnvironment()});job.child=child;
+  let pending="",finished=false;
+  child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{
+   pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop().slice(-1024);
+   for(const line of lines){
+    const clock=/^out_time_us=(\d+)$/.exec(line);if(clock){job.seconds=Number(clock[1])/1e6;if(job.seconds>0&&job.phase==="starting")job.phase="sending";}
+    const speed=/^speed=\s*([0-9.]+)x$/.exec(line);if(speed)job.speed=Number(speed[1]);
+   }
+  });
+  child.stderr.resume();
+  const finish=code=>{if(finished)return;finished=true;job.child=null;if(job.phase==="stopping")job.phase="stopped";else if(code===0)job.phase="finished";else{job.phase="error";job.error="Stream transmission failed";}};
+  child.once("error",()=>finish(-1));child.once("close",finish);
+  return broadcastSnapshot();
+ }catch(error){
+  if(broadcast===job&&job.phase==="starting"){job.phase="error";job.error="Stream could not start";throw error;}
+  return broadcastSnapshot();
+ }
+}
 function onlyWindow(event) {
   return windowRef && !windowRef.isDestroyed() &&
     event.sender===playerContents &&
@@ -1246,7 +1317,7 @@ function install(win,contents=win?.webContents) {
     if(windowRef&&!windowRef.isDestroyed()&&windowRef!==win)
       throw new Error("A native decoder is already attached to another player");
     windowRef=win;
-    win.once("closed",()=>{cancelStream();server?.close();server=null;windowRef=null;});
+    win.once("closed",()=>{stopBroadcast();cancelStream();server?.close();server=null;windowRef=null;});
     return;
   }
   installed=true;windowRef=win;
@@ -1257,6 +1328,12 @@ function install(win,contents=win?.webContents) {
   });
   ipcMain.handle("dk-codec:status",async event=>
     onlyWindow(event)?status():{ready:false});
+  ipcMain.handle("dk-codec:broadcast-start",async(event,source,options)=>{
+    if(!onlyWindow(event))throw Error("Rejected stream request");
+    return startBroadcast(await resolveSource(source,checkVideo),options);
+  });
+  ipcMain.handle("dk-codec:broadcast-status",event=>onlyWindow(event)?broadcastSnapshot():{phase:"idle"});
+  ipcMain.handle("dk-codec:broadcast-stop",event=>onlyWindow(event)?stopBroadcast():{phase:"idle"});
   ipcMain.handle("dk-codec:digital-audio",async event=>{
     if(!onlyWindow(event))throw Error("Rejected digital audio request");
     return digitalAudioDiagnostics();
@@ -1318,7 +1395,7 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))return;
     cancelStream();return true;
   });
-  win.once("closed",()=>{cancelStream();server?.close();server=null;windowRef=null;});
-  app.once("before-quit",()=>{cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
+  win.once("closed",()=>{stopBroadcast();cancelStream();server?.close();server=null;windowRef=null;});
+  app.once("before-quit",()=>{stopBroadcast();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
 }
 module.exports={install};

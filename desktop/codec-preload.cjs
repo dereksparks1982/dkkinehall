@@ -17,6 +17,9 @@ const localPath=file=>{
 };
 contextBridge.exposeInMainWorld("DKCodecBridge",{
   status:()=>ipcRenderer.invoke("dk-codec:status"),
+  broadcastStart:(file,options)=>{const name=localPath(file);if(!name||typeof name==="object"&&name.kind!=="native")return Promise.reject(Error("Select a local media file"));return ipcRenderer.invoke("dk-codec:broadcast-start",name,{protocol:options?.protocol,host:options?.host,port:Number(options?.port),offset:Number(options?.offset),audioIndex:Number(options?.audioIndex)});},
+  broadcastStatus:()=>ipcRenderer.invoke("dk-codec:broadcast-status"),
+  broadcastStop:()=>ipcRenderer.invoke("dk-codec:broadcast-stop"),
   digitalAudioDiagnostics:()=>ipcRenderer.invoke("dk-codec:digital-audio"),
   selectDVD:(kind,title,chapter,angle,language)=>ipcRenderer.invoke("dk-codec:dvd-select",
     kind,Number(title),Number(chapter),Number(angle),language==="ru"?"ru":"en"),

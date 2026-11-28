@@ -50,27 +50,29 @@ def verify_player_settings(html):
                 element.decode("ascii"))
 
 def stage_standalone_background(source_root, docs):
-    """Use the approved vintage film-frame asset only in desktop staging."""
-    source = Path(source_root) / "assets/images/Vintage Sepia Ruins Film Frame.png"
+    """Stage the approved geometric tricolour for all desktop pages."""
+    source = Path(source_root) / "assets/images/Triangular Blue Red Geometric Mosaic.png"
     if not source.is_file():
-        raise RuntimeError("Approved vintage film-frame background asset missing")
+        raise RuntimeError("Approved geometric background asset missing")
     docs = Path(docs)
-    target = docs / "images/vintage-film-frame.png"
+    target = docs / "images/tricolour-mosaic.png"
     css = docs / "player.css"
     original = 'url("./images/soviet-poster.png") center center / contain fixed no-repeat'
-    replacement = 'url("./images/vintage-film-frame.png") center center / 100% 100% fixed no-repeat'
+    replacement = 'url("./images/tricolour-mosaic.png") center center / cover fixed no-repeat'
     text = css.read_text(encoding="utf-8")
-    if text.count(original) == 1 and replacement not in text:
-        text = text.replace(original, replacement, 1)
-    elif text.count('url("./images/vintage-film-frame.png") center center / contain fixed no-repeat') == 1 and original not in text and replacement not in text:
-        text = text.replace('url("./images/vintage-film-frame.png") center center / contain fixed no-repeat', replacement, 1)
-    elif text.count(replacement) != 1 or original in text:
-        raise RuntimeError("Cannot identify the shared standalone background rule")
+    old = [original, 'url("./images/vintage-film-frame.png") center center / 100% 100% fixed no-repeat', 'url("./images/vintage-film-frame.png") center center / contain fixed no-repeat']
+    if replacement not in text:
+        matches = [rule for rule in old if text.count(rule) == 1]
+        if len(matches) != 1:
+            raise RuntimeError("Cannot identify the shared standalone background rule")
+        text = text.replace(matches[0], replacement, 1)
+    if text.count(replacement) != 1:
+        raise RuntimeError("Duplicate standalone background rule")
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, target)
     css.write_text(text, encoding="utf-8")
-    # Remove the retired desktop-only background after staging its replacement.
-    (docs / "images/crimson-flow.png").unlink(missing_ok=True)
+    for retired in ("crimson-flow.png", "vintage-film-frame.png"):
+        (docs / "images" / retired).unlink(missing_ok=True)
 
 
 def sha(path):
@@ -99,7 +101,7 @@ def sync(root, codec_source=None):
                 "mkv-subtitles.js","pgs-subtitles.js","vobsub.js",
                 "queue-autoplay.js","folder-access.js","i18n.js",
                 "library.html","library-home.css","library-home.js",
-                "library-store.js","native-file.js","images/vintage-film-frame.png"}
+                "library-store.js","native-file.js","images/tricolour-mosaic.png"}
     if not required.issubset(docs_map):
         raise RuntimeError("Missing original web player resources: " +
                            str(sorted(required - docs_map.keys())))

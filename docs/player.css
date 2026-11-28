@@ -1741,9 +1741,9 @@ html.dk-standalone .dk-branded-footer a.dk-repo-link{font-weight:inherit;color:i
 html.dk-standalone .dk-branded-footer a.dk-repo-link:hover{text-decoration:underline}
 
 
-/* Approved owner artwork: standalone Player only. Texture behind real controls,
+/* Approved owner artwork: shared standalone palette, Player control styling. Texture behind real controls,
    never behind posters, queue cards, chapter markers or transparent hit targets. */
-html.dk-standalone body:has(#media){
+html.dk-standalone body{
   --dk-faceted-blue:url("./images/faceted-buttons/blue.png");
   --dk-faceted-red:url("./images/faceted-buttons/red.png");
   --dk-faceted-white:url("./images/faceted-buttons/white.png");
@@ -1795,14 +1795,19 @@ html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:is(:hover,:focu
   border-color:transparent!important;
   color:#fff!important;
 }
-html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select{
+html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select,
+html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select:is(:hover,:focus,:active,:focus-visible){
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
   background-position:right 12px center,center!important;
   background-size:12px 8px,100% 100%!important;
   background-repeat:no-repeat!important;
-  background-color:#fff!important;
+  background-color:transparent!important;
   color:#17243b!important;
   border-color:transparent!important;
+  box-shadow:none!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  border-radius:999px!important;
 }
 html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled:not(:is(.library-card,.dk-library-open-card,.dk-chapter-marker,.item-play,.remove,.queue-grip)){
   filter:grayscale(.8)!important;opacity:.55!important;

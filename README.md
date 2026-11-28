@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Picture Settings offers optional 360-degree equirectangular projection (fixed yaw, pitch and field of view) and stereoscopic side-by-side/top-bottom eye extraction or red/cyan anaglyph playback. Requires bundled v360/stereo3d filters; default Off and Original bypass. Not a live VR viewer. The queue Forget Folder button is red.
+
 **Development version 0.9.4** consolidates collections, metadata, navigation, disc playback and conversion, HDR tone mapping, and queue improvements. Up Next retains only its folder access controls; scanning, trash and metadata refresh are in Library. Picture Settings now offers optional temporal noise reduction, debanding and combined archive restoration, with Original mode bypass and default Off. Filter availability and installed picture quality require verification.
 
 - Picture Settings includes optional HDR-to-SDR tone mapping for correctly tagged PQ/HLG BT.2020 sources. Automatic (Mobius), Hable, Mobius and Reinhard curves are available when the bundled FFmpeg has zscale and tonemap. Output is tagged SDR BT.709; default Off, original playback and SDR remain unchanged. Native HDR display output is not claimed.

@@ -91,6 +91,10 @@
   const restorationKey="dk-kinehall.video-restoration.v1",restorationModes=["off","denoise-light","denoise-strong","deband","archive"];
   const savedRestoration=standaloneDeinterlace?read(restorationKey,"off"):"off";
   let restorationPreference=restorationModes.includes(savedRestoration)?savedRestoration:"off";
+  const spatialKey="dk-kinehall.spatial-video.v1",spatialModes=["off","360","sbs-left","sbs-right","sbs-anaglyph","tb-left","tb-right","tb-anaglyph"];
+  const spatialSaved=standaloneDeinterlace?read(spatialKey,{}):{};
+  const spatialBound=(n,min,max,fallback)=>typeof n==="number"&&Number.isFinite(n)?Math.round(Math.min(max,Math.max(min,n))):fallback;
+  let spatialPreference={mode:spatialModes.includes(spatialSaved?.mode)?spatialSaved.mode:"off",yaw:spatialBound(spatialSaved?.yaw,-180,180,0),pitch:spatialBound(spatialSaved?.pitch,-85,85,0),fov:spatialBound(spatialSaved?.fov,40,120,90)};
   let reapplyCurrentFormat = null, sharedSettingsEditing=false;
   const playbackFormatInput = byId("playbackFormat");
   if(window.DKCodecBridge?.exportVideo){
@@ -1661,6 +1665,8 @@
     item.activeHdrToneMapping="off";item.hdrUnavailable=false;
     item.restorationMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?restorationPreference:"off";
     item.activeRestoration="off";item.restorationUnavailable=false;
+    item.spatialOptions=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?{...spatialPreference}:{mode:"off"};
+    item.activeSpatial="off";item.spatialUnavailable=false;
     item.deinterlacePending=false;
     item.playbackMethod = (item.compatSrc && item.requestedFormat === "auto")
       ? "Cached lossless remux" : "Original source";
@@ -1793,7 +1799,7 @@
     // Inspect field-order metadata before electing a native filtered stream.
     // Off and Original preserve the old path; Auto never transcodes solely
     // for progressive/unknown metadata. On explicitly forces the filter.
-    if((item.deinterlaceMode!=="off"||item.smoothingMode!=="off"||item.hdrMode!=="off"||item.restorationMode!=="off")&&item.file&&codecPlayback){
+    if((item.deinterlaceMode!=="off"||item.smoothingMode!=="off"||item.hdrMode!=="off"||item.restorationMode!=="off"||item.spatialOptions?.mode!=="off")&&item.file&&codecPlayback){
       const epoch=item.playbackEpoch;
       const valid=()=>current()===item&&item.playbackEpoch===epoch&&!state.stopped;
       item.deinterlacePending=true;
@@ -1809,8 +1815,9 @@
           const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&info.sourceFps<target-0.5;
           const hdrNeeded=info.hasVideo&&!!info.hdr&&item.hdrMode!=="off";
           const restorationNeeded=info.hasVideo&&item.restorationMode!=="off";
-          if(deinterlaceNeeded||smoothingNeeded||hdrNeeded||restorationNeeded){
-            status(hdrNeeded?"Preparing HDR tone mapping…":restorationNeeded?"Preparing video restoration…":smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
+          const spatialNeeded=info.hasVideo&&item.spatialOptions?.mode!=="off";
+          if(deinterlaceNeeded||smoothingNeeded||hdrNeeded||restorationNeeded||spatialNeeded){
+            status(spatialNeeded?"Preparing spatial video…":hdrNeeded?"Preparing HDR tone mapping…":restorationNeeded?"Preparing video restoration…":smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
             filtered=await tryNativeCodec(item);
             if(!filtered&&valid()&&smoothingNeeded&&deinterlaceNeeded){
               item.smoothingMode="off";item.codecAttempted=false;
@@ -1824,7 +1831,7 @@
         // Failed/unsupported filter must not prevent ordinary playback.
         item.deinterlaceMode="off";
         item.smoothingMode="off";
-        item.hdrMode="off";item.restorationMode="off";
+        item.hdrMode="off";item.restorationMode="off";item.spatialOptions={mode:"off"};
         item.codecAttempted=false;
         proceedNormal();
       })();
@@ -2995,6 +3002,27 @@
     select.value=restorationPreference;select.addEventListener("change",()=>{restorationPreference=select.value;write(restorationKey,restorationPreference);status("Video restoration applies the next time a video opens.",true);});
     const note=document.createElement("p");note.className="helper";note.textContent="Temporal noise reduction smooths noise across frames. Debanding reduces visible steps in gradients. Strong filters may remove fine detail and increase CPU use. Original playback bypasses these filters.";
     section.append(title,label,select,note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
+  }
+  if(standaloneDeinterlace&&settingsDetails){
+    const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
+    const title=document.createElement("strong");title.textContent="360° and stereoscopic video";
+    const label=document.createElement("label");label.htmlFor="spatialVideoMode";label.textContent="Spatial video mode";
+    const select=document.createElement("select");select.id="spatialVideoMode";
+    for(const [value,text] of [["off","Off"],["360","360° equirectangular view"],["sbs-left","Side by side: left eye"],["sbs-right","Side by side: right eye"],["sbs-anaglyph","Side by side: red/cyan 3D"],["tb-left","Top and bottom: left eye"],["tb-right","Top and bottom: right eye"],["tb-anaglyph","Top and bottom: red/cyan 3D"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
+    }
+    select.value=spatialPreference.mode;section.append(title,label,select);
+    const rows=[];
+    const saveSpatial=()=>{write(spatialKey,spatialPreference);for(const row of rows)row.hidden=spatialPreference.mode!=="360";status("Spatial video settings apply the next time a video opens.",true);};
+    for(const [key,text,min,max] of [["yaw","Horizontal viewing angle",-180,180],["pitch","Vertical viewing angle",-85,85],["fov","Horizontal field of view",40,120]]){
+      const row=document.createElement("label");row.textContent=text;
+      const input=document.createElement("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(spatialPreference[key]);input.setAttribute("aria-label",text);
+      input.addEventListener("change",()=>{spatialPreference[key]=spatialBound(input.valueAsNumber,min,max,spatialPreference[key]);input.value=String(spatialPreference[key]);saveSpatial();});
+      row.append(input);row.hidden=spatialPreference.mode!=="360";rows.push(row);section.append(row);
+    }
+    select.addEventListener("change",()=>{spatialPreference.mode=select.value;saveSpatial();});
+    const note=document.createElement("p");note.className="helper";note.textContent="Select the source layout manually. The 360° view uses the chosen angles on the next open; it is not a live mouse-controlled viewer. Stereo modes display one eye or red/cyan anaglyph. Original mode bypasses conversion.";
+    section.append(note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
     const section=document.createElement("section");section.id="dvdSettings";section.className="player-settings-section dk-picture-settings";
@@ -6517,6 +6545,7 @@
       byId("smoothingMode")?.closest(".player-settings-section"),
       byId("hdrToneMapping")?.closest(".player-settings-section"),
       byId("videoRestoration")?.closest(".player-settings-section"),
+      byId("spatialVideoMode")?.closest(".player-settings-section"),
       byId("audioEnhancementsEnabled")?.closest(".player-settings-section")
     ].filter(Boolean);
     // Window actions from the old Picture context menu belong here too.

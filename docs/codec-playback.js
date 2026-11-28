@@ -14,7 +14,7 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
   // decoding and rendering. A returned stream URL is not playback success.
   media.addEventListener("playing",()=>{
     if(active?.item && current()===active.item)
-      onStatus(active.item.hdrUnavailable?"HDR tone mapping unavailable; playing without it.":active.item.restorationUnavailable?"Video restoration filters unavailable; playing without them.":"Playing with included codecs.",!active.item.hdrUnavailable&&!active.item.restorationUnavailable);
+      onStatus(active.item.hdrUnavailable?"HDR tone mapping unavailable; playing without it.":active.item.restorationUnavailable?"Video restoration filters unavailable; playing without them.":active.item.spatialUnavailable?"Spatial video filter unavailable; playing without it.":"Playing with included codecs.",!active.item.hdrUnavailable&&!active.item.restorationUnavailable&&!active.item.spatialUnavailable);
   });
   const enqueue=work=>{
     const task=chain.catch(()=>{}).then(work);
@@ -50,7 +50,7 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         if(token!==generation||current()!==item)return false;
         onStatus("Preparing video with included codecs…");
         const result=await bridge.start(source,Math.max(0,Number(offset)||0),
-          format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",item.file?.dvdToken&&Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly),item.hdrMode||"off",item.restorationMode||"off");
+          format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",item.file?.dvdToken&&Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly),item.hdrMode||"off",item.restorationMode||"off",item.spatialOptions||null);
         if(token!==generation||current()!==item||!result?.url)return false;
         item.historyReady=false;
         active={item,url:result.url,offset:Number(result.position)||0,
@@ -65,6 +65,8 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         if(item.activeHdrToneMapping!=="off")item.playbackMethod="Bundled native decoder (HDR to SDR)";
         item.activeRestoration=result.restorationMode||"off";item.restorationUnavailable=result.restorationUnavailable===true;
         if(item.activeRestoration!=="off"&&item.activeHdrToneMapping==="off")item.playbackMethod="Bundled native decoder (video restoration)";
+        item.activeSpatial=result.spatialMode||"off";item.spatialUnavailable=result.spatialUnavailable===true;
+        if(item.activeSpatial!=="off")item.playbackMethod="Bundled native decoder (spatial video)";
         item.nativeOutputFormat=result.format||format;
         item.nativePassthrough={video:result.copyVideo===true,audio:result.copyAudio===true};
         item.nativeMediaInfo={hasVideo:result.hasVideo,hasAudio:result.hasAudio,videoCodec:result.videoCodec,audioCodec:result.audioCodec,format:result.format,hdr:result.hdr||null,colorTransfer:result.colorTransfer||"",colorPrimaries:result.colorPrimaries||"",colorSpace:result.colorSpace||"",outputAudioChannels:Number(result.outputAudioChannels)||0};

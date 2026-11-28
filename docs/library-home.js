@@ -75,7 +75,19 @@ const nameSort=(a,b)=>String(a).localeCompare(String(b),undefined,{
 });
 const seriesKey=value=>window.DKMediaMetadata?.normalize(value)||String(value||"").trim().toLowerCase();
 const formatCode=row=>Number(row.episode)>0?"S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0"):say("Unnumbered","Без номера");
-const metadataFilename=row=>row.manualClassification||row.verifiedClassification?(row.kind==="movie"?row.title.replace(/[:]/g,"")+(row.year?" ("+row.year+")":"")+".mkv":row.series+"."+formatCode(row)+".mkv"):row.kind==="movie"&&(row.featureClassification||store.knownFeatureSpecial(row.filename,row.relative))?row.title.replace(/[:]/g,"")+" ("+row.year+").mkv":row.kind==="movie"&&Number(row.year)===1974&&
+const sequenceMovie=row=>{
+ if(row.kind!=="movie"||row.manualMatch||row.manualClassification||row.manualFields?.title)return null;
+ const parser=window.DKMediaMetadata,clean=parser?.parseFilename(row.filename),raw=parser?.parseFilename(row.filename,{keepSequence:true});
+ if(clean?.type!=="movie"||raw?.type!=="movie"||parser.normalize(clean.title)===parser.normalize(raw.title))return null;
+ return {clean,raw};
+};
+const staleSequenceResult=(row,result)=>{
+ const seq=sequenceMovie(row);if(!seq||!result?.title)return false;
+ const norm=window.DKMediaMetadata.normalize;
+ const title=norm(result.title);
+ return title===norm(seq.raw.title)||title===norm(seq.raw.title+" "+(seq.clean.year||""))||title===norm(row.filename.replace(/\.[^.]+$/,""));
+};
+const metadataFilename=row=>sequenceMovie(row)?row.filename:row.manualClassification||row.verifiedClassification?(row.kind==="movie"?row.title.replace(/[:]/g,"")+(row.year?" ("+row.year+")":"")+".mkv":row.series+"."+formatCode(row)+".mkv"):row.kind==="movie"&&(row.featureClassification||store.knownFeatureSpecial(row.filename,row.relative))?row.title.replace(/[:]/g,"")+" ("+row.year+").mkv":row.kind==="movie"&&Number(row.year)===1974&&
   seriesKey(row.title)==="the man with the golden gun"?"The Man with the Golden Gun (1974).mkv":row.kind==="tv"&&
   window.DKMediaMetadata?.parseFilename?.(row.filename)?.type!=="episode"?
   Number(row.episode)>0?row.series+".S"+String(row.season).padStart(2,"0")+
@@ -330,7 +342,7 @@ async function jellyfinArtwork(row,id,series,force){
     const response=await nativeBridge.metadataRequest(url,"json");
     if(!response.ok)return null;
     const result=JSON.parse(response.text);
-    if(!result?.title)return null;
+    if(!result?.title||staleSequenceResult(row,result))return null;
     if(row.kind==="movie")await saveMovieResult(row,result);
     else if(!series)await store.updateMetadata(row.id,{episodeTitle:result.title,episodeDetails:result.details,jellyfinIdentity:result.identity});
     else await store.saveHierarchyMetadata(artId(row,true),result);
@@ -355,6 +367,7 @@ async function verifyMediaCategory(row){
   }catch(_){}
  }
  if(!result&&navigator.onLine&&artworkFinder?.classifyMedia)result=await artworkFinder.classifyMedia(row.filename,{seriesHint:row.kind==="tv"?row.series:""});
+ if(result&&staleSequenceResult(row,result))result=null;
  if(result&&await store.applyVerifiedClassification(row,result))return await store.item(row.id)||row;
  return row;
 }
@@ -947,9 +960,22 @@ function switchMode(value){
   try{localStorage.setItem("dk-kinehall.library.category.v1",mode);}catch(_){}
   void render().then(recordNavigation);
 }
+let restoringNavigation=false,lastLibraryRoute=null;
+const navView=()=>({mode,series:selectedSeries,season:selectedSeason,homePage,collectionBrowseId,live:!!cinema?.main.classList.contains("dk-live-active"),homeFilters:{...homeFilters},collectionFilter:{...collectionFilter},watchedFilter,visibleCount,scroll:window.scrollY});
+const routeKey=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live]);
+const navStates=new Map();
 function recordNavigation(){
-  if(nativeBridge?.recordNavigation)void nativeBridge.recordNavigation({mode,series:selectedSeries,season:selectedSeason}).catch(()=>{});
+ if(restoringNavigation||!nativeBridge?.recordNavigation)return;
+ const view=navView(),key=routeKey(view);
+ if(lastLibraryRoute!==key){
+  const remembered=navStates.get(key);
+  view.scroll=remembered?.scroll||0;
+  lastLibraryRoute=key;
+ } 
+ navStates.set(key,view);
+ void nativeBridge.recordNavigation(view).catch(()=>{});
 }
+
 // History is a separate view, never a reason to rebuild the collection.
 function paintContinueWatching(){
   const list=$("continueWatching");
@@ -1073,6 +1099,7 @@ function publishViewerCatalog(){
 }
 async function render(){
   const epoch=++renderEpoch;
+  recordNavigation();
   if(bottomObserver)bottomObserver.disconnect();
   imageQueue.length=0;cleanImageUrls();
   historyRevision++;
@@ -2267,21 +2294,33 @@ function connect(){
     nativeBridge.onScanRequest(()=>void scan(true));
     nativeBridge.onMaintenanceRequest?.(action=>void libraryMaintenance(action));
     nativeBridge.onRestoreNavigation?.(value=>{
-      homePage=null;mode=value.mode;selectedSeries=value.series;selectedSeason=value.season;visibleCount=72;
-      void render();
+      restoringNavigation=true;
+      const local=navStates.get(routeKey(value)),v=local||value;
+      mode=v.mode;homePage=v.homePage??null;selectedSeries=v.series;selectedSeason=v.season;collectionBrowseId=v.collectionBrowseId||null;
+      homeFilters={...homeFilters,...v.homeFilters};collectionFilter={kind:"",value:"",query:"",saved:false,...v.collectionFilter};watchedFilter=v.watchedFilter||"";visibleCount=v.visibleCount||72;
+      if(v.live)window.DKLiveTV?.open();else window.DKLiveTV?.close();
+      lastLibraryRoute=routeKey(v);
+      void render().finally(()=>{window.scrollTo(0,v.scroll||0);restoringNavigation=false;});
     });
-    document.addEventListener("auxclick",event=>{
+    let lastMouse=0;
+    const sideButton=event=>{
       if(event.button!==3&&event.button!==4)return;
-      event.preventDefault();event.stopPropagation();
+      event.preventDefault();event.stopImmediatePropagation();
+      if(event.type==="auxclick"&&performance.now()-lastMouse<450)return;
+      lastMouse=performance.now();
+      if(event.button===3){const modal=[...document.querySelectorAll("dialog[open]")].pop();if(modal){modal.close();return;}}
       void nativeBridge.navigateHistory(event.button===3?-1:1).catch(()=>{});
-    },true);
+    };
+    window.addEventListener("mouseup",sideButton,true);
+    window.addEventListener("auxclick",sideButton,true);
+    window.addEventListener("scroll",()=>{if(!restoringNavigation&&lastLibraryRoute){const view=navStates.get(lastLibraryRoute);if(view)view.scroll=window.scrollY;}},{passive:true});
   }
   if(nativeBridge?.internalPages&&nativeBridge.liveTvLineup&&nativeBridge.openMediaTool){
     const tv=create("button","btn primary","Live TV");tv.type="button";tv.id="libraryLiveTV";
     tv.setAttribute("role","tab");tv.setAttribute("aria-selected","false");
     tv.setAttribute("aria-controls","liveTvPanel");
     $("tabTV").after(tv);
-    tv.addEventListener("click",()=>{homePage=null;window.DKLiveTV?.open();if(cinema)syncCinema();});
+    tv.addEventListener("click",()=>{homePage=null;window.DKLiveTV?.open();if(cinema)syncCinema();recordNavigation();});
     window.DKLocale?.apply();
   }
   if(nativeBridge?.showPlayer){

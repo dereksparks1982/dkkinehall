@@ -2139,11 +2139,12 @@ let externalSelections=[],externalWork=Promise.resolve();
 let installed=false,home=null,player=null,playerFile=null,playerLoading=null,activePage="library",scanActive=false;
 let scanController=null,scanPromise=null;
 let metadataBusy=0;
-let libraryView={mode:"movie",series:null,season:null};
+let libraryView={mode:"movie",series:null,season:null,homePage:"home",collectionBrowseId:null,live:false};
 let navHistory=[],navIndex=-1,lastNavigationInput=null;
 function recordNavigation(page){
   const entry={page,view:{...libraryView}};
-  if(JSON.stringify(navHistory[navIndex])===JSON.stringify(entry))return;
+  const previous=navHistory[navIndex],route=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live]);
+  if(previous?.page===page&&route(previous.view)===route(entry.view)){navHistory[navIndex]=entry;return;}
   navHistory=navHistory.slice(0,navIndex+1);
   navHistory.push(entry);
   if(navHistory.length>150)navHistory.shift();
@@ -2152,7 +2153,13 @@ function recordNavigation(page){
 function recordLibraryView(value){
   if(!value||!["movie","tv"].includes(value.mode))return false;
   libraryView={mode:value.mode,series:value.mode==="tv"&&typeof value.series==="string"?value.series.slice(0,300):null,
-    season:Number.isInteger(value.season)&&value.season>=0?value.season:null};
+    season:Number.isInteger(value.season)&&value.season>=0?value.season:null,
+    homePage:["home","watch","collections"].includes(value.homePage)?value.homePage:null,
+    collectionBrowseId:typeof value.collectionBrowseId==="string"?value.collectionBrowseId.slice(0,180):null,
+    live:value.live===true,
+    homeFilters:Object.fromEntries(["query","genre","year","rating","watched","sort"].map(k=>[k,String(value.homeFilters?.[k]||"").slice(0,180)])),
+    collectionFilter:{kind:String(value.collectionFilter?.kind||"").slice(0,40),value:String(value.collectionFilter?.value||"").slice(0,180),query:String(value.collectionFilter?.query||"").slice(0,180),saved:value.collectionFilter?.saved===true},
+    watchedFilter:String(value.watchedFilter||"").slice(0,40),visibleCount:Math.max(72,Math.min(10000,Number(value.visibleCount)||72)),scroll:Math.max(0,Math.min(1000000,Number(value.scroll)||0))};
   if(activePage==="library")recordNavigation("library");
   return true;
 }

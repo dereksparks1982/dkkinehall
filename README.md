@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Audio CD extraction for an opened audio disc: select one track or the entire disc, FLAC/WAV/MP3/AAC, progress and cancellation, no overwrite, completed tracks retained. Uses available native disc tags when exposed by the decoder. Library mouse navigation records Home, Movies, TV, Collections and nested collection/season routes; numbered movie recovery also clears stale automatically verified names and rejects raw filename matches.
+
 - Audio CD playback: Open Audio CD in the disc dialog, detect Linux optical drives, read the disc's track boundaries and navigate tracks using chapter controls. Uses the bundled libcdio input when present; no music-library changes. Physical-disc validation, CD-Text and ripping remain outstanding.
 
 - Collection covers are separate from individual movie posters: use available Jellyfin or TMDb collection art, a collection-specific title cover offline, or right-click to refresh or choose a local image. The shared background paints on the unzoomed root rather than the zoomed library body.

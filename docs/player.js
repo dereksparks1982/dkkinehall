@@ -2533,11 +2533,14 @@
       });
       byId("languageSelect").addEventListener("change",()=>queueMicrotask(refreshLabels));
     }
-    document.addEventListener("auxclick",event=>{
+    let lastSideButton=0;
+    const navigateMouse=event=>{
       if(event.button!==3&&event.button!==4)return;
-      event.preventDefault();event.stopPropagation();
-      void bridge.navigateHistory?.(event.button===3?-1:1).catch(()=>{});
-    },true);
+      event.preventDefault();event.stopImmediatePropagation();
+      if(event.type==="auxclick"&&performance.now()-lastSideButton<450)return;
+      lastSideButton=performance.now();void bridge.navigateHistory?.(event.button===3?-1:1).catch(()=>{});
+    };
+    window.addEventListener("mouseup",navigateMouse,true);window.addEventListener("auxclick",navigateMouse,true);
   }
   byId("returnToLibrary").addEventListener("click",()=>{
     if(window.DKLibraryBridge?.showLibrary) {
@@ -3032,7 +3035,7 @@
       const file=Object.freeze({nativeVirtual:true,dvdToken:result.id,dvdTitle:result.title,
         dvdChapter:result.chapter,dvdAngle:result.angle,bluray:result.bluray===true,audioCD:result.audioCD===true,dvdTitles:Array.isArray(result.titles)?result.titles:[],name:result.name,
         size:0,lastModified:0,type:result.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""});
-      addFiles([file],[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:sayCDTrack(index+1)})):[]});
+      addFiles([file],[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(index+1)})):[]});
       const index=state.queue.findIndex(item=>item.key===result.id);
       if(index>=0&&index!==state.current)load(index,true);
       settingsDetails.open=false;if(dvdDialog.open)dvdDialog.close();
@@ -3085,6 +3088,13 @@
       }catch(_){status("Cannot open this audio CD. Check the disc and drive.");}
       finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
     });
+    const cdRip=document.createElement("button");cdRip.type="button";cdRip.className="btn small";cdRip.textContent="Rip current Audio CD…";cdRip.hidden=true;buttons.push(cdRip);section.append(cdRip);
+    cdRip.addEventListener("click",async()=>{
+      const item=current();if(choosing||!item?.file?.audioCD||!window.DKCodecBridge.ripAudioCD)return;
+      choosing=true;buttons.forEach(b=>b.disabled=true);
+      try{media.pause();await codecPlayback?.stop();await window.DKCodecBridge.ripAudioCD(item.file.dvdToken,window.DKLocale?.get()==="ru"?"ru":"en");}
+      catch(_){status("Audio CD extraction failed");}finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
+    });
     const cdNote=document.createElement("p");cdNote.className="helper";cdNote.textContent="Audio CD tracks use chapter controls for navigation. A compatible bundled decoder is required.";section.append(cdNote);
     const bdLabel=document.createElement("label");bdLabel.htmlFor="dkBlurayPlaylist";bdLabel.textContent="Blu-ray playlist (blank = automatic)";
     const bdPlaylist=document.createElement("input");bdPlaylist.id="dkBlurayPlaylist";bdPlaylist.type="number";bdPlaylist.min="0";bdPlaylist.max="99999";bdPlaylist.step="1";
@@ -3119,6 +3129,7 @@
       if(dvdDialog.open)return;
       const file=current()?.file;
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!window.DKCodecBridge.changeDVD;
+      cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);
       updateDiscFields(file?.dvdChapter||1,file?.dvdAngle||1);

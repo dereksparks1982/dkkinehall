@@ -261,7 +261,7 @@ async function selectAudioCD(win,language){
   // Keep the disc selection session-scoped; each new open probes the drive again.
   dvdGrants.set(source.id,source);
   if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-  return {id:source.id,name:t("Audio CD","Аудиодиск")+" · "+path.basename(target),audioCD:true,title:1,chapter:1,angle:1,titles:[],chapters:info.chapters};
+  return {id:source.id,name:info.discMetadata?.title||t("Audio CD","Аудиодиск")+" · "+path.basename(target),audioCD:true,title:1,chapter:1,angle:1,titles:[],chapters:info.chapters,cdTracks:info.cdTracks};
  }finally{dvdPicking=false;}
 }
 async function selectBluray(win,playlist,language){
@@ -433,7 +433,7 @@ async function probe(localPath) {
   try{
     const args=[
     "-v","error","-show_entries",
-    "format=duration,format_name,start_time:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title",
+    "format=duration,format_name,start_time:format_tags=title,artist,album:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title,artist",
     "-show_chapters","-of","json",...(network?(transport==="rtsp"?rtspInputArgs(require("./library-host.cjs").rtspOptions(localPath.token)):transport==="rtmp"?rtmpInputArgs:transport==="rtmps"?rtmpsInputArgs:transport==="dash"?dashInputArgs:transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(transport)?transferInputArgs(transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(transport)?["-f","mpegts"]:[])]):dvd?dvdArgs(dvd):[]),"-i"
     ];
     if(transport==="mms"){
@@ -499,6 +499,7 @@ async function probe(localPath) {
         language:String(s.tags?.language||"").slice(0,20),
         title:String(s.tags?.title||"").slice(0,100)
       })),
+    ...(dvd?.audioCD?{discMetadata:{title:String(json.format?.tags?.title||"").slice(0,180),artist:String(json.format?.tags?.artist||"").slice(0,180)},cdTracks:(Array.isArray(json.chapters)?json.chapters:[]).slice(0,99).map((chapter,index)=>({number:index+1,start:Number(chapter.start_time),end:Number(chapter.end_time),title:String(chapter.tags?.title||"").slice(0,180),artist:String(chapter.tags?.artist||"").slice(0,180)})).filter(track=>Number.isFinite(track.start)&&Number.isFinite(track.end)&&track.start>=0&&track.end>track.start)}:{}),
     chapters:(Array.isArray(json.chapters)?json.chapters:[]).slice(0,500)
       .map((chapter,index)=>({
         startTime:Number(chapter.start_time),
@@ -902,6 +903,54 @@ async function exportVideo(win,language="en"){
     exportBusy=false;
   }
 }
+// Ripping uses the already granted physical CD only. No renderer path input.
+async function ripAudioCD(win,id,language){
+ if(exportBusy||win.isDestroyed())return false;
+ exportBusy=true;
+ const t=(en,ru)=>language==="ru"?ru:en;
+ let panel,child,temp,cancelled=false,finished=0;
+ try{
+  const source=await resolvePlaybackSource({kind:"dvd",id});if(!source.audioCD)throw Error("Open an audio CD first");
+  const info=await probe(source),tracks=info.cdTracks||[];
+  if(!tracks.length)throw Error("No readable audio CD tracks");
+  if(session?.dvd?.id===id)cancelStream();
+  const select=await dialog.showMessageBox(win,{type:"question",message:t("Choose tracks to rip","Выберите дорожки для извлечения"),buttons:[t("Entire disc","Весь диск"),...tracks.map(track=>t("Track ","Дорожка ")+track.number),t("Cancel","Отмена")],cancelId:tracks.length+1,defaultId:0,noLink:true});
+  if(select.response>tracks.length)return false;
+  const chosen=select.response===0?tracks:[tracks[select.response-1]];
+  const formats=[["flac","flac","flac"],["wav","pcm_s16le","wav"],["mp3","libmp3lame","mp3"],["aac","aac","adts"]];
+  const f=await dialog.showMessageBox(win,{type:"question",message:t("Choose audio format","Выберите формат звука"),buttons:[...formats.map(v=>v[0].toUpperCase()),t("Cancel","Отмена")],cancelId:formats.length,defaultId:0,noLink:true});
+  if(f.response>=formats.length)return false;
+  const [ext,encoder,container]=formats[f.response];
+  const dest=await dialog.showOpenDialog(win,{title:t("Choose output folder","Выберите папку назначения"),properties:["openDirectory","createDirectory"]});
+  if(dest.canceled||!dest.filePaths[0])return false;
+  const root=dest.filePaths[0];temp=await fs.promises.mkdtemp(path.join(root,".dk-cd-"));
+  panel=new BrowserWindow({parent:win,modal:true,width:390,height:190,resizable:false,title:t("Rip audio CD","Извлечение аудиодиска"),webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  panel.setMenu(null);
+  panel.on("close",()=>{cancelled=true;if(child){const active=child;active.kill("SIGTERM");const timer=setTimeout(()=>{if(active.exitCode===null)active.kill("SIGKILL");},2000);timer.unref?.();}});
+  await panel.loadURL("data:text/html;charset=utf-8,"+encodeURIComponent('<!doctype html><meta charset=utf-8><style>body{background:#202020;color:white;font:16px sans-serif;padding:20px}progress{width:100%;accent-color:#b62525}</style><div id="label"></div><p><progress id="bar" max="100"></progress></p><button onclick="window.close()">'+t("Cancel","Отмена")+'</button>'));
+  for(const track of chosen){
+   if(cancelled||win.isDestroyed())break;
+   verifyDVD(source);
+   const duration=track.end-track.start,stem="Track "+String(track.number).padStart(2,"0");
+   const output=path.join(temp,stem+"."+ext),target=path.join(root,stem+"."+ext);
+   if(fs.existsSync(target))throw Error("Output already exists");
+   const args=["-hide_banner","-loglevel","error","-nostdin","-n","-progress","pipe:1","-nostats",...dvdArgs(source),"-ss",String(track.start),"-i",source.path,"-t",String(duration),"-map","0:a:0","-vn","-c:a",encoder,...(ext==="mp3"||ext==="aac"?["-b:a","192k"]:[]),"-metadata","track="+track.number,...(track.title?["-metadata","title="+track.title]:[]),...(track.artist?["-metadata","artist="+track.artist]:[]),"-f",container,output];
+   await new Promise((resolve,reject)=>{
+    child=spawn(binary("ffmpeg"),args,{stdio:["ignore","pipe","pipe"],env:codecEnvironment()});
+    let pending="";
+    child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{
+     pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop().slice(-4096);
+     for(const line of lines){const match=/^out_time_us=(\d+)$/.exec(line);if(!match||panel.isDestroyed())continue;const percent=Math.min(99,Math.floor(100*(finished+Math.min(1,Number(match[1])/1e6/duration))/chosen.length));panel.webContents.executeJavaScript("document.getElementById('bar').value="+percent+";document.getElementById('label').textContent="+JSON.stringify(t("Extracting track ","Извлечение дорожки ")+track.number+" · "+percent+"%")).catch(()=>{});}
+    });child.stderr.resume();child.once("error",reject);child.once("close",code=>{child=null;code===0&&!cancelled?resolve():reject(Error("Audio extraction did not complete"));});
+   });
+   if(cancelled)break;
+   await fs.promises.link(output,target);finished++;await fs.promises.unlink(output);
+  }
+  if(!cancelled&&!win.isDestroyed())await dialog.showMessageBox(win,{type:"info",message:t("Audio CD extraction complete","Извлечение аудиодиска завершено"),detail:String(finished)});
+  return !cancelled;
+ }catch(error){if(!cancelled&&!win.isDestroyed())await dialog.showMessageBox(win,{type:"error",message:t("Audio CD extraction failed","Не удалось извлечь аудиодиск"),detail:t("Completed tracks: ","Готовых дорожек: ")+finished});return false;}
+ finally{if(panel&&!panel.isDestroyed())panel.destroy();if(temp)await fs.promises.rm(temp,{recursive:true,force:true}).catch(()=>{});exportBusy=false;}
+}
 function attachExport(win,contents){
   // Preserve existing menu and icons; Ctrl+Shift+E is desktop-only.
   contents.on("before-input-event",(event,input)=>{
@@ -985,6 +1034,10 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:dvd-select",async(event,kind,title,chapter,angle,language)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return selectDVD(windowRef,kind,title,chapter,angle,language);
+  });
+  ipcMain.handle("dk-codec:cd-rip",async(event,id,language)=>{
+    if(!onlyWindow(event))throw Error("Rejected CD request");
+    return ripAudioCD(windowRef,String(id),language==="ru"?"ru":"en");
   });
   ipcMain.handle("dk-codec:dvd-change",async(event,id,title,chapter,angle)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");

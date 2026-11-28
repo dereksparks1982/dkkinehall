@@ -369,6 +369,12 @@
          searchCinema.set(key,Promise.resolve({type:"movie",title:"The Man with the Golden Gun",year:1974,imdbId:"tt0071807",provider:"Cinemeta",series:null,still:"https://images.metahub.space/poster/medium/tt0071807/img",credit:"https://www.imdb.com/title/tt0071807/"}));
          return searchCinema.get(key);
        }
+       const exactBondIds={"octopussy:1983":"tt0086034","quantum of solace:2008":"tt0830515","skyfall:2012":"tt1074638","spectre:2015":"tt2379713"};
+       if(exactBondIds[key]){
+         const id=exactBondIds[key];
+         searchCinema.set(key,Promise.resolve({type:"movie",title:info.title,year:info.year,imdbId:id,provider:"Cinemeta",series:null,still:"https://images.metahub.space/poster/medium/"+id+"/img",credit:"https://www.imdb.com/title/"+id+"/"}));
+         return searchCinema.get(key);
+       }
        const url=CINEMETA+"/catalog/movie/top/search="+
          encodeURIComponent(info.title)+".json";
        searchCinema.set(key,(async()=>{
@@ -461,7 +467,8 @@
      if(info.type==="movie"){
        const original=parseFilename(filename,{keepSequence:true});
        // Exact original titles take precedence over a guessed sequence prefix.
-       const candidates=original?.type==="movie"&&normalize(original.title)!==normalize(info.title)?[original,info]:[info];
+       const numberedBond=new Set(["octopussy:1983","quantum of solace:2008","skyfall:2012","spectre:2015"]);
+       const candidates=original?.type==="movie"&&normalize(original.title)!==normalize(info.title)?(numberedBond.has(normalize(info.title)+":"+info.year)?[info,original]:[original,info]):[info];
        for(const candidate of candidates){
          const result=await findMovie(candidate,options);
          if(result)return result;

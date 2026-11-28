@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
   status:()=>ipcRenderer.invoke("dk-codec:status"),
   selectDVD:(kind,title,chapter,angle,language)=>ipcRenderer.invoke("dk-codec:dvd-select",
     kind,Number(title),Number(chapter),Number(angle),language==="ru"?"ru":"en"),
+  ripAudioCD:(id,language)=>ipcRenderer.invoke("dk-codec:cd-rip",String(id),language==="ru"?"ru":"en"),
   changeDVD:(id,title,chapter,angle)=>ipcRenderer.invoke("dk-codec:dvd-change",String(id),Number(title),Number(chapter),Number(angle)),
   exportVideo:language=>ipcRenderer.invoke("dk-codec:export",language==="ru"?"ru":"en"),
   commercialCandidates:file=>{const name=localPath(file);if(!name)return Promise.reject(Error("Select a local video"));return ipcRenderer.invoke("dk-codec:commercial-candidates",name);},

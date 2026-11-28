@@ -211,10 +211,10 @@ async function repairGoldenGun(){
             if(cached.result&&!/^Local(?:\s|$)/i.test(String(cached.result.credit||"")))art.delete(row.id);
           };
         }
-        else if(!row.userHidden&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.movieMetadataVerified){
+        else if(!row.userHidden&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.sequenceRepairV2){
           const parser=window.DKMediaMetadata,parsed=parser?.parseFilename(row.filename),original=parser?.parseFilename(row.filename,{keepSequence:true});
-          if(parsed?.type==="movie"&&original?.type==="movie"&&parser.normalize(parsed.title)!==parser.normalize(original.title)&&parser.normalize(row.title)===parser.normalize(original.title)){
-            cursor.update({...row,title:parsed.title,year:parsed.year||row.year,movieMetadataVerified:false,movieDetails:null,movieProvider:null,verifiedClassification:null,jellyfinIdentity:null});
+          if(parsed?.type==="movie"&&original?.type==="movie"&&parser.normalize(parsed.title)!==parser.normalize(original.title)&&(parser.normalize(row.title)===parser.normalize(original.title)||parser.normalize(row.title)===parser.normalize(row.filename.replace(/\.[^.]+$/,""))||parser.normalize(row.title)===parser.normalize(original.title+" "+(parsed.year||"")))){
+            cursor.update({...row,title:parsed.title,year:parsed.year||row.year,movieMetadataVerified:false,movieDetails:null,movieProvider:null,verifiedClassification:null,jellyfinIdentity:null,sequenceRepairV2:true});
             const cached=art.get(row.id);
             cached.onsuccess=()=>{if(cached.result&&!cached.result.manual&&!/^Local(?:\s|$)/i.test(String(cached.result.credit||"")))art.delete(row.id);};
           }

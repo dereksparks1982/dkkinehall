@@ -8,9 +8,9 @@
 <meta name="application-name" content="DK Kinehall">
 <title>DK Kinehall | Web</title>
 <link rel="manifest" href="./manifest.webmanifest?v=20261117-3">
-<link rel="icon" href="./icons/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
-<link rel="stylesheet" href="./player.css?v=20261128-cast-direct">
+<link rel="icon" href="./icons/favicon.ico?v=faceted" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=faceted">
+<link rel="stylesheet" href="./player.css?v=20261128-faceted">
 <script src="./mkv-tracks.js?v=20261125-codecs4" defer></script>
 <script src="./mkv-chapters.js?v=20261126-features1" defer></script>
 <script src="./window-controls.js?v=20261127-controls-cleanup" defer></script>
@@ -46,7 +46,7 @@
 <body>
 <div class="shell">
 <header class="topbar">
-<a class="brand" href="./library.html" aria-label="DK Kinehall home"><img class="brandmark" src="./icons/dk-media-player-128.png" width="45" height="45" alt="" decoding="async"><span class="brandname"><span class="dk-brand-red">DK</span> <span class="dk-brand-white">Kine</span><span class="dk-brand-blue">hall</span></span></a>
+<a class="brand" href="./library.html" aria-label="DK Kinehall home"><img class="brandmark" src="./icons/dk-media-player-128.png?v=faceted" width="45" height="45" alt="" decoding="async"><span class="brandname"><span class="dk-brand-red">DK</span> <span class="dk-brand-white">Kine</span><span class="dk-brand-blue">hall</span></span></a>
 <nav id="dkApplicationMenu" class="dk-application-menu" aria-label="Application menu" hidden></nav>
 <div class="header-tools"><button type="button" class="btn ghost" id="returnToLibrary">Library Home</button><label for="languageSelect" class="visually-hidden">Interface language</label><select id="languageSelect" class="language-select" aria-label="Interface language"><option value="en">English</option><option value="ru">Русский</option></select></div>
 </header>
@@ -60,7 +60,7 @@
 <canvas id="pgsOverlay" class="mkv-pgs-overlay" hidden aria-hidden="true"></canvas>
 <div id="volumeOverlay" class="volume-overlay" aria-live="off" aria-hidden="true">Volume 100%</div>
 <div class="audio-art" aria-hidden="true">♫</div>
-<div class="empty-screen"><div class="empty-icon" aria-hidden="true"><img src="./images/golden-emblem.png" alt="" width="256" height="144" decoding="async"></div><h2 id="emptyTitle">Ready when you are</h2><p id="emptyDescription">Choose a video or music file from this device.</p><div class="empty-actions"><button type="button" class="btn primary" id="openEmpty">Open files</button><button type="button" class="btn ghost" id="restoreMedia" hidden>Restore last file</button></div><p id="restoreHint" class="file-hint" hidden></p><p class="file-hint">You can also drag media files onto this window.</p></div>
+<div class="empty-screen"><div class="empty-icon" aria-hidden="true"><img src="./icons/dk-media-player-512.png?v=faceted" alt="" width="144" height="144" decoding="async"></div><h2 id="emptyTitle">Ready when you are</h2><p id="emptyDescription">Choose a video or music file from this device.</p><div class="empty-actions"><button type="button" class="btn primary" id="openEmpty">Open files</button><button type="button" class="btn ghost" id="restoreMedia" hidden>Restore last file</button></div><p id="restoreHint" class="file-hint" hidden></p><p class="file-hint">You can also drag media files onto this window.</p></div>
 <div class="controls" id="screenControls" aria-label="Playback controls">
 <div class="seek-row"><time id="currentTime">0:00</time><div class="seek-track"><input id="seek" class="range" type="range" min="0" max="1000" value="0" step="1" aria-label="Playback position" disabled><div id="seekPreview" class="seek-preview" hidden aria-hidden="true"><video id="previewFrame" muted playsinline preload="none" tabindex="-1" aria-hidden="true" hidden></video><span id="previewTime">0:00</span></div></div><time id="duration">0:00</time></div>
 <div class="buttons-row">

@@ -1678,3 +1678,20 @@ html.dk-standalone body .header-tools #returnToLibrary{
 
 /* The moving seek thumb must never be covered by a chapter tick. */
 html.dk-standalone .screen .controls button.dk-chapter-marker.dk-marker-under-thumb{visibility:hidden!important;pointer-events:none!important}
+
+/* Owner-approved full-width Up Next cards. The removal control overlaps the
+   card visually, but remains a separate keyboard-accessible sibling button. */
+html.dk-standalone body .queue li:not(.queue-empty){position:relative;align-items:stretch;padding-right:4px;}
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play{flex:1 1 0;min-width:0;width:auto;max-width:none;padding-top:10px;padding-bottom:10px;align-items:center;}
+html.dk-standalone body .queue li:not(.queue-empty)>.queue-grip{align-self:center;}
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play .queue-item-labels{min-width:0;max-width:none;padding-top:26px;padding-bottom:4px;}
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play .item-title{max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.3;}
+html.dk-standalone body .queue li:not(.queue-empty)>button.icon-btn.remove:not(:disabled),
+html.dk-standalone body .queue li:not(.queue-empty)>button.icon-btn.remove:not(:disabled):is(:hover,:focus-visible,:active){
+ position:absolute;top:9px;right:9px;z-index:4;display:grid;place-items:center;
+ width:26px;height:26px;min-width:26px!important;min-height:26px!important;max-width:26px;max-height:26px;
+ padding:0!important;border:0!important;border-radius:4px!important;
+ background:transparent!important;color:#b51e18!important;font-size:22px!important;font-weight:900;line-height:1;
+ box-shadow:none!important;
+}
+html.dk-standalone body .queue li:not(.queue-empty)>button.icon-btn.remove:is(:hover,:focus-visible){outline:2px solid #b51e18!important;outline-offset:0!important;}

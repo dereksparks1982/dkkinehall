@@ -110,6 +110,10 @@ function verifyDVD(source){
     return stat;
   }
   if(source.bluray){
+    if(source.iso){
+      if(!stat.isFile()||! /\.iso$/i.test(source.path)||stat.dev!==source.device||stat.ino!==source.inode||stat.size!==source.size||stat.mtimeMs!==source.modified)throw Error("Blu-ray image unavailable or changed");
+      return stat;
+    }
     if(!stat.isDirectory()||stat.dev!==source.device||stat.ino!==source.inode)throw Error("Blu-ray folder unavailable or changed");
     const playlists=blurayPlaylists(source.path);
     if(!playlists.length||source.playlist>=0&&!playlists.includes(source.playlist))throw Error("Blu-ray playlist unavailable");
@@ -207,7 +211,7 @@ function dvdFolderTitles(source){
 }
 async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
-  if(kind==="bluray")return selectBluray(win,title,language);
+  if(kind==="bluray"||kind==="blurayIso")return selectBluray(win,title,language,kind==="blurayIso");
   if(kind==="audioCD")return selectAudioCD(win,language);
   if(kind==="vcd"||kind==="svcd")return selectVideoCD(win,kind,language);
   if(!["drive","iso","folder"].includes(kind)||!Number.isInteger(title)||title<1||title>99||
@@ -314,19 +318,20 @@ async function selectVideoCD(win,kind,language){
   return {items};
  }finally{dvdPicking=false;}
 }
-async function selectBluray(win,playlist,language){
- if(!Number.isInteger(playlist)||playlist< -1||playlist>99999)throw Error("Invalid Blu-ray playlist");
+function validBlurayPlaylist(playlist){return Number.isInteger(playlist)&&playlist>=-1&&playlist<=99999;}
+async function selectBluray(win,playlist,language,iso=false){
+ if(!validBlurayPlaylist(playlist))throw Error("Invalid Blu-ray playlist");
  if(!await blurayAvailable())return {unavailable:true};
  if(dvdPicking)throw Error("Disc selection already open");
  dvdPicking=true;
  const t=(en,ru)=>language==="ru"?ru:en;
  try{
-  const pick=await dialog.showOpenDialog(win,{title:t("Open Blu-ray folder","Открыть папку Блю-рей"),properties:["openDirectory"]});
+  const pick=await dialog.showOpenDialog(win,{title:iso?t("Open Blu-ray image","Открыть образ Блю-рей"):t("Open Blu-ray folder","Открыть папку Блю-рей"),properties:[iso?"openFile":"openDirectory"],...(iso?{filters:[{name:t("Blu-ray image","Образ Блю-рей"),extensions:["iso"]}]}:{})});
   if(pick.canceled||!pick.filePaths[0])return null;
   let target=fs.realpathSync(pick.filePaths[0]);
-  if(path.basename(target).toUpperCase()==="BDMV")target=fs.realpathSync(path.dirname(target));
+  if(!iso&&path.basename(target).toUpperCase()==="BDMV")target=fs.realpathSync(path.dirname(target));
   const stat=fs.statSync(target),id="dvd:"+crypto.randomBytes(24).toString("hex");
-  const source={kind:"dvd",bluray:true,id,path:target,folder:true,playlist,device:stat.dev,inode:stat.ino,title:1,chapter:1,angle:1};
+  const source={kind:"dvd",bluray:true,iso,id,path:target,folder:!iso,playlist,device:stat.dev,inode:stat.ino,size:stat.size,modified:stat.mtimeMs,title:1,chapter:1,angle:1};
   verifyDVD(source);
   const info=await probe(source);
   if(!info.hasVideo)throw Error("Blu-ray playlist has no video");
@@ -334,7 +339,26 @@ async function selectBluray(win,playlist,language){
   if(win.isDestroyed())return null;
   dvdGrants.set(id,source);
   if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-  return {id,name:path.basename(target),bluray:true,playlist,title:1,chapter:1,angle:1,titles:[]};
+  return blurayResult(source,info);
+ }finally{dvdPicking=false;}
+}
+function blurayResult(source,info){
+ const playlists=source.iso?[]:blurayPlaylists(source.path);
+ return {id:source.id,name:path.basename(source.path)+(source.playlist>=0?" · "+String(source.playlist).padStart(5,"0"):""),bluray:true,blurayIso:source.iso===true,playlist:source.playlist,playlists:playlists.slice(0,2000),title:1,chapter:1,angle:1,titles:[],chapters:info.chapters||[]};
+}
+async function changeBluray(win,id,playlist){
+ if(!validBlurayPlaylist(playlist)||dvdPicking)throw Error("Invalid Blu-ray selection");
+ const previous=await resolvePlaybackSource({kind:"dvd",id});
+ if(!previous.bluray)throw Error("Open a Blu-ray disc first");
+ if(dvdPicking)throw Error("Disc selection already open");
+ dvdPicking=true;
+ try{
+  const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),playlist};
+  verifyDVD(source);
+  const info=await probe(source);if(!info.hasVideo)throw Error("Blu-ray playlist has no video");
+  verifyDVD(source);if(win.isDestroyed())return null;
+  dvdGrants.set(source.id,source);while(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
+  return blurayResult(source,info);
  }finally{dvdPicking=false;}
 }
 // Change titles on the already-authorized disc without a second file picker.
@@ -1109,6 +1133,10 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:dvd-menu-preview",async(event,id,menu,language)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return previewDVDMenu(windowRef,String(id),menu,language==="ru"?"ru":"en");
+  });
+  ipcMain.handle("dk-codec:bluray-change",async(event,id,playlist)=>{
+    if(!onlyWindow(event))throw Error("Rejected Blu-ray request");
+    return changeBluray(windowRef,String(id),playlist);
   });
   ipcMain.handle("dk-codec:dvd-change",async(event,id,title,chapter,angle)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");

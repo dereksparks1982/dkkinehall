@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Up Next gold cards extend across the available panel width with a red X in the top-right corner and wrapping movie titles. Blu-ray playback can select an accessible ISO image through the native chooser when the bundled libbluray protocol supports it, list folder playlists and switch playlists on an opened disc without selecting the source again. Original interactive menus remain outstanding.
+
 - Open VCD/SVCD folders from the disc dialog, including mounted media exposing standard MPEGAV/AVSEQ.DAT or MPEG2/AVSEQ.MPG tracks. Select one track or queue all accessible tracks in order. DVD menu preview can read menu video/audio with exact title-set, language-unit, program-chain and program coordinates when the bundled dvdvideo demuxer supports it. Interactive authored menus, raw VCD sectors and playback-control menus are not implemented.
 
 - Audio CD extraction for an opened audio disc: select one track or the entire disc, FLAC/WAV/MP3/AAC, progress and cancellation, no overwrite, completed tracks retained. Uses available native disc tags when exposed by the decoder. Library mouse navigation records Home, Movies, TV, Collections and nested collection/season routes; numbered movie recovery also clears stale automatically verified names and rejects raw filename matches.

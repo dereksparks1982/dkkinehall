@@ -4458,11 +4458,11 @@
     ctx.clearRect(0,0,w,h);ctx.fillStyle="#211b18";ctx.fillRect(0,0,w,h);
     const {analyser,data}=vizTap;
     if(vizMode==="waveform"){
-      analyser.getByteTimeDomainData(data);ctx.strokeStyle="#e2b956";ctx.lineWidth=2*ratio;ctx.beginPath();
+      analyser.getByteTimeDomainData(data);ctx.strokeStyle="#ffffff";ctx.lineWidth=2*ratio;ctx.beginPath();
       for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
     }else{
       analyser.getByteFrequencyData(data);const bars=48,step=w/bars;
-      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=k<32?"#e2b956":"#D52B1E";ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
+      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=k<32?"#0039A6":"#D52B1E";ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
     }
     vizFrame=requestAnimationFrame(drawViz);
   };

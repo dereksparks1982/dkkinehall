@@ -739,17 +739,17 @@ html.dk-desktop-fullscreen body {
 html[lang="ru"] #showPlayer.dk-window-nav,html[lang="ru"] #returnToLibrary.dk-window-nav,html[lang="ru"] .library-tools:has(#showPlayer) #scanLibrary{width:180px;min-width:180px}
 
 /* Standalone gold trim and approved header button dimensions. */
-html.dk-standalone{--dk-gold:#e2b956;--dk-antique:#a58039}
+html.dk-standalone{--dk-gold:#f5f7fb;--dk-antique:#647fa9}
 .dk-standalone .brandname,.dk-standalone .section-heading h1,.dk-standalone .section-heading h2,.dk-standalone .sidebar-top h2,.dk-standalone .library-series-detail h2{color:var(--dk-gold)}
 .dk-standalone .topbar{border-bottom:1px solid var(--dk-antique);padding-bottom:12px}
 .dk-standalone .library-tabs button[aria-selected="true"]{border-color:var(--dk-gold)}
 .dk-standalone .library-poster{border-color:var(--dk-antique)}
-.dk-standalone .library-card:hover .library-poster,.dk-standalone .library-card:focus-visible .library-poster{border-color:var(--dk-gold);box-shadow:0 0 0 2px #e2b95655}
+.dk-standalone .library-card:hover .library-poster,.dk-standalone .library-card:focus-visible .library-poster{border-color:var(--dk-gold);box-shadow:0 0 0 2px #f5f7fb55}
 .dk-standalone .library-progress>span{background:var(--dk-gold)}
 .dk-standalone .screen .controls .icon-btn:not(.remove),.dk-standalone .screen .controls .player-bar-settings>summary{color:var(--dk-gold)}
 .dk-standalone .screen .controls .range{accent-color:var(--dk-gold)}
 .dk-standalone .divider,.dk-standalone .now-playing{border-color:var(--dk-antique)}
-.dk-standalone .dk-scan.btn{background:#fff;color:#23171a;border-color:#e7e2e2;font-weight:700;box-sizing:border-box;flex:0 0 auto;width:127px;min-width:127px;height:46px;min-height:46px;padding:10px 12px;white-space:nowrap}
+.dk-standalone .dk-scan.btn{background:#fff;color:#101a2c;border-color:#e7e2e2;font-weight:700;box-sizing:border-box;flex:0 0 auto;width:127px;min-width:127px;height:46px;min-height:46px;padding:10px 12px;white-space:nowrap}
 
 html.dk-standalone[lang="ru"] .dk-scan.btn{width:180px;min-width:180px}
 
@@ -758,8 +758,8 @@ html.dk-standalone[lang="ru"] .dk-scan.btn{width:180px;min-width:180px}
    an actual command is offered, including the formerly transparent controls. */
 html.dk-standalone{
   --dk-button-radius:10px;
-  --dk-button-bg:#462a25;
-  --dk-button-border:#a58039;
+  --dk-button-bg:#17243b;
+  --dk-button-border:#647fa9;
   --dk-button-red:var(--dk-russian-red,#d83a42);
   --dk-button-red-border:var(--dk-russian-red,#f4515c);
 }
@@ -801,14 +801,14 @@ html.dk-standalone .screen .controls :is(#playPause,#subtitleToggle[aria-pressed
   background-color:var(--dk-button-red);border-color:var(--dk-button-red-border);color:#fff;
 }
 
-html.dk-standalone .queue .remove{border:1px solid var(--dk-russian-red,#a62f38);border-radius:var(--dk-button-radius);background:#462a25;color:var(--dk-russian-red,#ff5a62)}
+html.dk-standalone .queue .remove{border:1px solid var(--dk-russian-red,#a62f38);border-radius:var(--dk-button-radius);background:#17243b;color:var(--dk-russian-red,#ff5a62)}
 html.dk-standalone :is(.player-context-menu,.library-context-menu,.dk-chapter-entries) button{
   border:1px solid var(--dk-button-border);border-radius:var(--dk-button-radius);
   background-color:var(--dk-button-bg);color:#fff;margin:3px 0;
 }
 
 html.dk-standalone .dk-scan.btn{
-  background:#fff;border-color:#e7e2e2;color:#23171a;
+  background:#fff;border-color:#e7e2e2;color:#101a2c;
 }
 
 @media(max-width:640px){
@@ -825,7 +825,7 @@ html.dk-standalone [hidden]{display:none!important}
 html.dk-standalone #playerSettingsPanel .dk-settings-close{
   position:sticky;top:0;justify-self:end;z-index:2;display:grid;place-items:center;
   width:32px;height:32px;min-height:32px;padding:0;
-  border:1px solid var(--dk-russian-red,#f4515c);border-radius:8px;background:#462a25;
+  border:1px solid var(--dk-russian-red,#f4515c);border-radius:8px;background:#17243b;
   color:var(--dk-russian-red,#ff515d);font-size:26px;font-weight:800;line-height:1;
 }
 
@@ -847,7 +847,7 @@ html.dk-standalone .dk-resizable-panel:has(>.screen:fullscreen)>.dk-player-resiz
 html.dk-standalone #scanLibrary.btn,
 html.dk-standalone #playerScanLibrary.btn{
   background:#fff!important;
-  color:#23171a!important;
+  color:#101a2c!important;
   border-color:#e7e2e2!important;
 }
 
@@ -869,7 +869,7 @@ html.dk-standalone .folder-actions :is(#selectFolder,#reopenFolder,#forgetFolder
   border-radius:8px;
 }
 html.dk-standalone .folder-actions :is(#selectFolder,#reopenFolder,#forgetFolder){
-  background:#462a25;border-color:#a58039;color:#e2b956;
+  background:#17243b;border-color:#647fa9;color:#f5f7fb;
 }
 
 html.dk-standalone .folder-actions #playerScanLibrary{
@@ -891,10 +891,10 @@ html.dk-standalone .screen .controls .dk-chapter-marker{
 }
 html.dk-standalone .screen .controls .dk-chapter-marker::after{
   content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:3px;height:11px;background:#e2b956;border-radius:0;
+  width:3px;height:11px;background:#f5f7fb;border-radius:0;
 }
 html.dk-standalone .screen .controls .dk-chapter-marker:hover::after,
-html.dk-standalone .screen .controls .dk-chapter-marker:focus-visible::after{background:#e2b956;width:3px}
+html.dk-standalone .screen .controls .dk-chapter-marker:focus-visible::after{background:#f5f7fb;width:3px}
 
 /* Approved standalone action palette: three matching folder rows and two
    matching queue rows. Preserve icon artwork, background and seek controls. */
@@ -909,15 +909,15 @@ html.dk-standalone .folder-actions :is(#playerEmptyTrash,#playerRefreshMetadata)
 html.dk-standalone .folder-actions #playerEmptyTrash{grid-column:1;grid-row:3}
 html.dk-standalone .folder-actions #playerRefreshMetadata{grid-column:2;grid-row:3}
 html.dk-standalone :is(.folder-actions #forgetFolder,.sidebar-play-order #shuffleQueue,.sidebar-play-order #loopQueue){
-  background:#fff;border-color:#e7e2e2;color:#23171a;
+  background:#fff;border-color:#e7e2e2;color:#101a2c;
 }
 
 html.dk-standalone .sidebar-play-order :is(#shuffleQueue,#loopQueue).order-active{
-  background:#fff;color:#23171a;border-color:#e2b956;box-shadow:inset 0 0 0 2px #a58039;
+  background:#fff;color:#101a2c;border-color:#f5f7fb;box-shadow:inset 0 0 0 2px #647fa9;
 }
 html.dk-standalone .folder-actions :is(#playerEmptyTrash,#playerRefreshMetadata),
 html.dk-standalone :is(.library-tabs button[aria-selected="true"],#refreshMovieMetadata,#movieDetailsAction){
-  background:#e2b956;border-color:#f2ce76;color:#23171a;
+  background:#f5f7fb;border-color:#c4d5ff;color:#101a2c;
 }
 
 html.dk-standalone :is(.btn.ghost,.header-action):not(.primary):not(.dk-scan):not(#forgetFolder):not(#shuffleQueue):not(#loopQueue):not(#addQueueFiles):not(#clearQueue){
@@ -935,18 +935,18 @@ html.dk-standalone .sidebar-play-order{
 html.dk-standalone .sidebar-play-order :is(#shuffleQueue,#loopQueue){
   box-sizing:border-box;width:100%;min-width:0;max-width:100%;
   height:46px;min-height:46px;max-height:46px;
-  margin:0;padding:8px 9px;border:1px solid #a58039;
+  margin:0;padding:8px 9px;border:1px solid #647fa9;
   border-radius:var(--dk-button-radius);font-size:.79rem;line-height:1.2;
-  background:#e2b956;color:#462a25;outline:none;box-shadow:none;
+  background:#f5f7fb;color:#17243b;outline:none;box-shadow:none;
   transform:none;white-space:normal;overflow-wrap:anywhere;
 }
 
 html.dk-standalone .sidebar-play-order :is(#shuffleQueue,#loopQueue).order-active{
-  background:#e2b956;color:#462a25;border-color:#a58039;
-  box-shadow:inset 0 0 0 2px #462a25;
+  background:#f5f7fb;color:#17243b;border-color:#647fa9;
+  box-shadow:inset 0 0 0 2px #17243b;
 }
 html.dk-standalone .sidebar-play-order :is(#shuffleQueue,#loopQueue):focus-visible{
-  outline:2px solid #a58039;outline-offset:-5px;
+  outline:2px solid #647fa9;outline-offset:-5px;
 }
 html.dk-standalone .sidebar-play-order :is(#shuffleQueue,#loopQueue):disabled{
   opacity:.55;cursor:default;
@@ -974,7 +974,7 @@ html.dk-standalone .dk-picture-adjustment input{
   margin:0;accent-color:var(--dk-gold);cursor:pointer;
 }
 html.dk-standalone .playback-settings-panel .dk-picture-reset{
-  background:#462a25;border-color:#a58039;color:#e2b956;
+  background:#17243b;border-color:#647fa9;color:#f5f7fb;
   min-height:34px;padding:6px 10px;
 }
 
@@ -999,8 +999,8 @@ html.dk-standalone .dk-frame-buttons{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
 }
 html.dk-standalone .dk-frame-buttons .btn{
-  min-width:0;min-height:40px;padding:6px 8px;background:#462a25;
-  border-color:#a58039;color:#e2b956;white-space:normal;
+  min-width:0;min-height:40px;padding:6px 8px;background:#17243b;
+  border-color:#647fa9;color:#f5f7fb;white-space:normal;
 }
 
 
@@ -1034,7 +1034,7 @@ html.dk-standalone .screen.dk-custom-picture>#media{
 html.dk-standalone .dk-audio-settings>strong{color:var(--dk-gold)}
 html.dk-standalone .dk-eq-bands{
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
-  gap:12px 6px;padding:10px 6px;background:#29211e;
+  gap:12px 6px;padding:10px 6px;background:#192438;
   border:1px solid var(--dk-antique);border-radius:9px;
 }
 html.dk-standalone .dk-eq-band{
@@ -1059,20 +1059,20 @@ html.dk-standalone .player-context-menu>.context-section-toggle[data-menu-sectio
   --dk-menu-fill:var(--dk-russian-red,#D52B1E);--dk-menu-ink:#fff;--dk-menu-border:var(--dk-russian-red,#D52B1E);
 }
 html.dk-standalone .player-context-menu>.context-section-toggle:is([data-menu-section="Playback format"],[data-menu-section="Speed"]){
-  --dk-menu-fill:#e2b956;--dk-menu-ink:#23171a;--dk-menu-border:#f2ce76;
+  --dk-menu-fill:#f5f7fb;--dk-menu-ink:#101a2c;--dk-menu-border:#c4d5ff;
 }
 html.dk-standalone .player-context-menu>.context-section-toggle:is([data-menu-section="Subtitles"],[data-menu-section="Chapters"]),
 html.dk-standalone .player-context-menu>.dk-menu-information{
-  --dk-menu-fill:#fff;--dk-menu-ink:#23171a;--dk-menu-border:#e7e2e2;
+  --dk-menu-fill:#fff;--dk-menu-ink:#101a2c;--dk-menu-border:#e7e2e2;
 }
 html.dk-standalone .player-context-menu>.dk-menu-picture-adjustments{
-  --dk-menu-fill:#e2b956;--dk-menu-ink:#462a25;--dk-menu-border:#a58039;
+  --dk-menu-fill:#f5f7fb;--dk-menu-ink:#17243b;--dk-menu-border:#647fa9;
 }
 html.dk-standalone .player-context-menu>:is(.context-section-toggle,.dk-menu-information,.dk-menu-picture-adjustments){
   box-sizing:border-box;width:100%;min-height:42px;
-  border:1px solid var(--dk-menu-border,#a58039);
-  background:var(--dk-menu-fill,#462a25);
-  color:var(--dk-menu-ink,#e2b956);
+  border:1px solid var(--dk-menu-border,#647fa9);
+  background:var(--dk-menu-fill,#17243b);
+  color:var(--dk-menu-ink,#f5f7fb);
   margin:3px 0;padding:10px 11px;
   border-radius:var(--dk-button-radius);
   outline:none;box-shadow:none;
@@ -1091,20 +1091,20 @@ html.dk-standalone .dk-audio-settings .dk-picture-adjustment input:disabled{
 /* Approved standalone transport palette, 2026-11-26.
    Change colours only: keep the original glyphs, hit areas and spacing. */
 html.dk-standalone .screen .controls .transport :is(#previous,#next){
-  --dk-transport-bg:#462a25;--dk-transport-ink:#e2b956;--dk-transport-hover:#53322b;
+  --dk-transport-bg:#17243b;--dk-transport-ink:#f5f7fb;--dk-transport-hover:#243b60;
 }
 html.dk-standalone .screen .controls .transport :is(#rewind10,#forward10){
-  --dk-transport-bg:#fff;--dk-transport-ink:#23171a;--dk-transport-hover:#f5eee5;
+  --dk-transport-bg:#fff;--dk-transport-ink:#101a2c;--dk-transport-hover:#f5eee5;
 }
 html.dk-standalone .screen .controls .transport #playPause{
   --dk-transport-bg:var(--dk-russian-red,#dc3942);--dk-transport-ink:#fff;--dk-transport-hover:var(--dk-russian-red,#ef434d);
 }
 html.dk-standalone .screen .controls .transport #stop{
-  --dk-transport-bg:#e2b956;--dk-transport-ink:#23171a;--dk-transport-hover:#f2ce76;
+  --dk-transport-bg:#f5f7fb;--dk-transport-ink:#101a2c;--dk-transport-hover:#c4d5ff;
 }
 html.dk-standalone .screen .controls .transport :is(#previous,#rewind10,#playPause,#forward10,#stop,#next){
   background-color:var(--dk-transport-bg);color:var(--dk-transport-ink);
-  border-color:#a58039;box-shadow:none;outline:none;
+  border-color:#647fa9;box-shadow:none;outline:none;
 }
 
 html.dk-standalone .screen .controls .transport :is(#previous,#rewind10,#playPause,#forward10,#stop,#next):focus-visible{
@@ -1131,7 +1131,7 @@ html.dk-standalone .screen .controls .transport :is(#rewind10,#forward10) .dk-tr
 
 /* Approved standalone accessory colours. Preserve existing button geometry. */
 html.dk-standalone .screen .controls .extras #floatPlayer{
-  background-color:#462a25;color:#e2b956;border-color:#a58039;
+  background-color:#17243b;color:#f5f7fb;border-color:#647fa9;
 }
 
 html.dk-standalone .screen .controls .extras #floatPlayer:focus-visible{
@@ -1146,8 +1146,8 @@ html.dk-standalone{
   --dk-russian-red:#D52B1E;
   --dk-russian-red-rgb:213,43,30;
   --dk-russian-red-muted:color-mix(in srgb,var(--dk-russian-red) 32%,white);
-  --dk-russian-red-trim:color-mix(in srgb,var(--dk-russian-red) 65%,#23171a);
-  --dk-russian-red-deep:color-mix(in srgb,var(--dk-russian-red) 45%,#23171a);
+  --dk-russian-red-trim:color-mix(in srgb,var(--dk-russian-red) 65%,#101a2c);
+  --dk-russian-red-deep:color-mix(in srgb,var(--dk-russian-red) 45%,#101a2c);
   --accent:var(--dk-russian-red);
   --accent2:var(--dk-russian-red);
   --dk-button-red:var(--dk-russian-red);
@@ -1156,7 +1156,7 @@ html.dk-standalone{
 /* Standalone Settings: the single approved brown sliders button replaces the gear. */
 html.dk-standalone .screen .controls .player-bar-settings>summary.icon-btn.player-tool-button,
 html.dk-standalone .screen .controls .player-bar-settings[open]>summary.icon-btn.player-tool-button{
-  background-color:#462a25;color:#e2b956;border-color:transparent;border-radius:8px;
+  background-color:#17243b;color:#f5f7fb;border-color:transparent;border-radius:8px;
 }
 html.dk-standalone .screen .controls .player-bar-settings[open]>summary.icon-btn.player-tool-button{
   box-shadow:none;
@@ -1173,12 +1173,12 @@ html.dk-standalone .language-select{
    glyphs, enabled/disabled semantics and volume slider. */
 html.dk-standalone .screen .controls .extras #subtitleToggle,
 html.dk-standalone .screen .controls .extras #subtitleToggle[aria-pressed="true"]{
-  background-color:var(--dk-gold,#E2B956);color:#462A25;border-color:var(--dk-antique,#A58039);
+  background-color:var(--dk-gold,#f5f7fb);color:#17243b;border-color:var(--dk-antique,#647fa9);
 }
 html.dk-standalone .screen .controls .extras .volume #mute,
 html.dk-standalone .screen .controls .extras .volume #mute.is-muted,
 html.dk-standalone .screen .controls .extras .volume #mute[aria-pressed="true"]{
-  background-color:var(--dk-russian-red,#D52B1E);color:#fff;border-color:var(--dk-antique,#A58039);
+  background-color:var(--dk-russian-red,#D52B1E);color:#fff;border-color:var(--dk-antique,#647fa9);
 }
 html.dk-standalone .screen .controls .extras #subtitleToggle:focus-visible,
 html.dk-standalone .screen .controls .extras .volume #mute:focus-visible{
@@ -1198,7 +1198,7 @@ html.dk-standalone .screen .controls .extras #pip:focus-visible{
 
 /* Approved gold fullscreen control, including exit-fullscreen state. */
 html.dk-standalone .screen .controls .extras #fullscreen{
-  background-color:var(--dk-gold);color:#23171a;border-color:var(--dk-antique);
+  background-color:var(--dk-gold);color:#101a2c;border-color:var(--dk-antique);
 }
 
 html.dk-standalone .screen .controls .extras #fullscreen:focus-visible{
@@ -1215,7 +1215,7 @@ html.dk-standalone .dk-resizable-panel>.info-status{
   position:absolute;z-index:48;top:12px;left:12px;right:auto;bottom:auto;
   width:max-content;max-width:calc(100% - 24px);min-height:0;margin:0;
   padding:8px 12px;border:1px solid var(--dk-antique);border-radius:8px;
-  background:#211b18ef;color:#fff;box-shadow:0 4px 16px #0007;
+  background:#101a2cef;color:#fff;box-shadow:0 4px 16px #0007;
   opacity:0;pointer-events:none;transition:opacity .15s;
 }
 html.dk-standalone .dk-resizable-panel>.info-status.dk-notice-visible{opacity:1}
@@ -1231,17 +1231,17 @@ html.dk-standalone .dk-dvd-dialog select{background:var(--dk-button-bg);color:#f
 /* Network browser: standalone only; no changes to approved player controls. */
 html.dk-standalone .dk-network-dialog{width:min(520px,calc(100vw - 32px));display:none}
 html.dk-standalone .dk-network-dialog[open]{display:grid;gap:10px}
-html.dk-standalone .dk-network-dialog input[type="url"]{width:100%;min-width:0;padding:9px;border:1px solid var(--dk-antique,#a58039);border-radius:8px;background:#462a25;color:#fff}
+html.dk-standalone .dk-network-dialog input[type="url"]{width:100%;min-width:0;padding:9px;border:1px solid var(--dk-antique,#647fa9);border-radius:8px;background:#17243b;color:#fff}
 html.dk-standalone .dk-network-dialog label{display:flex;align-items:center;gap:8px}
 html.dk-standalone .dk-network-results{display:grid;gap:5px;max-height:38vh;overflow:auto}
 html.dk-standalone .dk-network-results button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 
 /* Library Home uses the same player settings controls and header geometry. */
-html.dk-standalone .library-tools #librarySettings.btn{box-sizing:border-box;flex:0 0 auto;width:127px;min-width:127px;height:46px;min-height:46px;padding:10px 12px;white-space:nowrap;background:#e2b956;color:#462a25;border-color:#a58039}
+html.dk-standalone .library-tools #librarySettings.btn{box-sizing:border-box;flex:0 0 auto;width:127px;min-width:127px;height:46px;min-height:46px;padding:10px 12px;white-space:nowrap;background:#f5f7fb;color:#17243b;border-color:#647fa9}
 html.dk-standalone[lang="ru"] .library-tools #librarySettings.btn{width:180px;min-width:180px}
 
 html.dk-standalone .library-tools #librarySettings.btn:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
-html.dk-standalone .dk-library-settings-dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:hidden;padding:15px;background:var(--panel);color:var(--text);border:1px solid var(--dk-antique,#a58039);border-radius:12px;box-sizing:border-box}
+html.dk-standalone .dk-library-settings-dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:hidden;padding:15px;background:var(--panel);color:var(--text);border:1px solid var(--dk-antique,#647fa9);border-radius:12px;box-sizing:border-box}
 html.dk-standalone .dk-library-settings-dialog[open]{display:flex;flex-direction:column;gap:9px}
 html.dk-standalone .dk-library-settings-dialog::backdrop{background:#0009}
 html.dk-standalone .dk-library-settings-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--dk-gold)}
@@ -1254,9 +1254,9 @@ html.dk-standalone .dk-settings-category-nav{display:grid;gap:7px}
 html.dk-standalone .dk-settings-category-nav>strong{color:var(--dk-gold);font-size:1.02rem}
 html.dk-standalone .dk-settings-category-nav>.btn,html.dk-standalone .dk-settings-extra>.btn{width:100%;min-height:40px;text-align:left;justify-content:flex-start}
 html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+2){background:#d52b1e;color:#fff;border-color:#d52b1e}
-html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+3){background:#e2b956;color:#462a25;border-color:#a58039}
-html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+4){background:#fff;color:#23171a;border-color:#e7e2e2}
-html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+1){background:#462a25;color:#e2b956;border-color:#a58039}
+html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+3){background:#f5f7fb;color:#17243b;border-color:#647fa9}
+html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+4){background:#fff;color:#101a2c;border-color:#e7e2e2}
+html.dk-standalone .dk-settings-category-nav>.btn:nth-of-type(4n+1){background:#17243b;color:#f5f7fb;border-color:#647fa9}
 html.dk-standalone .dk-settings-category-nav>.btn:is(:hover,:focus-visible){outline:2px solid currentColor;outline-offset:-4px}
 html.dk-standalone .dk-settings-extra,html.dk-standalone .dk-picture-profile-actions{display:grid;gap:8px}
 html.dk-standalone .dk-settings-extra>.helper{margin:0;font-size:.8rem;color:var(--muted)}
@@ -1279,11 +1279,11 @@ html.dk-standalone .dk-resizable-panel :is(.dk-player-resize,.dk-player-reset){
   display:grid;place-items:center;box-shadow:none;transform:none;
 }
 html.dk-standalone .dk-resizable-panel .dk-player-resize{
-  right:3px;background:#e2b956;color:#462a25;border:1px solid #a58039;
+  right:3px;background:#f5f7fb;color:#17243b;border:1px solid #647fa9;
   font-size:16px;cursor:nwse-resize;touch-action:none;user-select:none;
 }
 html.dk-standalone .dk-resizable-panel .dk-player-resize:is(:hover,:active,:focus-visible){
-  right:3px;border:1px solid #a58039;
+  right:3px;border:1px solid #647fa9;
   font-size:16px;cursor:nwse-resize;touch-action:none;user-select:none;
 }
 html.dk-standalone .dk-resizable-panel .dk-player-reset{
@@ -1307,18 +1307,18 @@ html.dk-standalone .screen>.dk-next-countdown{
 html.dk-standalone .screen>.dk-next-countdown[hidden]{display:none!important}
 html.dk-standalone .dk-next-card{
   width:min(350px,100%);max-height:100%;overflow:auto;box-sizing:border-box;
-  background:#211b18f5;border:1px solid #a58039;border-radius:12px;
+  background:#101a2cf5;border:1px solid #647fa9;border-radius:12px;
   padding:clamp(10px,2vw,22px);display:grid;gap:10px;text-align:center;color:#fff;
 }
-html.dk-standalone .dk-next-card>strong{color:#e2b956;font-size:1.05rem}
+html.dk-standalone .dk-next-card>strong{color:#f5f7fb;font-size:1.05rem}
 html.dk-standalone .dk-next-title{font-weight:700;overflow-wrap:anywhere}
-html.dk-standalone .dk-next-clock{font-size:1.4rem;font-weight:700;color:#e2b956;font-variant-numeric:tabular-nums}
+html.dk-standalone .dk-next-clock{font-size:1.4rem;font-weight:700;color:#f5f7fb;font-variant-numeric:tabular-nums}
 html.dk-standalone .dk-next-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 html.dk-standalone .dk-next-actions>.btn{width:100%;min-width:0;min-height:36px;padding:6px}
 html.dk-standalone .dk-next-actions>[data-next-play]{background:#d52b1e;color:#fff;border-color:#d52b1e}
-html.dk-standalone .dk-next-actions>[data-next-cancel]{background:#e2b956;color:#462a25;border-color:#a58039}
-html.dk-standalone .dk-voiceover progress{width:100%;accent-color:#e2b956}
-html.dk-standalone .dk-voiceover output{text-align:center;color:#e2b956}
+html.dk-standalone .dk-next-actions>[data-next-cancel]{background:#f5f7fb;color:#17243b;border-color:#647fa9}
+html.dk-standalone .dk-voiceover progress{width:100%;accent-color:#f5f7fb}
+html.dk-standalone .dk-voiceover output{text-align:center;color:#f5f7fb}
 
 /* Keep Russian header commands within the existing approved button boxes. */
 html.dk-standalone[lang="ru"] :is(#scanLibrary,#playerScanLibrary){
@@ -1341,29 +1341,29 @@ html.dk-standalone[lang="ru"] :is(#scanLibrary,#playerScanLibrary){
 #dkSpeakerAssignments select{min-width:0;width:100%}
 
 /* Live TV uses the approved palette; no burgundy command buttons. */
-html.dk-standalone .dk-live-tv-dialog {background:#211b18;color:#fff;border-color:#a58039}
-html.dk-standalone .dk-live-tv-dialog>strong {color:#e2b956}
+html.dk-standalone .dk-live-tv-dialog {background:#101a2c;color:#fff;border-color:#647fa9}
+html.dk-standalone .dk-live-tv-dialog>strong {color:#f5f7fb}
 html.dk-standalone .dk-live-tv-dialog input:is([type="text"],[type="search"]) {
   width:100%;min-width:0;min-height:42px;box-sizing:border-box;padding:9px 12px;
-  background:#fff;color:#23171a;border:1px solid #a58039;border-radius:8px;
+  background:#fff;color:#101a2c;border:1px solid #647fa9;border-radius:8px;
   font:inherit;
 }
 html.dk-standalone .dk-live-tv-dialog .helper {color:#e7ddd3}
-html.dk-standalone .dk-live-tv-dialog .btn {background:#462a25;color:#e2b956;border-color:#a58039}
-html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="discover"] {background:#e2b956;color:#462a25}
+html.dk-standalone .dk-live-tv-dialog .btn {background:#17243b;color:#f5f7fb;border-color:#647fa9}
+html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="discover"] {background:#f5f7fb;color:#17243b}
 html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="load"] {background:var(--dk-russian-red,#d52b1e);color:#fff}
-html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="local"] {background:#fff;color:#23171a}
-html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="close"] {background:#e2b956;color:#462a25}
+html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="local"] {background:#fff;color:#101a2c}
+html.dk-standalone .dk-live-tv-dialog .btn[data-live-action="close"] {background:#f5f7fb;color:#17243b}
 
-html.dk-standalone .dk-live-tv-dialog .btn:focus-visible {outline:2px solid #e2b956;outline-offset:2px}
+html.dk-standalone .dk-live-tv-dialog .btn:focus-visible {outline:2px solid #f5f7fb;outline-offset:2px}
 
 /* Standalone-wide approved palette. Preserve crimson artwork and individual
    gold, white and red action colours. No burgundy surfaces or commands. */
 html.dk-standalone {
-  --dk-brown:#462a25;--dk-brown-hover:#53322b;
-  --dk-surface:#211b18;--dk-surface-raised:#29211e;
+  --dk-brown:#17243b;--dk-brown-hover:#243b60;
+  --dk-surface:#101a2c;--dk-surface-raised:#192438;
   --bg:#171311;--panel:var(--dk-surface);--panel2:var(--dk-surface-raised);
-  --line:#a58039;--muted:#c9c1b8;
+  --line:#647fa9;--muted:#c9c1b8;
   --dk-russian-red-deep:#a62117;
 }
 html.dk-standalone :is(.topbar,.panel,.playback-settings-panel,.player-context-menu,.library-context-menu,.dk-chapter-picker) {
@@ -1380,7 +1380,7 @@ html.dk-standalone :is(.language-select,.language-select option,.playback-settin
 }
 html.dk-standalone :is(dialog,.playback-settings-panel,.library-tools) input:is([type="text"],[type="search"],[type="url"],[type="number"]),
 html.dk-standalone :is(dialog,.playback-settings-panel) textarea {
-  background:#fff;color:#23171a;border:1px solid var(--dk-antique);border-radius:8px;
+  background:#fff;color:#101a2c;border:1px solid var(--dk-antique);border-radius:8px;
   font:inherit;padding:8px 10px;min-width:0;
 }
 html.dk-standalone :is(dialog,.playback-settings-panel,.library-tools) input::placeholder {color:#71665d}
@@ -1398,17 +1398,17 @@ html.dk-standalone .queue .remove {background:var(--dk-brown);color:var(--dk-rus
 html.dk-standalone .playback-settings-panel .player-settings-section>strong {color:var(--dk-gold)}
 
 /* Standalone, optional chapter skip overlay; keep approved transport bar unchanged. */
-.screen > .dk-segment-skip{position:absolute;right:20px;bottom:105px;z-index:15;background:#e2b956;color:#462a25;border:1px solid #a58039;border-radius:8px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 2px 8px #0008}
+.screen > .dk-segment-skip{position:absolute;right:20px;bottom:105px;z-index:15;background:#f5f7fb;color:#17243b;border:1px solid #647fa9;border-radius:8px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 2px 8px #0008}
 .screen > .dk-segment-skip[hidden],.screen.empty > .dk-segment-skip,.screen.stopped > .dk-segment-skip,.screen.audio > .dk-segment-skip{display:none!important}
 .screen > .dk-segment-skip:focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 .queue-artwork .dk-channel-queue-logo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:5px;box-sizing:border-box}.queue-artwork-fallback[hidden]{display:none!important}
 
-.dk-live-player-tools{position:absolute;left:12px;top:12px;display:flex;gap:5px;flex-wrap:wrap;max-width:70%;z-index:14}.dk-live-player-tools[hidden],.screen.ui-hidden .dk-live-player-tools,.screen.stopped .dk-live-player-tools{display:none!important}.dk-live-player-tools .btn{background:#432822;color:#e2b956;border:1px solid #a58039}
+.dk-live-player-tools{position:absolute;left:12px;top:12px;display:flex;gap:5px;flex-wrap:wrap;max-width:70%;z-index:14}.dk-live-player-tools[hidden],.screen.ui-hidden .dk-live-player-tools,.screen.stopped .dk-live-player-tools{display:none!important}.dk-live-player-tools .btn{background:#17243b;color:#f5f7fb;border:1px solid #647fa9}
 
 .screen .controls .seek-preview .dk-native-seek-frame{display:block;width:100%;height:90px;object-fit:contain;margin:0 0 4px;background:#171717;border-radius:3px}.screen .controls .seek-preview .dk-native-seek-frame[hidden]{display:none!important}
 
-.dk-stream-statistics{position:absolute;left:12px;bottom:86px;z-index:18;max-width:85%;white-space:pre-line;background:#211b17e8;color:#e2b956;border:1px solid #a58039;border-radius:6px;padding:8px;font-size:.8rem;pointer-events:none}.dk-stream-statistics[hidden]{display:none!important}
+.dk-stream-statistics{position:absolute;left:12px;bottom:86px;z-index:18;max-width:85%;white-space:pre-line;background:#211b17e8;color:#f5f7fb;border:1px solid #647fa9;border-radius:6px;padding:8px;font-size:.8rem;pointer-events:none}.dk-stream-statistics[hidden]{display:none!important}
 
 /* Keep the three Up Next actions in equal columns, even in a narrow sidebar. */
 html.dk-standalone .sidebar-top .sidebar-actions:has(#addQueuePlaylist){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -1416,21 +1416,21 @@ html.dk-standalone .sidebar-top .sidebar-actions:has(#addQueuePlaylist) .btn{box
 
 /* Approved Float / Theater / PiP / Fullscreen reference group. */
 html.dk-standalone .screen .controls .extras :is(#floatPlayer,#theaterMode,#pip,#fullscreen){border-radius:8px;box-shadow:none;border-color:transparent;padding:6px;flex:0 0 auto}
-html.dk-standalone .screen .controls .extras #floatPlayer{min-width:58px;width:auto;background:#462a25;color:#e2b956;font-size:.74rem;font-weight:500}
-html.dk-standalone .screen .controls .extras :is(#theaterMode,#fullscreen){background:#e2b956;color:#462a25;border-color:transparent}
+html.dk-standalone .screen .controls .extras #floatPlayer{min-width:58px;width:auto;background:#17243b;color:#f5f7fb;font-size:.74rem;font-weight:500}
+html.dk-standalone .screen .controls .extras :is(#theaterMode,#fullscreen){background:#f5f7fb;color:#17243b;border-color:transparent}
 html.dk-standalone .screen .controls .extras #pip{background:#d52b1e;color:#fff;border-color:transparent}
 html.dk-standalone .screen .controls .extras :is(#theaterMode,#pip,#fullscreen) .player-tool-icon{width:24px;height:24px}
-html.dk-standalone .screen .controls .extras #theaterMode[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #462a25}
+html.dk-standalone .screen .controls .extras #theaterMode[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #17243b}
 html.dk-standalone .screen .controls .extras #theaterMode:focus-visible{outline:2px solid currentColor;outline-offset:-4px}
-html.dk-standalone .dk-jump-dialog{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:16px;border:1px solid #a58039;border-radius:12px;background:#24201d;color:#fff}
+html.dk-standalone .dk-jump-dialog{width:min(340px,calc(100vw - 32px));box-sizing:border-box;padding:16px;border:1px solid #647fa9;border-radius:12px;background:#182337;color:#fff}
 html.dk-standalone .dk-jump-dialog::backdrop{background:#0008}
 html.dk-standalone .dk-jump-dialog form{display:grid;gap:10px}
-html.dk-standalone .dk-jump-dialog strong{color:#e2b956}
-html.dk-standalone .dk-jump-dialog input{width:100%;box-sizing:border-box;min-height:42px;padding:8px;border-radius:8px;border:1px solid #a58039}
+html.dk-standalone .dk-jump-dialog strong{color:#f5f7fb}
+html.dk-standalone .dk-jump-dialog input{width:100%;box-sizing:border-box;min-height:42px;padding:8px;border-radius:8px;border:1px solid #647fa9}
 html.dk-standalone .dk-jump-dialog .helper{margin:0}
 html.dk-standalone .dk-jump-dialog .helper:empty{display:none}
 html.dk-standalone .dk-jump-dialog .inline-buttons{justify-content:flex-end}
-html.dk-standalone .dk-jump-dialog .btn{background:#462a25;color:#e2b956;border-color:#a58039}
+html.dk-standalone .dk-jump-dialog .btn{background:#17243b;color:#f5f7fb;border-color:#647fa9}
 html.dk-standalone .dk-jump-dialog .btn.primary{background:#d52b1e;color:#fff;border-color:#d52b1e}
 
 /* Standalone application commands and approved VLC-style aliases. */
@@ -1439,18 +1439,18 @@ html.dk-standalone .topbar>.dk-application-menu{display:flex;flex:1 1 auto;min-w
 html.dk-standalone .topbar:has(>.dk-application-menu:not([hidden]))>.header-tools{flex:0 0 auto;margin-left:auto;width:auto;gap:10px}
 @media(max-width:1050px){html.dk-standalone .topbar>.dk-application-menu{order:3;flex-basis:100%;justify-content:flex-start}}
 html.dk-standalone .dk-app-menu-group{position:relative}
-html.dk-standalone .dk-app-menu-trigger{background:var(--menu-bg,#462a25);border:1px solid #a58039;border-radius:10px;color:var(--menu-ink,#e2b956);padding:8px 10px;min-height:42px;font-size:.82rem;font-weight:650;white-space:nowrap;box-shadow:none}
+html.dk-standalone .dk-app-menu-trigger{background:var(--menu-bg,#17243b);border:1px solid #647fa9;border-radius:10px;color:var(--menu-ink,#f5f7fb);padding:8px 10px;min-height:42px;font-size:.82rem;font-weight:650;white-space:nowrap;box-shadow:none}
 html.dk-standalone .dk-app-menu-trigger[data-menu="media"]{--menu-bg:#d52b1e;--menu-ink:#fff}
-html.dk-standalone .dk-app-menu-trigger:is([data-menu="playback"],[data-menu="subtitle"]){--menu-bg:#e2b956;--menu-ink:#462a25}
-html.dk-standalone .dk-app-menu-trigger[data-menu="audio"]{--menu-bg:#fff;--menu-ink:#462a25}
+html.dk-standalone .dk-app-menu-trigger:is([data-menu="playback"],[data-menu="subtitle"]){--menu-bg:#f5f7fb;--menu-ink:#17243b}
+html.dk-standalone .dk-app-menu-trigger[data-menu="audio"]{--menu-bg:#fff;--menu-ink:#17243b}
 html.dk-standalone .dk-app-menu-trigger[data-menu="tools"]{--menu-bg:#fff;--menu-ink:#d52b1e}
-html.dk-standalone .dk-app-menu-trigger:is(:hover,:focus-visible,[aria-expanded="true"]){outline:2px solid currentColor;outline-offset:-4px;background:var(--menu-bg,#462a25);color:var(--menu-ink,#e2b956)}
-html.dk-standalone .dk-app-menu-panel{position:absolute;top:100%;left:0;min-width:215px;max-width:calc(100vw - 24px);max-height:min(65vh,480px);overflow:auto;display:grid;gap:2px;padding:5px;background:#24201d;border:1px solid #a58039;border-radius:7px;box-shadow:0 5px 14px #0007;z-index:91}
+html.dk-standalone .dk-app-menu-trigger:is(:hover,:focus-visible,[aria-expanded="true"]){outline:2px solid currentColor;outline-offset:-4px;background:var(--menu-bg,#17243b);color:var(--menu-ink,#f5f7fb)}
+html.dk-standalone .dk-app-menu-panel{position:absolute;top:100%;left:0;min-width:215px;max-width:calc(100vw - 24px);max-height:min(65vh,480px);overflow:auto;display:grid;gap:2px;padding:5px;background:#182337;border:1px solid #647fa9;border-radius:7px;box-shadow:0 5px 14px #0007;z-index:91}
 html.dk-standalone .dk-app-menu-panel button{background:transparent;color:#fff;border:0;border-radius:4px;text-align:left;padding:8px 10px;font-size:.82rem;white-space:normal}
-html.dk-standalone .dk-app-menu-panel button:not(:disabled):is(:hover,:focus-visible){outline:1px solid #e2b956;outline-offset:-1px;background:transparent}
+html.dk-standalone .dk-app-menu-panel button:not(:disabled):is(:hover,:focus-visible){outline:1px solid #f5f7fb;outline-offset:-1px;background:transparent}
 html.dk-desktop-fullscreen .dk-application-menu,html.dk-standalone:has(.screen:fullscreen) .dk-application-menu{display:none!important}
 html.dk-standalone .screen .controls .extras .dk-parity-button{border-radius:8px;border-color:transparent;padding:6px;flex:0 0 auto;box-shadow:none}
-html.dk-standalone .screen .controls .extras #dkRepeatToggle{background:#e2b956;color:#462a25}
+html.dk-standalone .screen .controls .extras #dkRepeatToggle{background:#f5f7fb;color:#17243b}
 html.dk-standalone .screen .controls .extras #dkShuffleToggle,html.dk-standalone .sidebar-play-order #shuffleQueue{background:#d52b1e;color:#fff;border-color:#d52b1e}
 html.dk-standalone .screen .controls .extras .dk-parity-button .player-tool-icon{width:24px;height:24px}
 html.dk-standalone .screen .controls .extras :is(#dkShuffleToggle,#dkRepeatToggle)[aria-pressed="true"]{box-shadow:inset 0 0 0 2px currentColor}
@@ -1458,7 +1458,7 @@ html.dk-standalone .screen .controls .extras .dk-parity-button:is(:hover,:focus-
 
 html.dk-standalone .dk-bookmark-dialog{width:min(510px,calc(100vw - 32px));max-height:85vh;overflow:auto}
 html.dk-standalone .dk-bookmark-list{display:grid;gap:8px;max-height:32vh;overflow:auto}
-html.dk-standalone .dk-bookmark-entry{border:1px solid #a58039;border-radius:8px;padding:8px;display:grid;gap:6px;overflow-wrap:anywhere}
+html.dk-standalone .dk-bookmark-entry{border:1px solid #647fa9;border-radius:8px;padding:8px;display:grid;gap:6px;overflow-wrap:anywhere}
 html.dk-standalone .dk-bookmark-entry .inline-buttons{justify-content:flex-start}
 
 /* One standalone transport row, sized by the actual video pane instead of
@@ -1510,7 +1510,7 @@ html.dk-standalone .screen .controls .player-bar-settings>summary#dkSettingsTogg
 /* Keep the red chevron visible in both standalone header selectors. */
 html.dk-standalone select.language-select{
   appearance:none;-webkit-appearance:none;
-  background-color:#462a25;
+  background-color:#17243b;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23D52B1E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 17px center;background-size:12px 8px;padding-right:42px;
 }
@@ -1518,7 +1518,7 @@ html.dk-standalone select.language-select{
 /* Standalone icon-only Float and reference two-corner Fullscreen glyph.
    Retain identical hit areas and colors in both docked and floating states. */
 html.dk-standalone .screen .controls .buttons-row .extras #floatPlayer{
-  width:var(--dk-control-size);min-width:var(--dk-control-size);height:var(--dk-control-size);min-height:var(--dk-control-size);flex:0 0 var(--dk-control-size);padding:0;background:#462a25;color:#e2b956;border:0;border-radius:8px;box-shadow:none;
+  width:var(--dk-control-size);min-width:var(--dk-control-size);height:var(--dk-control-size);min-height:var(--dk-control-size);flex:0 0 var(--dk-control-size);padding:0;background:#17243b;color:#f5f7fb;border:0;border-radius:8px;box-shadow:none;
 }
 html.dk-standalone .screen .controls .buttons-row .extras #floatPlayer .player-tool-icon{
   width:clamp(12px,calc(var(--dk-control-size)*.48),20px);height:clamp(12px,calc(var(--dk-control-size)*.48),20px);flex:none;
@@ -1548,10 +1548,10 @@ html.dk-standalone .sidebar-top .sidebar-actions:has(#addQueuePlaylist){grid-tem
    Important declarations intentionally supersede historic per-control palettes,
    including library/live-TV sheets loaded after this shared stylesheet. */
 :root {
-  --dk-action-gold:#e2b956;
-  --dk-action-ink:#462a25;
-  --dk-action-border:#a58039;
-  --dk-action-active:#ffe39a;
+  --dk-action-gold:#0039A6;
+  --dk-action-ink:#ffffff;
+  --dk-action-border:#3968bc;
+  --dk-action-active:#bcd1ff;
 }
 html body :is(button:not(.library-card):not(.dk-library-open-card):not(.dk-chapter-marker),
   input[type="button"],input[type="submit"],input[type="reset"],
@@ -1601,8 +1601,8 @@ html body .playback-settings[open]>summary {
 html body :is(button:not(.library-card):not(.dk-library-open-card):not(.dk-chapter-marker),
   input[type="button"],input[type="submit"],input[type="reset"]):disabled {
   background:#a58c55!important;
-  color:#462a25!important;
-  border-color:#806b42!important;
+  color:#17243b!important;
+  border-color:#536e98!important;
   opacity:.65!important;
 }
 html body select {
@@ -1610,7 +1610,7 @@ html body select {
   color:var(--dk-action-ink)!important;
   border-color:var(--dk-action-border)!important;
 }
-html body select option {background:#e2b956;color:#462a25}
+html body select option {background:#0039A6;color:#fff}
 html body select.language-select {
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23462a25' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
 }
@@ -1622,15 +1622,15 @@ html.dk-standalone .screen .controls button.dk-chapter-marker:is(:hover,:focus,:
   background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;
   padding:0!important;min-width:0!important;min-height:0!important;border-radius:0!important;
 }
-html.dk-standalone .screen .controls button.dk-chapter-marker::after{width:3px;height:11px;background:#e2b956;box-shadow:0 0 2px #211710}
-html.dk-standalone .screen .controls button.dk-chapter-marker:is(:hover,:focus-visible)::after{width:3px;height:13px;background:#e2b956}
+html.dk-standalone .screen .controls button.dk-chapter-marker::after{width:3px;height:11px;background:#f5f7fb;box-shadow:0 0 2px #211710}
+html.dk-standalone .screen .controls button.dk-chapter-marker:is(:hover,:focus-visible)::after{width:3px;height:13px;background:#f5f7fb}
 /* All text on the gold Up Next playback cards uses the approved dark ink. */
 html.dk-standalone .queue .item-play .queue-item-labels,
 html.dk-standalone .queue .item-play .queue-item-labels :is(.item-title,.item-meta,.item-episode-name){
-  color:#462a25!important;opacity:1;text-shadow:none
+  color:#17243b!important;opacity:1;text-shadow:none
 }
 
-.dk-screen-recorder{position:fixed;inset:auto 12px 12px auto;margin:0;z-index:10000;width:min(440px,calc(100vw - 24px));max-height:85vh;overflow:auto;padding:16px;background:#462a25;color:#fff;border:1px solid #e2b956;border-radius:8px;box-shadow:0 10px 40px #0009}.dk-screen-recorder h2{color:#e2b956;margin:0 0 10px}.dk-screen-recorder label{display:grid;gap:5px;margin:8px 0}.dk-screen-recorder select{width:100%;min-width:0}.dk-screen-record-actions{display:flex;flex-wrap:wrap;gap:8px}.dk-screen-recorder p{overflow-wrap:anywhere}
+.dk-screen-recorder{position:fixed;inset:auto 12px 12px auto;margin:0;z-index:10000;width:min(440px,calc(100vw - 24px));max-height:85vh;overflow:auto;padding:16px;background:#17243b;color:#fff;border:1px solid #f5f7fb;border-radius:8px;box-shadow:0 10px 40px #0009}.dk-screen-recorder h2{color:#f5f7fb;margin:0 0 10px}.dk-screen-recorder label{display:grid;gap:5px;margin:8px 0}.dk-screen-recorder select{width:100%;min-width:0}.dk-screen-record-actions{display:flex;flex-wrap:wrap;gap:8px}.dk-screen-recorder p{overflow-wrap:anywhere}
 
 /* Up Next artwork follows the same permanent portrait geometry. */
 .queue .queue-artwork{box-sizing:border-box;aspect-ratio:2/3!important;height:auto!important;min-height:0!important;max-height:none!important;align-self:center;}
@@ -1710,6 +1710,28 @@ html.dk-standalone body .folder-actions button#forgetFolder:is(:hover,:focus-vis
 /* A first-class Settings action, with compact eight-button header. */
 html.dk-standalone .dk-app-menu-trigger{padding-inline:clamp(5px,.64vw,9px);font-size:clamp(.74rem,.83vw,.82rem);}
 html.dk-standalone .topbar>.dk-application-menu{gap:5px;}
-html.dk-standalone .dk-app-menu-trigger[data-menu="settings"]{--menu-bg:#e2b956;--menu-ink:#462a25;}
+html.dk-standalone .dk-app-menu-trigger[data-menu="settings"]{--menu-bg:#f5f7fb;--menu-ink:#17243b;}
 .dk-audio-visualizer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
 .dk-audio-visualizer[hidden]{display:none!important;}
+
+/* Owner-approved Russian tricolor palette. Legacy variable names retained
+   for compatibility with existing selectors; no change to artwork or layout. */
+:root{--dk-flag-blue:#0039A6;--dk-flag-red:#D52B1E;--dk-flag-white:#fff}
+html .brandname .dk-brand-red{color:var(--dk-flag-red)!important}
+html .brandname .dk-brand-white{color:var(--dk-flag-white)!important}
+html .brandname .dk-brand-blue{color:var(--dk-flag-blue)!important;text-shadow:0 0 1px #a8c6ff}
+html.dk-standalone body .topbar .dk-app-menu-trigger,
+html.dk-standalone body .topbar .dk-app-menu-trigger:is(:hover,:focus-visible,:active,[aria-expanded="true"]){
+ background:var(--dk-flag-blue)!important;color:#fff!important;border-color:#3968bc!important;
+}
+html.dk-standalone body .topbar .dk-app-menu-trigger:is(:hover,:focus-visible,[aria-expanded="true"]){outline:2px solid var(--dk-flag-red)!important;outline-offset:-3px!important}
+html.dk-standalone body .topbar #languageSelect{background:var(--dk-flag-blue)!important;color:#fff!important;border-color:#3968bc!important}
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play,
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play:is(:hover,:focus-visible,:active){
+ background:#f5f7fb!important;color:#17243b!important;border-color:#647fa9!important;
+}
+html.dk-standalone body .queue .item-play .queue-item-labels,
+html.dk-standalone body .queue .item-play .queue-item-labels :is(.item-title,.item-meta,.item-episode-name){color:#17243b!important;}
+html.dk-standalone body .screen .controls :is(#previous,#next,#stop,#subtitleToggle){background:var(--dk-flag-white)!important;color:var(--dk-flag-blue)!important;border-color:#647fa9!important;}
+html.dk-standalone body .screen .controls :is(#previous,#next,#stop,#subtitleToggle):not(:disabled):is(:hover,:focus-visible,:active){outline:2px solid var(--dk-flag-red)!important;outline-offset:-3px!important;}
+html.dk-standalone .library-progress>span{background:var(--dk-flag-red)}

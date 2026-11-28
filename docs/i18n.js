@@ -5,6 +5,9 @@
   const key = "dkmedia.web.language.v1";
   const translations = {
     "DK KINEHALL":"ДК КИНЕХОЛЛ",
+    "DK":"ДК",
+    "Kine":"Кине",
+    "hall":"холл",
     "DK Softworks":"ДК Софтворкс",
     "Artwork:":"Изображения:",
     "TVmaze":"ТВмейз",

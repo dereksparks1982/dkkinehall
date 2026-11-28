@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Russian tricolor interface: red DK, white Kine, blue hall; blue menu/navigation buttons, red primary/destructive actions and white accents. Existing mosaic background, artwork and card dimensions retained. Continue Watching places the most recently played item at the far left and returns the shelf to the left edge when the first item changes.
+
 - Player → Media → Stream output (also Settings → Network) sends a selected local media file over UDP/MPEG-TS or RTP/MPEG-TS to an explicit IPv4 unicast or multicast destination. Start from the beginning or current position; start, stop and view sender progress independently of local playback and Jellyfin. Compatible H.264/AAC streams can be copied; other formats use bundled H.264/AAC conversion when available. The receiver must open the displayed address. RTP uses an even port and the following RTCP port. No account or listening server is required.
 
 - Local native playback favors faster low-latency encoding when video conversion is necessary. Repeated or sustained low-buffer stalls with active motion interpolation or restoration can trigger one source-rate recovery at the current position, retaining audio selection and saved preferences. Compatible H.264 video is still copied without re-encoding when opening from the beginning with no active video filters. Accurate resumed playback may still require video encoding.

@@ -977,10 +977,18 @@ function recordNavigation(){
 }
 
 // History is a separate view, never a reason to rebuild the collection.
+function compareContinueRecency(a,b){
+  const stamp=row=>{const n=Number(row.lastPlayed);if(Number.isFinite(n)&&n>0)return n;const date=Date.parse(row.lastPlayed||"");return Number.isFinite(date)?date:0;};
+  return stamp(b)-stamp(a)||String(a.id||"").localeCompare(String(b.id||""));
+}
+function revealNewestContinue(list,previousFirst){
+  const first=list.firstElementChild?.dataset.libraryId;
+  if(first&&first!==previousFirst)list.scrollLeft=0;
+}
 function paintContinueWatching(){
-  const list=$("continueWatching");
+  const list=$("continueWatching"),previousFirst=list.firstElementChild?.dataset.libraryId;
   const candidates=all.filter(row=>(homePage==="home"||row.kind===mode)&&!(nativeBridge&&/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(row.filename))&&needsContinue(row))
-    .sort((a,b)=>(b.lastPlayed||0)-(a.lastPlayed||0));
+    .sort(compareContinueRecency);
   const rows=nativeBridge?candidates:candidates.slice(0,30);
   const existing=new Map(Array.from(list.children).map(card=>[card.dataset.libraryId,card]));
   const keep=new Set(rows.map(row=>row.id));
@@ -1000,6 +1008,7 @@ function paintContinueWatching(){
     card.classList.toggle("library-unavailable",!!(row.missing||row.unavailable));
     if(list.children[i]!==card)list.insertBefore(card,list.children[i]||null);
   });
+  revealNewestContinue(list,previousFirst);
   pumpArtwork();
 }
 function scheduleHistoryRefresh(){
@@ -1123,10 +1132,12 @@ async function render(){
   const active=cinema?sortCinema(activeBase.filter(matchesCinema)):activeBase;
   $("watchedFilter").hidden=!nativeBridge;
   $("watchedFilter").value=watchedFilter;
-  const resumeCandidates=unfiltered.filter(needsContinue).sort((a,b)=>b.lastPlayed-a.lastPlayed);
+  const resumeCandidates=unfiltered.filter(needsContinue).sort(compareContinueRecency);
   const resume=nativeBridge?resumeCandidates:resumeCandidates.slice(0,30);
   const continueList=$("continueWatching");
+  const previousFirst=continueList.firstElementChild?.dataset.libraryId;
   continueList.replaceChildren(...resume.map(row=>createCard(row,{resume:true})));
+  revealNewestContinue(continueList,previousFirst);
   const list=$("libraryCollection");
   const detail=$("seriesDetail");
   detail.hidden=!selectedSeries||!tv;
@@ -2191,7 +2202,7 @@ function renderHome(){
   if(items.length>count){const more=cinemaButton("Show more","Показать ещё",()=>{for(const r of items.slice(count,count+24))s.list.insertBefore(createCard(r,{series}),more);count+=24;if(count>=items.length)more.remove();pumpArtwork();});s.list.append(more);}
  }
  $("libraryCollection").replaceChildren();
- if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft;resume.replaceChildren(...all.filter(r=>cinemaEligible(r)&&needsContinue(r)).sort((a,b)=>(b.lastPlayed||0)-(a.lastPlayed||0)).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;if(!featureTimer&&!externalBusy)nextLocal();}
+ if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft,previousFirst=resume.firstElementChild?.dataset.libraryId;resume.replaceChildren(...all.filter(r=>cinemaEligible(r)&&needsContinue(r)).sort(compareContinueRecency).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;revealNewestContinue(resume,previousFirst);if(!featureTimer&&!externalBusy)nextLocal();}
  else $("continueWatching").replaceChildren();
  if(!scanning)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");
  $("folderSummary").textContent=say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка");

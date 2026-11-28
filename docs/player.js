@@ -972,6 +972,7 @@
     byId("rewind10").disabled = !current() || !seekable || state.stopped;
     byId("forward10").disabled = !current() || !seekable || state.stopped;
     byId("seek").value = seekable ? String(Math.max(0, Math.min(1000, Math.round(1000 * position / length)))) : "0";
+    syncChapterThumb();
     if(!activeAB())refreshSegmentSkip();
   };
   const queueHover = window.DKQueueHover && window.DKQueueHover.create({
@@ -990,6 +991,9 @@
   chapterMarkers.setAttribute("role","group");
   chapterMarkers.setAttribute("aria-label",window.DKLocale?.t("Chapters")||"Chapters");
   let chapterMarkerSignature="",chapterMarkerItem=null;
+  function syncChapterThumb(){if(!chapterMarkers.isConnected)return;const seek=byId("seek"),width=chapterMarkers.clientWidth;if(!width)return;const fraction=Number(seek.value)/Number(seek.max||1000);for(const marker of chapterMarkers.children){const at=parseFloat(marker.style.left)/100;marker.classList.toggle("dk-marker-under-thumb",Math.abs(at-fraction)*width<12);}}
+  byId("seek").addEventListener("input",syncChapterThumb);
+  if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(syncChapterThumb);observer.observe(byId("seek"));}
   if(standaloneChapters){
     byId("chapters").remove();
     chapterPicker.remove();
@@ -1051,6 +1055,7 @@
         });
         chapterMarkers.append(marker);
       }
+      syncChapterThumb();
       return;
     }
     const available = getChapterEntries().length > 0 && !state.stopped;

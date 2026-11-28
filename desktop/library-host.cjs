@@ -375,7 +375,7 @@ async function castStart(id,source,quality="auto"){
   if(!stat.isFile()||!stat.size)throw Error("Unsupported local casting file");
   const info=JSON.parse(await castExec(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist",editInputFormats,"-show_streams","-show_format","-of","json",target]));
   const plan=castPlan(info,quality);
-  let mode=plan.direct&&originalMime?"direct":"convert";
+  let mode=plan.direct&&["video/mp4","audio/mpeg"].includes(originalMime)?"direct":"convert";
   const encoder=mode==="convert"?await castEncoder(plan):null;
   const host=await castRoute(device.host);
   if(castClosing)throw Error("Player closing");

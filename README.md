@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Standalone Player and Library use the approved geometric white, blue and red mosaic background. Next Suggestion cycles available local movies and reports unavailable alternatives. Gold chapter markers clear the seek handle as it passes. Mounted optical DVDs are detected, with title/chapter/angle validation when disc metadata is readable.
+
 - Player Library and Up Next action buttons match the lower folder action grid dimensions, including dock resizing.
 
 - Convert Video includes a lossless remux mode for MP4, MKV, MOV, WebM, AVI and MPEG-TS. Copy compatible streams without re-encoding, retain chapters and metadata where supported, and use the existing progress and cancellation controls. Incompatible streams fail without changing the source.

@@ -1797,9 +1797,9 @@ html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:is(:hover,:focu
 ;border-image-source:var(--dk-faceted-blue)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select,
 html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select:is(:hover,:focus,:active,:focus-visible){
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E")!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
   background-position:right 12px center,center!important;
-  background-size:12px 8px!important;
+  background-size:12px 8px,100% 100%!important;
   background-repeat:no-repeat!important;
   background-color:transparent!important;
   color:#17243b!important;
@@ -1808,7 +1808,7 @@ html.dk-standalone body:has(#media) .topbar select#languageSelect.language-selec
   appearance:none!important;
   -webkit-appearance:none!important;
   border-radius:999px!important;
-;border-image-source:var(--dk-faceted-white)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
+border-image:none!important;}
 html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled:not(:is(.library-card,.dk-library-open-card,.dk-chapter-marker,.item-play,.remove,.queue-grip)){
   filter:grayscale(.8)!important;opacity:.55!important;
   background-color:transparent!important;
@@ -1836,10 +1836,11 @@ html.dk-standalone body:has(#media) .screen .controls :is(button.icon-btn,button
  outline:2px solid #fff!important;outline-offset:-4px!important;
  box-shadow:inset 0 0 0 2px #fff!important;
 }
-html.dk-standalone body:has(#media) .screen .controls .buttons-row .extras #fullscreen{margin-right:2px;}
-html.dk-standalone body:has(#media) :is(.dk-settings-category-nav,.dk-app-menu-panel,.context-section-items) button:not(:disabled){
+html.dk-standalone body:has(#media) .screen .controls .buttons-row{box-sizing:border-box;padding-inline:2px;--dk-glass-edge:calc(var(--dk-control-size) / 3);--dk-glass-cap:calc(var(--dk-control-size) / 3);}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row .extras #fullscreen{margin-right:0;}
+html.dk-standalone body:has(#media) :is(.dk-settings-category-nav,.dk-app-menu-panel,.context-section-items) button{
  min-height:36px;line-height:1.2;text-align:center;
 }
 html.dk-standalone body:has(#media) dialog .dk-settings-category-nav>.btn{
- min-height:42px;padding-block:8px;
+ min-height:42px;padding-block:8px;justify-content:center;text-align:center;
 }

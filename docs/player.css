@@ -1657,3 +1657,19 @@ html.dk-standalone body .screen .controls #seek{accent-color:var(--dk-russian-re
 html.dk-standalone body :is(button:not(.library-card):not(.dk-library-open-card):not(.dk-chapter-marker):not(.dk-cinema-shelf-toggle),a.btn,summary[role="button"],summary.icon-btn,.playback-settings summary):not(:disabled):is(:hover,:focus-visible){
   outline-color:var(--dk-russian-red,#D52B1E)!important;
 }
+
+/* Match the header Library and Up Next actions to the folder action grid. */
+html.dk-standalone .sidebar-top{padding-inline:14px}
+html.dk-standalone .sidebar-top .sidebar-actions,
+html.dk-standalone .sidebar-top .sidebar-actions:has(#addQueuePlaylist){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+}
+html.dk-standalone .sidebar-top .sidebar-actions :is(#addQueueFiles,#clearQueue){
+ box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:var(--dk-folder-action-height,46px);min-height:var(--dk-folder-action-height,46px);
+ padding:8px 6px;border-radius:8px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;
+}
+html.dk-standalone body .header-tools #returnToLibrary{
+ box-sizing:border-box;width:var(--dk-folder-action-width,133px);min-width:var(--dk-folder-action-width,133px);max-width:var(--dk-folder-action-width,133px);
+ height:var(--dk-folder-action-height,46px);min-height:var(--dk-folder-action-height,46px);flex:0 0 auto;
+ padding:8px 6px;border-radius:8px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;
+}

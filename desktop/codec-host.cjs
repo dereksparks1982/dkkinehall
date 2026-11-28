@@ -384,6 +384,49 @@ async function changeDVD(win,id,title,chapter,angle){
     return {id:source.id,name:source.folder?path.basename(path.dirname(source.path)):path.basename(source.path),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
 }
+// Read authored menu directories without interpreting disc VM commands.
+function dvdMenuTable(table,vts){
+ if(table.length<8)return [];
+ const count=table.readUInt16BE(0),limit=table.readUInt32BE(4)+1;
+ if(count<1||count>99||limit>table.length||limit<8+8*count)return [];
+ const rows=[];
+ for(let u=0;u<count;u++){
+  const ptr=8+u*8,lang=table.toString("ascii",ptr,ptr+2),base=table.readUInt32BE(ptr+4);
+  if(base<8+count*8||base+8>limit)continue;
+  const n=table.readUInt16BE(base),end=base+table.readUInt32BE(base+4)+1;
+  if(!n||n>2048||end>limit||end<base+8+8*n)continue;
+  for(let j=0;j<n&&rows.length<512;j++){
+   const entry=base+8+j*8,pgc=base+table.readUInt32BE(entry+4);
+   if(pgc<base+8+8*n||pgc+236>end)continue;
+   const programs=table[pgc+2],cells=table[pgc+3];if(!programs||!cells||programs>cells)continue;
+   const type=table[entry]&128?table[entry]&15:0;
+   rows.push({vts,lu:u+1,pgc:j+1,pg:1,programs,language:/^[a-z]{2}$/.test(lang)?lang:"",type:[2,3,4,5,6,7].includes(type)?type:0});
+  }
+ }
+ return rows;
+}
+function dvdFolderMenus(source){
+ if(!source.folder||source.bluray||source.audioCD||source.legacyVideoCD)return [];
+ verifyDVD(source);const rows=[];
+ for(const name of fs.readdirSync(source.path).filter(n=>/^VIDEO_TS\.IFO$|^VTS_[0-9]{2}_0\.IFO$/i.test(n)).sort().slice(0,100)){
+  let fd;
+  try{
+   const vts=/^VTS_(\d{2})/i.test(name)?Number(name.slice(4,6)):0;
+   fd=fs.openSync(path.join(source.path,name),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+   const st=fs.fstatSync(fd);if(!st.isFile()||st.size<2048||st.size>16*1024*1024)continue;
+   const h=Buffer.alloc(2048);if(fs.readSync(fd,h,0,h.length,0)!==h.length||h.toString("ascii",0,12)!==(vts?"DVDVIDEO-VTS":"DVDVIDEO-VMG"))continue;
+   const off=h.readUInt32BE(vts?0xd0:0xc8)*2048;if(off<2048||off+8>st.size)continue;
+   const head=Buffer.alloc(8);if(fs.readSync(fd,head,0,8,off)!==8)continue;
+   const len=head.readUInt32BE(4)+1;if(len<8||len>1024*1024||off+len>st.size)continue;
+   const body=Buffer.alloc(len);if(fs.readSync(fd,body,0,len,off)!==len)continue;
+   rows.push(...dvdMenuTable(body,vts));if(rows.length>=512)break;
+  }catch(_){}finally{if(fd!==undefined)try{fs.closeSync(fd);}catch(_){}}
+ }
+ return rows.slice(0,512);
+}
+async function dvdMenuList(id){
+ const source=await resolvePlaybackSource({kind:"dvd",id});return dvdFolderMenus(source);
+}
 function validDVDMenu(m){return m&&[m.lu,m.vts,m.pgc,m.pg].every(Number.isInteger)&&m.lu>=1&&m.lu<=99&&m.vts>=0&&m.vts<=99&&m.pgc>=1&&m.pgc<=65535&&m.pg>=1&&m.pg<=255;}
 async function previewDVDMenu(win,id,menu,language){
  if(!validDVDMenu(menu))throw Error("Invalid DVD menu coordinates");
@@ -1486,6 +1529,7 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected CD request");
     return ripAudioCD(windowRef,String(id),language==="ru"?"ru":"en");
   });
+  ipcMain.handle("dk-codec:dvd-menu-list",async(event,id)=>{if(!onlyWindow(event))throw Error("Rejected DVD request");return dvdMenuList(String(id));});
   ipcMain.handle("dk-codec:dvd-menu-preview",async(event,id,menu,language)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return previewDVDMenu(windowRef,String(id),menu,language==="ru"?"ru":"en");

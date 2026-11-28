@@ -283,6 +283,57 @@ function castRange(value,size){
  const end=match[1]&&match[2]?Math.min(size-1,Number(match[2])):size-1;
  return start<=end&&start<size?{start,end,partial:true}:null;
 }
+
+const castProfiles={auto:[1080,5000],1080:[1080,5000],720:[720,2500],480:[480,1200]};
+function castExec(binary,args){
+ return new Promise((resolve,reject)=>require("node:child_process").execFile(binary,args,{env:tvCodecEnv(),timeout:20000,maxBuffer:2*1024*1024},(err,out)=>err?reject(Error("Bundled media inspection unavailable")):resolve(out)));
+}
+function castPlan(info,quality){
+ const streams=Array.isArray(info.streams)?info.streams:[];
+ const video=streams.find(x=>x.codec_type==="video"&&!x.disposition?.attached_pic);
+ const audio=streams.find(x=>x.codec_type==="audio"&&x.disposition?.default)||streams.find(x=>x.codec_type==="audio");
+ if(!video&&!audio)throw Error("No playable media tracks");
+ const format=String(info.format?.format_name||"").split(",");
+ const safeAudio=!audio||(audio.codec_name==="aac"&&Number(audio.channels)<=2&&(!audio.profile||audio.profile==="LC"));
+ const safeVideo=video&&video.codec_name==="h264"&&video.pix_fmt==="yuv420p"&&Number(video.height)<=1080&&Number(video.width)<=1920&&Number(video.height)>0&&!["smpte2084","arib-std-b67"].includes(video.color_transfer);
+ const direct=quality==="auto"&&(safeVideo&&safeAudio&&format.includes("mp4")||!video&&audio?.codec_name==="mp3"&&format.includes("mp3"));
+ return {direct,video:video?.index,audio:audio?.index,hasVideo:!!video,hasAudio:!!audio};
+}
+async function castEncoder(plan){
+ const listing=await castExec(tvDecoder(),["-hide_banner","-encoders"]);
+ const has=name=>new RegExp("^\\s*[VAS][A-Z.]{5}\\s+"+name+"(?:\\s|$)","m").test(listing);
+ const encoder=has("libopenh264")?"libopenh264":has("libx264")?"libx264":null;
+ if(plan.hasVideo&&!encoder||plan.hasAudio&&!has("aac"))throw Error("Bundled compatible casting encoder unavailable");
+ return encoder;
+}
+function castEncodeArgs(plan,encoder,quality){
+ const [height,rate]=castProfiles[quality];
+ const args=["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","file,pipe","-format_whitelist",editInputFormats,"-i","/proc/self/fd/3"];
+ if(plan.hasVideo)args.push("-map","0:"+plan.video,"-vf","scale=w='min(iw,"+Math.round(height*16/9)+")':h='min(ih,"+height+")':force_original_aspect_ratio=decrease:force_divisible_by=2","-pix_fmt","yuv420p","-c:v",encoder,...(encoder==="libopenh264"?["-complexity","low"]:["-preset","ultrafast","-tune","zerolatency"]),"-b:v",rate+"k","-maxrate",rate+"k","-bufsize",rate*2+"k","-g","48");
+ else args.push("-vn");
+ if(plan.hasAudio)args.push("-map","0:"+plan.audio,"-c:a","aac","-b:a","160k","-ac","2","-ar","48000");
+ else args.push("-an");
+ return [...args,"-sn","-dn","-map_metadata","-1","-map_chapters","-1","-mpegts_flags","+resend_headers","-f","mpegts","pipe:1"];
+}
+async function castTranscode(session,req,res,handle){
+ if(req.headers.range&&!/^bytes=0-$/.test(req.headers.range)){res.writeHead(416);res.end();return;}
+ const headers={"Content-Type":session.mime,"Cache-Control":"no-store","Accept-Ranges":"none","transferMode.dlna.org":"Streaming"};
+ if(req.method==="HEAD"){res.writeHead(200,headers);res.end();return;}
+ if(session.encoderChild){res.writeHead(503,{"Retry-After":"2"});res.end();return;}
+ const child=spawn(tvDecoder(),session.encodeArgs,{env:tvCodecEnv(),stdio:["ignore","pipe","ignore",handle.fd],shell:false});
+ session.encoderChild=child;session.failure="";let done=false,started=false;
+ const finish=(failure=false)=>{if(done)return;done=true;clearTimeout(timer);if(session.encoderChild===child)session.encoderChild=null;if(failure&&!session.closed)session.failure="encoder";if(child.exitCode===null)try{child.kill("SIGKILL");}catch(_){}};
+ const timer=setTimeout(()=>{finish(true);if(!res.headersSent){res.writeHead(503);res.end();}else res.destroy();},30000);
+ res.once("close",()=>finish());
+ child.stdout.once("data",data=>{
+  if(done||session.closed){finish();return;}
+  started=true;clearTimeout(timer);res.writeHead(200,headers);if(!res.write(data))child.stdout.pause();
+  res.once("drain",()=>child.stdout.resume());child.stdout.pipe(res,{end:false});
+ });
+ child.once("error",()=>{if(done)return;finish(true);if(!res.headersSent){res.writeHead(503);res.end();}else res.destroy();});
+ child.once("close",code=>{if(done)return;finish(code!==0||!started);if(!res.headersSent){res.writeHead(503);res.end();}else if(code===0)res.end();else res.destroy();});
+}
+
 async function castServe(session,req,res){
  const fail=(code=404,headers={})=>{if(!res.headersSent)res.writeHead(code,headers);res.end();};
  if(castSession!==session||session.closed||req.socket.remoteAddress!==session.device.host||req.url!==session.route||!["GET","HEAD"].includes(req.method)||session.streams.size>=8)return fail();
@@ -291,6 +342,7 @@ async function castServe(session,req,res){
   handle=await fs.promises.open(session.target,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   const st=await handle.stat();
   if(session.closed||castSession!==session||!st.isFile()||st.dev!==session.stat.dev||st.ino!==session.stat.ino||st.size!==session.stat.size||st.mtimeMs!==session.stat.mtimeMs)throw Error("Media changed");
+  if(session.encodeArgs){await castTranscode(session,req,res,handle);return;}
   const r=castRange(req.headers.range,st.size);if(!r)return fail(416,{"Content-Range":"bytes */"+st.size});
   const headers={"Content-Type":session.mime,"Content-Length":r.end-r.start+1,"Accept-Ranges":"bytes","Cache-Control":"no-store","transferMode.dlna.org":"Streaming"};
   if(r.partial)headers["Content-Range"]="bytes "+r.start+"-"+r.end+"/"+st.size;
@@ -309,43 +361,58 @@ async function castSoap(device,action,args={}){
 function castRelease(){
  const session=castSession;castSession=null;if(!session)return;
  session.closed=true;for(const stream of session.streams)stream.destroy();
+ if(session.encoderChild)try{session.encoderChild.kill("SIGKILL");}catch(_){}
  try{session.server.close();session.server.closeAllConnections?.();}catch(_){}
 }
-async function castStart(id,source){
+async function castStart(id,source,quality="auto"){ 
+ if(!Object.prototype.hasOwnProperty.call(castProfiles,quality))throw Error("Invalid casting quality");
  if(castClosing||castBusy||castSession)throw Error("Disconnect the current playback device first");
  const device=castDevices.get(id);if(!device)throw Error("Find playback devices again");
  castBusy=true;
  try{
   const selected=await require("./codec-source.cjs").resolveSource(source,checkPlayableSource);
-  const target=await fs.promises.realpath(selected),stat=await fs.promises.stat(target),mime=castTypes[path.extname(target).toLowerCase()];
-  if(!stat.isFile()||!stat.size||!mime)throw Error("Unsupported local casting file");
+  const target=await fs.promises.realpath(selected),stat=await fs.promises.stat(target),originalMime=castTypes[path.extname(target).toLowerCase()];
+  if(!stat.isFile()||!stat.size)throw Error("Unsupported local casting file");
+  const info=JSON.parse(await castExec(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist",editInputFormats,"-show_streams","-show_format","-of","json",target]));
+  const plan=castPlan(info,quality);
+  let mode=plan.direct&&originalMime?"direct":"convert";
+  const encoder=mode==="convert"?await castEncoder(plan):null;
   const host=await castRoute(device.host);
   if(castClosing)throw Error("Player closing");
-  const session={device,target,stat,mime,route:"/media/"+randomBytes(24).toString("hex")+path.extname(target).toLowerCase(),streams:new Set(),closed:false};
+  const session={device,target,stat,mime:mode==="direct"?originalMime:"video/mp2t",route:"/media/"+randomBytes(24).toString("hex")+(mode==="direct"?path.extname(target).toLowerCase():".ts"),streams:new Set(),closed:false,mode,encodeArgs:mode==="convert"?castEncodeArgs(plan,encoder,quality):null,failure:""};
   session.server=netHTTP.createServer((req,res)=>void castServe(session,req,res));
   castSession=session;
   await new Promise((resolve,reject)=>{session.server.once("error",reject);session.server.listen(0,host,resolve);});
   session.server.on("error",()=>{if(castSession===session)castRelease();});
   if(castClosing||castSession!==session)throw Error("Player closing");
-  const uri="http://"+host+":"+session.server.address().port+session.route;
-  const meta='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeNetworkXML(path.basename(target))+'</dc:title><upnp:class>'+(mime.startsWith("audio/")?"object.item.audioItem.musicTrack":"object.item.videoItem")+'</upnp:class><res protocolInfo="http-get:*:'+mime+':*">'+escapeNetworkXML(uri)+'</res></item></DIDL-Lite>';
+  const requestPlayback=async()=>{
+  const mime=session.mime,uri="http://"+host+":"+session.server.address().port+session.route;
+  const meta='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeNetworkXML(path.basename(target))+'</dc:title><upnp:class>'+(plan.hasVideo?"object.item.videoItem":"object.item.audioItem.musicTrack")+'</upnp:class><res protocolInfo="http-get:*:'+mime+':*">'+escapeNetworkXML(uri)+'</res></item></DIDL-Lite>';
   await castSoap(device,"SetAVTransportURI",{CurrentURI:uri,CurrentURIMetaData:meta});
   if(castSession!==session)throw Error("Playback device disconnected");
   await castSoap(device,"Play",{Speed:"1"});
   if(castSession!==session)throw Error("Playback device disconnected");
-  return {connected:true,host:device.host};
+  };
+  try{await requestPlayback();}catch(error){
+   if(mode!=="direct"||castClosing||castSession!==session)throw error;
+   const fallbackEncoder=await castEncoder(plan);if(castClosing||castSession!==session)throw error;
+   for(const stream of session.streams)stream.destroy();
+   session.mode=mode="convert";session.mime="video/mp2t";session.route="/media/"+randomBytes(24).toString("hex")+".ts";session.encodeArgs=castEncodeArgs(plan,fallbackEncoder,quality);
+   await requestPlayback();
+  }
+  return {connected:true,host:device.host,mode};
  }catch(error){castRelease();throw error;}finally{castBusy=false;}
 }
 async function castControl(action){
  if(castBusy)throw Error("Playback device busy");
- const session=castSession;if(action==="status")return {connected:!!session,host:session?.device.host||""};
+ const session=castSession;if(action==="status")return {connected:!!session,host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||""};
  if(!session)throw Error("No playback device connected");
  if(!["play","pause","stop","disconnect"].includes(action))throw Error("Invalid playback command");
  castBusy=true;
  try{
   if(action==="disconnect"){try{await castSoap(session.device,"Stop");}finally{castRelease();}return {connected:false};}
   await castSoap(session.device,{play:"Play",pause:"Pause",stop:"Stop"}[action],action==="play"?{Speed:"1"}:{});
-  return {connected:true,host:session.device.host};
+  return {connected:true,host:session.device.host,mode:session.mode,failure:session.failure};
  }finally{castBusy=false;}
 }
 
@@ -4024,8 +4091,8 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library"||!["status","sample"].includes(action))throw Error("Network diagnostics request rejected");
     return action==="sample"?networkDiagCapture():networkDiagSample();
   });
-  ipcMain.handle("dk-network:cast-start",(event,id,source)=>{
-    if(!onlyPlayer(event))throw Error("Network request rejected");return castStart(id,source);
+  ipcMain.handle("dk-network:cast-start",(event,id,source,quality)=>{
+    if(!onlyPlayer(event))throw Error("Network request rejected");return castStart(id,source,quality);
   });
   ipcMain.handle("dk-network:cast-control",(event,action)=>{
     if(!onlyPlayer(event))throw Error("Network request rejected");return castControl(action);

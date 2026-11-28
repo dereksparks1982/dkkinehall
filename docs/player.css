@@ -1673,3 +1673,6 @@ html.dk-standalone body .header-tools #returnToLibrary{
  height:var(--dk-folder-action-height,46px);min-height:var(--dk-folder-action-height,46px);flex:0 0 auto;
  padding:8px 6px;border-radius:8px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;
 }
+
+/* The moving seek thumb must never be covered by a chapter tick. */
+html.dk-standalone .screen .controls button.dk-chapter-marker.dk-marker-under-thumb{visibility:hidden!important;pointer-events:none!important}

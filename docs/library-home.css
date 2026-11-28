@@ -607,3 +607,38 @@ html.dk-standalone body:has(.library-shell) .library-shell.dk-cinema>.topbar>.li
  border-radius:999px!important;box-shadow:none!important;
  color:#17243b!important;text-shadow:none!important;appearance:none!important;-webkit-appearance:none!important;
 }
+
+/* Collapsed navigation is a genuine square icon dock, not a squeezed
+   expanded sidebar. Compensate the page's poster zoom. */
+html.dk-standalone .library-shell.dk-cinema.dk-cinema-collapsed{--dk-sidebar-width:calc(68px / var(--dk-library-zoom,1));}
+@media(max-width:620px){html.dk-standalone .library-shell.dk-cinema{--dk-sidebar-width:calc(68px / var(--dk-library-zoom,1));}}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar{padding-inline:calc(7px / var(--dk-library-zoom,1));}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar :is(.dk-cinema-nav,.dk-cinema-bottom,.dk-cinema-brand-row){align-items:center;}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar :is(.dk-cinema-nav-button,#dkSidebarServer,.dk-cinema-collapse),
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar :is(.dk-cinema-nav-button,#dkSidebarServer,.dk-cinema-collapse):is(:hover,:focus,:active,:focus-visible){
+ --dk-dock-button:calc(48px / var(--dk-library-zoom,1));
+ box-sizing:border-box!important;flex:0 0 var(--dk-dock-button)!important;
+ width:var(--dk-dock-button)!important;min-width:var(--dk-dock-button)!important;max-width:var(--dk-dock-button)!important;
+ height:var(--dk-dock-button)!important;min-height:var(--dk-dock-button)!important;max-height:var(--dk-dock-button)!important;
+ padding:0!important;gap:0!important;margin-inline:auto;align-items:center!important;justify-content:center!important;
+ border-radius:10px!important;background-size:100% 100%!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar :is(.dk-cinema-nav-button,.dk-cinema-collapse):is(:hover,:focus,:active,:focus-visible),
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar :is(.dk-cinema-nav-button,.dk-cinema-collapse){background-image:var(--dk-faceted-blue-square)!important;}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #showPlayer.dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible),
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #showPlayer.dk-cinema-nav-button{background-image:var(--dk-faceted-red-square)!important;}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServer:is(:hover,:focus,:active,:focus-visible),
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServer{background-image:var(--dk-faceted-white-square)!important;}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServerLight{margin:0!important;}
+@media(max-width:620px){
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar{padding-inline:calc(7px / var(--dk-library-zoom,1));}
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar :is(.dk-cinema-nav,.dk-cinema-bottom,.dk-cinema-brand-row){align-items:center;}
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar :is(.dk-cinema-nav-button,#dkSidebarServer,.dk-cinema-collapse),
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar :is(.dk-cinema-nav-button,#dkSidebarServer,.dk-cinema-collapse):is(:hover,:focus,:active,:focus-visible){
+  --dk-dock-button:calc(48px / var(--dk-library-zoom,1));box-sizing:border-box!important;flex:0 0 var(--dk-dock-button)!important;
+  width:var(--dk-dock-button)!important;min-width:var(--dk-dock-button)!important;max-width:var(--dk-dock-button)!important;
+  height:var(--dk-dock-button)!important;min-height:var(--dk-dock-button)!important;max-height:var(--dk-dock-button)!important;
+  padding:0!important;gap:0!important;margin-inline:auto;align-items:center!important;justify-content:center!important;border-radius:10px!important;
+ }
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkSidebarServerLight{margin:0!important;}
+}

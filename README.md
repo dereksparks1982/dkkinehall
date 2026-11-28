@@ -14,7 +14,7 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
-- The standalone Player and Library use the approved red, white and blue faceted button artwork, with separate square transport textures, live text/icons and unchanged control sizes. The installer generates transparent DK app icons from the approved master (16–1024 px), replaces the header/idle artwork and registers the refreshed Ubuntu dock/window icon. No extra image software is required. Library navigation, settings, menus and Live TV actions share the same artwork. Both language selectors use transparent outer corners; media cards and server status lights retain their existing appearance.
+- The standalone Player and Library use the approved red, white and blue faceted button artwork, with separate square transport textures, live text/icons and unchanged control sizes. The installer generates transparent DK app icons from the approved master (16–1024 px), replaces the header/idle artwork and registers the refreshed Ubuntu dock/window icon. No extra image software is required. Library navigation, settings, menus and Live TV actions share the same artwork. Both language selectors use transparent outer corners; Library language selection retains full-size, readable dimensions regardless of poster zoom. The red Player shortcut returns to playback, and the white Server button opens Server Settings directly while retaining its status light. Media cards remain unchanged.
 
 - The Player header Settings menu opens directly below its button, matching the other application menus. Choose a settings category to open its existing controls; the playback-bar gear remains available.
 

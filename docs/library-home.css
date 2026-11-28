@@ -555,3 +555,55 @@ html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],inpu
 html.dk-standalone body:has(.library-shell) :is(button,a.btn,summary.icon-btn):not(:disabled):not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-online-art-card,.dk-person-card,#dkSidebarServer)):active{
   filter:brightness(.84)!important;
 }
+
+
+/* Final sidebar color assignments and zoom-independent language control.
+   Server is a shortcut to its settings, not a power switch. */
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkSidebarServer,
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkSidebarServer:is(:hover,:focus,:active,:focus-visible){
+ box-sizing:border-box;display:flex!important;width:100%;min-width:0;
+ min-height:var(--dk-nav-height)!important;border:1px solid transparent!important;border-radius:6px;
+ background-image:var(--dk-faceted-white)!important;background-color:transparent!important;
+ background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;
+ color:#00316f!important;text-shadow:none!important;box-shadow:none!important;
+}
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkSidebarServer .dk-cinema-nav-label{color:#00316f!important;font-weight:650}
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkSidebarServer:is(:hover,:focus-visible){
+ outline:2px solid var(--dk-flag-red)!important;outline-offset:-3px!important;
+}
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #showPlayer.dk-cinema-nav-button,
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #showPlayer.dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible){
+ background-image:var(--dk-faceted-red)!important;background-color:transparent!important;border-color:transparent!important;
+ color:#fff!important;text-shadow:0 1px 2px #000c;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServer{
+ background-image:var(--dk-faceted-white-square)!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #showPlayer.dk-cinema-nav-button{
+ background-image:var(--dk-faceted-red-square)!important;
+}
+@media(max-width:620px){
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkSidebarServer{background-image:var(--dk-faceted-white-square)!important}
+ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #showPlayer.dk-cinema-nav-button{background-image:var(--dk-faceted-red-square)!important}
+}
+/* Match the Player's actual 120 x 46 CSS-pixel selector even when the
+   library is zoomed. Reserve space for native text and the separate arrow. */
+html.dk-standalone body:has(.library-shell) .library-shell.dk-cinema>.topbar>.library-tools>select#languageSelect.language-select,
+html.dk-standalone body:has(.library-shell) .library-shell.dk-cinema>.topbar>.library-tools>select#languageSelect.language-select:is(:hover,:focus,:active,:focus-visible){
+ box-sizing:border-box!important;flex:0 0 auto!important;
+ width:calc(120px / var(--dk-library-zoom,1))!important;
+ min-width:calc(120px / var(--dk-library-zoom,1))!important;
+ max-width:calc(120px / var(--dk-library-zoom,1))!important;
+ height:calc(46px / var(--dk-library-zoom,1))!important;
+ min-height:calc(46px / var(--dk-library-zoom,1))!important;
+ font-size:calc(16px / var(--dk-library-zoom,1))!important;
+ font-weight:650!important;line-height:normal!important;white-space:nowrap;
+ padding:0 calc(29px / var(--dk-library-zoom,1)) 0 calc(13px / var(--dk-library-zoom,1))!important;
+ background-color:transparent!important;border:1px solid transparent!important;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
+ background-repeat:no-repeat!important;
+ background-position:right calc(13px / var(--dk-library-zoom,1)) center,center!important;
+ background-size:calc(12px / var(--dk-library-zoom,1)) calc(8px / var(--dk-library-zoom,1)),100% 100%!important;
+ border-radius:999px!important;box-shadow:none!important;
+ color:#17243b!important;text-shadow:none!important;appearance:none!important;-webkit-appearance:none!important;
+}

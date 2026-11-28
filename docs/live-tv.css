@@ -72,15 +72,15 @@ html.dk-standalone body .dk-live-panel :is(.dk-live-discover,.dk-live-saved,.dk-
 
 /* Use the shared approved faceted artwork for Live TV commands only. */
 html.dk-standalone body:has(.library-shell) .dk-live-panel :is(.dk-live-tile,.dk-live-small,.dk-live-discover,.dk-live-saved,.dk-live-scan,.dk-live-world){
- background-image:var(--dk-faceted-blue)!important;background-color:transparent!important;border-color:transparent!important;
+ background-image:none!important;background-color:transparent!important;border-color:transparent!important;
  background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important;color:#fff!important;
-}
+;border-image-source:var(--dk-faceted-blue)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-watch{
- background-image:var(--dk-faceted-red)!important;background-color:transparent!important;border-color:transparent!important;color:#fff!important;
-}
+ background-image:none!important;background-color:transparent!important;border-color:transparent!important;color:#fff!important;
+;border-image-source:var(--dk-faceted-red)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save{
- background-image:var(--dk-faceted-blue-square)!important;background-color:transparent!important;border-color:transparent!important;color:#fff!important;
-}
+ background-image:none!important;background-color:transparent!important;border-color:transparent!important;color:#fff!important;
+;border-image-source:var(--dk-faceted-blue-square)!important;border-image-slice:48 fill!important;border-image-width:var(--dk-glass-edge,14px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save[aria-pressed=true]{
- background-image:var(--dk-faceted-white-square)!important;background-color:transparent!important;border-color:transparent!important;color:#00316f!important;text-shadow:none;
-}
+ background-image:none!important;background-color:transparent!important;border-color:transparent!important;color:#00316f!important;text-shadow:none;
+;border-image-source:var(--dk-faceted-white-square)!important;border-image-slice:48 fill!important;border-image-width:var(--dk-glass-edge,14px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}

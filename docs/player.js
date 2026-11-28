@@ -3029,7 +3029,7 @@
     const openDiscResult=result=>{
       if(!result?.id||typeof result.name!=="string")return false;
       const file=Object.freeze({nativeVirtual:true,dvdToken:result.id,dvdTitle:result.title,
-        dvdChapter:result.chapter,dvdAngle:result.angle,dvdTitles:Array.isArray(result.titles)?result.titles:[],name:result.name,
+        dvdChapter:result.chapter,dvdAngle:result.angle,bluray:result.bluray===true,dvdTitles:Array.isArray(result.titles)?result.titles:[],name:result.name,
         size:0,lastModified:0,type:"video/mpeg",webkitRelativePath:""});
       addFiles([file],[],"open",{nativeSrc:"about:blank"});
       const index=state.queue.findIndex(item=>item.key===result.id);
@@ -3070,6 +3070,25 @@
         finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
       });
     }
+    const bdLabel=document.createElement("label");bdLabel.htmlFor="dkBlurayPlaylist";bdLabel.textContent="Blu-ray playlist (blank = automatic)";
+    const bdPlaylist=document.createElement("input");bdPlaylist.id="dkBlurayPlaylist";bdPlaylist.type="number";bdPlaylist.min="0";bdPlaylist.max="99999";bdPlaylist.step="1";
+    const bdOpen=document.createElement("button");bdOpen.type="button";bdOpen.className="btn small";bdOpen.textContent="Open Blu-ray folder…";buttons.push(bdOpen);
+    section.append(bdLabel,bdPlaylist,bdOpen);
+    bdOpen.addEventListener("click",async()=>{
+      if(choosing)return;
+      const value=bdPlaylist.value.trim(),playlist=value===""?-1:Number(value);
+      if(!Number.isInteger(playlist)||playlist< -1||playlist>99999||!bdPlaylist.checkValidity()){status("Invalid Blu-ray playlist number.");return;}
+      choosing=true;buttons.forEach(b=>b.disabled=true);
+      try{
+        status("Checking Blu-ray support and playlist…");
+        const result=await window.DKCodecBridge.selectDVD("bluray",playlist,1,1,window.DKLocale?.get()==="ru"?"ru":"en");
+        if(!result){status("");return;}
+        if(result.unavailable){status("Blu-ray playback backend is unavailable in this installation.");return;}
+        openDiscResult(result);
+      }catch(_){status("Cannot open this Blu-ray folder or playlist.");}
+      finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
+    });
+    const bdNote=document.createElement("p");bdNote.className="helper";bdNote.textContent="Blu-ray requires a compatible bundled decoder and an accessible BDMV folder. Menus are not supported.";section.append(bdNote);
     const note=document.createElement("p");note.className="helper";
     note.textContent="DVD titles use automatic native decoding. A compatible decoder is required. Bitmap subtitles are experimental. Original interactive menus are not supported yet. Disc selections are session-only.";
     section.append(note);byId("playerSettingsPanel").append(section);
@@ -3083,7 +3102,7 @@
     openDVD.addEventListener("click",()=>{
       if(dvdDialog.open)return;
       const file=current()?.file;
-      change.hidden=!file?.dvdToken||!window.DKCodecBridge.changeDVD;
+      change.hidden=!file?.dvdToken||file.bluray||!window.DKCodecBridge.changeDVD;
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);
       updateDiscFields(file?.dvdChapter||1,file?.dvdAngle||1);

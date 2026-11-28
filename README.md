@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Open accessible Blu-ray BDMV folders (including mounted discs) from Open DVD, with automatic longest-playlist selection or a specific playlist number when the bundled FFmpeg and FFprobe support Blu-ray. Original disc menus and protected media are not supported by this source pass. Actual installed decoder capability and disc playback remain to be verified.
+
 - Numbered movie filenames are cleaned for metadata matching without renaming files. Exact numeric titles are preserved or checked against the original filename. Collections automatically combine local title/year identities, available provider collection information and server memberships; manual collection controls remain available. The shared mosaic background fills the viewport without losing its red stripe.
 
 - Standalone Player and Library use the approved geometric white, blue and red mosaic background. Next Suggestion cycles available local movies and reports unavailable alternatives. Gold chapter markers clear the seek handle as it passes. Mounted optical DVDs are detected, with title/chapter/angle validation when disc metadata is readable.

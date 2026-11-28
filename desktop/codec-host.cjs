@@ -36,7 +36,23 @@ async function networkFeatures(){
 }
 const dvdGrants=new Map();
 const isDVD=source=>Boolean(source&&typeof source==="object"&&source.kind==="dvd");
+function discInput(source){return source.bluray?"bluray:"+source.path:source.path;}
+let blurayCapability=null;
+async function blurayAvailable(){
+ if(!blurayCapability)blurayCapability=(async()=>{
+  if(!(await status()).ready)return false;
+  const protocols=await Promise.all(["ffmpeg","ffprobe"].map(name=>processOutput(binary(name),["-hide_banner","-protocols"],8000)));
+  return protocols.every(list=>list.split("\n").some(line=>line.trim()==="bluray"));
+ })().catch(()=>false);
+ return blurayCapability;
+}
+function blurayPlaylists(root){
+ const folder=path.join(root,"BDMV","PLAYLIST");
+ if(!fs.statSync(folder).isDirectory()||!fs.statSync(path.join(root,"BDMV","STREAM")).isDirectory())throw Error("Invalid Blu-ray folder");
+ return fs.readdirSync(folder,{withFileTypes:true}).filter(entry=>entry.isFile()&&/^\d{5}\.mpls$/i.test(entry.name)).map(entry=>Number(entry.name.slice(0,5))).sort((a,b)=>a-b);
+}
 function dvdArgs(source){
+  if(source.bluray)return ["-protocol_whitelist","bluray,file",...(source.playlist>=0?["-playlist",String(source.playlist)]:[]),"-f","mpegts"];
   return ["-f","dvdvideo","-title",String(source.title),"-chapter_start",String(source.chapter),
     "-angle",String(source.angle),"-preindex",source.drive?"0":"1"];
 }
@@ -76,6 +92,12 @@ function mountedDVDs(drives){
 }
 function verifyDVD(source){
   const stat=fs.statSync(source.path);
+  if(source.bluray){
+    if(!stat.isDirectory()||stat.dev!==source.device||stat.ino!==source.inode)throw Error("Blu-ray folder unavailable or changed");
+    const playlists=blurayPlaylists(source.path);
+    if(!playlists.length||source.playlist>=0&&!playlists.includes(source.playlist))throw Error("Blu-ray playlist unavailable");
+    return stat;
+  }
   if(source.mountedDevice&&mountedDVDs(opticalDrives()).get(source.mountedDevice)!==source.path)throw Error("Mounted DVD changed or was ejected");
   if(source.drive){
     if(!stat.isBlockDevice()||!opticalDrives().includes(source.path))throw Error("DVD drive unavailable");
@@ -142,7 +164,7 @@ async function resolvePlaybackSource(value){
 // VIDEO_TS.IFO VMGI title-search table: sector pointer 0xC4,
 // eight-byte table header, twelve-byte entries. Read only bounded metadata.
 function dvdFolderTitles(source){
-  if(!source.folder)return [];
+  if(!source.folder||source.bluray)return [];
   let fd;
   try{
     verifyDVD(source);
@@ -168,6 +190,7 @@ function dvdFolderTitles(source){
 }
 async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
+  if(kind==="bluray")return selectBluray(win,title,language);
   if(!["drive","iso","folder"].includes(kind)||!Number.isInteger(title)||title<1||title>99||
      !Number.isInteger(chapter)||chapter<1||chapter>999||!Number.isInteger(angle)||angle<1||angle>9)
     throw Error("Invalid DVD title selection");
@@ -207,12 +230,36 @@ async function selectDVD(win,kind,title,chapter,angle,language){
     return {id,name:source.folder?path.basename(path.dirname(target)):path.basename(target),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
 }
+async function selectBluray(win,playlist,language){
+ if(!Number.isInteger(playlist)||playlist< -1||playlist>99999)throw Error("Invalid Blu-ray playlist");
+ if(!await blurayAvailable())return {unavailable:true};
+ if(dvdPicking)throw Error("Disc selection already open");
+ dvdPicking=true;
+ const t=(en,ru)=>language==="ru"?ru:en;
+ try{
+  const pick=await dialog.showOpenDialog(win,{title:t("Open Blu-ray folder","Открыть папку Блю-рей"),properties:["openDirectory"]});
+  if(pick.canceled||!pick.filePaths[0])return null;
+  let target=fs.realpathSync(pick.filePaths[0]);
+  if(path.basename(target).toUpperCase()==="BDMV")target=fs.realpathSync(path.dirname(target));
+  const stat=fs.statSync(target),id="dvd:"+crypto.randomBytes(24).toString("hex");
+  const source={kind:"dvd",bluray:true,id,path:target,folder:true,playlist,device:stat.dev,inode:stat.ino,title:1,chapter:1,angle:1};
+  verifyDVD(source);
+  const info=await probe(source);
+  if(!info.hasVideo)throw Error("Blu-ray playlist has no video");
+  verifyDVD(source);
+  if(win.isDestroyed())return null;
+  dvdGrants.set(id,source);
+  if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
+  return {id,name:path.basename(target),bluray:true,playlist,title:1,chapter:1,angle:1,titles:[]};
+ }finally{dvdPicking=false;}
+}
 // Change titles on the already-authorized disc without a second file picker.
 async function changeDVD(win,id,title,chapter,angle){
   if(dvdPicking)throw Error("DVD selection already open");
   if(!Number.isInteger(title)||title<1||title>99||!Number.isInteger(chapter)||chapter<1||chapter>999||
      !Number.isInteger(angle)||angle<1||angle>9)throw Error("Invalid DVD title selection");
   const previous=await resolvePlaybackSource({kind:"dvd",id});
+  if(previous.bluray)throw Error("Use Blu-ray playlist selection");
   if(dvdPicking)throw Error("DVD selection already open");
   dvdPicking=true;
   try{
@@ -340,7 +387,7 @@ async function probe(localPath) {
   const dvd=isDVD(localPath)?localPath:null;
   const network=isNetwork(localPath);
   const transport=network?require("./library-host.cjs").networkTransport(localPath.token):null;
-  const file=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?dvd.path:selectedFile(localPath);
+  const file=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?discInput(dvd):selectedFile(localPath);
   const stat=network?null:dvd?verifyDVD(dvd):fs.statSync(file);
   const key=JSON.stringify([file,stat?.size,stat?.mtimeMs,dvd?.id||null]);
   const cacheable=!network&&!dvd?.drive;
@@ -665,7 +712,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const dvd=isDVD(localPath)?localPath:null;
   const network=isNetwork(localPath);
   const transport=network?require("./library-host.cjs").networkTransport(localPath.token):null;
-  const target=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?(verifyDVD(dvd),dvd.path):selectedFile(localPath);
+  const target=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?(verifyDVD(dvd),discInput(dvd)):selectedFile(localPath);
   let bitmapSubtitle=null;
   if(subtitleIndex!==-1){
     const track=info.subtitleTracks[subtitleIndex];

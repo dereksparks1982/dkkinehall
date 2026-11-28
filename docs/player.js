@@ -3517,7 +3517,7 @@
       const setBusy=value=>{busy=value;scan.disabled=value;for(const b of buttons)b.disabled=value||!connected;for(const b of list.querySelectorAll("button"))b.disabled=value||connected;};
       const control=async(action)=>{if(busy)return;setBusy(true);try{const result=await bridge.castControl(action);connected=result.connected;status.textContent=connected?pair("Playback command accepted.","Команда воспроизведения принята."):pair("Disconnected.","Устройство отключено.");}catch(_){status.textContent=pair("Playback command failed.","Не удалось выполнить команду.");try{connected=(await bridge.castControl("status")).connected;}catch(_){}}finally{setBusy(false);}};
       const scan=makeButton("",async()=>{
-        const epoch=++revision;scan.disabled=true;list.replaceChildren();status.textContent=pair("Searching for playback devices…","Поиск устройств воспроизведения…");
+        if(busy)return;const epoch=++revision;setBusy(true);list.replaceChildren();status.textContent=pair("Searching for playback devices…","Поиск устройств воспроизведения…");
         try{
           const rows=await bridge.networkRenderers();
           if(!cast.open||epoch!==revision)return;
@@ -3533,7 +3533,8 @@
         finally{setBusy(false);}
       });
       for(const [action,en,ru] of [["play","Play","Воспроизвести"],["pause","Pause","Пауза"],["stop","Stop","Стоп"],["disconnect","Disconnect","Отключить"]]){const b=makeButton(pair(en,ru),()=>void control(action));b.dataset.castEn=en;b.dataset.castRu=ru;buttons.push(b);}
-      const closeCast=makeButton("",()=>cast.close());
+      const closeCast=makeButton("",()=>{if(!busy)cast.close();});
+      cast.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
       cast.append(title,scan,status,list,...buttons,closeCast);document.body.append(cast);
       cast.addEventListener("close",()=>{revision++;});
       const showCast=()=>{if(cast.open)return;title.textContent=pair("Playback devices","Устройства воспроизведения");scan.textContent=pair("Find devices","Найти устройства");closeCast.textContent=pair("Close","Закрыть");status.textContent="";list.replaceChildren();for(const b of buttons)b.textContent=pair(b.dataset.castEn,b.dataset.castRu);cast.showModal();setBusy(true);void bridge.castControl("status").then(result=>{connected=result.connected;if(connected)status.textContent=pair("Playback device connected.","Устройство воспроизведения подключено.");}).catch(()=>{connected=false;}).finally(()=>setBusy(false));};

@@ -14,7 +14,7 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
-- Russian tricolor interface: red DK, white Kine, blue hall; blue menu/navigation buttons, red primary/destructive actions and white accents. Existing mosaic background, artwork and card dimensions retained. Continue Watching places the most recently played item at the far left and returns the shelf to the left edge when the first item changes.
+- Russian tricolor interface: red DK, white Kine, blue hall; blue menu/navigation buttons, red primary/destructive actions and a white language selector on both Player and Library. Library Home uses blue sidebar navigation, red active-page accent and matching featured-title controls. Existing mosaic background, artwork and card dimensions retained. Continue Watching places the most recently played item at the far left and returns the shelf to the left edge when the first item changes.
 
 - Player → Media → Stream output (also Settings → Network) sends a selected local media file over UDP/MPEG-TS or RTP/MPEG-TS to an explicit IPv4 unicast or multicast destination. Start from the beginning or current position; start, stop and view sender progress independently of local playback and Jellyfin. Compatible H.264/AAC streams can be copied; other formats use bundled H.264/AAC conversion when available. The receiver must open the displayed address. RTP uses an even port and the following RTCP port. No account or listening server is required.
 
@@ -94,9 +94,9 @@ The standalone Linux edition also offers library scanning, file information, lib
 
 The Player header menus group each action by purpose: Media opens sources, Playback controls transport, Audio handles sound and voiceover, Video handles picture and snapshots, Subtitle handles caption tracks, Tools handles recording/conversion and diagnostics, and View handles display modes. Library scanning and metadata refresh remain in the library controls.
 
-The Your Movies and Your TV Shows section headings use plain gold text with fully visible expand/collapse arrows, without button boxes.
+The Your Movies and Your TV Shows section headings use plain white text with fully visible expand/collapse arrows, without button boxes.
 
-Movies, TV Shows and Live TV are the three standalone library navigation buttons. All action buttons use antique gold with dark brown text and icons throughout the Player, Library, Live TV, settings, menus and dialogs.
+Movies, TV Shows and Live TV are the three standalone library navigation buttons. The Player and Library use the Russian tricolor palette with blue navigation, red primary actions and white accents.
 
 - **Ctrl + mouse wheel:** Enlarge or shrink the library.
 - **Ctrl + middle-click:** Restore the default library size.

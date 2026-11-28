@@ -37,6 +37,7 @@ const nativeLibrary=Object.freeze({
   liveTvAlternate:token=>libIpc.invoke("dk-live-tv:alternate",String(token)),
   onLiveTvPlay:callback=>subscribe("dk-live-tv:play-channel",callback),
   networkDiagnostics:action=>libIpc.invoke("dk-network:diagnostics",String(action)),
+  networkRenderers:()=>libIpc.invoke("dk-network:renderers"),
   networkDiscover:()=>libIpc.invoke("dk-network:discover"),
   networkRegister:value=>libIpc.invoke("dk-network:register",String(value)),
   networkDescription:id=>libIpc.invoke("dk-network:description",String(id)),

@@ -654,3 +654,9 @@ html.dk-standalone body:has(.library-shell) :is(.dk-settings-category-nav,.dk-se
 html.dk-standalone body:has(.library-shell) .dk-settings-category-nav>.btn{
  justify-content:center;text-align:center;padding-block:calc(8px / var(--dk-library-zoom,1));
 }
+
+/* The permanent Home Up Next shelf uses exactly the Continue Watching grid. */
+#libraryUpNext{direction:ltr;justify-content:start;scroll-behavior:auto;overflow-anchor:none;}
+#libraryUpNext[hidden],#libraryUpNextSection[hidden]{display:none!important;}
+#libraryUpNextSection h2{display:flex;align-items:center;gap:6px;}
+#libraryUpNextChevron{width:1em;text-align:center;}

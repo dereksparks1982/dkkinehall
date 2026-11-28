@@ -3552,20 +3552,23 @@
       const title=document.createElement("strong");title.textContent="Stream output";
       const note=document.createElement("p");note.className="helper";note.textContent="Send the selected local file to another player. Streaming runs independently of local playback.";
       const source=document.createElement("p");source.className="helper";
-      const protocol=document.createElement("select");for(const [key,text] of [["udp","UDP (MPEG-TS)"],["rtp","RTP (MPEG-TS)"]]){const option=document.createElement("option");option.value=key;option.textContent=text;protocol.append(option);}
+      const protocol=document.createElement("select");for(const [key,text] of [["udp","UDP (MPEG-TS)"],["rtp","RTP (MPEG-TS)"],["http","HTTP (MPEG-TS)"]]){const option=document.createElement("option");option.value=key;option.textContent=text;protocol.append(option);}
       const host=document.createElement("input");host.type="text";host.placeholder="192.168.1.20";
       const port=document.createElement("input");port.type="number";port.min="1";port.max="65535";port.value="1234";
       const from=document.createElement("select");for(const [key,text] of [["begin","From beginning"],["position","From current position"]]){const option=document.createElement("option");option.value=key;option.textContent=text;from.append(option);}
       const field=(text,node)=>{const label=document.createElement("label");label.append(document.createTextNode(text),node);return label;};
+      const hostLabel=document.createElement("label"),hostText=document.createElement("span");hostLabel.append(hostText,host);
+      const portLabel=document.createElement("label"),portText=document.createElement("span");portLabel.append(portText,port);
       const message=document.createElement("p");message.className="helper";message.setAttribute("role","status");
       const receive=document.createElement("input");receive.readOnly=true;receive.hidden=true;receive.setAttribute("aria-label","Receiver address");
       let busy=false,report={phase:"idle"},timer=null,revision=0;
       const selected=()=>{const item=current();return item?.file&&!item.file.dvdToken&&item.kind!=="network"?item:null;};
-      const active=()=>["starting","sending","stopping"].includes(report.phase);
-      const phases={idle:["Not streaming","Передача выключена"],starting:["Starting stream…","Запуск потока…"],sending:["Sending stream","Передача потока"],stopping:["Stopping…","Остановка…"],stopped:["Stream stopped","Поток остановлен"],finished:["Stream finished","Передача завершена"],error:["Stream failed","Ошибка передачи"]};
+      const active=()=>["starting","waiting","sending","stopping"].includes(report.phase);
+      const phases={idle:["Not streaming","Передача выключена"],starting:["Starting stream…","Запуск потока…"],waiting:["Waiting for receiver…","Ожидание приёмника…"],sending:["Sending stream","Передача потока"],stopping:["Stopping…","Остановка…"],stopped:["Stream stopped","Поток остановлен"],finished:["Stream finished","Передача завершена"],error:["Stream failed","Ошибка передачи"]};
       const render=()=>{
         source.textContent=selected()?.name||streamSay("Open a local media file first.","Сначала откройте локальный медиафайл.");
-        start.disabled=busy||active()||!selected();stop.disabled=busy||!["starting","sending"].includes(report.phase);
+        start.disabled=busy||active()||!selected();stop.disabled=busy||!["starting","waiting","sending"].includes(report.phase);
+        const httpMode=protocol.value==="http";hostText.textContent=httpMode?streamSay("Local IPv4 address (optional)","Локальный адрес IPv4 (необязательно)"):streamSay("Destination IPv4 address","Адрес назначения");host.placeholder=httpMode?streamSay("Automatic","Автоматически"):"192.168.1.20";portText.textContent=httpMode?streamSay("Listening port","Порт прослушивания"):streamSay("Destination port","Порт назначения");receiverNote.textContent=httpMode?streamSay("Open the HTTP receiver address in a compatible player. One receiver per stream.","Откройте адрес HTTP в совместимом проигрывателе. Один приёмник на поток."):streamSay("Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.","Откройте адрес приёмника на устройстве назначения. Передача не подтверждает наличие принимающего устройства.");
         for(const node of [protocol,host,port,from])node.disabled=busy||active();
         const label=phases[report.phase]||phases.error;
         message.textContent=streamSay(...label)+(report.phase==="sending"?" · "+Math.floor(report.seconds||0)+streamSay(" s sent"," с передано"):"");
@@ -3574,7 +3577,7 @@
       const refresh=async()=>{if(busy)return;const request=revision;try{const value=await rawCodecBridge.broadcastStatus();if(request===revision&&!busy){report=value;render();}}catch(_){}};
       const start=makeButton("Start stream",async()=>{
         const item=selected();if(!item||busy||active())return;
-        if(!host.value.trim()||!port.value||!port.checkValidity()||protocol.value==="rtp"&&Number(port.value)%2){message.textContent=streamSay("Enter a destination address and valid port. RTP needs an even port.","Введите адрес и допустимый порт. Для РТП нужен чётный порт.");return;}
+        if((protocol.value!=="http"&&!host.value.trim())||!port.value||!port.checkValidity()||protocol.value==="rtp"&&Number(port.value)%2){message.textContent=streamSay("Enter a destination address and valid port. RTP needs an even port.","Введите адрес и допустимый порт. Для РТП нужен чётный порт.");return;}
         busy=true;revision++;render();
         try{report=await localCodecBridge.broadcastStart(item.file,{protocol:protocol.value,host:host.value,port:Number(port.value),offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0});}
         catch(_){report={phase:"error"};}
@@ -3583,8 +3586,9 @@
       const stop=makeButton("Stop stream",async()=>{if(busy)return;busy=true;revision++;render();try{report=await rawCodecBridge.broadcastStop();}catch(_){}finally{busy=false;render();}});
       const close=makeButton("Close",()=>dialog.close());
       const receiverNote=document.createElement("p");receiverNote.className="helper";receiverNote.textContent="Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.";
-      dialog.append(title,note,source,field("Output protocol",protocol),field("Destination IPv4 address",host),field("Destination port",port),field("Start position",from),start,stop,message,receiverNote,receive,close);document.body.append(dialog);
+      dialog.append(title,note,source,field("Output protocol",protocol),hostLabel,portLabel,field("Start position",from),start,stop,message,receiverNote,receive,close);document.body.append(dialog);
       const show=()=>{if(dialog.open)return;settingsDetails.open=false;dialog.showModal();render();void refresh();timer=setInterval(refresh,1000);window.DKLocale?.apply();};
+      protocol.addEventListener("change",()=>{host.value="";port.value=protocol.value==="http"?"8088":"1234";render();});
       dialog.addEventListener("close",()=>{clearInterval(timer);timer=null;});
       const button=makeButton("Stream output",show);button.id="dkStreamOutput";section.append(button);render();
     }

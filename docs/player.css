@@ -1752,7 +1752,7 @@ html.dk-standalone body{
   --dk-faceted-white-square:url("./images/faceted-buttons/white-square.png");
 }
 html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.library-card,.dk-library-open-card,.dk-chapter-marker,.dk-cinema-shelf-toggle,.item-play,.remove,.queue-grip)){
-  background-image:var(--dk-faceted-blue)!important;
+  background-image:none!important;
   background-size:100% 100%!important;
   background-repeat:no-repeat!important;
   background-position:center!important;
@@ -1760,46 +1760,46 @@ html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="
   border-color:transparent!important;
   color:#fff!important;
   text-shadow:0 1px 2px #000c;
-}
+;border-image-source:var(--dk-faceted-blue)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) :is(#returnToLibrary,#addQueueFiles,#forgetFolder,.dk-player-reset):is(button,a):not(.remove){
-  background-image:var(--dk-faceted-red)!important;
+  background-image:none!important;
   background-color:transparent!important;
   border-color:transparent!important;
   color:#fff!important;
-}
+;border-image-source:var(--dk-faceted-red)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) :is(.screen,.now-playing) :is(button.icon-btn:not(.remove):not(.dk-chapter-marker),summary.icon-btn,.dk-player-resize,.dk-player-reset){
-  background-image:var(--dk-faceted-blue-square)!important;
+  background-image:none!important;
   background-size:100% 100%!important;
   background-color:transparent!important;
   border-color:transparent!important;
   color:#fff!important;
-}
+;border-image-source:var(--dk-faceted-blue-square)!important;border-image-slice:48 fill!important;border-image-width:var(--dk-glass-edge,14px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) .screen .controls :is(#playPause,#mute),
 html.dk-standalone body:has(#media) .dk-player-reset{
-  background-image:var(--dk-faceted-red-square)!important;
+  background-image:none!important;
   background-color:transparent!important;
   border-color:transparent!important;
   color:#fff!important;
-}
+;border-image-source:var(--dk-faceted-red-square)!important;border-image-slice:48 fill!important;border-image-width:var(--dk-glass-edge,14px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) .screen .controls :is(#previous,#next,#stop,#subtitleToggle){
-  background-image:var(--dk-faceted-white-square)!important;
+  background-image:none!important;
   background-color:transparent!important;
   border-color:transparent!important;
   color:#00316f!important;
   text-shadow:none;
-}
+;border-image-source:var(--dk-faceted-white-square)!important;border-image-slice:48 fill!important;border-image-width:var(--dk-glass-edge,14px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger,
 html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:is(:hover,:focus-visible,:active,[aria-expanded="true"]){
-  background-image:var(--dk-faceted-blue)!important;
+  background-image:none!important;
   background-color:transparent!important;
   border-color:transparent!important;
   color:#fff!important;
-}
+;border-image-source:var(--dk-faceted-blue)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select,
 html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select:is(:hover,:focus,:active,:focus-visible){
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E")!important;
   background-position:right 12px center,center!important;
-  background-size:12px 8px,100% 100%!important;
+  background-size:12px 8px!important;
   background-repeat:no-repeat!important;
   background-color:transparent!important;
   color:#17243b!important;
@@ -1808,7 +1808,7 @@ html.dk-standalone body:has(#media) .topbar select#languageSelect.language-selec
   appearance:none!important;
   -webkit-appearance:none!important;
   border-radius:999px!important;
-}
+;border-image-source:var(--dk-faceted-white)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
 html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled:not(:is(.library-card,.dk-library-open-card,.dk-chapter-marker,.item-play,.remove,.queue-grip)){
   filter:grayscale(.8)!important;opacity:.55!important;
   background-color:transparent!important;
@@ -1828,3 +1828,18 @@ html.dk-standalone body .topbar>.dk-application-menu>.dk-app-menu-group>.dk-app-
  padding:4px 5px;line-height:1.1;text-align:center;white-space:normal;overflow-wrap:anywhere;
 }
 html.dk-standalone[lang="ru"] body .topbar>.dk-application-menu>.dk-app-menu-group{flex-basis:90px;width:90px;min-width:90px;max-width:90px;}
+
+/* Glass cap and bevel dimensions are independent of a control's width.
+   Inset focus rings remain visible even at the player's clipped right edge. */
+html.dk-standalone body{--dk-glass-edge:14px;--dk-glass-cap:21px;}
+html.dk-standalone body:has(#media) .screen .controls :is(button.icon-btn,button.player-tool-button,button.skip-ten,summary.icon-btn,#fullscreen,#pip,#floatPlayer,#theaterMode,#subtitleToggle):not(:disabled):is(:hover,:focus-visible){
+ outline:2px solid #fff!important;outline-offset:-4px!important;
+ box-shadow:inset 0 0 0 2px #fff!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row .extras #fullscreen{margin-right:2px;}
+html.dk-standalone body:has(#media) :is(.dk-settings-category-nav,.dk-app-menu-panel,.context-section-items) button:not(:disabled){
+ min-height:36px;line-height:1.2;text-align:center;
+}
+html.dk-standalone body:has(#media) dialog .dk-settings-category-nav>.btn{
+ min-height:42px;padding-block:8px;
+}

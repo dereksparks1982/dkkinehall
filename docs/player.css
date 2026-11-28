@@ -875,7 +875,7 @@ html.dk-standalone .folder-actions #playerScanLibrary{
 }
 html.dk-standalone .folder-actions #forgetFolder{grid-column:1;grid-row:2}
 
-/* Tiny white chapter ticks stay inside the existing gold seek track.
+/* Gold chapter ticks contrast against the red seek track.
    The larger transparent hit area does not change its visible thickness. */
 html.dk-standalone .screen .controls .dk-chapter-markers{
   position:absolute;left:8px;right:8px;top:50%;height:5px;
@@ -889,10 +889,10 @@ html.dk-standalone .screen .controls .dk-chapter-marker{
 }
 html.dk-standalone .screen .controls .dk-chapter-marker::after{
   content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  width:1.5px;height:5px;background:#fff;border-radius:0;
+  width:3px;height:11px;background:#e2b956;border-radius:0;
 }
 html.dk-standalone .screen .controls .dk-chapter-marker:hover::after,
-html.dk-standalone .screen .controls .dk-chapter-marker:focus-visible::after{background:#fff;width:2px}
+html.dk-standalone .screen .controls .dk-chapter-marker:focus-visible::after{background:#e2b956;width:3px}
 
 /* Approved standalone action palette: three matching folder rows and two
    matching queue rows. Preserve icon artwork, background and seek controls. */
@@ -1620,8 +1620,8 @@ html.dk-standalone .screen .controls button.dk-chapter-marker:is(:hover,:focus,:
   background:transparent!important;border:0!important;box-shadow:none!important;outline:0!important;
   padding:0!important;min-width:0!important;min-height:0!important;border-radius:0!important;
 }
-html.dk-standalone .screen .controls button.dk-chapter-marker::after{width:2px;height:9px;background:#fff;box-shadow:0 0 1px #211710}
-html.dk-standalone .screen .controls button.dk-chapter-marker:focus-visible::after{width:3px;height:13px}
+html.dk-standalone .screen .controls button.dk-chapter-marker::after{width:3px;height:11px;background:#e2b956;box-shadow:0 0 2px #211710}
+html.dk-standalone .screen .controls button.dk-chapter-marker:is(:hover,:focus-visible)::after{width:3px;height:13px;background:#e2b956}
 /* All text on the gold Up Next playback cards uses the approved dark ink. */
 html.dk-standalone .queue .item-play .queue-item-labels,
 html.dk-standalone .queue .item-play .queue-item-labels :is(.item-title,.item-meta,.item-episode-name){

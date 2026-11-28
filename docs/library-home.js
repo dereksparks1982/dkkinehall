@@ -2277,7 +2277,7 @@ function connect(){
     },true);
     if(nativeBridge.openACP){
       const footer=create("footer","footer dk-branded-footer");
-      const brand=create("span",null,"DK Kinehall ☭ DK Softworks");
+      const brand=create("a","dk-repo-link","DK Kinehall ☭ DK Softworks");brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRepo().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
       const link=create("a",null,"ACP");link.href="https://acp.us/";
       link.addEventListener("click",event=>{
         event.preventDefault();

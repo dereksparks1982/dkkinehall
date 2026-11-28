@@ -1844,3 +1844,7 @@ html.dk-standalone body:has(#media) :is(.dk-settings-category-nav,.dk-app-menu-p
 html.dk-standalone body:has(#media) dialog .dk-settings-category-nav>.btn{
  min-height:42px;padding-block:8px;justify-content:center;text-align:center;
 }
+
+/* Disc navigation shortcuts use the existing glass button styling. */
+.dk-disc-menu-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.dk-disc-menu-actions:empty{display:none;}

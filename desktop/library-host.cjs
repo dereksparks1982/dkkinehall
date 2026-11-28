@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="0.9.3";
+const VERSION="0.9.4";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -2477,7 +2477,7 @@ async function jfAdmin(state,method,route,body,query={},timeout=10000){
   if(jfState!==state||!jfOwnListener(state))throw Error("Private Jellyfin not ready");
   const u=new URL("http://127.0.0.1:"+state.port+route);
   for(const [k,v] of Object.entries(query))u.searchParams.set(k,String(v));
-  const headers={Authorization:'MediaBrowser Client="DK Kinehall", Device="Local", DeviceId="'+state.device+'", Version="0.9.3"'+(state.token?', Token="'+state.token+'"':"")};
+  const headers={Authorization:'MediaBrowser Client="DK Kinehall", Device="Local", DeviceId="'+state.device+'", Version="'+VERSION+'"'+(state.token?', Token="'+state.token+'"':"")};
   if(body!==undefined)headers["Content-Type"]="application/json";
   const response=await fetch(u,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(timeout)});
   if(!response.ok){await response.body?.cancel();throw Error("Jellyfin request failed");}
@@ -2610,7 +2610,7 @@ async function jellyfinGet(cfg,route,query={},image=false,timeout=8000){
   if(cfg.managed&&(!jfState||cfg.port!==jfState.port||!jfOwnListener(jfState)))return null;
   const address=new URL("http://127.0.0.1:"+cfg.port+route);
   for(const [key,value] of Object.entries(query))address.searchParams.set(key,String(value));
-  const res=await fetch(address,{headers:{Authorization:'MediaBrowser Client="DK Kinehall", Device="Local", DeviceId="dk-kinehall-local", Version="0.9.3", Token="'+cfg.token+'"'},redirect:"error",signal:AbortSignal.timeout(timeout)});
+  const res=await fetch(address,{headers:{Authorization:'MediaBrowser Client="DK Kinehall", Device="Local", DeviceId="dk-kinehall-local", Version="'+VERSION+'", Token="'+cfg.token+'"'},redirect:"error",signal:AbortSignal.timeout(timeout)});
   if(!res.ok){await res.body?.cancel();return null;}
   const mime=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
   if(image?!/^image\/(jpeg|png|webp)$/.test(mime):!/^application\/(?:json|[^;]+\+json)$/.test(mime)){await res.body?.cancel();return null;}

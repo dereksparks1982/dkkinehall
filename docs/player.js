@@ -88,6 +88,9 @@
   const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard"];
   const savedHdr=standaloneDeinterlace?read(hdrKey,"off"):"off";
   let hdrPreference=hdrModes.includes(savedHdr)?savedHdr:"off";
+  const restorationKey="dk-kinehall.video-restoration.v1",restorationModes=["off","denoise-light","denoise-strong","deband","archive"];
+  const savedRestoration=standaloneDeinterlace?read(restorationKey,"off"):"off";
+  let restorationPreference=restorationModes.includes(savedRestoration)?savedRestoration:"off";
   let reapplyCurrentFormat = null, sharedSettingsEditing=false;
   const playbackFormatInput = byId("playbackFormat");
   if(window.DKCodecBridge?.exportVideo){
@@ -1656,6 +1659,8 @@
     item.activeSmoothing=0;
     item.hdrMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?hdrPreference:"off";
     item.activeHdrToneMapping="off";item.hdrUnavailable=false;
+    item.restorationMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?restorationPreference:"off";
+    item.activeRestoration="off";item.restorationUnavailable=false;
     item.deinterlacePending=false;
     item.playbackMethod = (item.compatSrc && item.requestedFormat === "auto")
       ? "Cached lossless remux" : "Original source";
@@ -1788,7 +1793,7 @@
     // Inspect field-order metadata before electing a native filtered stream.
     // Off and Original preserve the old path; Auto never transcodes solely
     // for progressive/unknown metadata. On explicitly forces the filter.
-    if((item.deinterlaceMode!=="off"||item.smoothingMode!=="off"||item.hdrMode!=="off")&&item.file&&codecPlayback){
+    if((item.deinterlaceMode!=="off"||item.smoothingMode!=="off"||item.hdrMode!=="off"||item.restorationMode!=="off")&&item.file&&codecPlayback){
       const epoch=item.playbackEpoch;
       const valid=()=>current()===item&&item.playbackEpoch===epoch&&!state.stopped;
       item.deinterlacePending=true;
@@ -1803,8 +1808,9 @@
           const target=item.smoothingMode==="auto"?(info.autoSmoothing?60:0):Number(item.smoothingMode)||0;
           const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&info.sourceFps<target-0.5;
           const hdrNeeded=info.hasVideo&&!!info.hdr&&item.hdrMode!=="off";
-          if(deinterlaceNeeded||smoothingNeeded||hdrNeeded){
-            status(hdrNeeded?"Preparing HDR tone mapping…":smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
+          const restorationNeeded=info.hasVideo&&item.restorationMode!=="off";
+          if(deinterlaceNeeded||smoothingNeeded||hdrNeeded||restorationNeeded){
+            status(hdrNeeded?"Preparing HDR tone mapping…":restorationNeeded?"Preparing video restoration…":smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
             filtered=await tryNativeCodec(item);
             if(!filtered&&valid()&&smoothingNeeded&&deinterlaceNeeded){
               item.smoothingMode="off";item.codecAttempted=false;
@@ -1818,7 +1824,7 @@
         // Failed/unsupported filter must not prevent ordinary playback.
         item.deinterlaceMode="off";
         item.smoothingMode="off";
-        item.hdrMode="off";
+        item.hdrMode="off";item.restorationMode="off";
         item.codecAttempted=false;
         proceedNormal();
       })();
@@ -2500,46 +2506,7 @@
       });
       footer.replaceChildren(brand,link);
     }
-    const button=document.createElement("button");
-    button.id="playerScanLibrary";button.type="button";button.className="btn dk-scan";
-    let scanning=false;
-    const label=()=>{button.textContent=window.DKLocale?.t(scanning?"Stop Scan":"Scan Library")||(scanning?"Stop Scan":"Scan Library");};
-    label();
-    byId("forgetFolder").after(button);
-    button.addEventListener("click",()=>void window.DKLibraryBridge.requestScan().catch(()=>status("Library scan failed.")));
-    window.DKLibraryBridge.onScanState(value=>{scanning=Boolean(value);button.setAttribute("aria-pressed",String(scanning));label();});
-    byId("languageSelect").addEventListener("change",()=>queueMicrotask(label));
     const bridge=window.DKLibraryBridge;
-    if(bridge.requestMaintenance){
-      const trash=document.createElement("button"),refresh=document.createElement("button");
-      trash.id="playerEmptyTrash";refresh.id="playerRefreshMetadata";
-      for(const control of [trash,refresh]){control.type="button";control.className="btn";}
-      button.after(trash,refresh);
-      let busy=false,refreshing=false;
-      const tr=value=>window.DKLocale?.t(value)||value;
-      const refreshLabels=()=>{
-        trash.textContent=tr("Empty Trash");
-        refresh.textContent=tr(refreshing?"Stop Refresh":"Refresh Metadata");
-        trash.disabled=busy||scanning;
-        refresh.disabled=scanning||(busy&&!refreshing);
-        refresh.setAttribute("aria-pressed",String(refreshing));
-      };
-      refreshLabels();
-      bridge.onScanState(value=>{scanning=Boolean(value);refreshLabels();});
-      const request=action=>void bridge.requestMaintenance(action,window.DKLocale?.get()||"en")
-        .catch(()=>status("Library maintenance failed."));
-      trash.addEventListener("click",()=>request("trash"));
-      refresh.addEventListener("click",()=>request("refresh"));
-      bridge.onMaintenanceStatus(value=>{
-        busy=Boolean(value.busy);refreshing=busy&&value.action==="refresh";
-        refreshLabels();
-        if(value.failed)status("Library maintenance failed.");
-        else if(refreshing)status(tr("Refreshing metadata: ")+value.done+" / "+value.total,true);
-        else if(!busy&&value.action==="trash")status(tr("Unavailable records removed: ")+value.removed,true);
-        else if(!busy&&value.action==="refresh"&&value.total>0)status(value.cancelled?"Metadata refresh stopped.":"Metadata refresh finished.",true);
-      });
-      byId("languageSelect").addEventListener("change",()=>queueMicrotask(refreshLabels));
-    }
     let lastSideButton=0;
     const navigateMouse=event=>{
       if(event.button!==3&&event.button!==4)return;
@@ -3015,6 +2982,18 @@
     }
     select.value=hdrPreference;select.addEventListener("change",()=>{hdrPreference=select.value;write(hdrKey,hdrPreference);status("HDR preference applies the next time a video opens.",true);});
     const note=document.createElement("p");note.className="helper";note.textContent="Maps tagged PQ or HLG BT.2020 video to SDR BT.709 using the bundled decoder. SDR video and Original playback are unchanged. Requires zscale and tonemap filters; may increase CPU use.";
+    section.append(title,label,select,note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
+  }
+  if(standaloneDeinterlace&&settingsDetails){
+    const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
+    const title=document.createElement("strong");title.textContent="Advanced video restoration";
+    const label=document.createElement("label");label.htmlFor="videoRestoration";label.textContent="Restoration filter";
+    const select=document.createElement("select");select.id="videoRestoration";
+    for(const [value,text] of [["off","Off"],["denoise-light","Light temporal noise reduction"],["denoise-strong","Strong temporal noise reduction"],["deband","Gradient debanding"],["archive","Archive restoration"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
+    }
+    select.value=restorationPreference;select.addEventListener("change",()=>{restorationPreference=select.value;write(restorationKey,restorationPreference);status("Video restoration applies the next time a video opens.",true);});
+    const note=document.createElement("p");note.className="helper";note.textContent="Temporal noise reduction smooths noise across frames. Debanding reduces visible steps in gradients. Strong filters may remove fine detail and increase CPU use. Original playback bypasses these filters.";
     section.append(title,label,select,note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
@@ -6537,6 +6516,7 @@
       byId("deinterlaceMode")?.closest(".player-settings-section"),
       byId("smoothingMode")?.closest(".player-settings-section"),
       byId("hdrToneMapping")?.closest(".player-settings-section"),
+      byId("videoRestoration")?.closest(".player-settings-section"),
       byId("audioEnhancementsEnabled")?.closest(".player-settings-section")
     ].filter(Boolean);
     // Window actions from the old Picture context menu belong here too.

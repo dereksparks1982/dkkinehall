@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+**Development version 0.9.4** consolidates collections, metadata, navigation, disc playback and conversion, HDR tone mapping, and queue improvements. Up Next retains only its folder access controls; scanning, trash and metadata refresh are in Library. Picture Settings now offers optional temporal noise reduction, debanding and combined archive restoration, with Original mode bypass and default Off. Filter availability and installed picture quality require verification.
+
 - Picture Settings includes optional HDR-to-SDR tone mapping for correctly tagged PQ/HLG BT.2020 sources. Automatic (Mobius), Hable, Mobius and Reinhard curves are available when the bundled FFmpeg has zscale and tonemap. Output is tagged SDR BT.709; default Off, original playback and SDR remain unchanged. Native HDR display output is not claimed.
 
 - Convert an opened DVD title, Blu-ray playlist or VCD/SVCD video track to MKV (stream copy), MP4 or WebM where the bundled codecs support the format. Export retains compatible audio, chapter and subtitle streams, shows progress with cancellation, verifies the output and never overwrites an existing file. Disc playback is paused for conversion; direct protected-disc decryption is not supplied.

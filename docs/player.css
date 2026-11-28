@@ -1695,3 +1695,7 @@ html.dk-standalone body .queue li:not(.queue-empty)>button.icon-btn.remove:not(:
  box-shadow:none!important;
 }
 html.dk-standalone body .queue li:not(.queue-empty)>button.icon-btn.remove:is(:hover,:focus-visible){outline:2px solid #b51e18!important;outline-offset:0!important;}
+
+/* Up Next retains only folder access; library maintenance belongs in Library. */
+html.dk-standalone .folder-actions #forgetFolder{grid-column:1 / -1;grid-row:auto;}
+html.dk-standalone .folder-actions :is(#selectFolder,#reopenFolder,#forgetFolder)[hidden]{display:none!important;}

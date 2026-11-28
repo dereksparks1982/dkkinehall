@@ -3206,27 +3206,27 @@ async function pickConversionSource(event){
 }
 const conversionTextSubs=new Set(["subrip","srt","ass","ssa","webvtt","mov_text","text","microdvd","sami","subviewer","subviewer1"]);
 const conversionMkvSubs=new Set(["subrip","srt","ass","ssa","webvtt","hdmv_pgs_subtitle","dvd_subtitle","dvb_subtitle"]);
-function conversionTrackOptions(selection,profile,video,format,options){
+function conversionTrackOptions(selection,profile,video,format,options,copy=false){
  const tracks=selection.tracks,find=(type,index)=>{const track=tracks.find(st=>st.type===type&&st.index===index);if(!track)throw Error("Selected track unavailable");return track;};
  const audio=Number(profile.audioTrack??-1),v=Number(profile.videoTrack??-1),subs=Number(profile.subtitleTrack??-2);
  if(![audio,v,subs].every(Number.isInteger))throw Error("Invalid track selection");
  const maps=[],extra=[];
  if(video){
-  const track=v===-1?tracks.find(st=>st.type==="video"):find("video",v);
-  if(!track)throw Error("No video track");maps.push("-map","0:"+track.index);
+  const track=v===-1||(copy&&v===-3)?tracks.find(st=>st.type==="video"):find("video",v);
+  if(!track)throw Error("No video track");if(copy&&v===-3){for(const st of tracks.filter(st=>st.type==="video"))maps.push("-map","0:"+st.index);}else maps.push("-map","0:"+track.index);
  }
  if(audio===-3&&video){for(const st of tracks.filter(st=>st.type==="audio"))maps.push("-map","0:"+st.index);}
  else if(audio!==-2||!video){const track=audio===-1?tracks.find(st=>st.type==="audio"):find("audio",audio);if(track)maps.push("-map","0:"+track.index);else if(!video)throw Error("No audio track");}
  if(video&&subs!==-2){
   const chosen=subs===-3?tracks.filter(st=>st.type==="subtitle"):[find("subtitle",subs)];
-  for(const st of chosen){if(format==="mkv"?!conversionMkvSubs.has(st.codec):!["mp4","mov","webm"].includes(format)||!conversionTextSubs.has(st.codec))throw Error("Subtitle codec incompatible with output format");maps.push("-map","0:"+st.index);}
-  if(chosen.length)extra.push("-c:s",format==="mkv"?"copy":format==="webm"?"webvtt":"mov_text");
+  for(const st of chosen){if(!copy&&(format==="mkv"?!conversionMkvSubs.has(st.codec):!["mp4","mov","webm"].includes(format)||!conversionTextSubs.has(st.codec)))throw Error("Subtitle codec incompatible with output format");maps.push("-map","0:"+st.index);}
+  if(chosen.length&&!copy)extra.push("-c:s",format==="mkv"?"copy":format==="webm"?"webvtt":"mov_text");
  }
  const rest=[];for(let i=0;i<options.length;i++){if(options[i]==="-map"){i++;continue;}if(options[i]==="-sn")continue;rest.push(options[i]);}
  return [...maps,...rest,...extra];
 }
 async function extractAudio(event,format,profile={},id){
- const batch=profile?.batch===true;
+ const batch=profile?.batch===true,copy=profile?.copy===true;
  const formats={mp3:["libmp3lame","mp3",["-b:a","192k"]],flac:["flac","flac",[]],aac:["aac","adts",["-b:a","192k"]],wav:["pcm_s16le","wav",[]]};
  const videoFormats={
  mp4:["mp4",["-c:v","libx264","-preset","fast","-crf","23","-c:a","aac","-b:a","192k","-movflags","+faststart"]],
@@ -3237,6 +3237,7 @@ async function extractAudio(event,format,profile={},id){
  ts:["mpegts",["-c:v","libx264","-preset","fast","-crf","23","-c:a","aac","-b:a","192k"]]
  };
  const video=Object.hasOwn(videoFormats,format);
+ if(copy&&!video)throw Error("Stream copy is available in video conversion");
  const height=Number(profile?.height??0),quality=String(profile?.quality??"standard"),bitrate=Number(profile?.bitrate??0);
  if(![0,480,720,1080,1440,2160].includes(height)||!["high","standard","small"].includes(quality)||![0,64,96,128,192,256,320].includes(bitrate))throw Error("Invalid conversion profile");
  if((!video&&!Object.hasOwn(formats,format))||audioExtractBusy||conversionPicking||jfClosing)throw Error("Conversion unavailable");
@@ -3255,14 +3256,14 @@ async function extractAudio(event,format,profile={},id){
    const target=fs.realpathSync(picked.filePaths[0]);
    const planned=new Set();
    for(const source of [...new Set(input.filePaths)]){
-    const base=path.parse(source).name+(video?"-converted":"-audio");
+    const base=path.parse(source).name+(copy?"-remuxed":video?"-converted":"-audio");
     let dest=path.join(target,base+"."+format),n=2;
     while(planned.has(dest)||fs.existsSync(dest))dest=path.join(target,base+"-"+n++ +"."+format);
     planned.add(dest);jobs.push({source,dest});
    }
   }else{
    const source=fs.realpathSync(input.filePaths[0]);if(!fs.statSync(source).isFile())throw Error("Invalid source");
-   const save=await dialog.showSaveDialog(home,{title:video?(ru?"Сохранить преобразованное видео":"Save converted video"):(ru?"Сохранить звуковой файл":"Save extracted audio"),defaultPath:path.join(path.dirname(source),path.parse(source).name+(video?"-converted.":"-audio.")+format),filters:[{name:format.toUpperCase(),extensions:[format]}]});
+   const save=await dialog.showSaveDialog(home,{title:video?(ru?"Сохранить преобразованное видео":"Save converted video"):(ru?"Сохранить звуковой файл":"Save extracted audio"),defaultPath:path.join(path.dirname(source),path.parse(source).name+(copy?"-remuxed.":video?"-converted.":"-audio.")+format),filters:[{name:format.toUpperCase(),extensions:[format]}]});
    if(save.canceled||!save.filePath)return {cancelled:true};
    const dest=path.extname(save.filePath).toLowerCase()==="."+format?save.filePath:save.filePath+"."+format;
    if(fs.existsSync(dest))throw Error("Choose a new output filename");
@@ -3279,7 +3280,8 @@ async function extractAudio(event,format,profile={},id){
    const filter=(height?"scale=-2:min(ih\\,"+height+"),":"")+"pad=ceil(iw/2)*2:ceil(ih/2)*2";
    options=["-map","0:V:0","-map","0:a:0?","-sn","-dn","-map_metadata","-1","-vf",filter,"-pix_fmt","yuv420p",...args,"-f",muxer];
   }else{const [codec,muxer,args]=formats[format];options=["-map","0:a:0","-vn","-sn","-dn","-map_metadata","-1","-c:a",codec,...applyBitrate(args),"-f",muxer];}
-  if(selection)options=conversionTrackOptions(selection,profile,video,format,options);
+  if(copy){const muxer=videoFormats[format][0];options=["-map","0:V:0","-map","0:a?","-map","0:s?","-c","copy","-map_metadata","0","-map_chapters","0",...(["mp4","mov"].includes(format)?["-movflags","+faststart"]:[]),"-f",muxer];}
+  if(selection)options=conversionTrackOptions(selection,profile,video,format,options,copy);
   const results=[];
   for(const [index,job] of jobs.entries()){
    if(jfClosing||conversionJob.cancelled)break;
@@ -3293,7 +3295,7 @@ async function extractAudio(event,format,profile={},id){
     await conversionRun(["-protocol_whitelist","file","-i",source,...options,output]);
     conversionCheck();const bytes=fs.statSync(output).size;if(!bytes)throw Error("No media output");
     fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true});
-   }catch(error){if(conversionJob.cancelled)break;if(!batch)throw error;results.push({name:path.basename(job.source),ok:false});}
+   }catch(error){if(conversionJob.cancelled)break;if(!batch)throw error;results.push({name:path.basename(job.source),ok:false,error:String(error?.message||error).slice(0,500)});}
    finally{audioExtractChild=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}folder=null;}
   }
   if(conversionJob.cancelled)return {cancelled:true,batch,results,total:jobs.length};

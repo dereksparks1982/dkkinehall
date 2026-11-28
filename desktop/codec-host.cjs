@@ -61,6 +61,8 @@ async function audioCDAvailable(){
  return audioCDCapability;
 }
 function dvdArgs(source){
+  if(source.legacyVideoCD)return ["-protocol_whitelist","file","-f","mpeg"];
+  if(source.dvdMenu){const m=source.dvdMenu;return ["-f","dvdvideo","-menu","1","-menu_lu",String(m.lu),"-menu_vts",String(m.vts),"-pgc",String(m.pgc),"-pg",String(m.pg)];}
   if(source.audioCD)return ["-f","libcdio","-paranoia_mode","verify"];
   if(source.bluray)return ["-protocol_whitelist","bluray,file",...(source.playlist>=0?["-playlist",String(source.playlist)]:[]),"-f","mpegts"];
   return ["-f","dvdvideo","-title",String(source.title),"-chapter_start",String(source.chapter),
@@ -102,6 +104,11 @@ function mountedDVDs(drives){
 }
 function verifyDVD(source){
   const stat=fs.statSync(source.path);
+  if(source.legacyVideoCD){
+    const root=fs.statSync(source.discRoot);
+    if(!root.isDirectory()||root.dev!==source.rootDevice||root.ino!==source.rootInode||!stat.isFile()||stat.dev!==source.device||stat.ino!==source.inode||stat.size!==source.size||stat.mtimeMs!==source.modified||fs.realpathSync(source.path)!==source.path)throw Error("Video CD track unavailable or changed");
+    return stat;
+  }
   if(source.bluray){
     if(!stat.isDirectory()||stat.dev!==source.device||stat.ino!==source.inode)throw Error("Blu-ray folder unavailable or changed");
     const playlists=blurayPlaylists(source.path);
@@ -202,6 +209,7 @@ async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
   if(kind==="bluray")return selectBluray(win,title,language);
   if(kind==="audioCD")return selectAudioCD(win,language);
+  if(kind==="vcd"||kind==="svcd")return selectVideoCD(win,kind,language);
   if(!["drive","iso","folder"].includes(kind)||!Number.isInteger(title)||title<1||title>99||
      !Number.isInteger(chapter)||chapter<1||chapter>999||!Number.isInteger(angle)||angle<1||angle>9)
     throw Error("Invalid DVD title selection");
@@ -264,6 +272,48 @@ async function selectAudioCD(win,language){
   return {id:source.id,name:info.discMetadata?.title||t("Audio CD","Аудиодиск")+" · "+path.basename(target),audioCD:true,title:1,chapter:1,angle:1,titles:[],chapters:info.chapters,cdTracks:info.cdTracks};
  }finally{dvdPicking=false;}
 }
+// Open mounted or extracted standard VCD/SVCD file layouts. No raw-sector
+// reader or playback-control VM is implied by ordinary MPEG playback.
+function videoCDTrackNames(kind,entries){
+ const re=kind==="vcd"?/^AVSEQ\d{2,3}\.DAT$/i:/^AVSEQ\d{2,3}\.MPG$/i;
+ return entries.filter(entry=>entry.isFile()&&re.test(entry.name)).map(entry=>entry.name).sort((a,b)=>a.localeCompare(b,"en",{numeric:true})).slice(0,48);
+}
+async function selectVideoCD(win,kind,language){
+ if(dvdPicking)throw Error("Disc selection already open");
+ if(!(await status()).ready)return {unavailable:true};
+ if(dvdPicking)throw Error("Disc selection already open");
+ dvdPicking=true;
+ const t=(en,ru)=>language==="ru"?ru:en;
+ try{
+  const pick=await dialog.showOpenDialog(win,{title:kind==="vcd"?t("Open VCD folder","Открыть папку видеодиска"):t("Open SVCD folder","Открыть папку супервидеодиска"),properties:["openDirectory"]});
+  if(pick.canceled||!pick.filePaths[0])return null;
+  const root=fs.realpathSync(pick.filePaths[0]),folderName=kind==="vcd"?"MPEGAV":"MPEG2";
+  let folder=root;
+  if(path.basename(root).toUpperCase()!==folderName){
+   const dir=fs.readdirSync(root,{withFileTypes:true}).find(entry=>entry.isDirectory()&&entry.name.toUpperCase()===folderName);
+   if(!dir)throw Error("Standard Video CD folder not found");
+   folder=fs.realpathSync(path.join(root,dir.name));
+   if(path.dirname(folder)!==root)throw Error("Video CD folder changed");
+  }
+  const names=videoCDTrackNames(kind,fs.readdirSync(folder,{withFileTypes:true}));
+  if(!names.length)throw Error("No Video CD tracks");
+  const selection=await dialog.showMessageBox(win,{type:"question",message:t("Choose video tracks","Выберите видеодорожки"),buttons:[t("Play all tracks","Воспроизвести все дорожки"),...names,t("Cancel","Отмена")],cancelId:names.length+1,defaultId:0,noLink:true});
+  if(selection.response>names.length)return null;
+  const chosen=selection.response===0?names:[names[selection.response-1]],rootStat=fs.statSync(folder),sources=[];
+  for(const name of chosen){
+   const target=path.join(folder,name),stat=fs.lstatSync(target);
+   if(!stat.isFile()||fs.realpathSync(target)!==target||stat.size<=0)throw Error("Invalid Video CD track");
+   const id="dvd:"+crypto.randomBytes(24).toString("hex");
+   sources.push({kind:"dvd",legacyVideoCD:kind,id,path:target,discRoot:folder,rootDevice:rootStat.dev,rootInode:rootStat.ino,device:stat.dev,inode:stat.ino,size:stat.size,modified:stat.mtimeMs,title:names.indexOf(name)+1,chapter:1,angle:1});
+  }
+  if(!(await probe(sources[0])).hasVideo)throw Error("Video CD track contains no video");
+  if(win.isDestroyed())return null;
+  const items=[];
+  for(const source of sources){verifyDVD(source);dvdGrants.set(source.id,source);items.push({id:source.id,name:kind.toUpperCase()+" · "+t("Track ","Дорожка ")+source.title,legacyVideoCD:kind,title:source.title,chapter:1,angle:1,titles:[]});}
+  while(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
+  return {items};
+ }finally{dvdPicking=false;}
+}
 async function selectBluray(win,playlist,language){
  if(!Number.isInteger(playlist)||playlist< -1||playlist>99999)throw Error("Invalid Blu-ray playlist");
  if(!await blurayAvailable())return {unavailable:true};
@@ -293,11 +343,11 @@ async function changeDVD(win,id,title,chapter,angle){
   if(!Number.isInteger(title)||title<1||title>99||!Number.isInteger(chapter)||chapter<1||chapter>999||
      !Number.isInteger(angle)||angle<1||angle>9)throw Error("Invalid DVD title selection");
   const previous=await resolvePlaybackSource({kind:"dvd",id});
-  if(previous.bluray||previous.audioCD)throw Error("Use the appropriate disc selection");
+  if(previous.bluray||previous.audioCD||previous.legacyVideoCD)throw Error("Use the appropriate disc selection");
   if(dvdPicking)throw Error("DVD selection already open");
   dvdPicking=true;
   try{
-    const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),title,chapter,angle};
+    const source={...previous,dvdMenu:null,id:"dvd:"+crypto.randomBytes(24).toString("hex"),title,chapter,angle};
     verifyDVD(source);
     const titles=dvdFolderTitles(source),entry=titles.find(row=>row.title===title);
     if(titles.length&&(!entry||(entry.chapters&&chapter>entry.chapters)||(entry.angles&&angle>entry.angles)))throw Error("Selected title, chapter or angle is not on this disc");
@@ -309,6 +359,23 @@ async function changeDVD(win,id,title,chapter,angle){
     if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
     return {id:source.id,name:source.folder?path.basename(path.dirname(source.path)):path.basename(source.path),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
+}
+function validDVDMenu(m){return m&&[m.lu,m.vts,m.pgc,m.pg].every(Number.isInteger)&&m.lu>=1&&m.lu<=99&&m.vts>=0&&m.vts<=99&&m.pgc>=1&&m.pgc<=65535&&m.pg>=1&&m.pg<=255;}
+async function previewDVDMenu(win,id,menu,language){
+ if(!validDVDMenu(menu))throw Error("Invalid DVD menu coordinates");
+ if(dvdPicking)throw Error("Disc selection already open");
+ const previous=await resolvePlaybackSource({kind:"dvd",id});
+ if(previous.bluray||previous.audioCD||previous.legacyVideoCD)throw Error("Open a DVD first");
+ if(dvdPicking)throw Error("Disc selection already open");
+ dvdPicking=true;
+ try{
+  const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),dvdMenu:{lu:menu.lu,vts:menu.vts,pgc:menu.pgc,pg:menu.pg}};
+  verifyDVD(source);
+  const info=await probe(source);if(!info.hasVideo)throw Error("No DVD menu video");
+  verifyDVD(source);if(win.isDestroyed())return null;
+  dvdGrants.set(source.id,source);while(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
+  return {id:source.id,name:language==="ru"?"Предпросмотр меню ДВД":"DVD menu preview",dvdMenu:true,title:source.title,chapter:source.chapter,angle:source.angle,titles:dvdFolderTitles(source)};
+ }finally{dvdPicking=false;}
 }
 function frameRate(value){
   const [n,d=1]=String(value||"").split("/").map(Number);
@@ -1038,6 +1105,10 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:cd-rip",async(event,id,language)=>{
     if(!onlyWindow(event))throw Error("Rejected CD request");
     return ripAudioCD(windowRef,String(id),language==="ru"?"ru":"en");
+  });
+  ipcMain.handle("dk-codec:dvd-menu-preview",async(event,id,menu,language)=>{
+    if(!onlyWindow(event))throw Error("Rejected DVD request");
+    return previewDVDMenu(windowRef,String(id),menu,language==="ru"?"ru":"en");
   });
   ipcMain.handle("dk-codec:dvd-change",async(event,id,title,chapter,angle)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");

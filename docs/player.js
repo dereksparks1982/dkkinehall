@@ -1706,7 +1706,7 @@
       void tryNativeCodec(item).then(ok=>{
         if(current()!==item||item.playbackEpoch!==epoch)return;
         item.deinterlacePending=false;
-        if(!ok&&!state.stopped)status(item.file.audioCD?"Cannot open this audio CD. Check the disc and drive.":"DVD title could not be played.");
+        if(!ok&&!state.stopped)status(item.file.audioCD?"Cannot open this audio CD. Check the disc and drive.":item.file.legacyVideoCD?"Cannot open this video CD folder.":item.file.dvdMenu?"Cannot preview this DVD menu. Check the coordinates and decoder.":"DVD title could not be played.");
       });
       return;
     }
@@ -3031,12 +3031,13 @@
     const buttons=[];let choosing=false;
     const sayCDTrack=n=>window.DKLocale?.get()==="ru"?"Дорожка "+n:"Track "+n;
     const openDiscResult=result=>{
-      if(!result?.id||typeof result.name!=="string")return false;
-      const file=Object.freeze({nativeVirtual:true,dvdToken:result.id,dvdTitle:result.title,
-        dvdChapter:result.chapter,dvdAngle:result.angle,bluray:result.bluray===true,audioCD:result.audioCD===true,dvdTitles:Array.isArray(result.titles)?result.titles:[],name:result.name,
-        size:0,lastModified:0,type:result.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""});
-      addFiles([file],[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(index+1)})):[]});
-      const index=state.queue.findIndex(item=>item.key===result.id);
+      const entries=Array.isArray(result?.items)?result.items:[result];
+      if(!entries.length||entries.some(entry=>!entry?.id||typeof entry.name!=="string"))return false;
+      const files=entries.map(entry=>Object.freeze({nativeVirtual:true,dvdToken:entry.id,dvdTitle:entry.title,
+        dvdChapter:entry.chapter,dvdAngle:entry.angle,bluray:entry.bluray===true,audioCD:entry.audioCD===true,legacyVideoCD:entry.legacyVideoCD||null,dvdMenu:entry.dvdMenu===true,dvdTitles:Array.isArray(entry.titles)?entry.titles:[],name:entry.name,
+        size:0,lastModified:0,type:entry.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""}));
+      addFiles(files,[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(index+1)})):[]});
+      const index=state.queue.findIndex(item=>item.key===entries[0].id);
       if(index>=0&&index!==state.current)load(index,true);
       settingsDetails.open=false;if(dvdDialog.open)dvdDialog.close();
       return true;
@@ -3072,6 +3073,30 @@
           openDiscResult(result);
         }catch(_){status("Cannot open this DVD title. Check the disc, title, chapter and angle.");}
         finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
+      });
+    }
+    const menuPanel=document.createElement("div");menuPanel.className="player-settings-section";menuPanel.hidden=true;
+    const menuHeading=document.createElement("strong");menuHeading.textContent="DVD menu preview";menuPanel.append(menuHeading);
+    const menuFields={};
+    for(const [key,label,min,max,initial] of [["vts","Title set (0 = root menu)",0,99,0],["lu","Menu language unit",1,99,1],["pgc","Program chain",1,65535,1],["pg","Program",1,255,1]]){
+      const text=document.createElement("label");text.textContent=label;const field=document.createElement("input");field.type="number";field.min=String(min);field.max=String(max);field.step="1";field.value=String(initial);field.required=true;text.append(field);menuPanel.append(text);menuFields[key]=field;
+    }
+    const menuPreview=document.createElement("button");menuPreview.type="button";menuPreview.className="btn small";menuPreview.textContent="Preview selected DVD menu";buttons.push(menuPreview);
+    const menuNote=document.createElement("p");menuNote.className="helper";menuNote.textContent="Preview only: original disc buttons are not interactive. Use title controls to play a movie.";
+    menuPanel.append(menuPreview,menuNote);section.append(menuPanel);
+    menuPreview.addEventListener("click",async()=>{
+      const item=current();if(choosing||!item?.file?.dvdToken||!window.DKCodecBridge.previewDVDMenu||Object.values(menuFields).some(field=>!field.checkValidity()))return;
+      choosing=true;buttons.forEach(b=>b.disabled=true);
+      try{status("Reading DVD menu preview…");const result=await window.DKCodecBridge.previewDVDMenu(item.file.dvdToken,Object.fromEntries(Object.entries(menuFields).map(([key,field])=>[key,Number(field.value)])),window.DKLocale?.get()==="ru"?"ru":"en");if(current()===item)openDiscResult(result);}
+      catch(_){status("Cannot preview this DVD menu. Check the coordinates and decoder.");}
+      finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
+    });
+    for(const [kind,label] of [["vcd","Open VCD folder…"],["svcd","Open SVCD folder…"]]){
+      const button=document.createElement("button");button.type="button";button.className="btn small";button.textContent=label;buttons.push(button);section.append(button);
+      button.addEventListener("click",async()=>{
+        if(choosing)return;choosing=true;buttons.forEach(b=>b.disabled=true);
+        try{status("Reading video CD tracks…");const result=await window.DKCodecBridge.selectDVD(kind,1,1,1,window.DKLocale?.get()==="ru"?"ru":"en");if(!result){status("");return;}if(result.unavailable){status("Video CD backend is unavailable in this installation.");return;}openDiscResult(result);}
+        catch(_){status("Cannot open this video CD folder.");}finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
       });
     }
     const cdOpen=document.createElement("button");cdOpen.type="button";cdOpen.className="btn small";cdOpen.textContent="Open Audio CD…";buttons.push(cdOpen);section.append(cdOpen);
@@ -3128,7 +3153,8 @@
     openDVD.addEventListener("click",()=>{
       if(dvdDialog.open)return;
       const file=current()?.file;
-      change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!window.DKCodecBridge.changeDVD;
+      change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
+      menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);

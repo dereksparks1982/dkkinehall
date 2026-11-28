@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Open VCD/SVCD folders from the disc dialog, including mounted media exposing standard MPEGAV/AVSEQ.DAT or MPEG2/AVSEQ.MPG tracks. Select one track or queue all accessible tracks in order. DVD menu preview can read menu video/audio with exact title-set, language-unit, program-chain and program coordinates when the bundled dvdvideo demuxer supports it. Interactive authored menus, raw VCD sectors and playback-control menus are not implemented.
+
 - Audio CD extraction for an opened audio disc: select one track or the entire disc, FLAC/WAV/MP3/AAC, progress and cancellation, no overwrite, completed tracks retained. Uses available native disc tags when exposed by the decoder. Library mouse navigation records Home, Movies, TV, Collections and nested collection/season routes; numbered movie recovery also clears stale automatically verified names and rejects raw filename matches.
 
 - Audio CD playback: Open Audio CD in the disc dialog, detect Linux optical drives, read the disc's track boundaries and navigate tracks using chapter controls. Uses the bundled libcdio input when present; no music-library changes. Physical-disc validation, CD-Text and ripping remain outstanding.

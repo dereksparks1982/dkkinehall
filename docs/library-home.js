@@ -1007,7 +1007,7 @@ function collectionDialog(row,mode){
   body.replaceChildren();
   if(mode==="collection"){
    const groups=api.groups().sort((a,b)=>nameSort(a.name,b.name));
-   for(const g of groups){const label=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=g.members.includes(row.id);label.append(check,create("span",null,g.name));check.addEventListener("change",()=>{if(api.setMembership(row,g.name,check.checked)){update();draw();}else{fail();check.checked=!check.checked;}});body.append(label);}
+   for(const g of groups){const label=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=g.members.includes(row.id);label.append(check,create("span",null,api.displayName(g.name)));check.addEventListener("change",()=>{if(api.setMembership(row,g.name,check.checked)){update();draw();}else{fail();check.checked=!check.checked;}});body.append(label);}
    const entry=create("input","select");entry.type="text";entry.maxLength=100;entry.placeholder=say("New collection name","Название новой коллекции");
    const add=()=>{if(api.setMembership(row,entry.value,true)){update();draw();}else fail();};
    const line=create("div","dk-collection-membership");line.append(entry,button(say("Create and Add","Создать и добавить"),add));body.append(line);
@@ -1079,6 +1079,7 @@ async function render(){
   folders=await store.folders();
   all=(await store.entries()).filter(row=>!nativeBridge||!store.excludedDiscovery?.(row));
   if(epoch!==renderEpoch)return;
+  window.DKCollections?.rebuildLocal(all);
   publishViewerCatalog();
   try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}
   catch(_){legacyResume={};}
@@ -2014,6 +2015,7 @@ function collectionRows(group){
 }
 async function refreshAutomaticCollections(force=false){
  if(collectionFetchBusy||(!force&&Date.now()-collectionFetchAt<300000))return;
+ window.DKCollections.rebuildLocal(all);
  collectionFetchBusy=true;collectionFetchAt=Date.now();collectionFetchError=false;
  try{
   const data=await jfCall("collections",{force:force?"1":"0"});
@@ -2053,7 +2055,7 @@ function renderCollections(){
  if(chosen){
   toolbar.prepend(cinemaButton("All Collections","Все коллекции",()=>{collectionBrowseId=null;void render();}));
   if(chosen.description)toolbar.append(create("p","helper",chosen.description));
-  $("collectionTitle").textContent=chosen.name;
+  $("collectionTitle").textContent=api.displayName(chosen.name);
   $("collectionCount").textContent=say(chosen.rows.length+" movies",chosen.rows.length+" фильмов");
   let count=72;list.replaceChildren(...chosen.rows.slice(0,count).map(row=>createCard(row)));
   if(chosen.rows.length>count){const more=cinemaButton("Show more","Показать ещё",()=>{for(const row of chosen.rows.slice(count,count+72))list.insertBefore(createCard(row),more);count+=72;if(count>=chosen.rows.length)more.remove();pumpArtwork();});list.append(more);}
@@ -2061,13 +2063,13 @@ function renderCollections(){
   collectionBrowseId=null;$("collectionTitle").textContent=say("Your Collections","Ваши коллекции");$("collectionCount").textContent=say(groups.length+" collections",groups.length+" коллекций");
   for(const group of groups.slice(0,700)){
    const card=create("button","library-card dk-boxset-card");card.type="button";
-   const box=coverShell();card.append(box,create("span","library-card-title",group.name),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
+   const box=coverShell();card.append(box,create("span","library-card-title",api.displayName(group.name)),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
    card.addEventListener("click",()=>{collectionBrowseId=seriesKey(group.name);void render();});list.append(card);
    void paintCollectionArt(box,group,group.rows[0],renderEpoch);
   }
-  if(!groups.length)list.append(create("p","helper",say("No collections yet. Refresh verified server collections or use Manage Collections on a movie.","Коллекций пока нет. Обновите коллекции сервера или выберите управление коллекциями в меню фильма.")));
+  if(!groups.length)list.append(create("p","helper",say("No collections yet. Add films from the same series or refresh their metadata.","Коллекций пока нет. Добавьте фильмы одной серии или обновите их метаданные.")));
  }
- if(collectionFetchError)toolbar.append(create("p","helper",say("Server collections unavailable. Saved collections remain accessible.","Коллекции сервера недоступны. Сохранённые коллекции доступны.")));
+ if(collectionFetchError)toolbar.append(create("p","helper",say("Server collections unavailable. Local and saved collections remain accessible.","Коллекции сервера недоступны. Локальные и сохранённые коллекции доступны.")));
  else if(collectionFetchBusy)toolbar.append(create("p","helper",say("Refreshing collections…","Обновление коллекций…")));
  void refreshAutomaticCollections();
 }

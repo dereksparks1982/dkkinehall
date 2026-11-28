@@ -19,21 +19,55 @@ let custom={groups:[],editions:{}};
 try{const x=JSON.parse(localStorage.getItem(customKey)||"null");if(x&&Array.isArray(x.groups)&&x.editions&&typeof x.editions==="object")custom={groups:x.groups.filter(g=>g&&typeof g.name==="string"&&Array.isArray(g.members)).slice(0,200),editions:x.editions};}catch(_){}
 const persist=next=>{try{localStorage.setItem(customKey,JSON.stringify(next));custom=next;return true;}catch(_){return false;}};
 const autoKey="dk-kinehall.library.verified-boxsets.v1",excludedKey="dk-kinehall.library.collection-exclusions.v1";
-let automatic=[],excluded={};
+let automatic=[],localAutomatic=[],excluded={};
 try{const data=JSON.parse(localStorage.getItem(autoKey)||"[]");if(Array.isArray(data))automatic=data.slice(0,500);}catch(_){}
 try{const data=JSON.parse(localStorage.getItem(excludedKey)||"{}");if(data&&typeof data==="object"&&!Array.isArray(data))excluded=data;}catch(_){}
 const manualGroups=()=>custom.groups.map(g=>({name:g.name,members:[...g.members]}));
+// Exact title/year identities provide offline collections even before a server
+// has indexed the library. Provider collection metadata adds other franchises.
+const franchiseRows=[
+ ["James Bond Collection","Коллекция Джеймса Бонда",[
+ ["Dr No",1962],["From Russia with Love",1963],["Goldfinger",1964],["Thunderball",1965],["Casino Royale",1967],["You Only Live Twice",1967],["On Her Majesty's Secret Service",1969],["Diamonds Are Forever",1971],["Live and Let Die",1973],["The Man with the Golden Gun",1974],["The Spy Who Loved Me",1977],["Moonraker",1979],["For Your Eyes Only",1981],["Octopussy",1983],["Never Say Never Again",1983],["A View to a Kill",1985],["The Living Daylights",1987],["Licence to Kill",1989],["License to Kill",1989],["GoldenEye",1995],["Tomorrow Never Dies",1997],["The World Is Not Enough",1999],["Die Another Day",2002],["Casino Royale",2006],["Quantum of Solace",2008],["Skyfall",2012],["Spectre",2015],["No Time to Die",2021]]],
+ ["Jurassic Park Collection","Коллекция Парка юрского периода",[["Jurassic Park",1993],["The Lost World Jurassic Park",1997],["Jurassic Park III",2001],["Jurassic World",2015],["Jurassic World Fallen Kingdom",2018],["Jurassic World Dominion",2022],["Jurassic World Rebirth",2025]]],
+ ["Harry Potter Collection","Коллекция Гарри Поттера",[["Harry Potter and the Sorcerer's Stone",2001],["Harry Potter and the Philosopher's Stone",2001],["Harry Potter and the Chamber of Secrets",2002],["Harry Potter and the Prisoner of Azkaban",2004],["Harry Potter and the Goblet of Fire",2005],["Harry Potter and the Order of the Phoenix",2007],["Harry Potter and the Half-Blood Prince",2009],["Harry Potter and the Deathly Hallows Part 1",2010],["Harry Potter and the Deathly Hallows Part 2",2011]]],
+ ["Star Wars Collection","Коллекция Звёздных войн",[["Star Wars",1977],["Star Wars A New Hope",1977],["Star Wars Episode IV A New Hope",1977],["The Empire Strikes Back",1980],["Star Wars Episode V The Empire Strikes Back",1980],["Return of the Jedi",1983],["Star Wars Episode VI Return of the Jedi",1983],["Star Wars Episode I The Phantom Menace",1999],["Star Wars Episode II Attack of the Clones",2002],["Star Wars Episode III Revenge of the Sith",2005],["Star Wars The Force Awakens",2015],["Rogue One A Star Wars Story",2016],["Star Wars The Last Jedi",2017],["Solo A Star Wars Story",2018],["Star Wars The Rise of Skywalker",2019]]],
+ ["The Lord of the Rings Collection","Коллекция Властелина колец",[["The Lord of the Rings The Fellowship of the Ring",2001],["The Lord of the Rings The Two Towers",2002],["The Lord of the Rings The Return of the King",2003]]],
+ ["The Godfather Collection","Коллекция Крёстного отца",[["The Godfather",1972],["The Godfather Part II",1974],["The Godfather Part III",1990]]]
+];
+const identityNorm=value=>window.DKMediaMetadata?.normalize(value)||norm(value).replace(/[^a-z0-9]+/g," ").trim();
+const franchiseIdentity=new Map(franchiseRows.flatMap(([name,,films])=>films.map(([title,year])=>[identityNorm(title)+":"+year,name])));
+const canonicalName=value=>{
+ const name=String(value||"").trim().slice(0,180),n=identityNorm(name);
+ if(["james bond","007","007 collection","james bond 007","james bond collection","007 james bond collection"].includes(n))return "James Bond Collection";
+ return franchiseRows.find(([en,ru])=>[identityNorm(en),identityNorm(ru)].includes(n))?.[0]||name;
+};
+function displayName(name){return document.documentElement.lang==="ru"?franchiseRows.find(([en])=>canonicalName(name)===en)?.[1]||name:name;}
+function rebuildLocal(rows){
+ const result=new Map();
+ const add=(name,id)=>{name=canonicalName(name);if(!name)return;const key=norm(name);if(!result.has(key))result.set(key,{name,members:[]});result.get(key).members.push(id);};
+ for(const row of rows||[]){
+  if(row.kind!=="movie"||typeof row.id!=="string"||row.userHidden||row.scopeExcluded||row.resetArchived||row.missing||row.unavailable)continue;
+  const parsed=window.DKMediaMetadata?.parseFilename(row.filename);
+  const title=row.movieMetadataVerified||row.manualMatch||row.manualFields?.title?row.title:parsed?.title||row.title;
+  const year=Number(row.movieMetadataVerified||row.manualFields?.year?row.year:parsed?.year||row.year);
+  const known=franchiseIdentity.get(identityNorm(title)+":"+year);
+  const provider=row.movieDetails?.collectionName;
+  if(known)add(known,row.id);
+  if(typeof provider==="string"&&provider.trim())add(provider,row.id);
+ }
+ localAutomatic=[...result.values()].map(g=>({...g,members:[...new Set(g.members)]})).filter(g=>g.members.length>=2);
+}
 function setAutomatic(data){
  if(!Array.isArray(data))return false;
- const next=data.filter(g=>g&&typeof g.name==="string"&&typeof g.id==="string"&&/^[a-f0-9]{32}$/i.test(g.id)&&Array.isArray(g.members)).slice(0,500).map(g=>({id:g.id,name:g.name.slice(0,180),description:String(g.description||"").slice(0,3000),members:g.members.filter(x=>typeof x==="string"&&x.length<=160).slice(0,5000)}));
+ const next=data.filter(g=>g&&typeof g.name==="string"&&typeof g.id==="string"&&/^[a-f0-9]{32}$/i.test(g.id)&&Array.isArray(g.members)).slice(0,500).map(g=>({id:g.id,name:canonicalName(g.name),description:String(g.description||"").slice(0,3000),members:g.members.filter(x=>typeof x==="string"&&x.length<=160).slice(0,5000)}));
  try{localStorage.setItem(autoKey,JSON.stringify(next));}catch(_){}
  automatic=next;return true;
 }
 function groups(){
  const result=new Map();
- for(const g of automatic){if(!g||typeof g.name!=="string"||!Array.isArray(g.members))continue;const key=norm(g.name),blocked=Array.isArray(excluded[key])?excluded[key]:[];const prev=result.get(key);
+ for(const g of [...automatic,...localAutomatic]){if(!g||typeof g.name!=="string"||!Array.isArray(g.members))continue;const key=norm(canonicalName(g.name)),blocked=Array.isArray(excluded[key])?excluded[key]:[];const prev=result.get(key);
   if(prev){prev.members=[...new Set([...prev.members,...g.members.filter(id=>!blocked.includes(id))])];continue;}
-  result.set(key,{...g,members:g.members.filter(id=>!blocked.includes(id)),automatic:true});
+  result.set(key,{...g,name:canonicalName(g.name),members:g.members.filter(id=>!blocked.includes(id)),automatic:true});
  }
  for(const g of manualGroups()){const key=norm(g.name),prev=result.get(key);if(prev)prev.members=[...new Set([...prev.members,...g.members])];else result.set(key,g);}
  return [...result.values()].filter(g=>g.members.length);
@@ -41,7 +75,7 @@ function groups(){
 const groupNames=row=>groups().filter(g=>g.members.includes(row.id)).map(g=>g.name);
 function setMembership(row,name,enabled){
  const title=String(name||"").trim().slice(0,100);if(!title||row.kind!=="movie"||typeof row.id!=="string")return false;
- const key=norm(title),auto=automatic.some(g=>norm(g.name)===key&&g.members.includes(row.id));
+ const key=norm(canonicalName(title)),auto=[...automatic,...localAutomatic].some(g=>norm(canonicalName(g.name))===key&&g.members.includes(row.id));
  const next=manualGroups(),existing=next.find(g=>norm(g.name)===key);
  if(auto){
   const previous=Array.isArray(excluded[key])?excluded[key]:[];
@@ -102,5 +136,5 @@ function filter(rows,kind,value,query,onlySaved){
   return !q||[row.title,row.series,row.episodeTitle,row.filename,...words(row.movieDetails?.cast),...words(row.movieDetails?.directors),...words(row.movieDetails?.genres)].some(x=>norm(x).includes(q));
  });
 }
-window.DKCollections=Object.freeze({has,toggle,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic});
+window.DKCollections=Object.freeze({has,toggle,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName});
 })();

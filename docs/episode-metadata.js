@@ -22,11 +22,11 @@
      .toLowerCase().replace(/\s+/g," ").trim();
  }
  function cleanTitle(name){
-   return String(name||"").replace(/[\\/]/g," ").replace(/\.[a-z0-9]{2,5}$/i,"")
+   return String(name||"").replace(/[\\/]/g," ").replace(/\.(?:mp4|m4v|mov|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut)$/i,"")
      .replace(/[\[\]()]/g," ").replace(/[._]+/g," ")
      .replace(/\s+/g," ").trim().slice(0,170);
  }
- function parseFilename(name){
+ function parseFilename(name,{keepSequence=false}={}){
    const text=cleanTitle(name);
    // A technical tag or release year before an apparent episode code is not a TV identifier.
    const technical=/(?:^|\s)(?:19\d{2}|20\d{2}|2160p|1080p|720p|480p|4k|uhd|bluray|web[ -]?dl|webrip|x26[45]|h26[45])(?=\s|$)/i;
@@ -57,13 +57,21 @@
    const bond=/^(?:007\s+James\s+Bond|James\s+Bond\s+007|James\s+Bond|007)(?:\s*[:\-–—]\s*|\s+)/i;
    const collection=bond.test(withoutTags);
    let canonical=withoutTags.replace(bond,"").trim();
-   if(collection)canonical=canonical.replace(/^\d{1,2}\s*[-:]\s*/,"");
+   if(collection)canonical=canonical.replace(/^\d{1,2}\s*[-:]?\s+/,"");
+   // A numbered collection filename is not necessarily a numbered movie title.
+   // Preserve known numeric title forms and try the unstripped exact identity
+   // before the stripped fallback when provider evidence is needed.
+   const raw=String(name||"").split(/[\\/]/).pop();
+   const sequence=/^\s*(?:\d{1,2}[._]+|\d{1,2}\s*[-:–—]\s*|0\d\s+)(?=\D)/.test(raw);
+   const numericTitle=/^(?:12 angry men|12 years a slave|8 mile|8 seconds|9 songs|10 things i hate about you|10 cloverfield lane|13 going on 30|13 hours|16 blocks|17 again|21 jump street|22 jump street|24 hour party people|27 dresses|28 days later|28 weeks later|28 years later|30 days of night|40 days and 40 nights|50 first dates|60 seconds|90 minutes in heaven)(?:\s|$)/i;
+   if(!keepSequence&&!collection&&sequence&&!numericTitle.test(canonical))
+     canonical=canonical.replace(/^\d{1,2}[\s:–—-]+/,"");
    const leading=/^((?:19|20)\d{2})\s*[-:–—]?\s+(.+)$/.exec(canonical);
-   const trailing=/^(.+?)\s+((?:19|20)\d{2})(?:\s|$)/.exec(canonical);
-   let title=leading?leading[2]:trailing?trailing[1]:canonical;
+   const trailing=/^(.+)\s+((?:19|20)\d{2})(?:\s|$)/.exec(canonical);
+   let title=trailing?trailing[1]:leading?leading[2]:canonical;
    title=title.replace(/^[\s:–—-]+|[\s:–—-]+$/g,"").trim();
    if(title.length<2)return null;
-   const year=leading?Number(leading[1]):trailing?Number(trailing[2]):null;
+   const year=trailing?Number(trailing[2]):leading?Number(leading[1]):null;
    // Exact known title; repair the legacy missing-word alias only for 1974.
    // Never remove individual words from a movie title as release tags.
    const normalized=normalize(title);
@@ -181,7 +189,8 @@
      cast:detailNames(row.cast||row.actors),
      directors:detailNames(row.director||row.directors||(provider==="Apple"?row.artistName:null)),
      runtime:Number.isFinite(runtime)&&runtime>0&&runtime<1500?runtime:null,
-     rating:detailText(row.imdbRating||row.contentAdvisoryRating,40)
+     rating:detailText(row.imdbRating||row.contentAdvisoryRating,40),
+     ...(detailText(row.collectionName||row.belongs_to_collection?.name,180)?{collectionName:detailText(row.collectionName||row.belongs_to_collection?.name,180)}:{})
    };
  }
  function pickAppleMovie(info,rows){
@@ -421,8 +430,12 @@
      // Prefer a movie poster over a landscape backdrop.
      const art=tmdbImage(found.poster_path,"w342")||tmdbImage(found.backdrop_path,"w300");
      if(!art)return null;
+     const secret=String(token()||"").trim();
+     const full=Number.isSafeInteger(found.id)?await request(TM+"/movie/"+found.id,{Authorization:"Bearer "+secret}):null;
+     const collectionName=detailText(full?.belongs_to_collection?.name,180);
+     const details=full?{...movieDetails(full,"TMDb"),...(collectionName?{collectionName}:{})}:undefined;
      return {type:"movie",still:art,series:null,title:found.title||info.title,year:Number(String(found.release_date||"").slice(0,4))||info.year,
-       provider:"TMDb",credit:"https://www.themoviedb.org/movie/"+found.id};
+       provider:"TMDb",credit:"https://www.themoviedb.org/movie/"+found.id,details};
    }
    function choose(data){
      if(!data)return null;
@@ -445,6 +458,26 @@
      const info=parseFilename(filename);
      if(!info)return null;
      if(info.type==="movie"){
+       const original=parseFilename(filename,{keepSequence:true});
+       // Exact original titles take precedence over a guessed sequence prefix.
+       const candidates=original?.type==="movie"&&normalize(original.title)!==normalize(info.title)?[original,info]:[info];
+       for(const candidate of candidates){
+         const result=await findMovie(candidate,options);
+         if(result)return result;
+       }
+       return null;
+     }
+     const tv=await tvEpisode(info);
+     if(tv?.still)return choose({...tv,type:"episode"});
+     if(token()){
+       const tm=await tmdbEpisode(info);
+       if(tm?.still)return choose({...tm,type:"episode"});
+       if(tv?.series)return choose({...tv,type:"episode"});
+       return choose(tm?{...tm,type:"episode"}:null);
+     }
+     return choose(tv?{...tv,type:"episode"}:null);
+   }
+   async function findMovie(info,options){
        // Broken images can fall back to a different trusted provider.
        const excluded=new Set(Array.isArray(options.excludeProviders)?
          options.excludeProviders:[]);
@@ -460,16 +493,6 @@
          if(options.details&&data)return {title:data.title,year:data.year,provider:data.provider,credit:data.credit,details:data.details,url:null};
        }
        return excluded.has("Apple")?null:choose(await appleMovie(info));
-     }
-     const tv=await tvEpisode(info);
-     if(tv?.still)return choose({...tv,type:"episode"});
-     if(token()){
-       const tm=await tmdbEpisode(info);
-       if(tm?.still)return choose({...tm,type:"episode"});
-       if(tv?.series)return choose({...tv,type:"episode"});
-       return choose(tm?{...tm,type:"episode"}:null);
-     }
-     return choose(tv?{...tv,type:"episode"}:null);
    }
    // Episode names can resolve even when artwork is unavailable.
    async function episodeTitle(filename){

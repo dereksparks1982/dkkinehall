@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Numbered movie filenames are cleaned for metadata matching without renaming files. Exact numeric titles are preserved or checked against the original filename. Collections automatically combine local title/year identities, available provider collection information and server memberships; manual collection controls remain available. The shared mosaic background fills the viewport without losing its red stripe.
+
 - Standalone Player and Library use the approved geometric white, blue and red mosaic background. Next Suggestion cycles available local movies and reports unavailable alternatives. Gold chapter markers clear the seek handle as it passes. Mounted optical DVDs are detected, with title/chapter/angle validation when disc metadata is readable.
 
 - Player Library and Up Next action buttons match the lower folder action grid dimensions, including dock resizing.

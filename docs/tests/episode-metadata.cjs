@@ -198,3 +198,19 @@ run().catch(error=>{console.error(error);process.exitCode=1});
  assert.deepEqual(await fixture([{show:{id:123,name:"Example Feature",premiered:"2024-01-01"}}]).classifyMedia("Example.Feature.2024.mkv"),{ambiguous:true});
  assert.equal(await fixture([],[]).classifyMedia("Example.Feature.2024.mkv"),null);
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+// Numbered movie collections and actual numeric titles must coexist.
+for(const [filename,title,year] of [
+ ["14.Octopussy.1983.mkv","Octopussy",1983],
+ ["23.Quantum.of.Solace.2008.mkv","Quantum of Solace",2008],
+ ["24.Skyfall.2012.mkv","Skyfall",2012],
+ ["25.Spectre.2015.mkv","Spectre",2015],
+ ["01 - The Matrix (1999).mkv","The Matrix",1999],
+ ["12.Angry.Men.1957.mkv","12 Angry Men",1957],
+ ["2012.2009.mkv","2012",2009],
+ ["1917.mkv","1917",null],
+ ["300.2006.mkv","300",2006],
+ ["2001.A.Space.Odyssey.1968.mkv","2001 A Space Odyssey",1968]
+])assert.deepEqual(meta.parseFilename(filename),{type:"movie",title,year},filename);
+assert.equal(meta.parseFilename("14.Octopussy.1983.mkv",{keepSequence:true}).title,"14 Octopussy");
+

@@ -1,7 +1,10 @@
 # DK Kinehall master development and acceptance roadmap
 
-Updated 2026-11-27. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and README at every build.
+Updated 2026-11-28. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and README at every build.
 
+
+## 2026-11-28 library corrections
+- Source added: collection sequence filename parsing, original-title provider fallback, cached unmatched title repair, server-independent automatic collections with exact title/year seeds and provider memberships, shared full-viewport flag sizing. Preserve user files, manual metadata, collection exclusions and playback history. Validate on the installed library with numbered Bond films, numeric-title films, local collections and all viewport sizes before acceptance.
 
 ## Owner directive: world-standard player and optional media server (2026-11-27)
 

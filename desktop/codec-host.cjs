@@ -1013,7 +1013,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
 let broadcast=null;
 function broadcastDestination(options){
  const protocol=options?.protocol,host=String(options?.host||"").trim(),port=Number(options?.port);
- if(!["udp","rtp","http"].includes(protocol)||!Number.isInteger(port)||port<1||port>65535)throw Error("Enter a valid IPv4 destination and port");
+ if(!["udp","rtp","http","rtsp"].includes(protocol)||!Number.isInteger(port)||port<1||port>65535)throw Error("Enter a valid IPv4 destination and port");
  if(protocol==="http"){
   const interfaces=Object.values(os.networkInterfaces()).flat().filter(x=>x&&(x.family==="IPv4"||x.family===4)&&!x.internal);
   const bind=host&&host!=="auto"?host:interfaces.find(x=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address))?.address||interfaces[0]?.address;
@@ -1022,6 +1022,12 @@ function broadcastDestination(options){
   return {protocol,host:bind,port,route,url:"pipe:1",receiver:"http://"+bind+":"+port+route,muxer:"mpegts"};
  }
  if(require("node:net").isIP(host)!==4)throw Error("Enter a valid IPv4 destination and port");
+ if(protocol==="rtsp"){
+  const route=String(options?.route||"/kinehall").trim();
+  if(!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(route)||route.length>128)throw Error("Invalid RTSP publishing path");
+  const first=Number(host.split(".")[0]);if(first===0||first>=224)throw Error("Invalid RTSP server");
+  const url="rtsp://"+host+":"+port+route;return {protocol,host,port,url,receiver:url,muxer:"rtsp",route};
+ }
  const first=Number(host.split(".")[0]);
  if(first===0||first>=240)throw Error("Invalid destination");
  if(protocol==="rtp"&&port%2)throw Error("RTP requires an even port");
@@ -1031,7 +1037,7 @@ function broadcastDestination(options){
 function broadcastSnapshot(){
  if(!broadcast)return {phase:"idle"};
  const {phase,destination,seconds,duration,speed,error}=broadcast;
- return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error};
+ return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:broadcast.httpClients?.size||0,totalConnections:broadcast.totalConnections||0,bytes:broadcast.bytes||0,failures:broadcast.failures||0};
 }
 function stopBroadcast(){
  if(!broadcast||!["starting","waiting","sending"].includes(broadcast.phase))return broadcastSnapshot();
@@ -1044,55 +1050,61 @@ function stopBroadcast(){
  return broadcastSnapshot();
 }
 function closeBroadcastHTTP(job){
- if(!job.httpServer)return;
- try{job.httpServer.close();job.httpServer.closeAllConnections?.();}catch(_){}
- job.httpResponse?.destroy();job.httpResponse=null;job.httpServer=null;
+ const listener=job.httpServer;job.httpServer=null;
+ for(const client of job.httpClients||[]){client.cancelled=true;client.res.destroy();if(client.child)try{client.child.kill("SIGKILL");}catch(_){}}
+ job.httpClients?.clear();
+ if(listener)try{listener.close();listener.closeAllConnections?.();}catch(_){}
 }
 async function serveBroadcastHTTP(job,source,args){
  const identity=await fs.promises.stat(source);
  if(!identity.isFile())throw Error("Local media unavailable");
  if(broadcast!==job||job.phase!=="starting")return;
+ job.httpClients=new Set();job.totalConnections=0;job.bytes=0;job.failures=0;
  const listener=http.createServer(async(req,res)=>{
   if(req.url!==job.destination.route||!["GET","HEAD"].includes(req.method)){res.writeHead(404);res.end();return;}
+  if(!["waiting","sending"].includes(job.phase)||broadcast!==job){res.writeHead(503);res.end();return;}
   const headers={"Content-Type":"video/mp2t","Cache-Control":"no-store","Accept-Ranges":"none"};
   if(req.method==="HEAD"){res.writeHead(200,headers);res.end();return;}
   if(req.headers.range&&!/^bytes=0-$/.test(req.headers.range)){res.writeHead(416);res.end();return;}
-  if(job.phase!=="waiting"){res.writeHead(503);res.end();return;}
-  job.phase="starting";job.httpResponse=res;
+  if(job.httpClients.size>=4){res.writeHead(503,{"Retry-After":"3"});res.end();return;}
+  const client={res,child:null,cancelled:false,seconds:0};job.httpClients.add(client);job.totalConnections++;job.phase="sending";
   let handle,child,done=false,started=false,timer=null;
   const finish=(code,disconnected=false)=>{
-   if(done)return;done=true;clearTimeout(timer);job.child=null;
+   if(done)return;done=true;clearTimeout(timer);job.httpClients.delete(client);
    if(child&&child.exitCode===null)try{child.kill("SIGKILL");}catch(_){}
-   if(job.phase==="stopping"||job.phase==="stopped"||disconnected)job.phase="stopped";
-   else if(code===0&&started)job.phase="finished";else{job.phase="error";job.error="Stream transmission failed";}
+   if(!disconnected&&code!==0&&!client.cancelled){job.failures++;job.error="Receiver stream failed; reconnect to retry";}
    if(!res.destroyed){if(!res.headersSent)res.writeHead(503);if(code===0||!started)res.end();else res.destroy();}
-   // Stop accepting connections, but let a successful final response flush.
-   listener.close();job.httpServer=null;job.httpResponse=null;
+   if(job.httpServer===listener&&job.phase==="sending"&&!job.httpClients.size)job.phase="waiting";
   };
-  res.once("close",()=>{if(!done)finish(-1,true);});
+  res.once("close",()=>finish(-1,true));
+  res.setTimeout(30000,()=>finish(-1,true));
   try{
    handle=await fs.promises.open(source,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
    const st=await handle.stat();
-   if(done||job.phase!=="starting"||broadcast!==job||!st.isFile()||st.dev!==identity.dev||st.ino!==identity.ino||st.size!==identity.size||st.mtimeMs!==identity.mtimeMs)throw Error("Media changed");
+   if(done||client.cancelled||job.httpServer!==listener||broadcast!==job||!st.isFile()||st.dev!==identity.dev||st.ino!==identity.ino||st.size!==identity.size||st.mtimeMs!==identity.mtimeMs)throw Error("Media changed");
    const ffargs=args.slice();ffargs[ffargs.indexOf("pipe:1")]="pipe:4";ffargs[ffargs.indexOf("-i")+1]="/proc/self/fd/3";
-   child=spawn(binary("ffmpeg"),ffargs,{stdio:["ignore","pipe","pipe",handle.fd,"pipe"],windowsHide:true,env:codecEnvironment()});
-   job.child=child;
+   child=spawn(binary("ffmpeg"),ffargs,{stdio:["ignore","pipe","pipe",handle.fd,"pipe"],windowsHide:true,env:codecEnvironment()});client.child=child;
    child.stderr.resume();let pending="";
    child.stdio[4].setEncoding("utf8");child.stdio[4].on("data",chunk=>{
     pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop().slice(-1024);
-    for(const line of lines){const clock=/^out_time_us=(\d+)$/.exec(line);if(clock)job.seconds=Number(clock[1])/1e6;const speed=/^speed=\s*([0-9.]+)x$/.exec(line);if(speed)job.speed=Number(speed[1]);}
+    for(const line of lines){const clock=/^out_time_us=(\d+)$/.exec(line);if(clock){client.seconds=Number(clock[1])/1e6;job.seconds=Math.max(job.seconds,client.seconds);}const speed=/^speed=\s*([0-9.]+)x$/.exec(line);if(speed)job.speed=Number(speed[1]);}
    });
-   child.stdout.once("data",data=>{if(done)return;started=true;clearTimeout(timer);job.phase="sending";res.writeHead(200,headers);if(!res.write(data))child.stdout.pause();res.once("drain",()=>child.stdout.resume());child.stdout.pipe(res,{end:false});});
+   child.stdout.on("data",data=>{
+    if(done)return;
+    if(!started){started=true;clearTimeout(timer);res.writeHead(200,headers);}
+    job.bytes+=data.length;if(!res.write(data))child.stdout.pause();
+   });
+   res.on("drain",()=>{if(!done)child.stdout.resume();});
    child.once("error",()=>finish(-1));child.once("close",code=>finish(code));
    timer=setTimeout(()=>finish(-1),30000);
   }catch(_){finish(-1);}finally{if(handle)await handle.close().catch(()=>{});}
  });
- listener.requestTimeout=10000;listener.headersTimeout=10000;listener.maxConnections=4;
+ listener.requestTimeout=10000;listener.headersTimeout=10000;listener.maxConnections=16;
  job.httpServer=listener;
  try{await new Promise((resolve,reject)=>{listener.once("error",reject);listener.listen(job.destination.port,job.destination.host,resolve);});}
  catch(error){closeBroadcastHTTP(job);throw error;}
  listener.on("error",()=>{if(job.httpServer===listener){job.phase="error";job.error="HTTP listener failed";closeBroadcastHTTP(job);}});
- if(broadcast!==job||job.phase!=="starting"){closeBroadcastHTTP(job);return;}
+ if(broadcast!==job||job.phase!=="starting"||job.httpServer!==listener){try{listener.close();}catch(_){}return;}
  job.phase="waiting";
 }
 async function startBroadcast(localPath,options){
@@ -1104,7 +1116,7 @@ async function startBroadcast(localPath,options){
   const [caps,muxers,protocols]=await Promise.all([status(),processOutput(binary("ffmpeg"),["-hide_banner","-muxers"],8000),processOutput(binary("ffmpeg"),["-hide_banner","-protocols"],8000)]);
   if(broadcast!==job||job.phase!=="starting")return broadcastSnapshot();
   if(!info.hasVideo&&!info.hasAudio)throw Error("No playable media");
-  if(!new RegExp("^\\s*E\\s+"+destination.muxer+"\\s","m").test(muxers)||(destination.protocol!=="http"&&!protocols.split(/\r?\n/).some(line=>line.trim()===destination.protocol)))throw Error("Bundled stream output is unavailable");
+  if(!new RegExp("^\\s*E\\s+"+destination.muxer+"\\s","m").test(muxers)||(destination.protocol!=="http"&&!protocols.split(/\r?\n/).some(line=>line.trim()===(destination.protocol==="rtsp"?"tcp":destination.protocol))))throw Error("Bundled stream output is unavailable");
   const at=Number.isFinite(options?.offset)?Math.max(0,Math.min(options.offset,info.duration?Math.max(0,info.duration-.5):0)):0;
   const index=Number.isInteger(options?.audioIndex)&&options.audioIndex>=0&&options.audioIndex<info.audioTracks.length?options.audioIndex:Math.max(0,info.audioTracks.findIndex(track=>track.default));
   const track=info.audioTracks[index];
@@ -1121,6 +1133,7 @@ async function startBroadcast(localPath,options){
    else args.push("-c:v","libx264","-preset","ultrafast","-tune","zerolatency","-crf","23","-pix_fmt","yuv420p","-g","48");
   }
   if(info.hasAudio)args.push(...(copyAudio?["-c:a","copy"]:["-c:a","aac","-ac","2","-b:a","160k"]));
+  if(destination.protocol==="rtsp")args.push("-rtsp_transport","tcp");
   args.push("-f",destination.muxer,destination.url);
   job.duration=info.duration===null?null:Math.max(0,info.duration-at);
   if(destination.protocol==="http"){await serveBroadcastHTTP(job,source,args);return broadcastSnapshot();}

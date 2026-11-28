@@ -1816,3 +1816,15 @@ html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="
 html.dk-standalone body:has(#media) :is(button,a.btn,summary.icon-btn):not(:disabled):not(:is(.item-play,.remove,.queue-grip,.dk-chapter-marker,.library-card,.dk-library-open-card)):active{
   filter:brightness(.84)!important;
 }
+
+/* Uniform eight-button application header. Long Russian labels may wrap,
+   but the button boxes always match; existing narrow-window wrapping stays. */
+html.dk-standalone body .topbar>.dk-application-menu>.dk-app-menu-group{
+ flex:0 0 76px;width:76px;min-width:76px;max-width:76px;
+}
+html.dk-standalone body .topbar>.dk-application-menu>.dk-app-menu-group>.dk-app-menu-trigger{
+ box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+ width:100%;min-width:0;max-width:none;height:42px;min-height:42px;max-height:42px;
+ padding:4px 5px;line-height:1.1;text-align:center;white-space:normal;overflow-wrap:anywhere;
+}
+html.dk-standalone[lang="ru"] body .topbar>.dk-application-menu>.dk-app-menu-group{flex-basis:90px;width:90px;min-width:90px;max-width:90px;}

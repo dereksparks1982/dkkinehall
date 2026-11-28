@@ -51,7 +51,17 @@ function blurayPlaylists(root){
  if(!fs.statSync(folder).isDirectory()||!fs.statSync(path.join(root,"BDMV","STREAM")).isDirectory())throw Error("Invalid Blu-ray folder");
  return fs.readdirSync(folder,{withFileTypes:true}).filter(entry=>entry.isFile()&&/^\d{5}\.mpls$/i.test(entry.name)).map(entry=>Number(entry.name.slice(0,5))).sort((a,b)=>a-b);
 }
+let audioCDCapability=null;
+async function audioCDAvailable(){
+ if(!audioCDCapability)audioCDCapability=(async()=>{
+  if(!(await status()).ready)return false;
+  const lists=await Promise.all(["ffmpeg","ffprobe"].map(name=>processOutput(binary(name),["-hide_banner","-devices"],8000)));
+  return lists.every(list=>/^\s*D\s+libcdio\s/m.test(list));
+ })().catch(()=>false);
+ return audioCDCapability;
+}
 function dvdArgs(source){
+  if(source.audioCD)return ["-f","libcdio","-paranoia_mode","verify"];
   if(source.bluray)return ["-protocol_whitelist","bluray,file",...(source.playlist>=0?["-playlist",String(source.playlist)]:[]),"-f","mpegts"];
   return ["-f","dvdvideo","-title",String(source.title),"-chapter_start",String(source.chapter),
     "-angle",String(source.angle),"-preindex",source.drive?"0":"1"];
@@ -191,6 +201,7 @@ function dvdFolderTitles(source){
 async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
   if(kind==="bluray")return selectBluray(win,title,language);
+  if(kind==="audioCD")return selectAudioCD(win,language);
   if(!["drive","iso","folder"].includes(kind)||!Number.isInteger(title)||title<1||title>99||
      !Number.isInteger(chapter)||chapter<1||chapter>999||!Number.isInteger(angle)||angle<1||angle>9)
     throw Error("Invalid DVD title selection");
@@ -230,6 +241,29 @@ async function selectDVD(win,kind,title,chapter,angle,language){
     return {id,name:source.folder?path.basename(path.dirname(target)):path.basename(target),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
 }
+async function selectAudioCD(win,language){
+ if(!await audioCDAvailable())return {unavailable:true};
+ if(dvdPicking)throw Error("Disc selection already open");
+ dvdPicking=true;
+ const t=(en,ru)=>language==="ru"?ru:en;
+ try{
+  const drives=opticalDrives();if(!drives.length)return {noDrive:true};
+  let target=drives[0];
+  if(drives.length>1){
+   const result=await dialog.showMessageBox(win,{type:"question",message:t("Choose audio CD drive","Выберите привод аудиодиска"),buttons:[...drives,t("Cancel","Отмена")],cancelId:drives.length,defaultId:0,noLink:true});
+   if(result.response>=drives.length)return null;target=drives[result.response];
+  }
+  const source={kind:"dvd",audioCD:true,id:"dvd:"+crypto.randomBytes(24).toString("hex"),path:target,drive:true,title:1,chapter:1,angle:1};
+  verifyDVD(source);
+  const info=await probe(source);
+  if(!info.hasAudio||info.hasVideo||!info.chapters.length)throw Error("No audio CD tracks");
+  if(win.isDestroyed())return null;
+  // Keep the disc selection session-scoped; each new open probes the drive again.
+  dvdGrants.set(source.id,source);
+  if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
+  return {id:source.id,name:t("Audio CD","Аудиодиск")+" · "+path.basename(target),audioCD:true,title:1,chapter:1,angle:1,titles:[],chapters:info.chapters};
+ }finally{dvdPicking=false;}
+}
 async function selectBluray(win,playlist,language){
  if(!Number.isInteger(playlist)||playlist< -1||playlist>99999)throw Error("Invalid Blu-ray playlist");
  if(!await blurayAvailable())return {unavailable:true};
@@ -259,7 +293,7 @@ async function changeDVD(win,id,title,chapter,angle){
   if(!Number.isInteger(title)||title<1||title>99||!Number.isInteger(chapter)||chapter<1||chapter>999||
      !Number.isInteger(angle)||angle<1||angle>9)throw Error("Invalid DVD title selection");
   const previous=await resolvePlaybackSource({kind:"dvd",id});
-  if(previous.bluray)throw Error("Use Blu-ray playlist selection");
+  if(previous.bluray||previous.audioCD)throw Error("Use the appropriate disc selection");
   if(dvdPicking)throw Error("DVD selection already open");
   dvdPicking=true;
   try{
@@ -399,7 +433,7 @@ async function probe(localPath) {
   try{
     const args=[
     "-v","error","-show_entries",
-    "format=duration,format_name,start_time:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate:stream_disposition=attached_pic:stream_tags=language,title:chapter=start_time:chapter_tags=title",
+    "format=duration,format_name,start_time:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title",
     "-show_chapters","-of","json",...(network?(transport==="rtsp"?rtspInputArgs(require("./library-host.cjs").rtspOptions(localPath.token)):transport==="rtmp"?rtmpInputArgs:transport==="rtmps"?rtmpsInputArgs:transport==="dash"?dashInputArgs:transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(transport)?transferInputArgs(transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(transport)?["-f","mpegts"]:[])]):dvd?dvdArgs(dvd):[]),"-i"
     ];
     if(transport==="mms"){
@@ -438,7 +472,8 @@ async function probe(localPath) {
   const hasVideo=Boolean(video);
   const hasAudio=streams.some(s=>s.codec_type==="audio");
   if(!hasVideo&&!hasAudio)throw new Error("The selected file has no playable media streams");
-  const seconds=Number(json.format?.duration);
+  const cdEnd=dvd?.audioCD?Math.max(0,...(Array.isArray(json.chapters)?json.chapters:[]).map(c=>Number(c.end_time)||0)):0;
+  const seconds=cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration);
   const fps=frameRate(video?.avg_frame_rate)||frameRate(video?.r_frame_rate);
   const cores=typeof os.availableParallelism==="function"?os.availableParallelism():os.cpus().length;
   const autoSmoothing=Boolean(fps&&fps<59.5&&video?.width<=1280&&video?.height<=720&&
@@ -577,7 +612,7 @@ function serve(req,res) {
   const args=["-hide_banner","-loglevel","error","-nostdin",
     "-progress","pipe:2","-nostats",
     ...(hardware?["-hwaccel","vaapi","-hwaccel_device",hardware.device,"-hwaccel_output_format","vaapi"]:[]),
-    ...(active.network?[...(active.transport==="rtsp"?rtspInputArgs(active.rtspOptions):active.transport==="rtmp"?rtmpInputArgs:active.transport==="rtmps"?rtmpsInputArgs:active.transport==="dash"?dashInputArgs:active.transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(active.transport)?transferInputArgs(active.transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(active.transport)?["-f","mpegts"]:[])]),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?[...dvdArgs({...active.dvd,drive:true}),"-i",active.path,"-ss",String(active.position)]:["-ss",String(active.position),"-i",active.path]),
+    ...(active.network?[...(active.transport==="rtsp"?rtspInputArgs(active.rtspOptions):active.transport==="rtmp"?rtmpInputArgs:active.transport==="rtmps"?rtmpsInputArgs:active.transport==="dash"?dashInputArgs:active.transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(active.transport)?transferInputArgs(active.transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(active.transport)?["-f","mpegts"]:[])]),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?.audioCD?[...dvdArgs(active.dvd),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?[...dvdArgs({...active.dvd,drive:true}),"-i",active.path,"-ss",String(active.position)]:["-ss",String(active.position),"-i",active.path]),
     ...(active.hasVideo?["-map",active.bitmapSubtitle!==null?"[dkvideo]":"0:"+active.videoStreamIndex]:[]),
     ...(active.hasAudio?["-map","0:a:"+active.audioOrdinal]:[]),"-sn","-dn"];
   const filters=hardware?["hwdownload","format=nv12","format=yuv420p"]:[];

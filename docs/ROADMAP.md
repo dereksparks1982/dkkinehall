@@ -764,3 +764,6 @@ Mandatory owner correction (2026-11-28): permanent 2:3 portrait shape for every 
 
 
 - 2026-11-28 collection artwork/background regression source fix: root canvas owns the fixed full-viewport mosaic, independent of library body CSS zoom; installer still recognizes and stages the same asset. Collection cards never request a member poster; dedicated provider collection art, TMDb Bond collection 645 seed, separate stable cache and offline collection-title covers, right-click/keyboard local artwork replacement and automatic refresh. Provider collection poster metadata retained when available. JavaScript syntax and static source/staging compatibility checked; desktop zoom/resize and online artwork availability remain unverified. Version unchanged.
+
+
+- VLC Audio CD source pass (2026-11-28): native Linux optical-drive discovery and automatic selection for one drive, chooser for multiple drives, capability check for FFmpeg/FFprobe libcdio input, session-only audio playback through existing native stream and disc token, real track chapter markers and source-time seeking, audio-only display and localized controls. Reference https://ffmpeg.org/ffmpeg-devices.html#libcdio. No music library added. CD-Text/album metadata, audio CD ripping and installed drive/seek verification remain outstanding. Version unchanged.

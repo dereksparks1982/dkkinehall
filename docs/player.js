@@ -1706,7 +1706,7 @@
       void tryNativeCodec(item).then(ok=>{
         if(current()!==item||item.playbackEpoch!==epoch)return;
         item.deinterlacePending=false;
-        if(!ok&&!state.stopped)status("DVD title could not be played.");
+        if(!ok&&!state.stopped)status(item.file.audioCD?"Cannot open this audio CD. Check the disc and drive.":"DVD title could not be played.");
       });
       return;
     }
@@ -3026,12 +3026,13 @@
     titleNumber.addEventListener("change",()=>updateDiscFields());
 
     const buttons=[];let choosing=false;
+    const sayCDTrack=n=>window.DKLocale?.get()==="ru"?"Дорожка "+n:"Track "+n;
     const openDiscResult=result=>{
       if(!result?.id||typeof result.name!=="string")return false;
       const file=Object.freeze({nativeVirtual:true,dvdToken:result.id,dvdTitle:result.title,
-        dvdChapter:result.chapter,dvdAngle:result.angle,bluray:result.bluray===true,dvdTitles:Array.isArray(result.titles)?result.titles:[],name:result.name,
-        size:0,lastModified:0,type:"video/mpeg",webkitRelativePath:""});
-      addFiles([file],[],"open",{nativeSrc:"about:blank"});
+        dvdChapter:result.chapter,dvdAngle:result.angle,bluray:result.bluray===true,audioCD:result.audioCD===true,dvdTitles:Array.isArray(result.titles)?result.titles:[],name:result.name,
+        size:0,lastModified:0,type:result.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""});
+      addFiles([file],[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:sayCDTrack(index+1)})):[]});
       const index=state.queue.findIndex(item=>item.key===result.id);
       if(index>=0&&index!==state.current)load(index,true);
       settingsDetails.open=false;if(dvdDialog.open)dvdDialog.close();
@@ -3070,6 +3071,21 @@
         finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
       });
     }
+    const cdOpen=document.createElement("button");cdOpen.type="button";cdOpen.className="btn small";cdOpen.textContent="Open Audio CD…";buttons.push(cdOpen);section.append(cdOpen);
+    cdOpen.addEventListener("click",async()=>{
+      if(choosing)return;
+      choosing=true;buttons.forEach(b=>b.disabled=true);
+      try{
+        status("Checking audio CD drive and tracks…");
+        const result=await window.DKCodecBridge.selectDVD("audioCD",1,1,1,window.DKLocale?.get()==="ru"?"ru":"en");
+        if(!result){status("");return;}
+        if(result.unavailable){status("Audio CD backend is unavailable in this installation.");return;}
+        if(result.noDrive){status("No optical CD drive found.");return;}
+        openDiscResult(result);
+      }catch(_){status("Cannot open this audio CD. Check the disc and drive.");}
+      finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
+    });
+    const cdNote=document.createElement("p");cdNote.className="helper";cdNote.textContent="Audio CD tracks use chapter controls for navigation. A compatible bundled decoder is required.";section.append(cdNote);
     const bdLabel=document.createElement("label");bdLabel.htmlFor="dkBlurayPlaylist";bdLabel.textContent="Blu-ray playlist (blank = automatic)";
     const bdPlaylist=document.createElement("input");bdPlaylist.id="dkBlurayPlaylist";bdPlaylist.type="number";bdPlaylist.min="0";bdPlaylist.max="99999";bdPlaylist.step="1";
     const bdOpen=document.createElement("button");bdOpen.type="button";bdOpen.className="btn small";bdOpen.textContent="Open Blu-ray folder…";buttons.push(bdOpen);
@@ -3102,7 +3118,7 @@
     openDVD.addEventListener("click",()=>{
       if(dvdDialog.open)return;
       const file=current()?.file;
-      change.hidden=!file?.dvdToken||file.bluray||!window.DKCodecBridge.changeDVD;
+      change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!window.DKCodecBridge.changeDVD;
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);
       updateDiscFields(file?.dvdChapter||1,file?.dvdAngle||1);

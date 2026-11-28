@@ -3142,13 +3142,17 @@
     const menuKnown=document.createElement("select");menuKnown.hidden=true;menuKnown.setAttribute("aria-label","Disc menus");let menuEntries=[];
     menuKnown.addEventListener("change",()=>{const entry=menuEntries[Number(menuKnown.value)];if(!entry)return;for(const key of ["vts","lu","pgc","pg"])menuFields[key].value=String(entry[key]);menuFields.pg.max=String(entry.programs);});
     menuPanel.prepend(menuKnown);
+    let returnDiscItem=null;
+    const menuQuick=document.createElement("div");menuQuick.className="dk-disc-menu-actions";menuPanel.append(menuQuick);
+    const returnDisc=document.createElement("button");returnDisc.type="button";returnDisc.className="btn small";returnDisc.hidden=true;buttons.push(returnDisc);menuPanel.append(returnDisc);
+    returnDisc.addEventListener("click",()=>{if(choosing||!returnDiscItem)return;const index=state.queue.indexOf(returnDiscItem);if(index<0)return;load(index,true);if(dvdDialog.open)dvdDialog.close();});
     const menuPreview=document.createElement("button");menuPreview.type="button";menuPreview.className="btn small";menuPreview.textContent="Preview selected DVD menu";buttons.push(menuPreview);
     const menuNote=document.createElement("p");menuNote.className="helper";menuNote.textContent="Preview only: original disc buttons are not interactive. Use title controls to play a movie.";
     menuPanel.append(menuPreview,menuNote);section.append(menuPanel);
     menuPreview.addEventListener("click",async()=>{
       const item=current();if(choosing||!item?.file?.dvdToken||!window.DKCodecBridge.previewDVDMenu||Object.values(menuFields).some(field=>!field.checkValidity()))return;
       choosing=true;buttons.forEach(b=>b.disabled=true);
-      try{status("Reading DVD menu preview…");const result=await window.DKCodecBridge.previewDVDMenu(item.file.dvdToken,Object.fromEntries(Object.entries(menuFields).map(([key,field])=>[key,Number(field.value)])),window.DKLocale?.get()==="ru"?"ru":"en");if(current()===item)openDiscResult(result);}
+      try{status("Reading DVD menu preview…");const result=await window.DKCodecBridge.previewDVDMenu(item.file.dvdToken,Object.fromEntries(Object.entries(menuFields).map(([key,field])=>[key,Number(field.value)])),window.DKLocale?.get()==="ru"?"ru":"en");if(current()===item&&result){if(!item.file.dvdMenu)returnDiscItem=item;openDiscResult(result);}}
       catch(_){status("Cannot preview this DVD menu. Check the coordinates and decoder.");}
       finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
     });
@@ -3196,9 +3200,14 @@
     const bdOpen=document.createElement("button");bdOpen.type="button";bdOpen.className="btn small";bdOpen.textContent="Open Blu-ray folder…";buttons.push(bdOpen);
     const bdIso=document.createElement("button");bdIso.type="button";bdIso.className="btn small";bdIso.textContent="Open Blu-ray image…";buttons.push(bdIso);
     const bdChange=document.createElement("button");bdChange.type="button";bdChange.className="btn small";bdChange.textContent="Play selected Blu-ray playlist";bdChange.hidden=true;buttons.push(bdChange);
+    const bdSummary=document.createElement("p");bdSummary.className="helper";bdSummary.hidden=true;
+    let bdDirectoryRows=[];
+    const bdClock=value=>{const n=Math.floor(value);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":");};
+    const showBDInfo=()=>{const ru=window.DKLocale?.get()==="ru",row=bdDirectoryRows.find(x=>String(x.playlist)===bdPlaylist.value);bdSummary.hidden=!row;bdSummary.textContent=row?(ru?"Длительность: ":"Duration: ")+bdClock(row.duration)+" · "+(ru?"Главы: ":"Chapters: ")+row.chapters.length+" · "+(ru?"Фрагменты: ":"Clips: ")+row.clips+" · "+(ru?"Ракурсы: ":"Angles: ")+row.angles:"";};
     const bdKnown=document.createElement("select");bdKnown.hidden=true;bdKnown.setAttribute("aria-label","Available Blu-ray playlists");
-    bdKnown.addEventListener("change",()=>{bdPlaylist.value=bdKnown.value;});
-    section.append(bdLabel,bdPlaylist,bdKnown,bdOpen,bdIso,bdChange);
+    bdKnown.addEventListener("change",()=>{bdPlaylist.value=bdKnown.value;showBDInfo();});
+    bdPlaylist.addEventListener("input",()=>{bdKnown.value=bdPlaylist.value;showBDInfo();});
+    section.append(bdLabel,bdPlaylist,bdKnown,bdSummary,bdOpen,bdIso,bdChange);
     const openBluray=async(kind)=>{
       if(choosing)return;
       const value=bdPlaylist.value.trim(),playlist=value===""?-1:Number(value);
@@ -3234,8 +3243,9 @@
       const file=current()?.file;
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
       menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
-      menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";
-      if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){const token=file.dvdToken;void window.DKCodecBridge.dvdMenuList(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;menuEntries=Array.isArray(rows)?rows:[];if(!menuEntries.length)return;const ru=window.DKLocale?.get()==="ru",labels={2:ru?"Главное меню":"Title menu",3:ru?"Корневое меню":"Root menu",4:ru?"Субтитры":"Subtitle menu",5:ru?"Звук":"Audio menu",6:ru?"Ракурс":"Angle menu",7:ru?"Главы":"Chapter menu"};menuKnown.setAttribute("aria-label",ru?"Меню диска":"Disc menus");const empty=document.createElement("option");empty.value="-1";empty.textContent=ru?"Выберите меню диска":"Choose disc menu";menuKnown.append(empty);menuEntries.forEach((entry,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(labels[entry.type]||(ru?"Меню":"Menu"))+" · "+(entry.language||"")+" · "+(ru?"Раздел ":"Title set ")+entry.vts+" / "+entry.pgc;menuKnown.append(o);});menuKnown.hidden=false;}).catch(()=>{});}
+      menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";menuQuick.replaceChildren();
+      returnDisc.textContent=window.DKLocale?.get()==="ru"?"Вернуться к фильму":"Return to disc title";returnDisc.hidden=!file?.dvdMenu||!returnDiscItem||!state.queue.includes(returnDiscItem);
+      if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){const token=file.dvdToken;void window.DKCodecBridge.dvdMenuList(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;menuEntries=Array.isArray(rows)?rows:[];if(!menuEntries.length)return;const ru=window.DKLocale?.get()==="ru",labels={2:ru?"Главное меню":"Title menu",3:ru?"Корневое меню":"Root menu",4:ru?"Субтитры":"Subtitle menu",5:ru?"Звук":"Audio menu",6:ru?"Ракурс":"Angle menu",7:ru?"Главы":"Chapter menu"};menuKnown.setAttribute("aria-label",ru?"Меню диска":"Disc menus");const empty=document.createElement("option");empty.value="-1";empty.textContent=ru?"Выберите меню диска":"Choose disc menu";menuKnown.append(empty);menuEntries.forEach((entry,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(labels[entry.type]||(ru?"Меню":"Menu"))+" · "+(entry.language||"")+" · "+(ru?"Раздел ":"Title set ")+entry.vts+" / "+entry.pgc;menuKnown.append(o);});menuKnown.hidden=false;for(const type of [2,3,4,5,6,7]){const matches=menuEntries.filter(x=>x.type===type);const entry=matches.find(x=>x.language===(ru?"ru":"en")&&x.vts===0)||matches.find(x=>x.language===(ru?"ru":"en"))||matches[0];if(!entry)continue;const button=document.createElement("button");button.type="button";button.className="btn small";button.textContent=labels[type];button.addEventListener("click",()=>{if(choosing)return;menuKnown.value=String(menuEntries.indexOf(entry));menuKnown.dispatchEvent(new Event("change"));menuPreview.click();});menuQuick.append(button);}}).catch(()=>{});}
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
       discExport.hidden=!file?.dvdToken||file.audioCD||file.dvdMenu||!window.DKCodecBridge.exportDisc;
       bdChange.hidden=!file?.bluray||!window.DKCodecBridge.changeBluray;
@@ -3243,7 +3253,8 @@
       const available=file?.blurayPlaylists||[];bdKnown.hidden=!file?.bluray||!available.length;bdKnown.replaceChildren();
       const automatic=document.createElement("option");automatic.value="";automatic.textContent=window.DKLocale?.get()==="ru"?"Автоматически":"Automatic";bdKnown.append(automatic);
       for(const number of available){const option=document.createElement("option");option.value=String(number);option.textContent=String(number).padStart(5,"0");bdKnown.append(option);}
-      bdKnown.value=bdPlaylist.value;
+      bdKnown.value=bdPlaylist.value;bdDirectoryRows=[];showBDInfo();
+      if(file?.bluray&&!file.blurayIso&&window.DKCodecBridge.blurayDirectory){const token=file.dvdToken;void window.DKCodecBridge.blurayDirectory(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token||!Array.isArray(rows)||!rows.length)return;bdDirectoryRows=rows;const ru=window.DKLocale?.get()==="ru";const parsed=new Set(rows.map(x=>x.playlist));bdKnown.replaceChildren(automatic);for(const row of rows){const o=document.createElement("option");o.value=String(row.playlist);o.textContent=String(row.playlist).padStart(5,"0")+" · "+bdClock(row.duration)+" · "+row.chapters.length+(ru?" гл.":" ch.");bdKnown.append(o);}for(const n of available){if(parsed.has(n))continue;const o=document.createElement("option");o.value=String(n);o.textContent=String(n).padStart(5,"0");bdKnown.append(o);}bdKnown.value=bdPlaylist.value;showBDInfo();}).catch(()=>{});}
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);
       updateDiscFields(file?.dvdChapter||1,file?.dvdAngle||1);

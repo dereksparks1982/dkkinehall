@@ -744,3 +744,5 @@ Mandatory owner correction (2026-11-28): permanent 2:3 portrait shape for every 
 - Owner palette correction: active queue red (#D52B1E) for button hover/focus outlines, red Play/Pause, Volume, bottom-right Reset, Library and Add Files with white icons/text, red seek accent, gold Scan Library; preserve Resize gold, existing volume slider and plain shelf headings. CSS source updated; installed appearance pending verification. Version unchanged.
 
 - VLC stream selection: native FFprobe source inspection, token-bound local source, selected video/audio/subtitle mappings, all-audio or no-audio options, subtitle compatibility for MKV (copy) and MP4/MOV/WebM (text conversion), selectable audio extraction. Batch retains first-track behavior; trim/join retain existing mapping. Syntax checked; installed FFprobe and output compatibility verification pending. Next: lossless remuxing. Version unchanged.
+
+- Owner correction: chapter ticks gold (#E2B956), 3px wide and 11px high, with dark contrast shadow and 13px hover/focus height. Transparent hit areas and seek bar colors retained. Installed visual verification pending; version unchanged.

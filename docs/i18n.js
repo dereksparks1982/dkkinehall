@@ -4,6 +4,7 @@
   "use strict";
   const key = "dkmedia.web.language.v1";
   const translations = {
+    "Playback devices":"Устройства воспроизведения",
     "DK KINEHALL":"ДК КИНЕХОЛЛ",
     "DK":"ДК",
     "Kine":"Кине",

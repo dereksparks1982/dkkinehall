@@ -3139,6 +3139,9 @@
     for(const [key,label,min,max,initial] of [["vts","Title set (0 = root menu)",0,99,0],["lu","Menu language unit",1,99,1],["pgc","Program chain",1,65535,1],["pg","Program",1,255,1]]){
       const text=document.createElement("label");text.textContent=label;const field=document.createElement("input");field.type="number";field.min=String(min);field.max=String(max);field.step="1";field.value=String(initial);field.required=true;text.append(field);menuPanel.append(text);menuFields[key]=field;
     }
+    const menuKnown=document.createElement("select");menuKnown.hidden=true;menuKnown.setAttribute("aria-label","Disc menus");let menuEntries=[];
+    menuKnown.addEventListener("change",()=>{const entry=menuEntries[Number(menuKnown.value)];if(!entry)return;for(const key of ["vts","lu","pgc","pg"])menuFields[key].value=String(entry[key]);menuFields.pg.max=String(entry.programs);});
+    menuPanel.prepend(menuKnown);
     const menuPreview=document.createElement("button");menuPreview.type="button";menuPreview.className="btn small";menuPreview.textContent="Preview selected DVD menu";buttons.push(menuPreview);
     const menuNote=document.createElement("p");menuNote.className="helper";menuNote.textContent="Preview only: original disc buttons are not interactive. Use title controls to play a movie.";
     menuPanel.append(menuPreview,menuNote);section.append(menuPanel);
@@ -3231,6 +3234,8 @@
       const file=current()?.file;
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
       menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
+      menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";
+      if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){const token=file.dvdToken;void window.DKCodecBridge.dvdMenuList(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;menuEntries=Array.isArray(rows)?rows:[];if(!menuEntries.length)return;const ru=window.DKLocale?.get()==="ru",labels={2:ru?"Главное меню":"Title menu",3:ru?"Корневое меню":"Root menu",4:ru?"Субтитры":"Subtitle menu",5:ru?"Звук":"Audio menu",6:ru?"Ракурс":"Angle menu",7:ru?"Главы":"Chapter menu"};menuKnown.setAttribute("aria-label",ru?"Меню диска":"Disc menus");const empty=document.createElement("option");empty.value="-1";empty.textContent=ru?"Выберите меню диска":"Choose disc menu";menuKnown.append(empty);menuEntries.forEach((entry,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(labels[entry.type]||(ru?"Меню":"Menu"))+" · "+(entry.language||"")+" · "+(ru?"Раздел ":"Title set ")+entry.vts+" / "+entry.pgc;menuKnown.append(o);});menuKnown.hidden=false;}).catch(()=>{});}
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
       discExport.hidden=!file?.dvdToken||file.audioCD||file.dvdMenu||!window.DKCodecBridge.exportDisc;
       bdChange.hidden=!file?.bluray||!window.DKCodecBridge.changeBluray;

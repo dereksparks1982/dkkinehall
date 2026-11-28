@@ -37,6 +37,11 @@ const nativeLibrary=Object.freeze({
   liveTvAlternate:token=>libIpc.invoke("dk-live-tv:alternate",String(token)),
   onLiveTvPlay:callback=>subscribe("dk-live-tv:play-channel",callback),
   networkDiagnostics:action=>libIpc.invoke("dk-network:diagnostics",String(action)),
+  castControl:action=>libIpc.invoke("dk-network:cast-control",String(action)),
+  castStart:(id,file)=>{
+    let source;if(file?.nativeVirtual===true)source={kind:"native",id:file.nativeId,path:file.nativePath};else{try{source=libWebUtils?.getPathForFile?.(file)||"";}catch(_){} }
+    if(!source)return Promise.reject(Error("A selected local file is required"));return libIpc.invoke("dk-network:cast-start",String(id),source);
+  },
   networkRenderers:()=>libIpc.invoke("dk-network:renderers"),
   networkDiscover:()=>libIpc.invoke("dk-network:discover"),
   networkRegister:value=>libIpc.invoke("dk-network:register",String(value)),
@@ -54,6 +59,7 @@ const nativeLibrary=Object.freeze({
   networkSAPDiscover:()=>libIpc.invoke("dk-network:sap-discover"),
   networkDatagramGrant:url=>libIpc.invoke("dk-network:datagram-grant",String(url)),
   networkRelease:token=>libIpc.invoke("dk-network:release",String(token)),
+  openRepo:()=>libIpc.invoke("dk-library:open-repo"),
   openACP:()=>libIpc.invoke("dk-library:open-acp"),
   recordNavigation:value=>libIpc.invoke("dk-library:record-navigation",value),
   navigateHistory:direction=>libIpc.invoke("dk-library:navigate-history",Number(direction)),

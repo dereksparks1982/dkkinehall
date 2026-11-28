@@ -1864,8 +1864,15 @@ function nextLocal(){
   hero.append(create("span","dk-hero-kicker",p.learned?say("PICKED FOR YOU · YOUR LIBRARY","ПОДБОРКА ДЛЯ ВАС · ВАША МЕДИАТЕКА"):say("RANDOM PICK · YOUR LIBRARY","СЛУЧАЙНЫЙ ВЫБОР · ВАША МЕДИАТЕКА")),create("h1",null,localized(r,"title",r.title)),create("p","dk-hero-meta",[r.year,d.runtime?d.runtime+say(" min"," мин"):"",...cinemaGenres(r).slice(0,3)].filter(Boolean).join(" · ")),create("p","dk-hero-description",localized(r,"description",d.description)||say("From your personal movie collection.","Из вашей коллекции фильмов.")));
   const actions=create("div","dk-hero-actions");actions.append(cinemaButton("▶ Play","▶ Смотреть",()=>void openVideo(r)),cinemaButton("Details","Подробнее",()=>{contextRow=r;contextSeries=false;void showMovieDetails();}));hero.append(actions);void paintBackdrop(hero,r,"item");
  }else{hero.append(create("span","dk-hero-kicker",say("YOUR CINEMA","ВАШ КИНОТЕАТР")),create("h1",null,say("Welcome to Kinehall","Добро пожаловать в Кинехолл")),create("p",null,say("Add a movie folder to begin.","Добавьте папку с фильмами.")),cinemaButton("Library Management","Управление медиатекой",()=>void openLibraryManagement()));}
- const ticket=featureEpoch;hero.append(cinemaButton("Next suggestion ›","Следующая рекомендация ›",()=>void discover(ticket),"btn dk-hero-next"));
+ const ticket=featureEpoch;hero.append(cinemaButton("Next suggestion ›","Следующая рекомендация ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
+}
+function nextSuggestion(ticket){
+ if(ticket!==featureEpoch||homePage!=="home"||!cinema)return;
+ const localCount=all.filter(r=>r.kind==="movie"&&cinemaEligible(r)&&!r.missing&&!r.unavailable).length;
+ if(localCount>1){nextLocal();return;}
+ if(externalShowing){nextLocal();return;}
+ if(!externalBusy)void discover(ticket,true);
 }
 function rotateFeature(ticket){
  if(ticket!==featureEpoch||homePage!=="home")return;
@@ -1881,7 +1888,7 @@ async function discoveryRows(genre){
  const data=JSON.parse(r.text),rows=Array.isArray(data.metas)?data.metas.slice(0,100):[];
  discoveryCache.set(key,{time:Date.now(),rows});return rows;
 }
-async function discover(ticket){
+async function discover(ticket,manual=false){
  if(ticket!==featureEpoch||homePage!=="home"||externalBusy||externalShowing)return;
  clearTimeout(featureTimer);externalBusy=true;
  const p=profile(),top=[...p.scores].sort((a,b)=>b[1]-a[1])[0]?.[0],local=all.find(r=>r.id===featureId);
@@ -1894,7 +1901,7 @@ async function discover(ticket){
  const candidates=rows.filter(r=>r&&/^tt\d{6,11}$/.test(r.id||"")&&typeof r.name==="string"&&r.name.trim()&&!owned.has(seriesKey(r.name))&&!ids.has(r.id));
  let fresh=candidates.filter(r=>!discovered.has(r.id));if(!fresh.length){discovered.clear();fresh=candidates;}
  const r=fresh[Math.floor(Math.random()*Math.min(fresh.length,20))];
- if(!r){featureTimer=setTimeout(()=>{if(ticket===featureEpoch)nextLocal();},14000);return;}
+ if(!r){if(manual){const next=cinema.hero.querySelector(".dk-hero-next");if(next){next.textContent=say("No other suggestion available · Retry","Нет других рекомендаций · Повторить");} }featureTimer=setTimeout(()=>{if(ticket===featureEpoch)nextLocal();},14000);return;}
  discovered.add(r.id);externalShowing=true;
  const hero=cinema.hero;clearBackdrop(hero);hero.replaceChildren();hero.classList.add("dk-discovery");
  hero.append(create("span","dk-hero-kicker",say("DISCOVER · OUTSIDE YOUR LIBRARY","ОТКРЫТИЯ · ВНЕ ВАШЕЙ МЕДИАТЕКИ")),create("h1",null,r.name),create("p","dk-hero-meta",[String(r.releaseInfo||r.year||"").slice(0,12),...(Array.isArray(r.genres)?r.genres.slice(0,3):[])].filter(Boolean).join(" · ")),create("p","dk-hero-description",typeof r.description==="string"?r.description.slice(0,550):say("A movie you might enjoy.","Фильм, который может вам понравиться.")),create("p","dk-hero-meta",p.learned?say("Based on your viewing history.","На основе истории просмотров."):say("Explore something new.","Откройте для себя что-то новое.")),cinemaButton("‹ Back to your library","‹ К вашей медиатеке",nextLocal,"btn dk-hero-next"));

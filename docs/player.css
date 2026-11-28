@@ -1739,3 +1739,75 @@ html.dk-standalone .library-progress>span{background:var(--dk-flag-red)}
 
 html.dk-standalone .dk-branded-footer a.dk-repo-link{font-weight:inherit;color:inherit;cursor:pointer;text-decoration:none}
 html.dk-standalone .dk-branded-footer a.dk-repo-link:hover{text-decoration:underline}
+
+
+/* Approved owner artwork: standalone Player only. Texture behind real controls,
+   never behind posters, queue cards, chapter markers or transparent hit targets. */
+html.dk-standalone body:has(#media){
+  --dk-faceted-blue:url("./images/faceted-buttons/blue.png");
+  --dk-faceted-red:url("./images/faceted-buttons/red.png");
+  --dk-faceted-white:url("./images/faceted-buttons/white.png");
+  --dk-faceted-blue-square:url("./images/faceted-buttons/blue-square.png");
+  --dk-faceted-red-square:url("./images/faceted-buttons/red-square.png");
+  --dk-faceted-white-square:url("./images/faceted-buttons/white-square.png");
+}
+html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.library-card,.dk-library-open-card,.dk-chapter-marker,.dk-cinema-shelf-toggle,.item-play,.remove,.queue-grip)){
+  background-image:var(--dk-faceted-blue)!important;
+  background-size:100% 100%!important;
+  background-repeat:no-repeat!important;
+  background-position:center!important;
+  background-color:transparent!important;
+  border-color:transparent!important;
+  color:#fff!important;
+  text-shadow:0 1px 2px #000c;
+}
+html.dk-standalone body:has(#media) :is(#returnToLibrary,#addQueueFiles,#forgetFolder,.dk-player-reset):is(button,a):not(.remove){
+  background-image:var(--dk-faceted-red)!important;
+  background-color:transparent!important;
+  border-color:transparent!important;
+  color:#fff!important;
+}
+html.dk-standalone body:has(#media) :is(.screen,.now-playing) :is(button.icon-btn:not(.remove):not(.dk-chapter-marker),summary.icon-btn,.dk-player-resize,.dk-player-reset){
+  background-image:var(--dk-faceted-blue-square)!important;
+  background-size:100% 100%!important;
+  background-color:transparent!important;
+  border-color:transparent!important;
+  color:#fff!important;
+}
+html.dk-standalone body:has(#media) .screen .controls :is(#playPause,#mute),
+html.dk-standalone body:has(#media) .dk-player-reset{
+  background-image:var(--dk-faceted-red-square)!important;
+  background-color:transparent!important;
+  border-color:transparent!important;
+  color:#fff!important;
+}
+html.dk-standalone body:has(#media) .screen .controls :is(#previous,#next,#stop,#subtitleToggle){
+  background-image:var(--dk-faceted-white-square)!important;
+  background-color:transparent!important;
+  border-color:transparent!important;
+  color:#00316f!important;
+  text-shadow:none;
+}
+html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger,
+html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:is(:hover,:focus-visible,:active,[aria-expanded="true"]){
+  background-image:var(--dk-faceted-blue)!important;
+  background-color:transparent!important;
+  border-color:transparent!important;
+  color:#fff!important;
+}
+html.dk-standalone body:has(#media) .topbar select#languageSelect.language-select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230039A6' stroke-width='2'/%3E%3C/svg%3E"),var(--dk-faceted-white)!important;
+  background-position:right 12px center,center!important;
+  background-size:12px 8px,100% 100%!important;
+  background-repeat:no-repeat!important;
+  background-color:#fff!important;
+  color:#17243b!important;
+  border-color:transparent!important;
+}
+html.dk-standalone body:has(#media) :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled:not(:is(.library-card,.dk-library-open-card,.dk-chapter-marker,.item-play,.remove,.queue-grip)){
+  filter:grayscale(.8)!important;opacity:.55!important;
+  background-color:transparent!important;
+}
+html.dk-standalone body:has(#media) :is(button,a.btn,summary.icon-btn):not(:disabled):not(:is(.item-play,.remove,.queue-grip,.dk-chapter-marker,.library-card,.dk-library-open-card)):active{
+  filter:brightness(.84)!important;
+}

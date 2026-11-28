@@ -14,6 +14,8 @@ DK Kinehall aims to match VLC's practical playback and media tools, exceed them 
 
 ## Features
 
+- Player Library and Up Next action buttons match the lower folder action grid dimensions, including dock resizing.
+
 - Convert Video includes a lossless remux mode for MP4, MKV, MOV, WebM, AVI and MPEG-TS. Copy compatible streams without re-encoding, retain chapters and metadata where supported, and use the existing progress and cancellation controls. Incompatible streams fail without changing the source.
 
 - Single-file conversion allows selection of a video track, one or all audio tracks, and compatible subtitle tracks. Audio extraction allows choosing the source audio track. Track labels show available language, title, codec, resolution or channel count. Batch conversion retains automatic first-track selection.

@@ -748,3 +748,5 @@ Mandatory owner correction (2026-11-28): permanent 2:3 portrait shape for every 
 - Owner correction: chapter ticks gold (#E2B956), 3px wide and 11px high, with dark contrast shadow and 13px hover/focus height. Transparent hit areas and seek bar colors retained. Installed visual verification pending; version unchanged.
 
 - VLC lossless remuxing: existing Convert Video dialog gains stream-copy mode (MP4/MKV/MOV/WebM/AVI/TS), selectable video/audio/subtitle streams, optional all-video selection, batch mode first video/all audio/subtitles, chapter and metadata mapping where supported, no filter or encoder options, progress/cancel and detailed batch errors. Container compatibility is enforced by FFmpeg; no automatic lossy fallback. Attachments and data streams not copied. Syntax checked; installed container/codec verification pending. Version unchanged.
+
+- Owner UI correction: Library and Add Files match the lower folder action grid width and height; equal sidebar insets and two-column queue actions, measured header width and height updated via ResizeObserver. Existing colors preserved. Installed visual verification pending; version unchanged.

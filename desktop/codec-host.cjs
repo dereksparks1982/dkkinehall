@@ -56,8 +56,27 @@ function opticalDrives(){
     .slice(0,8).map(name=>"/dev/"+name);}
   catch(_){return [];}
 }
+function mountedDVDs(drives){
+  const decode=v=>v.replace(/\\([0-7]{3})/g,(_,n)=>String.fromCharCode(parseInt(n,8)));
+  const found=new Map();
+  try{
+    for(const line of fs.readFileSync("/proc/self/mountinfo","utf8").split("\n")){
+      const at=line.indexOf(" - ");if(at<0)continue;
+      const lhs=line.slice(0,at).split(" "),rhs=line.slice(at+3).split(" ");
+      if(!["udf","iso9660"].includes(rhs[0]))continue;
+      let device;try{device=fs.realpathSync(decode(rhs[1]));}catch(_){continue;}
+      if(!drives.includes(device))continue;
+      try{
+        const root=fs.realpathSync(decode(lhs[4])),folder=fs.realpathSync(path.join(root,"VIDEO_TS"));
+        if(fs.statSync(path.join(folder,"VIDEO_TS.IFO")).isFile())found.set(device,folder);
+      }catch(_){}
+    }
+  }catch(_){}
+  return found;
+}
 function verifyDVD(source){
   const stat=fs.statSync(source.path);
+  if(source.mountedDevice&&mountedDVDs(opticalDrives()).get(source.mountedDevice)!==source.path)throw Error("Mounted DVD changed or was ejected");
   if(source.drive){
     if(!stat.isBlockDevice()||!opticalDrives().includes(source.path))throw Error("DVD drive unavailable");
   }else if(source.folder){
@@ -157,14 +176,15 @@ async function selectDVD(win,kind,title,chapter,angle,language){
   dvdPicking=true;
   const t=(en,ru)=>language==="ru"?ru:en;
   try{
-    let target;
+    let target,mountedDevice=null;
     if(kind==="drive"){
       const drives=opticalDrives();
       if(!drives.length)return {noDrive:true};
+      const mounted=mountedDVDs(drives);
       const chosen=await dialog.showMessageBox(win,{type:"question",message:t("Choose DVD drive","Выберите привод DVD"),
-        buttons:[...drives,t("Cancel","Отмена")],cancelId:drives.length,defaultId:0,noLink:true});
+        buttons:[...drives.map(d=>mounted.has(d)?d+" · "+path.basename(path.dirname(mounted.get(d))):d),t("Cancel","Отмена")],cancelId:drives.length,defaultId:0,noLink:true});
       if(chosen.response>=drives.length)return null;
-      target=drives[chosen.response];
+      target=drives[chosen.response];if(mounted.has(target)){mountedDevice=target;target=mounted.get(target);}
     }else{
       const pick=await dialog.showOpenDialog(win,{title:kind==="iso"?t("Open DVD image","Открыть образ DVD"):t("Open DVD folder","Открыть папку DVD"),
         properties:[kind==="iso"?"openFile":"openDirectory"],
@@ -175,14 +195,16 @@ async function selectDVD(win,kind,title,chapter,angle,language){
     }
     const stat=fs.statSync(target);
     const id="dvd:"+crypto.randomBytes(24).toString("hex");
-    const source={kind:"dvd",id,path:target,title,chapter,angle,drive:kind==="drive",folder:kind==="folder",size:stat.size,modified:stat.mtimeMs};
+    const source={kind:"dvd",id,path:target,title,chapter,angle,drive:kind==="drive"&&!mountedDevice,folder:kind==="folder"||Boolean(mountedDevice),mountedDevice,size:stat.size,modified:stat.mtimeMs};
     verifyDVD(source);
+    const titles=dvdFolderTitles(source),entry=titles.find(row=>row.title===title);
+    if(titles.length&&(!entry||(entry.chapters&&chapter>entry.chapters)||(entry.angles&&angle>entry.angles)))throw Error("Selected title, chapter or angle is not on this disc");
     const info=await probe(source);
     if(!info.hasVideo)throw Error("DVD title has no video");
     if(win.isDestroyed())return null;
     dvdGrants.set(id,source);
     if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-    return {id,name:kind==="folder"?path.basename(path.dirname(target)):path.basename(target),title,chapter,angle,titles:dvdFolderTitles(source)};
+    return {id,name:source.folder?path.basename(path.dirname(target)):path.basename(target),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
 }
 // Change titles on the already-authorized disc without a second file picker.
@@ -196,13 +218,15 @@ async function changeDVD(win,id,title,chapter,angle){
   try{
     const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),title,chapter,angle};
     verifyDVD(source);
+    const titles=dvdFolderTitles(source),entry=titles.find(row=>row.title===title);
+    if(titles.length&&(!entry||(entry.chapters&&chapter>entry.chapters)||(entry.angles&&angle>entry.angles)))throw Error("Selected title, chapter or angle is not on this disc");
     const info=await probe(source);
     if(!info.hasVideo)throw Error("DVD title has no video");
     verifyDVD(source);
     if(!win||win.isDestroyed())return null;
     dvdGrants.set(source.id,source);
     if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-    return {id:source.id,name:source.folder?path.basename(path.dirname(source.path)):path.basename(source.path),title,chapter,angle,titles:dvdFolderTitles(source)};
+    return {id:source.id,name:source.folder?path.basename(path.dirname(source.path)):path.basename(source.path),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
 }
 function frameRate(value){

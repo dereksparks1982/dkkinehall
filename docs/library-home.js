@@ -210,7 +210,7 @@ function refreshSeasonWatched(){
 }
 function refreshWatchedCards(){
   const map=new Map(all.map(row=>[row.id,row]));
-  for(const card of document.querySelectorAll("#libraryCollection .library-card,#continueWatching .library-card,#dkCinemaShelves .library-card")){
+  for(const card of document.querySelectorAll("#libraryCollection .library-card,#continueWatching .library-card,#libraryUpNext .library-card,#dkCinemaShelves .library-card")){
     const row=map.get(card.dataset.libraryId);
     if(row)paintWatchedCard(card,row,card.dataset.displayRole==="series");
   }
@@ -2061,13 +2061,13 @@ function setupCinema(){
  const resume=$("continueWatching");
  // Wheel over the resume shelf scrolls horizontally; at either end the
  // normal vertical page scroll resumes. Do not intercept Ctrl+wheel zoom.
- resume.addEventListener("wheel",event=>{
+ for(const shelf of [resume,$("libraryUpNext")])shelf.addEventListener("wheel",event=>{
   if(event.ctrlKey||event.metaKey||event.defaultPrevented)return;
   if(Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
-  const max=resume.scrollWidth-resume.clientWidth;if(max<=1||!event.deltaY)return;
-  const delta=event.deltaY*(event.deltaMode===1?24:event.deltaMode===2?resume.clientWidth:1);
-  if((delta<0&&resume.scrollLeft<=1)||(delta>0&&resume.scrollLeft>=max-1))return;
-  event.preventDefault();resume.scrollLeft+=delta;
+  const max=shelf.scrollWidth-shelf.clientWidth;if(max<=1||!event.deltaY)return;
+  const delta=event.deltaY*(event.deltaMode===1?24:event.deltaMode===2?shelf.clientWidth:1);
+  if((delta<0&&shelf.scrollLeft<=1)||(delta>0&&shelf.scrollLeft>=max-1))return;
+  event.preventDefault();shelf.scrollLeft+=delta;
  },{passive:false});
  main.insertBefore(hero,$("libraryStatus"));hero.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
@@ -2120,7 +2120,7 @@ async function refreshAutomaticCollections(force=false){
   for(const row of all)if(row.kind==="movie"&&row.jellyfinIdentity?.itemId){const key=row.jellyfinIdentity.itemId;if(!ids.has(key))ids.set(key,[]);ids.get(key).push(row.id);}
   window.DKCollections.setAutomatic(data.map(g=>({...g,members:(g.members||[]).flatMap(id=>ids.get(id)||[])})));
  }catch(_){collectionFetchError=true;}
- finally{collectionFetchBusy=false;if(homePage==="collections")void render();}
+ finally{collectionFetchBusy=false;if(homePage==="collections")void render();else if(homePage==="home")paintLibraryUpNext();}
 }
 // Collection art is deliberately isolated from all member movie artwork.
 const collectionArtPending=new Map(),collectionArtMisses=new Set();

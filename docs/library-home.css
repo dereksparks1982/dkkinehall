@@ -272,19 +272,19 @@ html.dk-standalone body .dk-cinema #jellyfinPower{flex:1;min-width:0;min-height:
 .dk-cinema-collapsed #jellyfinPower::after{content:"⏻";font-size:16px}
 html.dk-standalone .library-shell.dk-cinema>.topbar{grid-column:2;grid-row:1;padding:clamp(10px,1.6vh,20px) var(--dk-cinema-pad) 9px;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;container-type:normal}
 .dk-cinema-heading{font-size:clamp(1rem,1.6vw,1.4rem);color:#f5f7fb;margin:0;font-weight:750}
-html.dk-standalone .library-shell.dk-cinema>.topbar>.library-tools>select.language-select{background-color:transparent!important;color:#e6d6c1!important;border-color:transparent!important;font-size:.83rem;height:30px;min-height:30px;padding-left:6px;max-width:110px;width:auto;background-size:10px 7px}
+html.dk-standalone .library-shell.dk-cinema>.topbar>.library-tools>select.language-select{background-color:#fff!important;color:#17243b!important;border-color:#647fa9!important;font-size:.83rem;height:30px;min-height:30px;padding-left:6px;max-width:110px;width:auto;background-size:10px 7px}
 html.dk-standalone .dk-cinema .dk-management-only{display:none!important}
 html.dk-standalone .dk-cinema>main{grid-column:2;grid-row:2;min-width:0;width:100%;max-width:none;padding:0 var(--dk-cinema-pad) 16px;margin:0}
 .dk-cinema .dk-library-nav-row{display:none}
 .dk-cinema .library-status{font-size:.75rem;min-height:0;margin:6px 0 8px}
 .dk-cinema .library-status.dk-cinema-idle{display:none}
 .dk-cinema .library-footer-status{font-size:.7rem;margin-top:8px}
-.dk-cinema-hero{position:relative;overflow:hidden;box-sizing:border-box;min-height:clamp(200px,33.2vh,340px);padding:clamp(17px,2.5vh,32px) clamp(18px,2.5vw,36px) 22px;border:0;border-radius:8px;background:linear-gradient(100deg,#201410f7,#68493eac);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(5px,1vh,10px);margin:0 0 clamp(13px,1.9vh,22px);box-shadow:none}
-.dk-cinema-hero.dk-has-detail-backdrop{background-image:linear-gradient(90deg,#170f0cf7 0%,#170f0ce8 31%,#170f0c66 62%,#170f0c15 100%),var(--dk-detail-backdrop);background-position:center,right center;background-size:cover,cover;background-repeat:no-repeat}
+.dk-cinema-hero{position:relative;overflow:hidden;box-sizing:border-box;min-height:clamp(200px,33.2vh,340px);padding:clamp(17px,2.5vh,32px) clamp(18px,2.5vw,36px) 22px;border:0;border-radius:8px;background:linear-gradient(100deg,#101827f7,#0039A6ac);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(5px,1vh,10px);margin:0 0 clamp(13px,1.9vh,22px);box-shadow:none}
+.dk-cinema-hero.dk-has-detail-backdrop{background-image:linear-gradient(90deg,#101827f7 0%,#101827e8 31%,#10182766 62%,#10182715 100%),var(--dk-detail-backdrop);background-position:center,right center;background-size:cover,cover;background-repeat:no-repeat}
 .dk-cinema-hero h1{color:#fff;font-size:clamp(1.65rem,3.1vw,2.85rem);line-height:1.07;max-width:65%;overflow-wrap:anywhere;margin:3px 0;font-weight:800}
 .dk-hero-kicker{color:#f5f7fb;font-size:clamp(.62rem,.84vw,.78rem);font-weight:700;letter-spacing:.14em}
-.dk-hero-meta{color:#dac8b8;font-size:clamp(.7rem,1.05vw,.91rem);margin:0;max-width:64%}
-.dk-hero-description{color:#f1e9e0;font-size:clamp(.74rem,1.1vw,.95rem);line-height:1.42;max-width:min(49ch,55%);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.dk-hero-meta{color:#dce6f7;font-size:clamp(.7rem,1.05vw,.91rem);margin:0;max-width:64%}
+.dk-hero-description{color:#f5f7fb;font-size:clamp(.74rem,1.1vw,.95rem);line-height:1.42;max-width:min(49ch,55%);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
 .dk-hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:6px}
 .dk-hero-actions .btn{min-width:94px;min-height:33px;padding:6px 14px;border-radius:5px;font-size:.82rem}
 .dk-hero-next{position:absolute;bottom:10px;right:10px;font-size:.7rem;min-height:26px;padding:4px 8px}
@@ -471,3 +471,13 @@ html.dk-standalone body .library-tabs button#tabMovies{background:#D52B1E!import
 html.dk-standalone body .library-tabs button#tabTV{background:#fff!important;color:#17243b!important;border-color:#647fa9!important}
 html.dk-standalone body .library-tabs button#libraryLiveTV{background:#0039A6!important;color:#fff!important;border-color:#3968bc!important}
 html.dk-standalone body #dkCinemaSidebar .dk-cinema-nav-button[aria-current="page"]{background:#0039A6!important;color:#fff!important}
+
+/* Tricolor library home: navigation and featured actions, without changing geometry. */
+html.dk-standalone body #dkCinemaSidebar .dk-cinema-nav-button,
+html.dk-standalone body #dkCinemaSidebar .dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible){background:#0039A6!important;color:#fff!important;border-color:#3968bc!important}
+html.dk-standalone body #dkCinemaSidebar .dk-cinema-nav-button[aria-current="page"],
+html.dk-standalone body #dkCinemaSidebar .dk-cinema-nav-button[aria-current="page"]:is(:hover,:focus,:active,:focus-visible){background:#0039A6!important;color:#fff!important;border-color:#fff!important;box-shadow:inset 3px 0 #D52B1E!important}
+html.dk-standalone body .dk-cinema .dk-hero-actions .btn,html.dk-standalone body .dk-cinema .dk-hero-next{background:#0039A6!important;color:#fff!important;border-color:#3968bc!important}
+html.dk-standalone body .dk-cinema .dk-hero-actions .btn.primary{background:#D52B1E!important;color:#fff!important;border-color:#D52B1E!important}
+html.dk-standalone body .dk-cinema .dk-cinema-view-all{color:#fff!important}
+html.dk-standalone body .dk-cinema .topbar select#languageSelect.language-select{background-color:#fff!important;color:#17243b!important;border-color:#647fa9!important}

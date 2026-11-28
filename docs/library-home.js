@@ -375,8 +375,32 @@ async function findArtwork(row,id,series=false,force=false){
   const cache=await store.artwork(id);
   if(cache?.manual){if(force)await jellyfinArtwork(row,id,series,force);return cache.blob;}
   // A stored poster is usable immediately; missing details cannot invalidate it.
-  if(cache?.blob&&!force&&nativeBridge&&(!jfRevision||jfChecked.get(id)===jfRevision))return cache.blob;
+  if(cache?.blob&&!force)return cache.blob;
+  if(!force&&nativeBridge&&row.source==="native"&&row.nativePath){
+    try{
+      const picture=await nativeBridge.localCover(
+        row.id,row.nativePath,series,row.kind);
+      if(picture?.bytes&&picture.mime){
+        const blob=new Blob([picture.bytes],{type:picture.mime});
+        if(blob.size<=3*1024*1024){
+          await store.saveArtwork(id,blob,"Local artwork");
+          return blob;
+        }
+      }
+    }catch(_){}
+  }
+  const folder=folders.find(x=>x.id===row.folderId);
+  if(!force&&folder?.handle){
+    try{
+      const local=await findLocalArtworkFolder(folder,row.relative,series)();
+      if(local){
+        await store.saveArtwork(id,local,"Local folder");
+        return local;
+      }
+    }catch(_){}
+  }
   if(jfRevision)jfChecked.set(id,jfRevision);
+  if(!navigator.onLine&&!force)return cache?.blob||null;
   if(nativeBridge&&!force&&artAttempted.has(id))return cache?.blob||null;
   if(nativeBridge&&!force)artAttempted.add(id);
   // Local Jellyfin catalog is preferred when explicitly configured. Failure
@@ -410,29 +434,6 @@ async function findArtwork(row,id,series=false,force=false){
     }catch(_){}
   }
   if(cache?.blob&&!force)return cache.blob;
-  if(!force&&nativeBridge&&row.source==="native"&&row.nativePath){
-    try{
-      const picture=await nativeBridge.localCover(
-        row.id,row.nativePath,series,row.kind);
-      if(picture?.bytes&&picture.mime){
-        const blob=new Blob([picture.bytes],{type:picture.mime});
-        if(blob.size<=3*1024*1024){
-          await store.saveArtwork(id,blob,"Local artwork");
-          return blob;
-        }
-      }
-    }catch(_){}
-  }
-  const folder=folders.find(x=>x.id===row.folderId);
-  if(!force&&folder?.handle){
-    try{
-      const local=await findLocalArtworkFolder(folder,row.relative,series)();
-      if(local){
-        await store.saveArtwork(id,local,"Local folder");
-        return local;
-      }
-    }catch(_){}
-  }
   if(!artworkFinder||(!force&&networkArtworkCount>=ARTWORK_LIMIT)||!navigator.onLine)
     return cache?.blob||null;
   networkArtworkCount++;
@@ -519,7 +520,8 @@ async function pumpArtwork(){
         request.blob=blob;
         for(const view of request.views)displayArtwork(view,blob);
         request.views.length=0;
-        await fillCachedDetails(task.row,task.series);
+        // Descriptive lookups must not occupy the artwork worker pool.
+        void fillCachedDetails(task.row,task.series);
       }catch(_){}
       finally{
         activeArtwork.delete(task.id);
@@ -1296,9 +1298,11 @@ async function scan(manual=false){
       let cancelled=!!discovered.cancelled||controller.signal.aborted;
       const counts=await store.ingestNative(cancelled?{...discovered,complete:false}:discovered);
       const merged=cancelled?0:await store.reconcileNative();
-      if(!cancelled){
+      // Publish the filesystem catalog before optional online enrichment.
+      if(!cancelled&&(manual||counts.added||counts.updated||counts.missing||merged))await render();
+      if(!cancelled&&manual&&navigator.onLine){
         const candidates=(await store.entries()).filter(row=>row.source==="native"&&!store.excludedDiscovery(row)&&!row.missing&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&(row.kind==="tv"&&!Number(row.episode)||row.kind==="movie"&&window.DKMediaMetadata?.parseFilename(row.filename)?.type==="episode"));
-        for(let i=0;i<candidates.length&&!controller.signal.aborted;i++){
+        for(let i=0;i<candidates.length&&!controller.signal.aborted&&navigator.onLine;i++){
           status("Checking media categories: "+(i+1)+" / "+candidates.length,"Проверка категорий: "+(i+1)+" / "+candidates.length);
           try{await verifyMediaCategory(candidates[i]);}catch(_){}
         }
@@ -1446,7 +1450,7 @@ async function libraryMaintenance(action,selection=null){
       status("Empty Trash: "+removed+" deleted-file records removed. "+uncertain+" uncertain paths retained.",
         "Корзина очищена: удалено записей "+removed+". Сохранено непроверенных путей: "+uncertain+".");
     }else if(action==="refresh"){
-      if(!navigator.onLine)throw Error("Offline");
+      if(!navigator.onLine){status("Internet unavailable. Your saved library, artwork and viewing history are unchanged.","Интернет недоступен. Сохранённая медиатека, обложки и история просмотра не изменены.",true);return;}
       // Explicit full-library refresh: one item at a time, with a stop
       // command. Retain existing metadata/art when providers fail.
       artworkFinder?.clear();artAttempted.clear();titleAttempted.clear();

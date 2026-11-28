@@ -79,6 +79,17 @@ function parseBlurayPlaylist(b,playlist){
  }
  return {playlist,duration:total/45000,clips:count,angles,chapters:[...new Set(chapters)].sort((a,b)=>a-b)};
 }
+async function readSelectedMPLS(source){
+ if(!source?.bluray||source.iso||source.playlist<0)return null;
+ let handle;
+ try{
+  const dir=path.join(source.path,"BDMV","PLAYLIST"),stem=String(source.playlist).padStart(5,"0"),entry=(await fs.promises.readdir(dir,{withFileTypes:true})).find(e=>e.isFile()&&e.name.toLowerCase()===stem+".mpls");
+  if(!entry)return null;handle=await fs.promises.open(path.join(dir,entry.name),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const st=await handle.stat();if(!st.isFile()||st.size<40||st.size>1024*1024)return null;
+  const data=Buffer.alloc(st.size),{bytesRead}=await handle.read(data,0,data.length,0);if(bytesRead!==data.length)return null;
+  return parseBlurayPlaylist(data,source.playlist);
+ }catch(_){return null;}finally{if(handle)await handle.close().catch(()=>{});}
+}
 async function blurayDirectory(id){
  const source=await resolvePlaybackSource({kind:"dvd",id});
  if(!source.bluray||source.iso)return [];
@@ -90,7 +101,7 @@ async function blurayDirectory(id){
   try{
    fd=await fs.promises.open(path.join(dir,entry.name),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
    const st=await fd.stat();if(!st.isFile()||st.size<40||st.size>1024*1024||bytes+st.size>32*1024*1024)continue;
-   bytes+=st.size;const b=await fd.readFile();const info=parseBlurayPlaylist(b,Number(entry.name.slice(0,5)));if(info)result.push(info);
+   bytes+=st.size;const b=Buffer.alloc(st.size),{bytesRead}=await fd.read(b,0,b.length,0);if(bytesRead!==b.length)continue;const info=parseBlurayPlaylist(b,Number(entry.name.slice(0,5)));if(info)result.push(info);
   }catch(_){}finally{if(fd)await fd.close().catch(()=>{});}
  }
  verifyDVD(source);
@@ -697,7 +708,8 @@ async function probe(localPath) {
   const hasAudio=streams.some(s=>s.codec_type==="audio");
   if(!hasVideo&&!hasAudio)throw new Error("The selected file has no playable media streams");
   const cdEnd=dvd?.audioCD?Math.max(0,...(Array.isArray(json.chapters)?json.chapters:[]).map(c=>Number(c.end_time)||0)):0;
-  const seconds=cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration);
+  const authored=await readSelectedMPLS(dvd);
+  const seconds=cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration)||authored?.duration;
   const fps=frameRate(video?.avg_frame_rate)||frameRate(video?.r_frame_rate);
   const cores=typeof os.availableParallelism==="function"?os.availableParallelism():os.cpus().length;
   const autoSmoothing=Boolean(fps&&fps<59.5&&video?.width<=1280&&video?.height<=720&&
@@ -726,7 +738,7 @@ async function probe(localPath) {
         title:String(s.tags?.title||"").slice(0,100)
       })),
     ...(dvd?.audioCD?{discMetadata:{title:String(json.format?.tags?.title||"").slice(0,180),artist:String(json.format?.tags?.artist||"").slice(0,180)},cdTracks:(Array.isArray(json.chapters)?json.chapters:[]).slice(0,99).map((chapter,index)=>({number:index+1,start:Number(chapter.start_time),end:Number(chapter.end_time),title:String(chapter.tags?.title||"").slice(0,180),artist:String(chapter.tags?.artist||"").slice(0,180)})).filter(track=>Number.isFinite(track.start)&&Number.isFinite(track.end)&&track.start>=0&&track.end>track.start)}:{}),
-    chapters:(Array.isArray(json.chapters)?json.chapters:[]).slice(0,500)
+    chapters:(Array.isArray(json.chapters)&&json.chapters.length?json.chapters:(authored?.chapters||[]).map(start_time=>({start_time}))).slice(0,500)
       .map((chapter,index)=>({
         startTime:Number(chapter.start_time),
         text:String(chapter.tags?.title||"Chapter "+(index+1)).slice(0,180)

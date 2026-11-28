@@ -51,6 +51,51 @@ function blurayPlaylists(root){
  if(!fs.statSync(folder).isDirectory()||!fs.statSync(path.join(root,"BDMV","STREAM")).isDirectory())throw Error("Invalid Blu-ray folder");
  return fs.readdirSync(folder,{withFileTypes:true}).filter(entry=>entry.isFile()&&/^\d{5}\.mpls$/i.test(entry.name)).map(entry=>Number(entry.name.slice(0,5))).sort((a,b)=>a-b);
 }
+// MPLS directory reader: playlist intervals and chapter entry marks in 45 kHz ticks.
+function parseBlurayPlaylist(b,playlist){
+ if(b.length<40||b.toString("ascii",0,4)!=="MPLS"||!/^\d{4}$/.test(b.toString("ascii",4,8)))return null;
+ const pl=b.readUInt32BE(8),mark=b.readUInt32BE(12);
+ if(pl<40||pl+10>b.length)return null;
+ const end=pl+4+b.readUInt32BE(pl),count=b.readUInt16BE(pl+6);
+ if(end>b.length||end<pl+10||!count||count>4096)return null;
+ let p=pl+10,total=0,angles=1;const items=[];
+ for(let i=0;i<count;i++){
+  if(p+2>end)return null;const n=b.readUInt16BE(p);p+=2;
+  if(n<32||p+n>end)return null;
+  const clip=b.toString("ascii",p,p+5),codec=b.toString("ascii",p+5,p+9),start=b.readUInt32BE(p+12),stop=b.readUInt32BE(p+16);
+  if(!/^\d{5}$/.test(clip)||codec!=="M2TS"||stop<start)return null;
+  if(b[p+10]&16){if(n<34)return null;const a=b[p+32];if(a<1||a>9||34+(a-1)*10>n)return null;angles=Math.max(angles,a);}
+  items.push({clip,start,stop,offset:total});total+=stop-start;p+=n;
+ }
+ if(!total||total>45000*86400*7)return null;
+ const chapters=[];
+ if(mark>=40&&mark+6<=b.length){
+  const last=mark+4+b.readUInt32BE(mark),n=b.readUInt16BE(mark+4);
+  if(last<=b.length&&last>=mark+6+14*n&&n<=4096)for(let i=0;i<n;i++){
+   const pos=mark+6+14*i;if(b[pos+1]!==1)continue;const item=items[b.readUInt16BE(pos+2)],stamp=b.readUInt32BE(pos+4);
+   if(!item||stamp>item.stop)continue;const offset=item.offset+Math.max(0,stamp-item.start);
+   if(offset<total)chapters.push(offset/45000);
+  }
+ }
+ return {playlist,duration:total/45000,clips:count,angles,chapters:[...new Set(chapters)].sort((a,b)=>a-b)};
+}
+async function blurayDirectory(id){
+ const source=await resolvePlaybackSource({kind:"dvd",id});
+ if(!source.bluray||source.iso)return [];
+ verifyDVD(source);
+ const dir=path.join(source.path,"BDMV","PLAYLIST"),names=(await fs.promises.readdir(dir,{withFileTypes:true})).filter(e=>e.isFile()&&/^\d{5}\.mpls$/i.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,2000);
+ const result=[];let bytes=0;
+ for(const entry of names){
+  let fd;
+  try{
+   fd=await fs.promises.open(path.join(dir,entry.name),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+   const st=await fd.stat();if(!st.isFile()||st.size<40||st.size>1024*1024||bytes+st.size>32*1024*1024)continue;
+   bytes+=st.size;const b=await fd.readFile();const info=parseBlurayPlaylist(b,Number(entry.name.slice(0,5)));if(info)result.push(info);
+  }catch(_){}finally{if(fd)await fd.close().catch(()=>{});}
+ }
+ verifyDVD(source);
+ return result.sort((a,b)=>b.duration-a.duration||a.playlist-b.playlist);
+}
 let audioCDCapability=null;
 async function audioCDAvailable(){
  if(!audioCDCapability)audioCDCapability=(async()=>{
@@ -1534,6 +1579,7 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return previewDVDMenu(windowRef,String(id),menu,language==="ru"?"ru":"en");
   });
+  ipcMain.handle("dk-codec:bluray-directory",async(event,id)=>{if(!onlyWindow(event))throw Error("Rejected Blu-ray request");return blurayDirectory(String(id));});
   ipcMain.handle("dk-codec:bluray-change",async(event,id,playlist)=>{
     if(!onlyWindow(event))throw Error("Rejected Blu-ray request");
     return changeBluray(windowRef,String(id),playlist);

@@ -7754,6 +7754,38 @@
     },true);
     menu.hidden=false;window.DKLocale?.apply();
   }
+  // Local remote controls invoke the existing playback handlers, so queue,
+  // resume, decoder and transport behavior stay shared with the UI.
+  window.DKLibraryBridge?.onRemoteCommand?.(request=>{
+    const respond=result=>{void window.DKLibraryBridge.remoteReply(request.id,result).catch(()=>{});};
+    try{
+      const item=current(),command=request.command;
+      if(command==="status"){
+        const finite=n=>Number.isFinite(n)?n:null;
+        respond({ok:true,state:!item?"idle":state.stopped?"stopped":media.ended?"ended":media.paused?"paused":"playing",
+          title:item?byId("nowTitle").textContent.slice(0,300):null,position:item?finite(playbackSeconds()):null,
+          duration:item?finite(playbackDuration()):null,volume:volumePercent,muted:userMuted,
+          queueLength:state.queue.length,queueIndex:state.current});return;
+      }
+      if(!item){respond({ok:false,error:"no-media"});return;}
+      if(command==="play"){if(media.paused||media.ended||state.stopped)playCurrent();}
+      else if(command==="pause"){if(!state.stopped&&(!media.paused||item.autoplayRequested&&isStream(item)))togglePlayback();}
+      else if(command==="toggle")togglePlayback();
+      else if(command==="stop")stopCurrent();
+      else if(command==="volume")setVolume(request.value);
+      else if(command==="mute")byId("mute").click();
+      else if(command==="seek"){
+        const length=playbackDuration();
+        if(state.stopped||!Number.isFinite(length)||length<=0||request.value>=length){respond({ok:false,error:"not-seekable-or-out-of-range"});return;}
+        setPlaybackPosition(request.value);updateTime();
+      }else if(command==="next"||command==="previous"){
+        const button=byId(command);
+        if(button.disabled){respond({ok:false,error:"queue-boundary"});return;}
+        button.click();
+      }else{respond({ok:false,error:"invalid-command"});return;}
+      respond({ok:true,accepted:true});
+    }catch(_){respond({ok:false,error:"playback-command-failed"});}
+  });
   let librarySelectionChain=Promise.resolve();
   window.DKLibraryBridge?.onLibrarySelection?.(id=>{
     deferStartup=false;

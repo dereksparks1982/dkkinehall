@@ -132,3 +132,5 @@ Version 1.12.0: Home replaces the Player Library button; both pages have direct 
 Version 1.13.0: Home Add-ons opens directly in a shared modal. Clicking/tapping outside dialogs requests dismissal, respecting active-operation guards. Sidebar dividers separate Player and creative tools. VLC Lua file and directory API subset added.
 
 Version 1.13.1: white Settings shortcuts on both pages; Player Server shortcut displays live Jellyfin status.
+
+Version 1.14.0: end-of-playback local movie and TV recommendations offer a 30-second opt-in prompt after the queue ends; timeout does not play anything. Existing queue playback is unchanged. Server lights follow the Server label. VLC Lua XML and charset helpers added.

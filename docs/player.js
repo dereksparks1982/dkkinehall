@@ -3638,12 +3638,12 @@
       const manager=document.createElement("section"),managerTitle=document.createElement("strong"),channelName=document.createElement("input"),startAt=document.createElement("input"),stopAt=document.createElement("input"),repeat=document.createElement("select"),channelList=document.createElement("div"),channelNote=document.createElement("p"),channelMessage=document.createElement("p");
       managerTitle.textContent=streamSay("Broadcast manager","Управление трансляциями");
       const useQueue=document.createElement("input");useQueue.type="checkbox";
-      const queueLabel=field(streamSay("Broadcast current item and following queue (UDP / RTP / RTSP)","Транслировать текущий файл и следующие файлы очереди (UDP / RTP / RTSP)"),useQueue);
+      const queueLabel=field(streamSay("Broadcast current item and following queue","Транслировать текущий файл и следующие файлы очереди"),useQueue);
       const queueInfo=document.createElement("p");queueInfo.className="helper";
       const playlistItems=()=>state.queue.slice(Math.max(0,state.current));
       const updatePlaylistInfo=()=>{
         const items=selected()?playlistItems():[];
-        useQueue.disabled=protocol.value==="http"||items.length<2;
+        useQueue.disabled=items.length<2;
         if(useQueue.disabled)useQueue.checked=false;
         queueInfo.textContent=useQueue.checked?items.length+streamSay(" items, in queue order (maximum 20 local files)."," файлов в порядке очереди (не более 20 локальных файлов)."):"";
       };
@@ -3663,7 +3663,7 @@
           const card=document.createElement("div"),heading=document.createElement("strong"),detail=document.createElement("p"),address=document.createElement("input");
           card.style.border="1px solid #647fa9";card.style.borderRadius="8px";card.style.padding="8px";
           heading.textContent=row.name+" · "+streamSay(...(channelPhases[row.phase]||channelPhases.error));
-          detail.className="helper";detail.textContent=row.source+" · "+String(row.protocol).toUpperCase()+" · "+Math.floor(row.seconds||0)+streamSay(" s sent"," с передано");if(row.playlistCount>1)detail.textContent+=" · "+streamSay("Item","Файл")+" "+row.playlistIndex+"/"+row.playlistCount;
+          detail.className="helper";detail.textContent=row.source+" · "+String(row.protocol).toUpperCase()+" · "+Math.floor(row.seconds||0)+streamSay(" s sent"," с передано");if(row.playlistCount>1)detail.textContent+=" · "+streamSay(row.protocol==="http"?"Furthest item":"Item",row.protocol==="http"?"Последний достигнутый файл":"Файл")+" "+row.playlistIndex+"/"+row.playlistCount;
           if(row.startAt)detail.textContent+=" · "+streamSay("Start","Начало")+": "+new Date(row.startAt).toLocaleString(document.documentElement.lang||"en");
           if(row.stopAt)detail.textContent+=" · "+streamSay("Stop","Окончание")+": "+new Date(row.stopAt).toLocaleString(document.documentElement.lang||"en");
           if(row.repeatDays)detail.textContent+=" · "+(row.repeatDays===1?streamSay("Daily","Ежедневно"):streamSay("Weekly","Еженедельно"));

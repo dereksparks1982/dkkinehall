@@ -1344,6 +1344,7 @@ function stopBroadcast(job=broadcast,keepSchedule=false){
  if(!keepSchedule){clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.repeatDays=0;}
  job.phase="stopping";
  closeBroadcastHTTP(job);
+ job.pipelineCancel?.();
  if(job.child){
   try{job.child.kill("SIGTERM");}catch(_){}
   const timer=setTimeout(()=>{if(job.child)try{job.child.kill("SIGKILL");}catch(_){}},2500);timer.unref();
@@ -1415,7 +1416,6 @@ function restoreBroadcastSchedules(){
    if(!options||typeof options!=="object")throw Error("Invalid saved broadcast options");
    const playlist=recoverBroadcastPlaylist(row),{source,identity}=playlist[0];
    const destination=broadcastDestination(options);
-   if(playlist.length>1&&destination.protocol==="http")throw Error("HTTP playlist output unavailable");
    if(destination.protocol==="http"&&typeof row.httpRoute==="string"&&/^\/stream\/[a-f0-9]{32}\.ts$/.test(row.httpRoute)){
     destination.route=row.httpRoute;destination.receiver="http://"+destination.host+":"+destination.port+destination.route;
    }
@@ -1468,7 +1468,8 @@ function armBroadcastChannel(job,source,options,identity){
   job.phase="starting";
   const entry=job.playlist[job.playlistIndex];
   const itemOptions=job.playlistIndex===0?options:{...options,offset:0,audioIndex:-1};
-  void runBroadcast(job,entry.source,itemOptions,entry.identity).catch(()=>{});
+  if(job.playlist.length>1)void startContinuousBroadcast(job,options).catch(()=>{});
+  else void runBroadcast(job,entry.source,itemOptions,entry.identity).catch(()=>{});
  };
  job.scheduleTimer=setInterval(tick,500);job.scheduleTimer.unref();tick();
 }
@@ -1484,7 +1485,6 @@ async function createBroadcastChannel(localPath,options,extraFiles=[]){
  const destination=broadcastDestination(options);
  reserveBroadcast(destination);
  const playlist=inspectBroadcastPlaylist([localPath,...extraFiles]),{source,identity}=playlist[0];
- if(playlist.length>1&&destination.protocol==="http")throw Error("HTTP playlist output unavailable");
  const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,repeatDays,phase:"scheduled",playlist,playlistIndex:0});
  broadcastChannels.set(job.id,job);
  if(startAt){
@@ -1496,9 +1496,156 @@ async function createBroadcastChannel(localPath,options,extraFiles=[]){
 }
 function closeBroadcastHTTP(job){
  const listener=job.httpServer;job.httpServer=null;
- for(const client of job.httpClients||[]){client.cancelled=true;client.res.destroy();if(client.child)try{client.child.kill("SIGKILL");}catch(_){}}
+ for(const client of job.httpClients||[]){client.cancelled=true;client.cancel?.();client.res.destroy();if(client.child)try{client.child.kill("SIGKILL");}catch(_){}}
  job.httpClients?.clear();
  if(listener)try{listener.close();listener.closeAllConnections?.();}catch(_){}
+}
+// Multi-file streams keep a single destination muxer alive. Individual source
+// decoders produce uniform H.264/AAC transport segments with cumulative clocks.
+function playlistSegmentArgs(info,options,caps,offset){
+ if(!info.hasVideo&&!info.hasAudio)throw Error("No playable media");
+ if(!caps.h264Encoder||!caps.audioMp4)throw Error("Bundled playlist encoders unavailable");
+ if(!Number.isFinite(info.duration)||info.duration<=0)throw Error("Playlist media duration unavailable");
+ const at=Math.max(0,Math.min(Number.isFinite(options.offset)?options.offset:0,Math.max(0,info.duration-.05)));
+ const duration=info.duration-at;
+ const audioIndex=Number.isInteger(options.audioIndex)&&options.audioIndex>=0&&options.audioIndex<info.audioTracks.length?options.audioIndex:Math.max(0,info.audioTracks.findIndex(track=>track.default));
+ const args=["-hide_banner","-nostdin","-loglevel","error","-progress","pipe:2","-nostats","-re",...(at?["-ss",String(at)]:[]),"-protocol_whitelist","file,pipe","-i","/proc/self/fd/3"];
+ let nextInput=1;
+ const video=info.hasVideo?"0:"+info.videoStreamIndex:String(nextInput++)+":v:0";
+ if(!info.hasVideo)args.push("-f","lavfi","-i","color=c=black:s=1280x720:r=25");
+ const audio=info.hasAudio?"0:a:"+audioIndex:String(nextInput++)+":a:0";
+ if(!info.hasAudio)args.push("-f","lavfi","-i","anullsrc=r=48000:cl=stereo");
+ args.push("-map",video,"-map",audio,"-sn","-dn","-t",String(duration),"-vf","scale=1280:720:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25","-af","aresample=48000:async=1:first_pts=0,apad","-pix_fmt","yuv420p","-c:v",caps.h264Encoder);
+ if(caps.h264Encoder==="libopenh264")args.push("-complexity","low","-b:v","2400k");
+ else args.push("-preset","ultrafast","-tune","zerolatency","-crf","23");
+ args.push("-g","25","-bf","0","-threads","2","-c:a","aac","-ar","48000","-ac","2","-b:a","160k","-muxdelay","0","-muxpreload","0","-output_ts_offset",String(offset),"-mpegts_flags","+resend_headers+initial_discontinuity","-f","mpegts","pipe:1");
+ return {args,duration};
+}
+function playlistMuxArgs(destination){
+ const args=["-hide_banner","-nostdin","-loglevel","error","-fflags","+genpts","-dts_delta_threshold","0.5","-probesize","128000","-analyzeduration","1000000","-f","mpegts","-i","pipe:0","-map","0:v:0","-map","0:a:0","-c","copy"];
+ if(destination.protocol==="rtsp")args.push("-rtsp_transport","tcp");
+ else args.push("-muxdelay","0","-muxpreload","0");
+ args.push("-f",destination.muxer,destination.protocol==="http"?"pipe:1":destination.url);
+ return args;
+}
+function nextPlaylistClock(offset,duration,observed){
+ return offset+Math.ceil(Math.max(duration,observed)*25)/25+.04;
+}
+function continuousPlaylist(job,options,caps,onData,onItem,onDone){
+ let mux=null,producer=null,cancelled=false,settled=false,allFed=false;
+ const live=()=>!cancelled&&!settled&&ownsBroadcast(job)&&["starting","waiting","sending"].includes(job.phase);
+ const kill=child=>{if(child&&child.exitCode===null)try{child.kill("SIGKILL");}catch(_){}};
+ const finish=(ok,reason)=>{
+  if(settled)return;settled=true;kill(producer);kill(mux);onDone(ok,reason);
+ };
+ const cancel=()=>{cancelled=true;finish(false,"cancelled");};
+ const launch=async()=>{
+  try{
+   if(!live())return cancel();
+   mux=spawn(binary("ffmpeg"),playlistMuxArgs(job.destination),{env:codecEnvironment(),stdio:["pipe","pipe","pipe"],windowsHide:true});
+   mux.stderr.resume();mux.stdin.on("error",()=>finish(false,"Output pipe closed"));
+   mux.once("error",()=>finish(false,"Output could not start"));
+   mux.once("close",code=>finish(code===0&&allFed,code===0&&allFed?null:"Output failed"));
+   if(onData)onData(mux.stdout);else mux.stdout.resume();
+   let offset=0;
+   for(let i=0;i<job.playlist.length;i++){
+    if(!live())return cancel();
+    const entry=job.playlist[i],info=await probe(entry.source);
+    if(!live())return cancel();
+    const plan=playlistSegmentArgs(info,i===0?options:{offset:0,audioIndex:-1},caps,offset);
+    const handle=await fs.promises.open(entry.source,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+    let child;
+    try{
+     const stat=await handle.stat();
+     if(!live())return cancel();
+     if(!stat.isFile()||!sameBroadcastIdentity(broadcastIdentity(entry.identity),broadcastIdentity(stat)))throw Error("Selected media changed");
+     child=spawn(binary("ffmpeg"),plan.args,{env:codecEnvironment(),stdio:["ignore","pipe","pipe",handle.fd],windowsHide:true});
+     producer=child;
+    }finally{await handle.close().catch(()=>{});}
+    let observed=0,pending="";
+    onItem(i,0,plan.duration,offset);
+    const code=await new Promise(resolve=>{
+     child.once("error",()=>resolve(-1));child.once("close",resolve);
+     child.stdout.on("error",()=>finish(false,"Source pipe failed"));
+     child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{
+      pending+=chunk;const lines=pending.split(/\r?\n/);pending=lines.pop().slice(-1024);
+      for(const line of lines){const m=/^out_time_us=(\d+)$/.exec(line);if(m){observed=Number(m[1])/1e6;onItem(i,observed,plan.duration,offset);}}
+     });
+     if(!live()){kill(child);return;}
+     child.stdout.pipe(mux.stdin,{end:false});
+    });
+    producer=null;
+    if(!live())return cancel();
+    if(code!==0)throw Error("Playlist source failed");
+    offset=nextPlaylistClock(offset,plan.duration,observed);
+   }
+   allFed=true;mux.stdin.end();
+  }catch(error){finish(false,error.message);}
+ };
+ // Defer startup until the caller has installed cancellation handlers.
+ queueMicrotask(()=>void launch());
+ return {cancel};
+}
+async function startContinuousBroadcast(job,options){
+ try{
+  const caps=await status();
+  if(!ownsBroadcast(job)||job.phase!=="starting")return;
+  if(!caps.h264Encoder||!caps.audioMp4)throw Error("Bundled playlist encoders unavailable");
+  if(job.destination.protocol==="http"){
+   await serveContinuousHTTP(job,options,caps);return;
+  }
+  const pipeline=continuousPlaylist(job,options,caps,null,(i,seconds,duration)=>{
+   if(!ownsBroadcast(job)||!["starting","sending"].includes(job.phase))return;
+   job.playlistIndex=i;job.sourceLabel=path.basename(job.playlist[i].source);job.seconds=seconds;job.duration=duration;job.phase="sending";
+  },(ok,reason)=>{
+   job.pipelineCancel=null;
+   if(!ownsBroadcast(job))return;
+   if(job.phase==="stopping"||reason==="cancelled")job.phase="stopped";
+   else if(ok)job.phase="finished";
+   else{job.phase="error";job.error="Playlist transmission failed";}
+  });
+  job.pipelineCancel=pipeline.cancel;
+ }catch(error){if(ownsBroadcast(job)&&job.phase==="starting"){closeBroadcastHTTP(job);job.phase="error";job.error="Playlist could not start";}}
+}
+async function serveContinuousHTTP(job,options,caps){
+ job.httpClients=new Set();job.totalConnections=0;job.bytes=0;job.failures=0;
+ const listener=http.createServer((req,res)=>{
+  if(req.url!==job.destination.route||!["GET","HEAD"].includes(req.method)){res.writeHead(404);res.end();return;}
+  if(!ownsBroadcast(job)||!["waiting","sending"].includes(job.phase)){res.writeHead(503);res.end();return;}
+  const headers={"Content-Type":"video/mp2t","Cache-Control":"no-store","Accept-Ranges":"none"};
+  if(req.method==="HEAD"){res.writeHead(200,headers);res.end();return;}
+  if(req.headers.range&&!/^bytes=0-$/.test(req.headers.range)){res.writeHead(416);res.end();return;}
+  if(allBroadcasts().reduce((sum,j)=>sum+(j.httpClients?.size||0),0)>=4){res.writeHead(503,{"Retry-After":"3"});res.end();return;}
+  const client={res,cancelled:false};job.httpClients.add(client);job.totalConnections++;job.phase="sending";
+  let started=false,done=false,timer=null,output=null;
+  const cleanup=(ok,reason)=>{
+   if(done)return;done=true;clearTimeout(timer);job.httpClients.delete(client);
+   if(!ok&&reason!=="cancelled"){job.failures++;job.error="Receiver playlist failed";}
+   if(!res.destroyed){if(!started)res.writeHead(503);if(ok||!started)res.end();else res.destroy();}
+   if(job.httpServer===listener&&job.phase==="sending"&&!job.httpClients.size)job.phase="waiting";
+  };
+  const pipeline=continuousPlaylist(job,options,caps,stream=>{
+   output=stream;
+   stream.on("data",data=>{
+    if(done)return;
+    if(!started){started=true;clearTimeout(timer);res.writeHead(200,headers);}
+    job.bytes+=data.length;if(!res.write(data))stream.pause();
+   });
+  },(i,seconds,duration)=>{
+   if(i>job.playlistIndex||i===job.playlistIndex&&seconds>=job.seconds){job.playlistIndex=i;job.sourceLabel=path.basename(job.playlist[i].source);job.seconds=seconds;job.duration=duration;}
+  },cleanup);
+  client.cancel=pipeline.cancel;
+  res.on("drain",()=>{if(!done)output?.resume();});
+  res.once("close",()=>pipeline.cancel());res.setTimeout(30000,()=>pipeline.cancel());
+  timer=setTimeout(()=>pipeline.cancel(),30000);
+ });
+ listener.requestTimeout=10000;listener.headersTimeout=10000;listener.maxConnections=16;
+ job.httpServer=listener;
+ try{await new Promise((resolve,reject)=>{listener.once("error",reject);listener.listen(job.destination.port,job.destination.host,resolve);});}
+ catch(error){closeBroadcastHTTP(job);throw error;}
+ listener.on("error",()=>{if(job.httpServer===listener){job.phase="error";job.error="HTTP listener failed";closeBroadcastHTTP(job);}});
+ if(!ownsBroadcast(job)||job.phase!=="starting"||job.httpServer!==listener){try{listener.close();}catch(_){}return;}
+ job.phase="waiting";
 }
 async function serveBroadcastHTTP(job,source,args,identity){
  if(!identity.isFile())throw Error("Local media unavailable");

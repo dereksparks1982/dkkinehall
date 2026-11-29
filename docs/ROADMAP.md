@@ -841,3 +841,9 @@ Mandatory owner correction (2026-11-28): permanent 2:3 portrait shape for every 
 
 
 - 2026-11-28 VLC scripting source increment: standalone Tools playback script dialog, English/Russian command names, local draft save, fully validated bounded command list (volume 0–200, existing speed presets, play/pause, bounded delays, final source-clock seek), current local-file identity/epoch guard, close cancellation and localized feedback. No arbitrary code execution, background scheduling, external script files, VLC Lua/API compatibility or installed validation. Version 0.9.4 unchanged.
+
+
+## Owner development directive (2026-11-28)
+Complete one existing partial VLC feature before moving to another. No new unrelated features, no competitor work, and no replacement of the approved Chromium player by the Qt prototype. Commit implementation work on main and update documentation in each increment; keep the active feature open until its runtime acceptance criteria pass.
+
+- **Active: digital audio passthrough.** Source implementation added: native mpv compressed HDMI/IEC958 session using selected ALSA endpoint, explicit FFprobe-to-mpv stream mapping, normal-speed source clock monitoring, pause/seek and drift correction, negotiated compressed output format check, bounded private IPC, session cleanup and decoded PCM fallback. Existing player UI retained, bilingual controls under Audio. Syntax checks on host/preload/player and nine codec/device validation fixtures passed. Outstanding within this same item: self-contained compatible mpv packaging, physical receiver format and synchronization acceptance, lifecycle/fallback testing and persistent routing policy. Separate audio/video clocks are not equivalent to a verified single-clock native renderer. Version 0.9.4 unchanged; do not start another VLC feature until this item is resolved.

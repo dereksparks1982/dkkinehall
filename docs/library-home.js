@@ -980,9 +980,18 @@ function recordNavigation(){
 }
 
 // History is a separate view, never a reason to rebuild the collection.
+// The actual playback start controls shelf order. A late position save
+// from the previous video must never move it ahead of the newly opened one.
+function continueStartStamp(row){
+  const start=Number(row.sequenceStartedAt);
+  if(Number.isFinite(start)&&start>0)return start;
+  const n=Number(row.lastPlayed);
+  if(Number.isFinite(n)&&n>0)return n;
+  const date=Date.parse(row.lastPlayed||"");
+  return Number.isFinite(date)?date:0;
+}
 function compareContinueRecency(a,b){
-  const stamp=row=>{const n=Number(row.lastPlayed);if(Number.isFinite(n)&&n>0)return n;const date=Date.parse(row.lastPlayed||"");return Number.isFinite(date)?date:0;};
-  return stamp(b)-stamp(a)||String(a.id||"").localeCompare(String(b.id||""));
+  return continueStartStamp(b)-continueStartStamp(a)||String(a.id||"").localeCompare(String(b.id||""));
 }
 function revealNewestContinue(list,previousFirst){
   const first=list.firstElementChild?.dataset.libraryId;

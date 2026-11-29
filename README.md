@@ -371,3 +371,6 @@ Standalone Settings → Audio → Find digital outputs selects an explicit ALSA 
 
 
 **Digital audio runtime build:** Maintainers can use `maintenance/build_digital_audio_runtime.py MPV_SOURCE BASE_CODEC_BUNDLE DEPENDENCY_NOTICES OUTPUT_BUNDLE` with the clean pinned mpv v0.40.0 revision `e48ac7ce08462f5e33af6ef9deeac6fa87eef01e`, a matching FFmpeg development SDK, Meson and reviewed dependency notices. It builds a GPL-disabled ALSA CLI and stages its linked dependencies into a new codec candidate; no changes to an installed player. The native soundtrack now uses an inherited duplex IPC descriptor and a validated opened file descriptor, so it terminates on parent connection loss. The audible audio clock is checked and repeatedly unstable sync falls back to PCM. This is still pending actual binary production and receiver validation, not completed or certified digital output.
+
+
+Digital audio build correction: the Surface's Ubuntu 26.04/FFmpeg 8 build of mpv 0.40.0 failed at removed FF_PROFILE_* constants. The maintainer builder now pins mpv v0.41.0 (`41f6a645068483470267271e1d09966ca3b9f413`), whose upstream Matroska demuxer uses AV_PROFILE_* constants. Recompilation and HDMI testing remain pending.

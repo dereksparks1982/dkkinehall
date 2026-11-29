@@ -277,8 +277,8 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   });
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
-  const posterSeries=series||!!(cinema&&resume&&row.kind==="tv");
-  imageQueue.push({id:next?nextSceneId(row):artId(row,posterSeries),row,series:posterSeries,next,box,epoch:renderEpoch});
+  const scene=resume||next;
+  imageQueue.push({id:scene?nextSceneId(row):artId(row,series),row,series,scene,box,epoch:renderEpoch});
   return card;
 }
 function findLocalArtworkFolder(folder,relative,series=false){
@@ -495,8 +495,8 @@ async function fillCachedDetails(row,series){
     }
   }catch(_){}
 }
-// Up Next has a separate, landscape-only artwork cache. Never replace
-// the portrait art used by Continue Watching, search or the collection.
+// Both Home history shelves share a landscape-only artwork cache. Never
+// replace the portrait art used by search or the collection.
 function nextSceneId(row){return "next-scene:v1:"+row.id+":"+String(row.size||0)+":"+String(row.modified||0);}
 async function landscapeScene(blob){
  if(!blob||!/^image\/(jpeg|png|webp)$/.test(blob.type)||blob.size>3*1024*1024)return null;
@@ -505,7 +505,7 @@ async function landscapeScene(blob){
 async function findNextScene(row,id){
  const cached=await landscapeScene((await store.artwork(id))?.blob);
  if(cached)return cached;
- const keep=async blob=>{const scene=await landscapeScene(blob);if(scene){await store.saveArtwork(id,scene,"Up Next scene");return scene;}return null;};
+ const keep=async blob=>{const scene=await landscapeScene(blob);if(scene){await store.saveArtwork(id,scene,"Library scene");return scene;}return null;};
  if(row.kind==="tv"){
   const episode=await keep((await store.artwork(artId(row,false)))?.blob);
   if(episode)return episode;
@@ -560,7 +560,7 @@ async function pumpArtwork(){
     artworkBusy++;
     (async()=>{
       try{
-        const blob=task.next?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series);
+        const blob=task.scene?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series);
         if(!blob)return;
         request.blob=blob;
         for(const view of request.views)displayArtwork(view,blob);

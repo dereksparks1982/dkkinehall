@@ -113,6 +113,7 @@ const nativeLibrary=Object.freeze({
   setScanState:value=>libIpc.invoke("dk-library:scan-state",Boolean(value)),
   onScanState:callback=>subscribe("dk-library:scan-state",callback),
   setFullscreen:value=>libIpc.invoke("dk-library:player-fullscreen",Boolean(value)),
+  videoWallpaper:action=>libIpc.invoke("dk-library:video-wallpaper",String(action)),
   onFullscreenChanged:callback=>subscribe("dk-library:fullscreen-state",callback),
   nativeLibrary:true,
   importLocalPlaylist:language=>libIpc.invoke("dk-library:import-local-playlist",language==="ru"?"ru":"en"),

@@ -20,7 +20,7 @@ MAX_ARCHIVE=950*1024*1024
 
 def write_archive(project,outdir):
     root=project/"desktop-codecs"
-    verify(root)
+    verify(root, require_digital=True)
     outdir.mkdir(parents=True,exist_ok=True)
     dest=outdir/"dk-kinehall-desktop-codecs-linux-x86_64.tar.gz"
     temp=dest.with_suffix(dest.suffix+".tmp")
@@ -37,7 +37,7 @@ def write_archive(project,outdir):
                 relative=path.relative_to(root).as_posix()
                 info=tarfile.TarInfo("desktop-codecs/"+relative)
                 info.size=path.stat().st_size
-                info.mode=0o755 if relative in ("bin/ffmpeg","bin/ffprobe") else 0o644
+                info.mode=0o755 if relative in ("bin/ffmpeg","bin/ffprobe","bin/mpv") else 0o644
                 info.mtime=0
                 with path.open("rb") as infile:
                     archive.addfile(info,infile)

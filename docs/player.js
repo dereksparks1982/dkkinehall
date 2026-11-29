@@ -3021,7 +3021,10 @@
     }
     select.value=hdrPreference;select.addEventListener("change",()=>{hdrPreference=select.value;write(hdrKey,hdrPreference);status("HDR preference applies the next time a video opens.",true);});
     const note=document.createElement("p");note.className="helper";note.textContent="Maps tagged PQ or HLG BT.2020 video to SDR BT.709 using the bundled decoder. SDR video and Original playback are unchanged. Requires zscale and tonemap filters; may increase CPU use.";
-    section.append(title,label,select,note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
+    const hlocal=(en,ru)=>window.DKLocale?.pair(en,ru)||en;
+    const inspect=document.createElement("button"),report=document.createElement("div");inspect.type="button";inspect.className="btn small";inspect.textContent=hlocal("Check HDR source and display","Проверить HDR источника и дисплея");report.className="helper";report.style.whiteSpace="pre-wrap";report.setAttribute("role","status");
+    inspect.addEventListener("click",async()=>{inspect.disabled=true;report.textContent=hlocal("Checking HDR capabilities…","Проверка возможностей HDR…");const item=current();try{const [display,source]=await Promise.all([window.DKCodecBridge.displayHDRDiagnostics(),item?.file?localCodecBridge.probe(item.file).catch(()=>null):null]);if(item!==current()){report.textContent=hlocal("Media changed. Check again.","Медиа изменилось. Повторите проверку.");return;}const rows=[];if(source){const m=source.hdrMetadata||{};rows.push(hlocal("Source transfer: ","Передаточная функция источника: ")+(source.hdr||source.colorTransfer||hlocal("Unknown","Неизвестно")),hlocal("Source pixel format: ","Формат пикселей источника: ")+(source.videoPixelFormat||hlocal("Unknown","Неизвестно")),hlocal("Colour primaries: ","Основные цвета: ")+(source.colorPrimaries||hlocal("Unknown","Неизвестно")));if(m.masteringMax!=null)rows.push(hlocal("Mastering peak: ","Пиковая яркость мастеринга: ")+m.masteringMax+" "+hlocal("nits","нит"));if(m.maxCLL!=null)rows.push("MaxCLL: "+m.maxCLL+" · MaxFALL: "+(m.maxFALL??"—"));if(m.dolbyVision)rows.push(hlocal("Dolby Vision profile: ","Профиль Долби Вижн: ")+(m.dolbyVision.profile??"—"));rows.push(hlocal("Active tone mapping: ","Активное тональное отображение: ")+(item.activeHdrToneMapping||hlocal("Off","Выкл.")));}rows.push("",hlocal("Linux session: ","Сеанс Linux: ")+display.sessionType,hlocal("Browser dynamic range: ","Динамический диапазон браузера: ")+(window.matchMedia("(dynamic-range: high)").matches?hlocal("High reported","Заявлен высокий"):hlocal("Standard or unknown","Стандартный или неизвестный")),hlocal("Tone mapping filters: ","Фильтры тонального отображения: ")+(display.toneMapping?hlocal("Available","Доступны"):hlocal("Unavailable","Недоступны")));for(const d of display.displays||[]){const c=d.capabilities;rows.push("",d.connector+": "+(c?.eotfs?.join(", ")||hlocal("HDR capabilities unknown","Возможности HDR неизвестны")));if(c?.peakNits!=null)rows.push(hlocal("Advertised peak: ","Заявленная пиковая яркость: ")+c.peakNits+" "+hlocal("nits","нит"));}rows.push("",hlocal("Native HDR output is not verified. Display capability does not prove active HDR output.","Нативный вывод HDR не подтверждён. Возможности дисплея не подтверждают активный вывод HDR."));report.textContent=rows.join("\n");}catch(_){report.textContent=hlocal("HDR diagnostics unavailable.","Диагностика HDR недоступна.");}finally{inspect.disabled=false;}});
+    section.append(title,label,select,note);if(window.DKCodecBridge?.displayHDRDiagnostics)section.append(inspect,report);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
   if(standaloneDeinterlace&&settingsDetails){
     const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
@@ -4372,7 +4375,29 @@
   const outputStored=desktopVolume?read(outputKey,{}):{};
   const outputPrefs={mode:outputModes.includes(outputStored?.mode)?outputStored.mode:"auto",protect:outputStored?.protect!==false,levels:{}};
   for(const mode of outputModes){const n=outputStored?.levels?.[mode];if(typeof n==="number"&&Number.isFinite(n))outputPrefs.levels[mode]=Math.max(0,Math.min(200,Math.round(n)));}
-  const createAudioOutput=(context,gain)=>window.DKAudioOutput?.create(context,gain,()=>outputPrefs);
+  const sinkKey="dk-kinehall.audio-device.v1";
+  let preferredSink=desktopVolume?String(read(sinkKey,"")||""):"",sinkRevision=0,sinkChanging=false;
+  const audioContexts=new Set();
+  const sinkTargets=()=>{for(const c of audioContexts)if(c.state==="closed")audioContexts.delete(c);return [...audioContexts];};
+  const setAudioSink=async id=>{
+    if(sinkChanging)return false;sinkChanging=true;const old=preferredSink,rev=++sinkRevision;
+    try{
+      const targets=sinkTargets();
+      if(targets.some(c=>typeof c.setSinkId!=="function")||!targets.length&&typeof media.setSinkId!=="function")throw Error("Output routing unavailable");
+      for(const c of targets)await c.setSinkId(id);
+      if(typeof media.setSinkId==="function")await media.setSinkId(id);
+      preferredSink=id;write(sinkKey,id);return true;
+    }catch(_){
+      for(const c of sinkTargets())if(typeof c.setSinkId==="function")await c.setSinkId(old).catch(()=>c.setSinkId("").catch(()=>{}));
+      if(typeof media.setSinkId==="function")await media.setSinkId(old).catch(()=>media.setSinkId("").catch(()=>{}));return false;
+    }finally{if(rev===sinkRevision)sinkChanging=false;}
+  };
+  if(preferredSink&&typeof media.setSinkId==="function")void media.setSinkId(preferredSink).catch(()=>{});
+  const createAudioOutput=(context,gain)=>{
+    audioContexts.add(context);
+    if(preferredSink&&typeof context.setSinkId==="function")void context.setSinkId(preferredSink).catch(()=>{});
+    return window.DKAudioOutput?.create(context,gain,()=>outputPrefs);
+  };
   const explicitStereo=()=>outputPrefs.mode==="headphones"||outputPrefs.mode==="stereo";
   const eqKey="dk-kinehall.audio-enhancements.v1";
   const eqFrequencies=[31,62,125,250,500,1000,2000,4000,8000,16000];
@@ -4684,6 +4709,13 @@
     const outputNote=document.createElement("p");outputNote.className="helper";
     outputNote.textContent=local("Choose a mode manually. Headphones and stereo speakers use stereo downmixing. Other modes follow system routing. Volume is remembered for each mode. Peak protection reduces clipping inside the player, not hardware distortion.","Выберите режим вручную. Наушники и стереодинамики используют стереосведение. Другие режимы используют системный вывод. Громкость запоминается для каждого режима. Защита уменьшает перегрузку в проигрывателе, но не искажения оборудования.");
     section.append(modeLabel,modeSelect,protectLabel,outputNote);
+    const sinkLabel=document.createElement("label"),sinkSelect=document.createElement("select"),sinkRefresh=document.createElement("button"),sinkNote=document.createElement("p");
+    sinkLabel.htmlFor="dkOutputDevice";sinkLabel.textContent=local("Playback device","Устройство воспроизведения");sinkSelect.id="dkOutputDevice";sinkRefresh.type="button";sinkRefresh.className="btn small";sinkRefresh.textContent=local("Refresh output devices","Обновить устройства вывода");sinkNote.className="helper";sinkNote.setAttribute("role","status");
+    const refreshSinks=async()=>{let devices=[];try{devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput"&&d.deviceId&&d.deviceId!=="default"&&d.deviceId!=="communications");}catch(_){}const option=document.createElement("option");option.value="";option.textContent=local("System default","Системное устройство");sinkSelect.replaceChildren(option);let n=0;for(const d of devices){const o=document.createElement("option");o.value=d.deviceId;o.textContent=d.label||local("Audio output ","Звуковой выход ")+(++n);sinkSelect.append(o);}if(preferredSink&&!devices.some(d=>d.deviceId===preferredSink)){const ok=await setAudioSink("");sinkNote.textContent=ok?local("Saved device unavailable; using system default.","Сохранённое устройство недоступно; используется системное."):local("Saved output unavailable; check system routing.","Сохранённый выход недоступен; проверьте системные настройки.");}sinkSelect.value=preferredSink;sinkSelect.disabled=!devices.length||typeof AudioContextType?.prototype?.setSinkId!=="function";if(!devices.length)sinkNote.textContent=local("No selectable outputs exposed by the system. System routing remains available.","Система не предоставила выходы для выбора. Системный вывод доступен.");};
+    sinkSelect.addEventListener("change",async()=>{const id=sinkSelect.value;sinkSelect.disabled=sinkRefresh.disabled=true;const ok=await setAudioSink(id);sinkNote.textContent=ok?local("Decoded audio output selected.","Выбран выход декодированного звука."):local("Could not switch audio output. Previous routing retained where available.","Не удалось переключить выход. По возможности сохранён прежний маршрут.");sinkSelect.value=preferredSink;sinkSelect.disabled=sinkRefresh.disabled=false;});
+    sinkRefresh.addEventListener("click",()=>void refreshSinks());navigator.mediaDevices?.addEventListener?.("devicechange",()=>void refreshSinks());
+    section.append(sinkLabel,sinkSelect,sinkRefresh,sinkNote);void refreshSinks();
+
     const surroundNote=document.createElement("p");surroundNote.className="helper";surroundNote.textContent=local("Surround mode requests supported 5.1 or 7.1 decoded PCM output. Local native decoding retains standard 5.1 AAC or Opus and 7.1 Opus channels where supported. HDMI receiver and system routing determine actual output. Encoded Dolby/DTS bitstream passthrough is not available yet.","Режим объёмного звука запрашивает поддерживаемый декодированный вывод ИКМ 5.1 или 7.1. Локальное декодирование сохраняет стандартные каналы ААС или Опус 5.1 и Опус 7.1 при наличии поддержки. Фактический вывод зависит от приёмника и системных настроек. Передача закодированного потока Долби или ДТС пока недоступна.");section.append(surroundNote);
     const digitalTitle=document.createElement("strong");digitalTitle.textContent="Digital audio diagnostics";
     const digitalCheck=document.createElement("button");digitalCheck.type="button";digitalCheck.className="btn small";digitalCheck.textContent="Check HDMI and digital audio";

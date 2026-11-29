@@ -1,3 +1,11 @@
+# DK Kinehall 1.8.0 development build
+
+Owner-directed pause of VLC parity: preserve the unfinished VLC backlog and resume it later. Active work is the shared foreign add-on manager, beginning with Kodi and legacy Plex.
+
+Tools → DK Add-ons Manager imports Kodi ZIP or unpacked add-on folders (addon.xml) and legacy Plex ZIP or .bundle folders (Contents/Info.plist). It identifies package type, ID, name, version, Kodi author, declared dependencies and entry points. Imported copies and metadata persist in the application user-data directory; listing and removal work without touching the original. Archives remain intact and are not extracted or executed. Duplicate IDs are rejected rather than silently overwritten; path traversal, duplicate paths and symbolic links are rejected during inspection. The native chooser and existing player IPC are used; no new third-party Python dependency or network service. The separate VLC manager remains available.
+
+This is the package-management foundation, not executable Kodi/Plex compatibility. Next: implement Kodi Python plugin API, directory browsing and media playback handoff, then Plex legacy Python framework adapter and media routes. Repository catalogs, dependency resolution, updates, unified VLC manager and installed acceptance are pending. Both complete modified JavaScript files passed syntax checks. Python package operations and installed Electron UI are not yet verified. No Git tag created (connector lacks tag creation).
+
 # DK Kinehall 1.7.0 development build
 
 Player header: Library and language selector now share the measured Choose folder button width and height, the same 8px gap, and the same 14px inset from the right panel border. The existing ResizeObserver updates sizing as the sidebar changes. Library stays red, language white; no changes to menu appearance, library card sizing or shelf navigation.

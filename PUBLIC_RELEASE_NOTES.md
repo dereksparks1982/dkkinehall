@@ -1,3 +1,11 @@
+# DK Kinehall 1.6.0 development build
+
+Continue Watching and Up Next now have small left/right overlay chevrons that appear only when more cards exist in the indicated direction. Clicking advances to the adjacent card position; mouse-wheel scrolling and shelf track sizes are unchanged. Arrows refresh after scrolling, content changes and resizing; labels are localized in English and Russian. Up Next retains its scroll position on a full redraw when the leading item is unchanged.
+
+VLC Lua dialog API adds HTML/rich-text widgets, local image widgets, and spin icons with finite or continuous animation and animate/stop methods. Images are read by the worker and embedded as image data; relative paths resolve from the installation root. HTML is rendered in an isolated read-only frame, not in the privileged application document. Six arrow-position and seven dialog-model fixtures passed against the actual source, plus three JavaScript syntax checks. Installed visual, Lua worker and Electron dialog tests remain pending. Version 1.6.0 is a feature build, not a verified full parity release. No new branch or changes to other shelf dimensions, server or release acceptance. Git tag remains pending because the connector does not expose tag creation.
+
+---
+
 # DK Kinehall 1.5.0 development build
 
 November 29, 2026. The version now reflects the accumulated development milestones. This is a source baseline correction, not a claim of full VLC parity or an accepted standalone release.

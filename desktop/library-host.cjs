@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.5.0";
+const VERSION="1.6.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -3964,14 +3964,16 @@ function luaDialogRPC(session,op,args){
   if(op==="dialog-update")return true;
   if(op==="dialog-add"){
     const [_,kind,text,col,row,colspan,rowspan,width,height]=args;
-    if(!["label","text","password","checkbox","dropdown","list","button"].includes(kind))throw Error("Unknown widget type");
+    if(!["label","text","password","checkbox","dropdown","list","button","html","image","spinner"].includes(kind))throw Error("Unknown widget type");
     const dimension=v=>Number.isSafeInteger(v)&&v>0?v:null;
     const id=++session.dialogSerial;
-    d.widgets.set(id,{id,kind,text:String(text??""),checked:false,value:null,selection:[],options:[],visible:true,enabled:true,col:dimension(col),row:dimension(row),colspan:dimension(colspan),rowspan:dimension(rowspan),width:dimension(width),height:dimension(height)});
+    const loops=kind==="spinner"&&Number.isSafeInteger(Number(text))&&Number(text)>=0?Number(text):0;
+    d.widgets.set(id,{id,kind,text:String(text??""),image:"",loops,spinning:kind==="spinner",animationRevision:0,checked:false,value:null,selection:[],options:[],visible:true,enabled:true,col:dimension(col),row:dimension(row),colspan:dimension(colspan),rowspan:dimension(rowspan),width:dimension(width),height:dimension(height)});
     return id;
   }
   const w=d.widgets.get(args[1]);if(!w)throw Error("Unknown extension widget");
   if(op==="widget-delete"){d.widgets.delete(w.id);return true;}
+  if(op==="widget-animate"||op==="widget-stop"){if(w.kind!=="spinner")throw Error("Not a spin icon");w.spinning=op==="widget-animate";w.animationRevision++;return true;}
   if(op==="widget-option"){
     const value=args[3];if(!Number.isSafeInteger(value))throw Error("Invalid widget option ID");
     const old=w.options.find(o=>o.value===value);
@@ -3982,6 +3984,7 @@ function luaDialogRPC(session,op,args){
   if(op==="widget-set"){
     const key=args[2],value=args[3];
     if(key==="text")w.text=String(value??"");
+    else if(key==="image"&&w.kind==="image"&&typeof value==="string"&&(!value||/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]*$/i.test(value)))w.image=value;
     else if(["checked","visible","enabled"].includes(key))w[key]=Boolean(value);
     else if(key==="value"){if(!w.options.some(o=>o.value===value))throw Error("Unknown widget option");w.value=value;if(w.kind==="list")w.selection=[value];}
     else throw Error("Unknown widget property");

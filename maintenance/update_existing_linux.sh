@@ -97,7 +97,7 @@ trap cleanup EXIT
 echo "Fetching DK Kinehall source from GitHub main..."
 git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
   https://github.com/dereksparks1982/dkkinehall.git "$WORK/repo"
-git -C "$WORK/repo" sparse-checkout set docs maintenance desktop assets/images
+git -C "$WORK/repo" sparse-checkout set docs maintenance desktop assets/images assets/sound
 
 # A normal installed-player update always synchronizes all application code.
 # A fully approved codec release may replace the installed codec payload;
@@ -116,7 +116,7 @@ else
 fi
 
 # Abort before touching the installed player if the source is incomplete.
-for resource in index.html player.js player.css mkv-tracks.js \
+for resource in index.html player.js player.css button-sound.js mkv-tracks.js \
                 mkv-subtitles.js pgs-subtitles.js vobsub.js i18n.js \
                 library.html library-home.js library-home.css library-store.js \
                 native-file.js live-tv.js live-tv.css library-collections.js segment-skip.js audio-output.js assets/channel_logos/manifest.json; do

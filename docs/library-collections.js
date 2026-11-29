@@ -22,6 +22,11 @@ const autoKey="dk-kinehall.library.verified-boxsets.v1",excludedKey="dk-kinehall
 let automatic=[],localAutomatic=[],excluded={};
 try{const data=JSON.parse(localStorage.getItem(autoKey)||"[]");if(Array.isArray(data))automatic=data.slice(0,500);}catch(_){}
 try{const data=JSON.parse(localStorage.getItem(excludedKey)||"{}");if(data&&typeof data==="object"&&!Array.isArray(data))excluded=data;}catch(_){}
+function reload(){
+ try{const x=JSON.parse(localStorage.getItem(customKey)||'null');custom=x&&Array.isArray(x.groups)&&x.editions?{groups:x.groups,editions:x.editions}:{groups:[],editions:{}};}catch(_){}
+ try{const x=JSON.parse(localStorage.getItem(autoKey)||'[]');automatic=Array.isArray(x)?x:[];}catch(_){}
+ try{const x=JSON.parse(localStorage.getItem(excludedKey)||'{}');excluded=x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch(_){}
+}
 const manualGroups=()=>custom.groups.map(g=>({name:g.name,members:[...g.members]}));
 // Exact title/year identities provide offline collections even before a server
 // has indexed the library. Provider collection metadata adds other franchises.
@@ -136,5 +141,5 @@ function filter(rows,kind,value,query,onlySaved){
   return !q||[row.title,row.series,row.episodeTitle,row.filename,...words(row.movieDetails?.cast),...words(row.movieDetails?.directors),...words(row.movieDetails?.genres)].some(x=>norm(x).includes(q));
  });
 }
-window.DKCollections=Object.freeze({has,toggle,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName});
+window.DKCollections=Object.freeze({has,toggle,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

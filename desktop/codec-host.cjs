@@ -674,7 +674,7 @@ function closeDigital(){
  for(const pending of s.pending.values()){clearTimeout(pending.timer);pending.reject(Error("Digital output closed"));}
  s.pending.clear();
  if(s.child&&s.child.exitCode===null&&s.child.signalCode===null)s.child.kill("SIGKILL");
- try{fs.rmSync(s.dir,{recursive:true,force:true});}catch(_){}
+
 }
 function digitalRPC(s,command){
  if(digitalSession!==s||!s.socket||s.socket.destroyed)return Promise.reject(Error("Digital output closed"));
@@ -689,33 +689,29 @@ async function digitalStart(source,device,index,position){
  if(digitalSession)throw Error("Digital output already in use");
  if(!digitalDevicePattern.test(device)||!Number.isInteger(index)||index<0||index>255||!Number.isFinite(position)||position<0)throw Error("Invalid digital audio request");
  const mpv=digitalMpv();if(!mpv)throw Error("Native digital audio runtime unavailable");
- const file=selectedFile(await resolveSource(source,checkVideo)),info=await probe(file);
+ const file=selectedFile(await resolveSource(source,checkVideo)),identity=fs.statSync(file),info=await probe(file);
  const track=info.audioTracks[index],codec=digitalCodec(track);
  if(!codec||!Number.isFinite(info.duration)||position>=info.duration)throw Error("Unsupported digital soundtrack");
  const devices=await digitalDevices();
  if(!devices.includes(device))throw Error("Digital device unavailable");
  if(digitalSession||!windowRef||windowRef.isDestroyed())throw Error("Digital output unavailable");
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),"dk-audio-"));
- const s={id:crypto.randomBytes(18).toString("hex"),dir,pending:new Map(),seq:0,codec,device,busy:false,paused:true};
+ const s={id:crypto.randomBytes(18).toString("hex"),pending:new Map(),seq:0,codec,device,busy:false,paused:true};
  digitalSession=s;
+ let handle;
  try{
-  const socketPath=path.join(dir,"mpv.sock");
-  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid="+String(index+1),"--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-server="+socketPath,"--",file];
-  s.child=spawn(mpv,args,{stdio:"ignore",shell:false,env:mpv===binary("mpv")?codecEnvironment():process.env});
+  // Only the validated opened file and a private inherited duplex IPC channel
+  // are passed to mpv. It exits automatically when the parent channel closes.
+  handle=await fs.promises.open(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const actual=await handle.stat(),expected=identity;
+  if(!actual.isFile()||actual.dev!==expected.dev||actual.ino!==expected.ino||actual.size!==expected.size||actual.mtimeMs!==expected.mtimeMs)throw Error("Digital source changed");
+  if(digitalSession!==s||!windowRef||windowRef.isDestroyed())throw Error("Digital output closed");
+  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid="+String(index+1),"--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-client=fd://3","--","/proc/self/fd/4"];
+  s.child=spawn(mpv,args,{stdio:["ignore","ignore","ignore","pipe",handle.fd],shell:false,env:mpv===binary("mpv")?codecEnvironment():process.env});
+  s.socket=s.child.stdio[3];
   s.child.once("error",()=>{if(digitalSession===s)closeDigital();});
   s.child.once("exit",()=>{if(digitalSession===s)closeDigital();});
-  const deadline=Date.now()+5000;
-  while(digitalSession===s&&!s.socket&&Date.now()<deadline){
-   await new Promise(resolve=>setTimeout(resolve,75));
-   if(digitalSession!==s)break;
-   if(!fs.existsSync(socketPath))continue;
-   await new Promise(resolve=>{
-    const sock=require("node:net").createConnection(socketPath);
-    sock.once("error",()=>{sock.destroy();resolve();});
-    sock.once("connect",()=>{if(digitalSession===s)s.socket=sock;else sock.destroy();resolve();});
-   });
-  }
-  if(!s.socket||digitalSession!==s)throw Error("Digital output did not start");
+  if(!s.socket)throw Error("Digital IPC unavailable");
+  const deadline=Date.now()+8000;
   let incoming="";
   s.socket.setEncoding("utf8");
   s.socket.on("data",data=>{
@@ -723,6 +719,7 @@ async function digitalStart(source,device,index,position){
    let end;while((end=incoming.indexOf("\n"))>=0){
     const line=incoming.slice(0,end);incoming=incoming.slice(end+1);
     let msg;try{msg=JSON.parse(line);}catch(_){continue;}
+    if(msg.event==="end-file"||msg.event==="shutdown"){if(digitalSession===s)closeDigital();return;}
     const p=s.pending.get(msg.request_id);if(!p)continue;
     clearTimeout(p.timer);s.pending.delete(msg.request_id);
     if(msg.error==="success")p.resolve(msg.data);else p.reject(Error("Digital audio property unavailable"));
@@ -752,7 +749,7 @@ async function digitalStart(source,device,index,position){
   s.format=format;s.lastCommand=Date.now();
   const watchdog=()=>{if(digitalSession!==s)return;if(Date.now()-s.lastCommand>4000){closeDigital();return;}s.watchdog=setTimeout(watchdog,500);};watchdog();
   return {id:s.id,format,device};
- }catch(error){if(digitalSession===s)closeDigital();throw error;}
+ }catch(error){if(digitalSession===s)closeDigital();throw error;}finally{if(handle)await handle.close().catch(()=>{});}
 }
 async function digitalSync(id,position,paused){
  const s=digitalSession;

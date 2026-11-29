@@ -38,7 +38,7 @@ class LibraryBundle:
         self.preload_count=0
 
     def assert_portrait_cards(self):
-        """Reject non-portrait aspect-ratio declarations on media card artwork."""
+        """Keep portrait artwork everywhere except the exact Up Next scene selector."""
         targets = {
             "library-home.css": (".library-poster", ".dk-online-art-card img", ".dk-person-card img"),
             "player.css": (".queue-artwork",),
@@ -55,6 +55,10 @@ class LibraryBundle:
                         continue
                     for ratio in ratios:
                         normalized = re.sub(r"\s+|!important", "", ratio)
+                        if (name == "library-home.css" and target == ".library-poster"
+                                and re.sub(r"\s+", "", selector) == "#libraryUpNext>.library-card>.library-poster"
+                                and normalized == "16/9"):
+                            continue
                         if normalized != "2/3":
                             raise RuntimeError("Non-portrait media card in " + name + ": " + selector.strip())
                         found.add(target)

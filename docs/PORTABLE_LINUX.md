@@ -108,3 +108,7 @@ Declare `capabilities = {"input-listener", "playing-listener", "meta-listener"}`
 ### Lua configuration directory API (1.7.0)
 
 `vlc.config.datadir()`, `userdatadir()`, `homedir()`, `configdir()` and `cachedir()` return the corresponding local paths. `vlc.config.datadir_list(name)` returns the user and installation data paths with the optional name appended. The three extension-writable directories are created under the existing application user data folder on demand. VLC-specific configuration values (`get`/`set`) and third-party acceptance remain outstanding.
+
+### DK Add-ons Manager (1.8.0)
+
+Open Tools → DK Add-ons Manager. Import a ZIP or select an unpacked Kodi add-on or Plex bundle directory. The manager identifies the package from its manifest, displays declared metadata, copies it into persistent app storage and can remove that copy without touching the original. Packages do not run yet. The existing VLC extension manager remains available separately.

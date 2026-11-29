@@ -65,6 +65,10 @@ def verify_digital_runtime(source, execute=False):
         raise RuntimeError("An audited LGPL mpv build is required")
     if not re.search(r"(?m)^Configuration: .*\-Dgpl=false(?:\s|$)",info):
         raise RuntimeError("mpv GPL-disabled build configuration is required")
+    if any(p.is_symlink() for p in digital.rglob("*")):
+        raise RuntimeError("Digital runtime must contain regular files, not symlinks")
+    if not (digital/"lib").is_dir():
+        raise RuntimeError("Digital runtime private libraries missing")
     notices=digital/"notices"
     if not notices.is_dir() or not any(p.is_file() and p.stat().st_size>0 for p in notices.rglob("*")):
         raise RuntimeError("mpv and linked dependency notices are missing")

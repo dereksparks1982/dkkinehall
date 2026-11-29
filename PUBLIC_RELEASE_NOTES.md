@@ -1,3 +1,13 @@
+# DK Kinehall 1.12.0 development build
+
+Owner-directed interface corrections: rename the red Player Library shortcut to Home (house icon, Russian Главная); add a white Server shortcut alongside Forget folder in the two-column folder action grid, opening Home Settings → Server through the existing native page switch; move the Home Server shortcut and its status lamp from the sidebar to immediately beside the language selector, matching its 120 × 46 pixel zoom-adjusted dimensions. Remove Maintenance from the sidebar; place scan, metadata refresh and trash management in Settings → Maintenance, retain folder management under Library and diagnostics under Server. Future backup, duplicates and file repair remain planned.
+
+Standalone Library and Player HTML dialogs share mouse/touch title-area dragging, saved positions, double-click reset and viewport clamping. Dialogs without a heading have a drag grip. Library Settings is a movable floating window; button-anchored player settings and dropdown menus remain anchored. Native OS file choosers use OS window behavior. Existing player controls and tricolour artwork retained.
+
+Owner product direction: Kinehall is the unified free media suite, with separate creation workspaces and future filmmaker-grade editing, compositing, colour grading, 3D and CGI tooling. Preserve offline-first usage, no subscriptions/premium tier, and the existing license. Keep this as a development objective, not a claim of professional pipeline readiness.
+
+Full modified JavaScript source syntax checks passed. Installed mouse/touch dragging, viewport behavior, button geometry, IPC handoff and localization remain to be tested on Ubuntu. No tag published through available connector.
+
 # DK Kinehall 1.11.1 development build
 
 Extend existing Maglite button sound to trusted primary clicks and touch-generated clicks on the video surface, including empty screen and canvas. Use the existing sound asset, volume, setting and debounce; no extra touch listener, no change to playback or fullscreen behavior. Exclude interactive controls and dialogs from surface fallback. Existing button and keyboard feedback remains unchanged. Source syntax checked; installed mouse/touch audio acceptance pending.

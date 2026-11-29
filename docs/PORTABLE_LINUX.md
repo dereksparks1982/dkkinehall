@@ -92,3 +92,7 @@ Use **Install extension** to save a selected Lua source in Kinehall's existing u
 ### Extension dialogs
 
 The Lua bridge now supports `vlc.dialog(title)` with `add_label`, `add_text_input`, `add_password`, `add_check_box`, `add_dropdown`, `add_list` and `add_button`, plus basic widget setters/getters and dialog show/hide/update/delete. Buttons call their Lua function with current form values available through widget methods. Dialogs appear as nonmodal Player windows and are removed when their extension stops. HTML/image/spinner widgets and full VLC UI compatibility are not yet implemented; installed testing remains pending.
+
+### Extension networking
+
+The worker supports `vlc.stream(url)`, `vlc.memory_stream(data)`, stream `read`, `readline`, `getsize`, `seek` and `close`, and `vlc.net.connect_tcp`, `listen_tcp`, `send`, `recv`, `read`, `write`, `poll` and `close`. TCP listeners provide `accept` and `fds`. URI helpers include `vlc.strings.encode_uri_component`, `decode_uri`, `make_uri`, `url_parse` and the legacy `vlc.net.url_parse` alias. Network streams use standard certificate verification for HTTPS and a temporary cache for seeking; the worker retains binary data without routing it through the UI. These are networking primitives for extensions, not a new media playback protocol or full VLC API implementation. Only run trusted extensions; an extension can explicitly bind a TCP listener. Backend regression tests: `python3 docs/tests/vlc-lua-network.py`. Full worker and installed compatibility testing remains pending.

@@ -138,6 +138,9 @@ end
 function vlc.stream(uri) return stream_object(native('stream-open',uri)) end
 function vlc.memory_stream(data) return stream_object(native('stream-memory',data)) end
 vlc.strings={}
+function vlc.strings.resolve_xml_special_chars(value) return ncall('xml-unescape',value) end
+function vlc.strings.convert_xml_special_chars(value) return ncall('xml-escape',value) end
+function vlc.strings.from_charset(charset,value) return native('charset-decode',charset,value) end
 function vlc.strings.decode_uri(...)
   local a={...};for i,v in ipairs(a) do a[i]=ncall('url-decode',v) end;return table.unpack(a)
 end
@@ -307,7 +310,7 @@ class Lua:
     def dispatch(self,L):
         try:
             op=self.get(L,1)
-            binary_index={'net-send':3,'stream-memory':2,'url-decode':2,'url-encode':2}.get(op)
+            binary_index={'net-send':3,'stream-memory':2,'url-decode':2,'url-encode':2,'charset-decode':3}.get(op)
             values=[self.get(L,i,i==binary_index) for i in range(1,self.top(L)+1)]
             self.push(L,self.rpc(*values)); self.pushnil(L)
         except Exception as exc:
@@ -351,6 +354,20 @@ def main():
         network=runpy.run_path(str(Path(__file__).resolve().with_name('kinehall-lua-network.py')))['Network']()
         dir_entries=[]
         def dispatch(op,*args):
+            if op=='xml-escape':
+                from xml.sax.saxutils import escape
+                return escape(args[0],{'"':'&quot;',"'":'&apos;'})
+            if op=='xml-unescape':
+                import re
+                def entity(match):
+                    value=match.group(1)
+                    if value.startswith('#'):
+                        try: return chr(int(value[2:],16) if value.startswith('#x') else int(value[1:]))
+                        except (ValueError,OverflowError): return match.group(0)
+                    return {'amp':'&','lt':'<','gt':'>','quot':'"','apos':"'"}.get(value,match.group(0))
+                return re.sub(r'&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);',entity,args[0])
+            if op=='charset-decode':
+                return args[1].decode(args[0])
             if op=='fs-dir-count':
                 dir_entries[:] = os.listdir(os.path.expanduser(args[0]))
                 return len(dir_entries)

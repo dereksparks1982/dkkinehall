@@ -51,7 +51,7 @@ def candidate_entries(root):
         if name not in system and not name.startswith("libnss_") and Path(origin).resolve().parent!=lib:
             raise RuntimeError("Missing private dependency: "+name)
     for stem in FFMPEG_LIBS:
-        match=re.search(r"(?m)^\s*lib"+stem+r"\.so\.\d+\s+=>\s+(\S+)",listing)
+        match=re.search(r"(?m)^\s*lib"+stem+r"\.so\.\d+\s+=>\s+(/.*?)\s+\(0x[0-9a-fA-F]+\)",listing)
         if not match or Path(match[1]).resolve().parent!=lib:
             raise RuntimeError("Digital candidate resolved nonprivate FFmpeg library: "+stem)
         license_text=run([sys.executable,"-c",

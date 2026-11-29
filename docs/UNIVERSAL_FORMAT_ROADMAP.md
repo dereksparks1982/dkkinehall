@@ -8,13 +8,13 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 |---|---|---|
 | 1 | Autodesk FLIC (.fli, .flc) | 1.15.0 source recognizes files and requires decoder/demuxer. Verify actual packaged playback. |
 | 2 | MXF (.mxf) | Existing picker and library recognition. This change requires MXF and professional decoders in future codec bundles, adds Linux MIME registration and generated-fixture smoke test. Actual packaged playback remains unverified. |
-| 3 | REDCODE RAW (.r3d) | Inspect older R3D demuxing/decoding with representative samples. Assess official RED SDK for modern RAW decoding, colour processing, clip spans and redistribution terms. Do not equate demuxing with playable footage. |
-| 4 | CinemaDNG (.dng sequences) | Implement sequence selection, ordering, frame rate, debayering, colour pipeline and optional synchronized audio. Do not indiscriminately add individual camera photos to the movie library. |
+| 3 | REDCODE RAW (.r3d) | Added source recognition and required FFmpeg R3D demuxer; JPEG 2000 and PCM decoders required. Real camera sample decode, colour, clip spans and modern SDK coverage remain unverified. |
+| 4 | CinemaDNG (.dng sequences) | Require TIFF and image2 backend capabilities as groundwork; implement sequence selection, ordering, frame rate, debayering, colour pipeline and optional synchronized audio. Do not indiscriminately add individual camera photos to the movie library. |
 | 5 | DPX, OpenEXR, TIFF cinema sequences | Shared sequence pipeline, high bit depth and colour management. |
 | 6 | ProRes, DNxHD/DNxHR | Verify profiles, containers, PCM audio, alpha and seek behavior. |
 | 7 | Blackmagic RAW, ARRIRAW | Evaluate SDK/decode availability and redistribution; test actual camera samples. |
 | 8 | Other animation and early multimedia | ANM, CDXL, IFF ANIM, Smacker, Cinepak, Vivo, RealVideo, NSV. |
-| 9 | Game and proprietary legacy video | Bink, RoQ, MVE, VMD, STR, other documented game cinematics. |
+| 9 | Game and proprietary legacy video | RoQ source recognition and required video/audio decoders added; generated fixture decoded on maintainer FFmpeg 7.1.5. Packaged playback remains unverified. Bink, MVE, VMD, STR and other cinematics pending. |
 | 10 | Camera, surveillance, capture and scientific formats | DV, MJPEG, NuppelVideo, SER, FITS sequences, raw video and vendor variants. |
 | 11 | Modern and remaining historical formats | Audit FFmpeg/mpv actual inventory, missing demuxers and codecs, raw elementary streams, and additional maintained decoders. Repeat against historical inventories and newly discovered formats. |
 
@@ -22,7 +22,7 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 
 First source increment: .qt recognition in player/folder/library, recognition of small classic MOV/QT clips, and mandatory classic decoder inventory for future bundles. Six generated QuickTime clips (qtrle, rpza, smc, cinepak, svq1, mjpeg with ima4 audio) passed decoding on a maintainer FFmpeg runtime. Packaged Kinehall playback, genuine archival samples, QuickTime VR and the remaining codecs are not yet verified. Run `python3 maintenance/tests/smoke_quicktime.py --ffmpeg /path/to/bundled/ffmpeg --ffprobe /path/to/bundled/ffprobe --fixture-ffmpeg /path/to/maintainer/ffmpeg`. This is an independent compatible implementation, not a fork of Apple proprietary code.
 
-Priority immediately after the requested MXF, REDCODE RAW and CinemaDNG sequence, before the remaining cinema and historical families. Preserve legacy QuickTime 7 media without installing the obsolete Apple runtime. MOV is already recognized; verify the codecs separately.
+Dedicated QuickTime restoration is shelved; retain ordinary MOV/QT playback compatibility within the universal format programme. Preserve legacy QuickTime 7 media without installing the obsolete Apple runtime. MOV is already recognized; verify the codecs separately.
 
 - Containers: .mov, .qt; inspect older atom layouts, compressed headers, resource-fork/sidecar metadata and reference movies with local references.
 - Video: QuickTime Animation (qtrle), Apple Video (rpza), Apple Graphics (smc), Cinepak, Sorenson Video 1/3 (svq1/svq3), Photo-JPEG and Motion JPEG A/B (mjpeg/mjpegb), Apple Intermediate Codec (aic), QuickTime 8BPS, uncompressed video, ProRes and DV.
@@ -32,6 +32,10 @@ Priority immediately after the requested MXF, REDCODE RAW and CinemaDNG sequence
 - No dependency on QuickTime 7 installation, Adobe products, paid codec packs or network services. Document unsupported proprietary variants and retain originals unmodified.
 
 References: [Apple QuickTime 7 retirement](https://support.apple.com/en-us/106375), [Adobe QuickTime migration](https://blog.adobe.com/en/publish/2016/04/16/quicktime-on-windows), [FFmpeg codec inventory](https://www.ffmpeg.org/general.html).
+
+## Current expansion increment
+
+R3D and RoQ are recognized in the player, folder scan and library source. Existing native FFmpeg fallback is reused. Future bundle inventory requires R3D, RoQ, image2 and relevant decoders. Generated RoQ video with DPCM audio passed FFmpeg 7.1.5 probe/decode; packaged app was not tested. No real R3D sample is available yet. CinemaDNG, DPX and EXR sequence playback requires separate implementation; decoder inventory is not sufficient. Individual DNG photos are not automatically catalogued. Run `python3 maintenance/tests/smoke_expanded_formats.py --ffmpeg /path/to/bundled/ffmpeg --ffprobe /path/to/bundled/ffprobe --fixture-ffmpeg /path/to/maintainer/ffmpeg` and optionally `--r3d /path/to/authorized/sample.R3D` for a bounded initial decode. No new release or bundled binary is claimed.
 
 ## Per-format acceptance
 

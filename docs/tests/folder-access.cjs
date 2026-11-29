@@ -30,6 +30,9 @@ const dir = (name, children = []) => ({
   assert.equal((await scan(root,{maxFiles:2})).truncated,true);
   assert.equal((await scan(root,{maxDepth:1})).truncated,true);
   assert.equal(playable("test.MKV"),true);
+  assert.equal(playable("camera.R3D"),true);
+  assert.equal(playable("cinematic.ROQ"),true);
+  assert.equal(playable("single-photo.DNG"),false);
   assert.equal(playable("archival.QT"),true);
   assert.equal(playable("archival.MOV"),true);
   assert.equal(playable("archive.MXF"),true);

@@ -15,7 +15,8 @@ import subprocess
 
 REQUIRED_DECODERS=(
     "h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000",
-    "pcm_s16le","pcm_s24le",
+    "pcm_s16le","pcm_s24le","pcm_s32be",
+    "roqvideo","roq_dpcm","dpx","exr","tiff",
     # Classic QuickTime video and audio; no proprietary Apple runtime.
     "qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps",
     "qdmc","qdm2","mace3","mace6","adpcm_ima_qt","pcm_s16be","alac",
@@ -24,7 +25,7 @@ REQUIRED_DECODERS=(
 # VP9/Opus is the license-compatible baseline; MP4/H.264 is optional.
 # libx264 must never be required by an LGPL-oriented build.
 REQUIRED_ENCODERS=("libvpx-vp9","libopus","aac","webvtt")
-REQUIRED_DEMUXERS=("matroska","mov","avi","mpegts","asf","flv","flic","mxf")
+REQUIRED_DEMUXERS=("matroska","mov","avi","mpegts","asf","flv","flic","mxf","r3d","roq","image2")
 
 def codec_lines(text,video_audio=True):
     result=set()

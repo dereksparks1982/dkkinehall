@@ -28,6 +28,9 @@ class CodecInventoryTest(unittest.TestCase):
  D  flv FLV
  D  flic Autodesk Animator
  D  mxf Material eXchange Format
+ D  r3d REDCODE R3D
+ D  roq id RoQ
+ D  image2 image sequence
 """
         names=demuxer_lines(inventory)
         self.assertTrue(set(REQUIRED_DEMUXERS).issubset(names))
@@ -44,7 +47,7 @@ class CodecInventoryTest(unittest.TestCase):
         for stem in ("avcodec","avformat","avutil","swresample","swscale"):
             (root/"lib"/("lib"+stem+".so.99")).write_bytes(
                 b"\x7fELF synthetic test fixture")
-        video={"h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000","qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps"}
+        video={"h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000","qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps","roqvideo","dpx","exr","tiff"}
         decoders="\n".join(
             (" V..... " if x in video else " A..... ")+x+"  test decoder"
             for x in REQUIRED_DECODERS)+"\n"
@@ -101,6 +104,16 @@ class CodecInventoryTest(unittest.TestCase):
 
     def test_missing_professional_format_is_rejected(self):
         for filename, capability in (("CONTAINERS_INCLUDED.txt","mxf"), ("CODECS_INCLUDED.txt","dnxhd"), ("CODECS_INCLUDED.txt","pcm_s24le")):
+            with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                self.make_bundle(root)
+                inventory=root/filename
+                inventory.write_text(inventory.read_text().replace(capability,"unavailable"),encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError,capability):
+                    verify(root)
+
+    def test_missing_expanded_format_is_rejected(self):
+        for filename, capability in (("CONTAINERS_INCLUDED.txt","r3d"), ("CONTAINERS_INCLUDED.txt","roq"), ("CONTAINERS_INCLUDED.txt","image2"), ("CODECS_INCLUDED.txt","roqvideo"), ("CODECS_INCLUDED.txt","tiff")):
             with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
                 root=Path(temp)
                 self.make_bundle(root)

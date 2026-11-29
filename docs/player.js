@@ -7769,7 +7769,12 @@
       }
       if(!item){respond({ok:false,error:"no-media"});return;}
       if(command==="play"){if(media.paused||media.ended||state.stopped)playCurrent();}
-      else if(command==="pause"){if(!state.stopped&&(!media.paused||item.autoplayRequested&&isStream(item)))togglePlayback();}
+      else if(command==="pause"){
+        if(!state.stopped){
+          if(isStream(item)){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;}
+          media.pause();updateButtons();
+        }
+      }
       else if(command==="toggle")togglePlayback();
       else if(command==="stop")stopCurrent();
       else if(command==="volume")setVolume(request.value);

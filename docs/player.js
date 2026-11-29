@@ -7972,6 +7972,36 @@
       respond({ok:true,accepted:true});
     }catch(_){respond({ok:false,error:"playback-command-failed"});}
   });
+
+  // Publish changes in the actual shared media state, not control clicks.
+  // Track selection and metadata can also change asynchronously without
+  // a native media event, so a lightweight deduplicated check covers them.
+  if(window.DKLibraryBridge?.luaPlayerEvent){
+    const identities=new WeakMap();let serial=0,last="",pending=false;
+    const publish=()=>{
+      const item=current();
+      if(item&&!identities.has(item))identities.set(item,++serial);
+      const status=!item||state.stopped?0:media.error?6:media.ended?5:
+        media.readyState===0?1:media.paused?4:media.readyState<3?2:3;
+      const data={input:item?identities.get(item):null,state:status,
+        meta:item?JSON.stringify([byId("nowTitle")?.textContent,item.episodeTitle,
+          Number.isFinite(playbackDuration())?Math.round(playbackDuration()):null,
+          item.codecAudioIndex,item.codecSubtitleIndex,
+          state.audioPreferences[item.key],byId("subtitleTrackSelect")?.value,
+          item.nativeAudioTracks?.length,item.nativeSubtitleTracks?.length]):""};
+      const signature=JSON.stringify(data);if(signature===last)return;last=signature;
+      void window.DKLibraryBridge.luaPlayerEvent(data).catch(()=>{if(last===signature)last="";});
+    };
+    const schedule=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;publish();});};
+    for(const event of ["loadstart","loadedmetadata","durationchange","playing","play","pause","waiting","canplay","ended","emptied","error","seeked"])
+      media.addEventListener(event,schedule);
+    const observer=new MutationObserver(schedule);
+    observer.observe(byId("nowTitle"),{childList:true,characterData:true,subtree:true});
+    const timer=setInterval(publish,500);
+    window.addEventListener("pagehide",()=>{clearInterval(timer);observer.disconnect();},{once:true});
+    publish();
+  }
+
   let librarySelectionChain=Promise.resolve();
   window.DKLibraryBridge?.onLibrarySelection?.(id=>{
     deferStartup=false;

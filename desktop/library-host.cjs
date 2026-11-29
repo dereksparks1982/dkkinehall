@@ -3267,11 +3267,46 @@ async function jfBoxSets(cfg,force=false){
  })().catch(error=>{if(jfBoxSetCache===entry)jfBoxSetCache=null;throw error;}).finally(()=>{entry.pending=false;entry.at=Date.now();});
  return entry.work;
 }
+// Local landscape scene for Up Next; never use the active player's decoder.
+let nextSceneBusy=0;
+async function localNextScene(url){
+ const missing={ok:false,status:404};
+ if(nextSceneBusy>=2)return {ok:false,status:429};
+ nextSceneBusy++;
+ let handle;
+ try{
+  const id=url.searchParams.get("id"),file=url.searchParams.get("path");
+  if(!id||!file||file.length>4096||!path.isAbsolute(file))return missing;
+  const grant=await native.checkVideo(id,file);
+  if(!getLibrarySources().some(root=>inSource(root.path,grant.target)))return missing;
+  handle=await fs.promises.open(grant.target,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const stat=await handle.stat();
+  if(!stat.isFile()||stat.dev!==grant.stat.dev||stat.ino!==grant.stat.ino||stat.size!==grant.stat.size||stat.mtimeMs!==grant.stat.mtimeMs)return missing;
+  const proposed=Number(url.searchParams.get("at"));
+  const at=Number.isFinite(proposed)?Math.max(0,Math.min(600,proposed)):60;
+  const capture=seconds=>new Promise(resolve=>{
+   let child;
+   try{child=spawn(tvDecoder(),["-hide_banner","-nostdin","-v","error","-protocol_whitelist","file,pipe","-threads","2","-ss",String(seconds),"-i","/proc/self/fd/3","-map","0:V:0","-frames:v","1","-an","-sn","-vf","scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1","-threads","1","-c:v","mjpeg","-q:v","4","-f","image2pipe","pipe:1"],{env:tvCodecEnv(),stdio:["ignore","pipe","ignore",handle.fd],shell:false});}
+   catch(_){resolve(null);return;}
+   let size=0,done=false;const chunks=[];
+   const finish=value=>{if(done)return;done=true;clearTimeout(timer);resolve(value);};
+   const abort=()=>{child.kill("SIGKILL");finish(null);};
+   const timer=setTimeout(abort,8000);
+   child.stdout.on("data",chunk=>{if(done)return;size+=chunk.length;if(size>512*1024)abort();else chunks.push(chunk);});
+   child.once("error",()=>finish(null));
+   child.once("close",code=>{if(done)return;const bytes=Buffer.concat(chunks);finish(code===0&&bytes.length>4&&bytes[0]===255&&bytes[1]===216?bytes:null);});
+  });
+  const image=await capture(at)||(at>5?await capture(5):null)||(at>0?await capture(0):null);
+  return image?{ok:true,status:200,mime:"image/jpeg",bytes:new Uint8Array(image)}:missing;
+ }catch(_){return missing;}finally{if(handle)await handle.close().catch(()=>{});nextSceneBusy--;}
+}
+
 async function jellyfinMetadata(raw,kind){
   const missing={ok:false,status:404};
   try{
     const url=new URL(raw);
     if(url.protocol!=="dk-jellyfin:"||url.hostname!=="catalog"||url.username||url.password||url.port||url.hash)return missing;
+    if(url.pathname==="/scene"&&kind==="image")return await localNextScene(url);
     if(url.pathname==="/status"&&kind==="json")return await jfStatus();
     if(url.pathname==="/diagnostics"&&kind==="json")return await jfDiagnostics();
     if(url.pathname==="/collections"&&kind==="json"&&jfConfig&&!jellyfinConfig())return jfJSON(await jfBoxSets(jfConfig,url.searchParams.get("force")==="1"));

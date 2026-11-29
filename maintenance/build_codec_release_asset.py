@@ -37,7 +37,7 @@ def write_archive(project,outdir):
                 relative=path.relative_to(root).as_posix()
                 info=tarfile.TarInfo("desktop-codecs/"+relative)
                 info.size=path.stat().st_size
-                info.mode=0o755 if relative in ("bin/ffmpeg","bin/ffprobe","bin/mpv") else 0o644
+                info.mode=0o755 if relative in ("bin/ffmpeg","bin/ffprobe","digital-audio/bin/mpv") else 0o644
                 info.mtime=0
                 with path.open("rb") as infile:
                     archive.addfile(info,infile)

@@ -372,3 +372,6 @@ Restrict wheel-driven volume changes to the actual media surface, bypassing the 
 ## November 29, 2026: README cleanup
 
 The [archived README](README_ARCHIVE_2026-11-29.md) preserves all prior feature and development notes. Future development notes belong in this directory, not the public README.
+
+
+Owner footer correction (2026-11-29): Library and Player show RU ☭ ACP at the right, matching the left-hand text style. RU opens the exact requested http://government.ru/en/ address in the default browser through a fixed native IPC action; ACP retains its existing destination. Russian labels are РУ and АКП. No other layout, version or public README changes. Source syntax and footer wiring checked; installed visual and link-opening verification pending.

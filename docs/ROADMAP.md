@@ -962,3 +962,6 @@ VLC advanced playback scripting increment: the existing bounded English/Russian 
 
 
 Owner documentation rule (2026-11-29): keep README public-facing and concise; archive technical implementation notes, limitations and acceptance evidence in docs. The complete previous README is preserved in [README_ARCHIVE_2026-11-29.md](README_ARCHIVE_2026-11-29.md). No runtime changes.
+
+
+Owner footer correction (2026-11-29): Library and Player show RU ☭ ACP at the right, matching the left-hand text style. RU opens the exact requested http://government.ru/en/ address in the default browser through a fixed native IPC action; ACP retains its existing destination. Russian labels are РУ and АКП. No other layout, version or public README changes. Source syntax and footer wiring checked; installed visual and link-opening verification pending.

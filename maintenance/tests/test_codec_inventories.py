@@ -78,12 +78,15 @@ class CodecInventoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
             self.make_bundle(root)
-            mpv=root/"bin/mpv"
+            digital=root/"digital-audio"
+            (digital/"bin").mkdir(parents=True)
+            (digital/"lib").mkdir()
+            mpv=digital/"bin/mpv"
             mpv.write_bytes(b"\x7fELF\x02\x01"+b"\0"*12+b"\x3e\x00")
             mpv.chmod(0o755)
-            info=root/"MPV_BUILD_INFO.txt"
+            info=digital/"MPV_BUILD_INFO.txt"
             info.write_text("Source: https://github.com/mpv-player/mpv\nRevision: "+"a"*40+"\nLicense: LGPL-2.1-or-later\nConfiguration: -Dgpl=false -Dalsa=enabled\n")
-            notices=root/"mpv-notices"
+            notices=digital/"notices"
             notices.mkdir()
             (notices/"COPYING").write_text("synthetic fixture")
             verify(root, require_digital=True)

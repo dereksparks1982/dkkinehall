@@ -3645,7 +3645,7 @@
         const items=selected()?playlistItems():[];
         useQueue.disabled=items.length<2;
         if(useQueue.disabled)useQueue.checked=false;
-        queueInfo.textContent=useQueue.checked?items.length+streamSay(" items, in queue order (maximum 20 local files)."," файлов в порядке очереди (не более 20 локальных файлов)."):"";
+        queueInfo.textContent=useQueue.checked?items.length+streamSay(" local files, in queue order."," локальных файлов в порядке очереди."):"";
       };
       useQueue.addEventListener("change",updatePlaylistInfo);
       protocol.addEventListener("change",updatePlaylistInfo);
@@ -3685,10 +3685,22 @@
           channelMessage.textContent=streamSay("Check channel name, output address, port and schedule.","Проверьте название канала, адрес, порт и расписание.");return;
         }
         const following=useQueue.checked?playlistItems().slice(1):[];
-        if(following.length>19||following.some(row=>!row.file||row.kind==="network"||row.file.dvdToken)){channelMessage.textContent=streamSay("Use a queue of up to 20 local media files.","Используйте очередь не более чем из 20 локальных файлов.");return;}
+        if(following.some(row=>!row.file||row.kind==="network"||row.file.dvdToken)){channelMessage.textContent=streamSay("Use a queue of local media files.","Используйте очередь локальных файлов.");return;}
         channelBusy=true;channelEpoch++;addChannel.disabled=true;
-        try{const extra=await Promise.all(following.map(row=>codecSource(row.file)));channels=await localCodecBridge.broadcastChannelCreate(item.file,{name:channelName.value,protocol:protocol.value,host:host.value,port:Number(port.value),route:route.value,offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0,startAt:begin,stopAt:end,repeatDays:Number(repeat.value)},extra);channelMessage.textContent=streamSay("Channel created.","Канал создан.");channelName.value="";startAt.value=stopAt.value="";repeat.value="0";useQueue.checked=false;}
-        catch(_){channelMessage.textContent=streamSay("Channel could not be created. Check the schedule, destination and four-channel limit.","Не удалось создать канал. Проверьте расписание, адрес и ограничение в четыре канала.");}
+        const channelOptions={name:channelName.value,protocol:protocol.value,host:host.value,port:Number(port.value),route:route.value,offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0,startAt:begin,stopAt:end,repeatDays:Number(repeat.value)};
+        try{
+          const extra=[];
+          for(const row of following){
+            if(!dialog.open)throw Error("Broadcast dialog closed");
+            extra.push(await codecSource(row.file));
+            if(extra.length%32===0){
+              channelMessage.textContent=streamSay("Preparing playlist: ","Подготовка списка: ")+extra.length+"/"+following.length;
+              await new Promise(resolve=>setTimeout(resolve,0));
+            }
+          }
+          if(!dialog.open)throw Error("Broadcast dialog closed");
+          channels=await localCodecBridge.broadcastChannelCreate(item.file,channelOptions,extra);channelMessage.textContent=streamSay("Channel created.","Канал создан.");channelName.value="";startAt.value=stopAt.value="";repeat.value="0";useQueue.checked=false;}
+        catch(error){channelMessage.textContent=/metadata exceeds/i.test(String(error?.message||error))?streamSay("Playlist metadata is too large. Shorten the queue.","Слишком большой объём данных списка. Сократите очередь."):streamSay("Channel could not be created. Check the schedule, files, destination and four-channel limit.","Не удалось создать канал. Проверьте расписание, файлы, адрес и ограничение в четыре канала.");}
         finally{channelBusy=false;paintChannels();}
       });
       manager.style.display="grid";manager.style.gap="8px";manager.style.borderTop="1px solid #647fa9";manager.style.paddingTop="12px";

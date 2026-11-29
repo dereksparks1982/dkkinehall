@@ -1357,19 +1357,45 @@ function listBroadcasts(){return [...broadcastChannels.values()].map(job=>broadc
 const broadcastSchedulePath=()=>path.join(app.getPath("userData"),"broadcast-schedules-v1.json");
 const broadcastIdentity=stat=>({dev:stat.dev,ino:stat.ino,size:stat.size,mtimeMs:stat.mtimeMs});
 const sameBroadcastIdentity=(a,b)=>a&&b&&["dev","ino","size","mtimeMs"].every(k=>Number.isFinite(a[k])&&a[k]===b[k]);
-function inspectBroadcastPlaylist(files){
- if(!Array.isArray(files)||!files.length||files.length>20)throw Error("Select between one and twenty local media files");
- return files.map(file=>{
-  const source=fs.realpathSync(selectedFile(file)),identity=fs.statSync(source);
-  if(!identity.isFile())throw Error("Local media unavailable");
-  return {source,identity};
- });
+// Metadata budgets replace fixed file-count limits.
+const MAX_BROADCAST_PLAYLIST_BYTES=2*1024*1024;
+const MAX_BROADCAST_SCHEDULE_BYTES=48*1024*1024;
+function broadcastEntryBytes(entry){
+ return Buffer.byteLength(JSON.stringify({source:entry.source,identity:broadcastIdentity(entry.identity)}),"utf8")+1;
+}
+function checkBroadcastPlaylistBudget(bytes){
+ if(bytes>MAX_BROADCAST_PLAYLIST_BYTES)throw Error("Broadcast playlist metadata exceeds available budget");
+}
+function validBroadcastPath(file){
+ return typeof file==="string"&&file.length>0&&file.length<=4096&&path.isAbsolute(file)&&!file.includes("\0");
+}
+async function inspectBroadcastPlaylist(files,stillOpen=()=>true){
+ if(!Array.isArray(files)||!files.length)throw Error("Select local media files");
+ const playlist=[];let bytes=2;
+ for(const file of files){
+  if(!stillOpen())throw Error("Player closed");
+  if(!validBroadcastPath(file))throw Error("Invalid local media selection");
+  const source=await fs.promises.realpath(file),identity=await fs.promises.stat(source);
+  if(!validBroadcastPath(source)||!identity.isFile())throw Error("Local media unavailable");
+  const entry={source,identity};bytes+=broadcastEntryBytes(entry);checkBroadcastPlaylistBudget(bytes);
+  playlist.push(entry);
+ }
+ if(!stillOpen())throw Error("Player closed");
+ return playlist;
 }
 function recoverBroadcastPlaylist(row){
  const entries=row.playlist===undefined?[{source:row.source,identity:row.identity}]:row.playlist;
- if(!Array.isArray(entries)||!entries.length||entries.length>20)throw Error("Invalid saved playlist");
- const playlist=inspectBroadcastPlaylist(entries.map(entry=>entry.source));
- if(playlist.some((entry,i)=>entry.source!==entries[i].source||!sameBroadcastIdentity(entries[i].identity,broadcastIdentity(entry.identity))))throw Error("Selected media changed");
+ if(!Array.isArray(entries)||!entries.length)throw Error("Invalid saved playlist");
+ let bytes=2;
+ const playlist=entries.map(entry=>{
+  if(!entry||!validBroadcastPath(entry.source)||!sameBroadcastIdentity(entry.identity,entry.identity))throw Error("Invalid saved playlist entry");
+  bytes+=broadcastEntryBytes(entry);checkBroadcastPlaylistBudget(bytes);
+  return {source:entry.source,identity:broadcastIdentity(entry.identity)};
+ });
+ // Later files are checked before playback, avoiding a startup disk scan.
+ const first=playlist[0],source=fs.realpathSync(first.source),identity=fs.statSync(source);
+ if(source!==first.source||!identity.isFile()||!sameBroadcastIdentity(first.identity,broadcastIdentity(identity)))throw Error("Selected media changed");
+ first.identity=identity;
  return playlist;
 }
 function resetBroadcastPlaylist(job){
@@ -1395,7 +1421,9 @@ function saveBroadcastSchedules(exclude=null){
  const records=[...broadcastChannels.values()].filter(job=>job!==exclude&&job.savedSchedule).map(job=>({...job.savedSchedule,startAt:job.startAt,stopAt:job.stopAt,repeatDays:job.repeatDays}));
  fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});
  try{
-  fs.writeFileSync(temp,JSON.stringify({version:1,records}),{mode:0o600,flag:"wx"});
+  const data=JSON.stringify({version:1,records});
+  if(Buffer.byteLength(data,"utf8")>MAX_BROADCAST_SCHEDULE_BYTES)throw Error("Saved broadcast schedule metadata exceeds available budget");
+  fs.writeFileSync(temp,data,{mode:0o600,flag:"wx"});
   fs.renameSync(temp,file);
  }finally{try{fs.unlinkSync(temp);}catch(_){}}
 }
@@ -1403,7 +1431,7 @@ function restoreBroadcastSchedules(){
  let rows;
  try{
   const file=broadcastSchedulePath();
-  if(fs.statSync(file).size>4*1024*1024)throw Error("Oversized broadcast schedule file");
+  if(fs.statSync(file).size>MAX_BROADCAST_SCHEDULE_BYTES)throw Error("Oversized broadcast schedule file");
   const data=JSON.parse(fs.readFileSync(file,"utf8"));
   if(data.version!==1||!Array.isArray(data.records)||data.records.length>20)throw Error("Invalid broadcast schedule file");
   rows=data.records;
@@ -1473,7 +1501,7 @@ function armBroadcastChannel(job,source,options,identity){
  };
  job.scheduleTimer=setInterval(tick,500);job.scheduleTimer.unref();tick();
 }
-async function createBroadcastChannel(localPath,options,extraFiles=[]){
+async function createBroadcastChannel(localPath,options,extraFiles=[],stillOpen=()=>true){
  if(broadcastChannels.size>=20)throw Error("Remove an old channel first");
  const name=String(options?.name||"").trim().slice(0,64);
  if(!name)throw Error("Enter a channel name");
@@ -1484,7 +1512,11 @@ async function createBroadcastChannel(localPath,options,extraFiles=[]){
  if(repeatDays&&(!startAt||!stopAt||stopAt>=shiftBroadcastDate(startAt,repeatDays)))throw Error("Recurring channels need a start and a stop before the next occurrence");
  const destination=broadcastDestination(options);
  reserveBroadcast(destination);
- const playlist=inspectBroadcastPlaylist([localPath,...extraFiles]),{source,identity}=playlist[0];
+ const playlist=await inspectBroadcastPlaylist([localPath,...extraFiles],stillOpen),{source,identity}=playlist[0];
+ if(!stillOpen())throw Error("Player closed");
+ if(broadcastChannels.size>=20)throw Error("Remove an old channel first");
+ reserveBroadcast(destination);
+ if(stopAt&&stopAt<=Date.now())throw Error("Broadcast window expired during preparation");
  const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,repeatDays,phase:"scheduled",playlist,playlistIndex:0});
  broadcastChannels.set(job.id,job);
  if(startAt){
@@ -1550,7 +1582,10 @@ function continuousPlaylist(job,options,caps,onData,onItem,onDone){
    let offset=0;
    for(let i=0;i<job.playlist.length;i++){
     if(!live())return cancel();
-    const entry=job.playlist[i],info=await probe(entry.source);
+    const entry=job.playlist[i],before=await fs.promises.stat(entry.source);
+    if(!before.isFile()||!sameBroadcastIdentity(broadcastIdentity(entry.identity),broadcastIdentity(before)))throw Error("Selected media changed");
+    if(!live())return cancel();
+    const info=await probe(entry.source);
     if(!live())return cancel();
     const plan=playlistSegmentArgs(info,i===0?options:{offset:0,audioIndex:-1},caps,offset);
     const handle=await fs.promises.open(entry.source,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
@@ -2014,13 +2049,28 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected stream request");
     return startBroadcast(await resolveSource(source,checkVideo),options);
   });
+  let preparingBroadcast=false;
   ipcMain.handle("dk-codec:broadcast-channel-create",async(event,source,options,extra=[])=>
   {
-    if(!onlyWindow(event)||!Array.isArray(extra)||extra.length>19)throw Error("Rejected broadcast request");
-    const resolved=await resolveSource(source,checkVideo),files=[];
-    for(const entry of extra)files.push(await resolveSource(entry,checkVideo));
-    if(!onlyWindow(event))throw Error("Player closed");
-    return createBroadcastChannel(resolved,options,files);
+    if(!onlyWindow(event)||!Array.isArray(extra)||preparingBroadcast)throw Error("Rejected broadcast request");
+    let bytes=2;
+    for(const entry of extra){
+      if(typeof entry!=="string"&&(!entry||typeof entry!=="object"||typeof entry.path!=="string"||typeof entry.id!=="string"))throw Error("Invalid media selection");
+      bytes+=Buffer.byteLength(typeof entry==="string"?entry:entry.path,"utf8")+128;
+      checkBroadcastPlaylistBudget(bytes);
+    }
+    preparingBroadcast=true;
+    const stillOpen=()=>onlyWindow(event);
+    try{
+      const resolved=await resolveSource(source,checkVideo),files=[];
+      for(const entry of extra){
+        if(!stillOpen())throw Error("Player closed");
+        files.push(await resolveSource(entry,checkVideo));
+        if(files.length%64===0)await new Promise(resolve=>setImmediate(resolve));
+      }
+      if(!stillOpen())throw Error("Player closed");
+      return await createBroadcastChannel(resolved,options,files,stillOpen);
+    }finally{preparingBroadcast=false;}
   });
   ipcMain.handle("dk-codec:broadcast-channel-list",event=>onlyWindow(event)?listBroadcasts():[]);
   ipcMain.handle("dk-codec:broadcast-channel-action",(event,id,action)=>{if(!onlyWindow(event))throw Error("Rejected broadcast request");return manageBroadcast(id,action);});

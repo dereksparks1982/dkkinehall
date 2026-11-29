@@ -1,6 +1,6 @@
 # DK Kinehall master development and acceptance roadmap
 
-Updated 2026-11-28. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and README at every build.
+Updated 2026-11-28. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
 
 ## Owner-approved execution queue (2026-11-28)
@@ -959,3 +959,6 @@ Owner menu correction and VLC network acceptance increment: the standalone appli
 
 
 VLC advanced playback scripting increment: the existing bounded English/Russian declarative command interpreter now provides an inline editor, up to 50 named locally saved scripts, version-1 `.dkscript` JSON export and validated JSON/plain-text import, without automatic execution. Stop Script cancels an active wait immediately via AbortController, while media identity/epoch changes cancel subsequent commands; completed commands are retained. Close cancels and removes the editor. Existing bounded volume, speed, play/pause, wait and final seek commands are preserved; no arbitrary JavaScript/Lua, filesystem or network commands. A format/API description is embedded in the editor and parser fixtures are committed as `node docs/tests/playback-script.cjs`. Player syntax and sixteen extracted production parser/profile fixtures passed; installed browser download, persistence, cancellation and actual playback execution remain unverified. Prior broadcasting integration and physical audio/HDR/disc acceptance remain open; this is the next source increment at the owner's request, not an acceptance or VLC parity claim. No new version or branch.
+
+
+Owner documentation rule (2026-11-29): keep README public-facing and concise; archive technical implementation notes, limitations and acceptance evidence in docs. The complete previous README is preserved in [README_ARCHIVE_2026-11-29.md](README_ARCHIVE_2026-11-29.md). No runtime changes.

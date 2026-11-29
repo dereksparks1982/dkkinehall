@@ -367,3 +367,8 @@ Added source for selected-audio FFmpeg extraction, Whisper.cpp timestamped SRT g
 ### Menu scrolling repair
 
 Restrict wheel-driven volume changes to the actual media surface, bypassing the screen-level volume handler whenever menus, settings, media information or the chapter picker are open. Preserve native overlay scrolling and contain scroll chaining. No change to volume step, menu design or playback behavior. Runtime acceptance remains pending.
+
+
+## November 29, 2026: README cleanup
+
+The [archived README](README_ARCHIVE_2026-11-29.md) preserves all prior feature and development notes. Future development notes belong in this directory, not the public README.

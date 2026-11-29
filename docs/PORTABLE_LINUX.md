@@ -128,3 +128,5 @@ Open Studio from the Library navigation. Create a project in any of the five wor
 Version 1.11.1: the existing button click sound preference also applies to clicking or tapping the video surface.
 
 Version 1.12.0: Home replaces the Player Library button; both pages have direct Server Settings shortcuts. Maintenance is in Settings. Floating dialogs support mouse and touch dragging; anchored menus remain anchored.
+
+Version 1.13.0: Home Add-ons opens directly in a shared modal. Clicking/tapping outside dialogs requests dismissal, respecting active-operation guards. Sidebar dividers separate Player and creative tools. VLC Lua file and directory API subset added.

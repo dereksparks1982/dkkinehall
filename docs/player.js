@@ -522,19 +522,21 @@
   for(const event of ["seeking","pause","waiting","emptied","ratechange"])
     media.addEventListener(event,()=>{watchSample=null;});
   media.addEventListener("playing",sampleWatchTime);
-  media.addEventListener("playing",()=>{
+  const recordHistoryStart=()=>{
     const item=current(),catalog=window.DKLibraryStore,epoch=item?.playbackEpoch;
-    if(!window.DKLibraryBridge?.internalPages||!catalog?.markPlaybackStarted||!item?.file||item.audio||item.file.dvdToken||item.kind==="network"||state.stopped||media.readyState<2||item.sequenceStartEpoch===epoch&&item.sequenceStartRecorded)return;
+    if(!window.DKLibraryBridge?.internalPages||!catalog?.markPlaybackStarted||!item?.file||item.audio||item.file.dvdToken||item.kind==="network"||state.stopped||media.paused||media.readyState<2||item.sequenceStartEpoch===epoch&&item.sequenceStartRecorded)return;
     item.sequenceStartEpoch=epoch;item.sequenceStartRecorded=true;
-    const at=Date.now();
+    const at=item.historyLoadStartedAt||Date.now();
     item.historyWrites=(item.historyWrites||Promise.resolve()).catch(()=>{}).then(async()=>{
       const id=item.libraryId||item.file.nativeId;
       if(id&&await catalog.markPlaybackStarted(id,at)){item.libraryId=id;return;}
       const row=await catalog.resolvePlaybackEntry(item.file,id);
       if(row&&await catalog.markPlaybackStarted(row.id,at))item.libraryId=row.id;
       else item.sequenceStartRecorded=false;
-    }).catch(()=>{item.sequenceStartRecorded=false;});
-  });
+    }).catch(()=>{if(item.playbackEpoch===epoch)item.sequenceStartRecorded=false;});
+  };
+  media.addEventListener("playing",recordHistoryStart);
+  media.addEventListener("timeupdate",recordHistoryStart);
   // Keep catalog writes ordered even if playback ends during identity recovery.
   const saveLibraryProgress=(item,position,duration,completed=false)=>{
     const catalog=window.DKLibraryStore;
@@ -576,7 +578,7 @@
       // Never overwrite saved progress with an initializing decoder clock.
       if(!item.historyReady||media.readyState<2||media.seeking||
          !Number.isFinite(position)||position<0||item.deinterlacePending)return;
-      if(item.historyResumeTarget>0&&position<item.historyResumeTarget)return;
+      if(item.historyResumeTarget>0&&position+0.5<item.historyResumeTarget)return;
       item.historyResumeTarget=0;
       if(media.ended&&!allowEnded)return;
       state.resume[item.key]=position;
@@ -1696,7 +1698,11 @@
     rememberSelectedMedia(item);
     item.autoplayRequested = autoplay;
     item.historyReady=false;
-    item.historyResumeTarget=Number(state.resume[item.key])||0;
+    if(Number.isFinite(item.libraryResumeOverride)){
+      state.resume[item.key]=item.libraryResumeOverride;delete item.libraryResumeOverride;write(store.resume,state.resume);
+    }
+    item.historyResumeTarget=Math.max(0,Number(state.resume[item.key])||0);
+    item.historyLoadStartedAt=Date.now();
     item.lastHistorySave=0;watchSample=null;
     // Reset stale conversion attempts when revisiting a file or selecting a
     // different format. An old asynchronous remux may not replace a new load.
@@ -2036,7 +2042,7 @@
       mkvAudio.stop();
       applyVolume();
     }
-    const resume=Number(state.resume[item.key]||0);
+    const resume=Number(item.historyResumeTarget||state.resume[item.key]||0);
     const at=overridePosition!==null&&Number.isFinite(overridePosition)?Math.max(0,overridePosition):
       Number.isFinite(resume)&&resume>0?resume:
       (Number.isFinite(media.currentTime)?Math.max(0,media.currentTime):0);
@@ -2171,13 +2177,13 @@
         key: file.dvdToken||("file:" + file.name + ":" + file.size + ":" + file.lastModified),
         embeddedSubtitles: [], embeddedAudio: [], embeddedVideo: [], mkvInspection: "not-mkv"};
       newItems.push(item);
-      if(artData?.libraryHistoryReset){delete state.resume[item.key];write(store.resume,state.resume);}
-      if(item.libraryId&&Number(artData?.libraryPosition)>2 &&
-         !Number.isFinite(Number(state.resume[item.key])))
-        state.resume[item.key]=Number(artData.libraryPosition);
-      else if(item.libraryId&&Number(artData?.libraryPosition)>2 &&
-              !Number(state.resume[item.key]))
-        state.resume[item.key]=Number(artData.libraryPosition);
+      if(window.DKLibraryBridge?.internalPages&&item.libraryId&&artData?.libraryId){
+        item.libraryResumeOverride=Math.max(0,Number(artData.libraryPosition)||0);
+      }else{
+        if(artData?.libraryHistoryReset){delete state.resume[item.key];write(store.resume,state.resume);}
+        if(item.libraryId&&Number(artData?.libraryPosition)>2&&!(Number(state.resume[item.key])>2))
+          state.resume[item.key]=Number(artData.libraryPosition);
+      }
 
     }
     // Put an explicitly opened movie ahead of pending entries, retaining
@@ -4265,7 +4271,7 @@
       // The stream has already been started at the original source time.
       updateTime();updateChapterMarkers();return;
     }
-    const position = Number(state.resume[item.key] || 0);
+    const position = Number(item.historyResumeTarget||state.resume[item.key]||0);
     if (position > (window.DKLibraryBridge?.internalPages?0:2) && Number.isFinite(media.duration) && position < media.duration - (window.DKLibraryBridge?.internalPages?0:4)) {
       try { media.currentTime = position; } catch (_) {}
     }
@@ -6587,6 +6593,20 @@
       item.kind==="file"&&item.key===key&&!item.libraryId&&!item.file?.nativeId&&!item.file?.nativePath);
     return candidates.length===1?candidates[0].index:-1;
   }
+  function libraryResumePosition(row,legacy){
+  if(row.completed)return 0;
+  const position=Number(row.position);
+  if(Number.isFinite(position)&&position>0)return position;
+  if(row.watchResetAt||Number.isFinite(row.watchedSeconds)&&row.watchedSeconds>0)return 0;
+  return Number.isFinite(legacy)&&legacy>0?legacy:0;
+}
+  const legacyLibraryResume=row=>{
+    const values=read(store.resume,{});
+    const prefix="file:"+row.filename+":"+row.size+":";
+    const matches=Object.entries(values).filter(([key,value])=>key.startsWith(prefix)&&
+      Math.abs(Number(key.slice(prefix.length))-Number(row.modified))<=1&&Number.isFinite(Number(value))&&Number(value)>0);
+    return matches.length===1?Number(matches[0][1]):0;
+  };
   const openFromLibrary = async (selectionId=null) => {
     const params=new URLSearchParams(window.location.search);
     const external=params.get("externalItem");
@@ -6604,6 +6624,7 @@
       if(row.source==="native"&&window.DKLibraryBridge?.playbackAvailability&&!await window.DKLibraryBridge.playbackAvailability(row.id,row.nativePath)){
         await window.DKLibraryStore.setUnavailable(row.id,true);status(window.DKLocale?.pair("File moved or unavailable. Return to Library and choose Locate File.","Файл перемещён или недоступен. Вернитесь в медиатеку и найдите файл.")||"File moved or unavailable. Return to Library and choose Locate File.");return true;
       }
+      const savedPosition=libraryResumePosition(row,legacyLibraryResume(row));
       const metadataFilename=row.kind==="tv"&&
         window.DKMediaMetadata?.parseFilename(row.filename)?.type!=="episode"?
         row.series+".S"+String(row.season).padStart(2,"0")+
@@ -6618,15 +6639,13 @@
           item.historyDuration=Math.max(item.historyDuration||0,Number(row.duration)||0);
           item.episodeTitle=row.episodeTitle||item.episodeTitle||"";
           item.metadataFilename=metadataFilename;
-          if(row.completed||row.watchResetAt){
-            if(row.position>2&&!row.completed)state.resume[item.key]=Number(row.position);
-            else delete state.resume[item.key];
-            item.watchPending=0;write(store.resume,state.resume);
-          }else if(!(Number(state.resume[item.key])>2)&&Number(row.position)>2)
-            state.resume[item.key]=Number(row.position);
-          if(index===state.current&&!state.stopped){
+          if(index===state.current&&!state.stopped&&!media.ended&&item.historyReady){
             if(media.paused)playCurrent();
-          }else load(index,true);
+          }else{
+            item.libraryResumeOverride=savedPosition;
+            if(row.completed||row.watchResetAt)item.watchPending=0;
+            load(index,true);
+          }
           return true;
         }
       }
@@ -6637,7 +6656,7 @@
         await window.DKLibraryStore.openFile(row,{requestPermission:true});
 
       addFiles([selected.file],[selected.handle],"open",{
-        libraryId:id,libraryPosition:row.position||0,libraryDuration:row.duration||0,libraryHistoryReset:!!(row.completed||row.watchResetAt),
+        libraryId:id,libraryPosition:savedPosition,libraryDuration:row.duration||0,libraryHistoryReset:!!(row.completed||row.watchResetAt),
         episodeTitle:row.episodeTitle||"",metadataFilename,
         nativeSrc:selected.src||null
       });

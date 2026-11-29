@@ -711,3 +711,10 @@ html.dk-standalone .topbar #dkSidebarServer .dk-cinema-nav-label{display:inline!
 html.dk-standalone .topbar #dkSidebarServerLight{width:calc(12px / var(--dk-library-zoom,1));height:calc(12px / var(--dk-library-zoom,1));flex:0 0 calc(12px / var(--dk-library-zoom,1));margin:0;}
 
 #dkCinemaSidebar .dk-nav-divider{flex:none;width:100%;height:0;border-top:1px solid #647fa94d;margin:calc(9px / var(--dk-nav-zoom,1)) 0;box-sizing:border-box;}
+
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk-cinema-nav-button,
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible){
+ color:#17243b!important;text-shadow:none!important;border-image-source:var(--dk-faceted-white)!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #librarySettings.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}
+@media(max-width:620px){html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}}

@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest?v=20261117-3">
 <link rel="icon" href="./icons/favicon.ico?v=faceted" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=faceted">
-<link rel="stylesheet" href="./player.css?v=20261129-white-settings">
+<link rel="stylesheet" href="./player.css?v=20261129-end-recommendation">
 <script src="./mkv-tracks.js?v=20261125-codecs4" defer></script>
 <script src="./mkv-chapters.js?v=20261126-features1" defer></script>
 <script src="./window-controls.js?v=20261127-controls-cleanup" defer></script>
@@ -29,6 +29,7 @@
 <script src="./queue-artwork.js?v=20261125-art" defer></script>
 <script src="./episode-metadata.js?v=20261127-jellyfin" defer></script>
 <script src="./library-store.js?v=20261128-up-next" defer></script>
+<script src="./library-collections.js?v=20261129-end-recommendation" defer></script>
 <script src="./native-file.js?v=20261126-native-discovery2" defer></script>
 <script src="./local-artwork.js?v=20261125-folder10" defer></script>
 <script src="./metadata-ui.js?v=20261126-library11" defer></script>
@@ -41,7 +42,7 @@
 <script src="./segment-skip.js?v=20261127-manual-skip" defer></script>
 <script src="./audio-output.js?v=20261127-surround" defer></script>
 <script defer src="./button-sound.js?v=4"></script>
-<script src="./player.js?v=20261129-white-settings" defer></script>
+<script src="./player.js?v=20261129-end-recommendation" defer></script>
 <script src="./playback-settings-layer.js?v=20261129-transport-dropdown" defer></script>
 </head>
 <body>
@@ -110,7 +111,7 @@
     <button type="button" class="btn ghost" id="selectFolder">Choose folder</button>
     <button type="button" class="btn ghost" id="reopenFolder" hidden>Reopen folder</button>
     <button type="button" class="btn ghost" id="forgetFolder" hidden>Forget folder</button>
-    <button type="button" class="btn" id="playerServer" hidden><span id="playerServerLight" aria-hidden="true" data-state="unknown"></span><span>Server</span></button>
+    <button type="button" class="btn" id="playerServer" hidden><span>Server</span><span id="playerServerLight" aria-hidden="true" data-state="unknown"></span></button>
   </div>
   <p id="folderStatus" role="status" aria-live="polite">No folder selected</p>
 </div></aside>

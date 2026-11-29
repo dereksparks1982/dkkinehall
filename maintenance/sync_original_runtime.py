@@ -135,7 +135,7 @@ def sync(root, codec_source=None):
             for entry in before:
                 name = entry.name.removeprefix("./")
                 existing.add(name)
-                if digital_candidate and name.startswith(DIGITAL_PREFIX):
+                if (digital_candidate or codec_bundle.bundle.is_dir()) and name.startswith(DIGITAL_PREFIX):
                     existing.discard(name)
                     continue
                 relative = name[len(PREFIX):] if name.startswith(PREFIX) else ""
@@ -238,7 +238,7 @@ def sync(root, codec_source=None):
                 assert archive.extractfile("./resources/app/desktop/codec-source.cjs").read()
                 assert archive.extractfile("./resources/app/bin/ffmpeg").read(4) == b"\x7fELF"
                 assert archive.extractfile("./resources/app/bin/ffprobe").read(4) == b"\x7fELF"
-                if digital_candidate:
+                if any(name.startswith(DIGITAL_PREFIX) for name in codec_bundle.extra):
                     for name, source in codec_bundle.extra.items():
                         if name.startswith(DIGITAL_PREFIX):
                             member=archive.getmember("./"+name)

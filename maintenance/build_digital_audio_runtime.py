@@ -37,7 +37,7 @@ def dependencies(binary,lib):
         raise RuntimeError("Unresolved mpv shared libraries:\n"+listing)
     result={}
     for line in listing.splitlines():
-        match=re.match(r"^\s*(\S+)\s+=>\s+(/\S+)\s+\(",line)
+        match=re.match(r"^\s*(\S+)\s+=>\s+(/.*?)\s+\(0x[0-9a-fA-F]+\)",line)
         if not match:
             continue
         name,origin=match.groups()

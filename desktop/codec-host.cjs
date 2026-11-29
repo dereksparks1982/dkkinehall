@@ -1352,11 +1352,63 @@ function stopBroadcast(job=broadcast,keepSchedule=false){
 }
 function stopAllBroadcasts(){for(const job of allBroadcasts())stopBroadcast(job);broadcastChannels.clear();}
 function listBroadcasts(){return [...broadcastChannels.values()].map(job=>broadcastSnapshot(job));}
+// Durable future windows for explicitly scheduled channels only.
+const broadcastSchedulePath=()=>path.join(app.getPath("userData"),"broadcast-schedules-v1.json");
+const broadcastIdentity=stat=>({dev:stat.dev,ino:stat.ino,size:stat.size,mtimeMs:stat.mtimeMs});
+const sameBroadcastIdentity=(a,b)=>a&&b&&["dev","ino","size","mtimeMs"].every(k=>Number.isFinite(a[k])&&a[k]===b[k]);
+function recoveryWindow(row,now){
+ const {startAt,stopAt,repeatDays}=row;
+ if(!Number.isSafeInteger(startAt)||startAt<=0||!Number.isSafeInteger(stopAt)||stopAt<0||![0,1,7].includes(repeatDays))throw Error("Invalid saved broadcast window");
+ if(stopAt&&stopAt<=startAt)throw Error("Invalid saved stop date");
+ if(repeatDays&&(!stopAt||stopAt>=shiftBroadcastDate(startAt,repeatDays)))throw Error("Invalid saved recurrence");
+ if(startAt>now)return {startAt,stopAt};
+ return repeatDays?advanceBroadcastWindow(startAt,stopAt,repeatDays,now):null;
+}
+function saveBroadcastSchedules(exclude=null){
+ const file=broadcastSchedulePath(),temp=file+"."+crypto.randomBytes(8).toString("hex")+".tmp";
+ const records=[...broadcastChannels.values()].filter(job=>job!==exclude&&job.savedSchedule).map(job=>({...job.savedSchedule,startAt:job.startAt,stopAt:job.stopAt,repeatDays:job.repeatDays}));
+ fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});
+ try{
+  fs.writeFileSync(temp,JSON.stringify({version:1,records}),{mode:0o600,flag:"wx"});
+  fs.renameSync(temp,file);
+ }finally{try{fs.unlinkSync(temp);}catch(_){}}
+}
+function restoreBroadcastSchedules(){
+ let rows;
+ try{
+  const file=broadcastSchedulePath();
+  if(fs.statSync(file).size>256*1024)throw Error("Oversized broadcast schedule file");
+  const data=JSON.parse(fs.readFileSync(file,"utf8"));
+  if(data.version!==1||!Array.isArray(data.records)||data.records.length>20)throw Error("Invalid broadcast schedule file");
+  rows=data.records;
+ }catch(error){if(error.code!=="ENOENT")console.warn("DK Kinehall: unable to read broadcast schedules",error.message);return;}
+ for(const row of rows){
+  try{
+   if(!row||typeof row.id!=="string"||!/^[a-f0-9]{32}$/.test(row.id)||broadcastChannels.has(row.id)||typeof row.name!=="string"||!row.name.trim()||row.name.length>64)throw Error("Invalid saved broadcast");
+   const window=recoveryWindow(row,Date.now());if(!window)continue;
+   const options=row.options;
+   if(!options||typeof options!=="object")throw Error("Invalid saved broadcast options");
+   const source=fs.realpathSync(selectedFile(row.source)),identity=fs.statSync(source);
+   if(source!==row.source||!sameBroadcastIdentity(row.identity,broadcastIdentity(identity)))throw Error("Selected media changed");
+   const destination=broadcastDestination(options);
+   if(destination.protocol==="http"&&typeof row.httpRoute==="string"&&/^\/stream\/[a-f0-9]{32}\.ts$/.test(row.httpRoute)){
+    destination.route=row.httpRoute;destination.receiver="http://"+destination.host+":"+destination.port+destination.route;
+   }
+   reserveBroadcast(destination);
+   const job=newBroadcast(destination,{id:row.id,name:row.name,sourceLabel:path.basename(source),...window,repeatDays:row.repeatDays,phase:"scheduled",savedSchedule:row});
+   broadcastChannels.set(job.id,job);
+   armBroadcastChannel(job,source,options,identity);
+  }catch(error){console.warn("DK Kinehall: skipped saved broadcast",error.message);}
+ }
+}
 function manageBroadcast(id,action){
  const job=broadcastChannels.get(String(id));
  if(!job)throw Error("Unknown broadcast channel");
- if(action==="stop"){job.repeatDays=0;clearInterval(job.scheduleTimer);job.scheduleTimer=null;stopBroadcast(job);}
- else if(action==="remove"){if(activeBroadcast(job))throw Error("Stop the channel first");clearInterval(job.scheduleTimer);broadcastChannels.delete(job.id);}
+ if(action==="stop"){
+  if(job.savedSchedule){saveBroadcastSchedules(job);job.savedSchedule=null;}
+  job.repeatDays=0;clearInterval(job.scheduleTimer);job.scheduleTimer=null;stopBroadcast(job);
+ }
+ else if(action==="remove"){if(activeBroadcast(job))throw Error("Stop the channel first");if(job.savedSchedule)saveBroadcastSchedules(job);clearInterval(job.scheduleTimer);broadcastChannels.delete(job.id);}
  else throw Error("Invalid broadcast command");
  return listBroadcasts();
 }
@@ -1407,6 +1459,10 @@ async function createBroadcastChannel(localPath,options){
  const source=fs.realpathSync(selectedFile(localPath)),identity=fs.statSync(source);
  const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,repeatDays,phase:"scheduled"});
  broadcastChannels.set(job.id,job);
+ if(startAt){
+  job.savedSchedule={id:job.id,name,source,identity:broadcastIdentity(identity),options:{protocol:destination.protocol,host:options.host,port:destination.port,route:destination.route,offset:Number.isFinite(options.offset)?options.offset:0,audioIndex:Number.isInteger(options.audioIndex)?options.audioIndex:-1},httpRoute:destination.protocol==="http"?destination.route:null};
+  try{saveBroadcastSchedules();}catch(error){broadcastChannels.delete(job.id);throw Error("Unable to save broadcast schedule: "+error.message);}
+ }
  armBroadcastChannel(job,source,options,identity);
  return listBroadcasts();
 }
@@ -1764,10 +1820,12 @@ function install(win,contents=win?.webContents) {
     if(windowRef&&!windowRef.isDestroyed()&&windowRef!==win)
       throw new Error("A native decoder is already attached to another player");
     windowRef=win;
+    restoreBroadcastSchedules();
     win.once("closed",()=>{closeDigital();stopAllBroadcasts();cancelStream();server?.close();server=null;windowRef=null;});
     return;
   }
   installed=true;windowRef=win;
+  restoreBroadcastSchedules();
   ipcMain.handle("dk-codec:export",async(event,language)=>{
     if(!onlyWindow(event))throw Error("Rejected export request");
     await exportVideo(windowRef,language==="ru"?"ru":"en");

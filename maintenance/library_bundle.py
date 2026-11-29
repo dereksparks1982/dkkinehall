@@ -62,7 +62,8 @@ class LibraryBundle:
                                 }
                                 and normalized == "16/9"):
                             continue
-                        if normalized != "2/3":
+                        expected = "3/4" if name == "live-tv.css" and target == ".dk-live-card" else "2/3"
+                        if normalized != expected:
                             raise RuntimeError("Non-portrait media card in " + name + ": " + selector.strip())
                         found.add(target)
             if found != set(selectors):

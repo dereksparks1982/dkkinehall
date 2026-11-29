@@ -374,3 +374,8 @@ Standalone Settings → Audio → Find digital outputs selects an explicit ALSA 
 
 
 Digital audio build correction: the Surface's Ubuntu 26.04/FFmpeg 8 build of mpv 0.40.0 failed at removed FF_PROFILE_* constants. The maintainer builder now pins mpv v0.41.0 (`41f6a645068483470267271e1d09966ca3b9f413`), whose upstream Matroska demuxer uses AV_PROFILE_* constants. Recompilation and HDMI testing remain pending.
+
+
+### Development order
+
+The [master roadmap](docs/ROADMAP.md#owner-approved-execution-queue-2026-11-28) now records the sequential completion queue: digital audio passthrough first, then the remaining existing VLC partials individually, then missing VLC capabilities (including customizable player/library hotkeys and optional global hotkeys), then final VLC acceptance and later competitor work. No deferred feature implementation starts while digital audio remains open. The Surface compiled mpv 0.41.0 and enumerated HDMI devices; the system-linked FFmpeg was GPL-enabled, so private LGPL-compatible packaging and physical HDMI playback acceptance are still required. This documentation change does not change the player or version 0.9.4.

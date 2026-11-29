@@ -1,3 +1,9 @@
+# DK Kinehall 1.7.0 development build
+
+Player header: Library and language selector now share the measured Choose folder button width and height, the same 8px gap, and the same 14px inset from the right panel border. The existing ResizeObserver updates sizing as the sidebar changes. Library stays red, language white; no changes to menu appearance, library card sizing or shelf navigation.
+
+VLC Lua compatibility: add documented config.datadir(), userdatadir(), homedir(), configdir(), cachedir() and datadir_list(name) directory lookups. The native worker uses the installed root, user's home and app-owned persistent lua-data, lua-config and lua-cache subdirectories of Electron userData; these are created on demand. This does not implement arbitrary VLC config.get/set, multi-file package installation or full extension compatibility. Source committed; installed visual and runtime verification remain pending. No release tag created because tag creation is not exposed by the available GitHub connector.
+
 # DK Kinehall 1.6.0 development build
 
 Continue Watching and Up Next now have small left/right overlay chevrons that appear only when more cards exist in the indicated direction. Clicking advances to the adjacent card position; mouse-wheel scrolling and shelf track sizes are unchanged. Arrows refresh after scrolling, content changes and resizing; labels are localized in English and Russian. Up Next retains its scroll position on a full redraw when the leading item is unchanged.

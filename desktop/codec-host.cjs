@@ -1301,7 +1301,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
 // Independent outbound media transmission. Local playback and Jellyfin are unchanged.
 let broadcast=null;
 const broadcastChannels=new Map();
-const activeBroadcast=job=>!!job&&["scheduled","starting","waiting","sending","stopping"].includes(job.phase);
+const activeBroadcast=job=>!!job&&(["scheduled","starting","waiting","sending","stopping"].includes(job.phase)||Boolean(job.repeatDays&&job.scheduleTimer));
 const ownsBroadcast=job=>job.id?broadcastChannels.get(job.id)===job:broadcast===job;
 const allBroadcasts=()=>[broadcast,...broadcastChannels.values()].filter(Boolean);
 const sameDestination=(a,b)=>a.protocol===b.protocol&&a.host===b.host&&a.port===b.port&&(a.protocol!=="rtsp"||a.route===b.route);
@@ -1337,11 +1337,12 @@ function broadcastDestination(options){
 function broadcastSnapshot(job=broadcast){
  if(!job)return {phase:"idle"};
  const {phase,destination,seconds,duration,speed,error}=job;
- return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:job.httpClients?.size||0,totalConnections:job.totalConnections||0,bytes:job.bytes||0,failures:job.failures||0,id:job.id||"",name:job.name||"",source:job.sourceLabel||"",startAt:job.startAt||0,stopAt:job.stopAt||0};
+ return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:job.httpClients?.size||0,totalConnections:job.totalConnections||0,bytes:job.bytes||0,failures:job.failures||0,id:job.id||"",name:job.name||"",source:job.sourceLabel||"",startAt:job.startAt||0,stopAt:job.stopAt||0,repeatDays:job.repeatDays||0};
 }
-function stopBroadcast(job=broadcast){
+function stopBroadcast(job=broadcast,keepSchedule=false){
  if(!activeBroadcast(job)||job.phase==="stopping")return broadcastSnapshot(job);
- clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.phase="stopping";
+ if(!keepSchedule){clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.repeatDays=0;}
+ job.phase="stopping";
  closeBroadcastHTTP(job);
  if(job.child){
   try{job.child.kill("SIGTERM");}catch(_){}
@@ -1354,32 +1355,59 @@ function listBroadcasts(){return [...broadcastChannels.values()].map(job=>broadc
 function manageBroadcast(id,action){
  const job=broadcastChannels.get(String(id));
  if(!job)throw Error("Unknown broadcast channel");
- if(action==="stop")stopBroadcast(job);
+ if(action==="stop"){job.repeatDays=0;clearInterval(job.scheduleTimer);job.scheduleTimer=null;stopBroadcast(job);}
  else if(action==="remove"){if(activeBroadcast(job))throw Error("Stop the channel first");clearInterval(job.scheduleTimer);broadcastChannels.delete(job.id);}
  else throw Error("Invalid broadcast command");
  return listBroadcasts();
 }
-async function createBroadcastChannel(localPath,options){
- if(broadcastChannels.size>=20)throw Error("Remove an old channel first");
- const name=String(options?.name||"").trim().slice(0,64);
- if(!name)throw Error("Enter a channel name");
- const now=Date.now(),startAt=Number(options?.startAt)||0,stopAt=Number(options?.stopAt)||0;
- if(startAt&&(!Number.isSafeInteger(startAt)||startAt<now-60000||startAt>now+30*86400000))throw Error("Invalid start date");
- if(stopAt&&(!Number.isSafeInteger(stopAt)||stopAt<=Math.max(now,startAt)||stopAt>now+30*86400000))throw Error("Invalid stop date");
- const destination=broadcastDestination(options);
- reserveBroadcast(destination);
- const source=fs.realpathSync(selectedFile(localPath)),identity=fs.statSync(source);
- const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,phase:"scheduled"});
- broadcastChannels.set(job.id,job);
+function shiftBroadcastDate(at,days){
+ const date=new Date(at);date.setDate(date.getDate()+days);return date.getTime();
+}
+function advanceBroadcastWindow(startAt,stopAt,days,now){
+ // Skip completed/missed windows rather than replaying their streams.
+ let attempts=0;
+ while(startAt<=now&&attempts++<4000){
+  startAt=shiftBroadcastDate(startAt,days);stopAt=shiftBroadcastDate(stopAt,days);
+ }
+ if(startAt<=now||!Number.isFinite(startAt)||!Number.isFinite(stopAt)||stopAt<=startAt)throw Error("Invalid recurring schedule");
+ return {startAt,stopAt};
+}
+function armBroadcastChannel(job,source,options,identity){
  const tick=()=>{
-  if(!ownsBroadcast(job)||!activeBroadcast(job)||job.phase==="stopping"){clearInterval(job.scheduleTimer);job.scheduleTimer=null;return;}
+  if(!ownsBroadcast(job)){clearInterval(job.scheduleTimer);job.scheduleTimer=null;return;}
   const time=Date.now();
-  if(job.stopAt&&time>=job.stopAt){stopBroadcast(job);return;}
+  if(["finished","error","stopped"].includes(job.phase)){
+   if(!job.repeatDays){clearInterval(job.scheduleTimer);job.scheduleTimer=null;return;}
+   try{Object.assign(job,advanceBroadcastWindow(job.startAt,job.stopAt,job.repeatDays,time));}
+   catch(_){clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.phase="error";return;}
+   job.phase="scheduled";job.seconds=0;job.duration=null;job.speed=null;job.error=null;
+   return;
+  }
+  if(job.phase==="stopping")return;
+  if(job.stopAt&&time>=job.stopAt){
+   stopBroadcast(job,Boolean(job.repeatDays));return;
+  }
   if(job.phase!=="scheduled"||job.startAt>time)return;
   job.phase="starting";
   void runBroadcast(job,source,options,identity).catch(()=>{});
  };
  job.scheduleTimer=setInterval(tick,500);job.scheduleTimer.unref();tick();
+}
+async function createBroadcastChannel(localPath,options){
+ if(broadcastChannels.size>=20)throw Error("Remove an old channel first");
+ const name=String(options?.name||"").trim().slice(0,64);
+ if(!name)throw Error("Enter a channel name");
+ const now=Date.now(),startAt=Number(options?.startAt)||0,stopAt=Number(options?.stopAt)||0,repeatDays=Number(options?.repeatDays)||0;
+ if(![0,1,7].includes(repeatDays))throw Error("Invalid recurrence");
+ if(startAt&&(!Number.isSafeInteger(startAt)||startAt<now-60000||startAt>now+30*86400000))throw Error("Invalid start date");
+ if(stopAt&&(!Number.isSafeInteger(stopAt)||stopAt<=Math.max(now,startAt)||stopAt>now+30*86400000))throw Error("Invalid stop date");
+ if(repeatDays&&(!startAt||!stopAt||stopAt>=shiftBroadcastDate(startAt,repeatDays)))throw Error("Recurring channels need a start and a stop before the next occurrence");
+ const destination=broadcastDestination(options);
+ reserveBroadcast(destination);
+ const source=fs.realpathSync(selectedFile(localPath)),identity=fs.statSync(source);
+ const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,repeatDays,phase:"scheduled"});
+ broadcastChannels.set(job.id,job);
+ armBroadcastChannel(job,source,options,identity);
  return listBroadcasts();
 }
 function closeBroadcastHTTP(job){

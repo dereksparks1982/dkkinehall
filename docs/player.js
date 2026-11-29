@@ -7431,123 +7431,49 @@
   }
 
 
-  // Narrow VLC source importer: parse a finite allowlisted grammar, never
-  // execute arbitrary Lua, JavaScript, shell commands or extension hooks.
-  function parseVlcExtension(source){
-  if(typeof source!=="string"||source.length>32768)throw Error("size");
-  const tokens=[];let i=0;
-  while(i<source.length){
-    const rest=source.slice(i);
-    let m=/^\s+/.exec(rest);
-    if(m){i+=m[0].length;continue;}
-    if(rest.startsWith("--[[")){
-      const end=source.indexOf("]]",i+4);if(end<0)throw Error("comment");
-      i=end+2;continue;
-    }
-    if(rest.startsWith("--")){
-      if(/^--\[=+\[/.test(rest))throw Error("comment");
-      const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;
-    }
-    m=/^"(?:[^"\\\r\n]|\\["\\nrt])*"|^'(?:[^'\\\r\n]|\\['\\nrt])*'/.exec(rest);
-    if(m){const value=m[0].slice(1,-1).replace(/\\([\\'"nrt])/g,(_,c)=>({n:"\n",r:"\r",t:"\t"}[c]??c));tokens.push({type:"string",value});}
-    else if((m=/^[A-Za-z_][A-Za-z0-9_]*/.exec(rest)))tokens.push({type:"id",value:m[0]});
-    else if((m=/^\d+/.exec(rest)))tokens.push({type:"number",value:Number(m[0])});
-    else if((m=/^[{}(),;=.]/.exec(rest)))tokens.push({type:"symbol",value:m[0]});
-    else throw Error("syntax");
-    i+=m[0].length;if(tokens.length>4096)throw Error("size");
-  }
-  let pos=0;
-  const is=(value,type="id")=>tokens[pos]?.type===type&&tokens[pos]?.value===value;
-  const take=(value,type="id")=>{if(!is(value,type))throw Error("syntax");pos++;};
-  const sym=value=>take(value,"symbol");
-  const optional=value=>{if(is(value,"symbol")){pos++;return true;}return false;};
-  const readToken=type=>{const t=tokens[pos++];if(t?.type!==type)throw Error("syntax");return t.value;};
-  const metadata=Object.create(null),actions=[];const functions=new Set();
-  const transport=new Set(["play","pause","stop","next","prev"]);
-  while(pos<tokens.length){
-    take("function");const name=readToken("id");
-    if(!["descriptor","activate","deactivate"].includes(name)||functions.has(name))throw Error("function");
-    functions.add(name);sym("(");sym(")");
-    if(name==="descriptor"){
-      take("return");sym("{");
-      while(!is("}","symbol")){
-        const key=readToken("id");
-        if(Object.hasOwn(metadata,key)||!["title","version","author","shortdesc","description","url","capabilities"].includes(key))throw Error("descriptor");
-        sym("=");
-        if(key==="capabilities"){sym("{");sym("}");metadata[key]=[];}
-        else{const value=readToken("string");if(value.length>2000)throw Error("size");metadata[key]=value;}
-        if(!optional(",")&&!optional(";")&&!is("}","symbol"))throw Error("syntax");
-      }
-      sym("}");
-    }else if(name==="activate"){
-      let transportSeen=false;
-      while(!is("end")){
-        if(pos>=tokens.length||actions.length>=20||transportSeen)throw Error("actions");
-        take("vlc");sym(".");const group=readToken("id");sym(".");const method=readToken("id");sym("(");
-        if(group==="playlist"&&transport.has(method)){actions.push({op:method});transportSeen=true;}
-        else if(group==="volume"&&method==="set"){const value=readToken("number");if(!Number.isInteger(value)||value<0||value>512)throw Error("volume");actions.push({op:"volume",value:Math.round(value*100/256)});}
-        else if(group==="msg"&&["info","dbg","warn"].includes(method)){const value=readToken("string");if(value.length>500)throw Error("size");actions.push({op:"message",value});}
-        else throw Error("api");
-        sym(")");optional(";");
-      }
-    }
-    take("end");optional(";");
-  }
-  if(!functions.has("descriptor")||!functions.has("activate")||!metadata.title?.trim()||metadata.title.length>120||!actions.length)throw Error("descriptor");
-  return {title:metadata.title,author:metadata.author||"",version:metadata.version||"",actions};
-}
+
   const openVlcExtension=()=>{
     if(byId("dkVlcExtensionDialog"))return;
-    const t=(en,ru)=>streamSay(en,ru),dialog=document.createElement("dialog");
+    const bridge=window.DKLibraryBridge,t=(en,ru)=>streamSay(en,ru),dialog=document.createElement("dialog");
     dialog.id="dkVlcExtensionDialog";dialog.className="dialog";
-    const title=document.createElement("h2");title.textContent=t("VLC extension importer","Импорт расширений VLC");
-    const help=document.createElement("p");help.textContent=t("Import a simple Lua extension with a descriptor and an activate function. Only listed playback commands are supported. Review before running.","Импортируйте простое расширение Lua с описанием и функцией активации. Поддерживаются только перечисленные команды воспроизведения. Проверьте их перед запуском.");
-    const picker=document.createElement("input");picker.type="file";picker.accept=".lua";picker.setAttribute("aria-label",t("Choose Lua file","Выбрать файл Lua"));
+    const title=document.createElement("h2");title.textContent=t("VLC extensions","Расширения VLC");
+    const help=document.createElement("p");help.textContent=t("Extensions run as your Linux user in a separate Lua process. Only start extensions you trust.","Расширения запускаются от имени вашего пользователя Linux в отдельном процессе Lua. Запускайте только доверенные расширения.");
+    const picker=document.createElement("input");picker.type="file";picker.accept=".lua";picker.setAttribute("aria-label",t("Choose Lua extension","Выбрать расширение Lua"));
     const info=document.createElement("p");info.setAttribute("role","status");
-    const preview=document.createElement("ol");
+    const list=document.createElement("div");list.className="inline-buttons";
     const row=document.createElement("div");row.className="inline-buttons";
-    const button=(en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=t(en,ru);row.append(b);return b;};
-    const run=button("Run once","Запустить один раз"),close=button("Close","Закрыть");run.disabled=true;run.classList.add("primary");
-    dialog.append(title,help,picker,info,preview,row);document.body.append(dialog);
-    let selected=null,epoch=0;
-    const describe=a=>{
-      const names={play:["Play","Воспроизвести"],pause:["Toggle pause","Переключить паузу"],stop:["Stop","Остановить"],next:["Next item","Следующий файл"],prev:["Previous item","Предыдущий файл"],volume:["Volume","Громкость"],message:["Message","Сообщение"]};
-      return t(...names[a.op])+(a.op==="volume"?": "+a.value+"%":a.op==="message"?": "+a.value:"");
+    const button=(parent,en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=t(en,ru);parent.append(b);return b;};
+    const start=button(row,"Start extension","Запустить расширение"),stop=button(row,"Stop extension","Остановить расширение"),close=button(row,"Close","Закрыть");
+    start.classList.add("primary");start.disabled=true;
+    dialog.append(title,help,picker,info,list,row);document.body.append(dialog);
+    let selected=null,pending=false,epoch=0,signature="";
+    const render=report=>{
+      if(!dialog.isConnected)return;
+      start.disabled=pending||!selected||report.active;stop.disabled=pending||!report.active;
+      picker.disabled=pending||report.active;
+      info.textContent=report.active?[report.title,report.author,report.version,report.busy?t("Running…","Выполняется…"):t("Active","Активно"),report.message].filter(Boolean).join(" · "):report.error||t("No active extension","Нет активного расширения");
+      const key=JSON.stringify([report.active,report.busy,report.menu]);
+      if(key!==signature){signature=key;list.replaceChildren();
+        for(const item of report.menu||[]){const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=item.label;b.disabled=report.busy;b.onclick=()=>void action("invoke",{id:item.id});list.append(b);}
+      }
     };
-    picker.addEventListener("change",async()=>{
-      const ticket=++epoch;selected=null;run.disabled=true;preview.replaceChildren();info.textContent="";
-      const file=picker.files?.[0];if(!file)return;
-      try{
-        if(!/\.lua$/i.test(file.name)||file.size>32768)throw Error("size");
-        const parsed=parseVlcExtension(await file.text());
-        if(ticket!==epoch||!dialog.isConnected)return;
-        selected=parsed;info.textContent=[parsed.title,parsed.author,parsed.version].filter(Boolean).join(" · ");
-        for(const action of parsed.actions){const li=document.createElement("li");li.textContent=describe(action);preview.append(li);}
-        run.disabled=false;
-      }catch(_){if(ticket===epoch)info.textContent=t("Unsupported Lua extension or syntax. Nothing was executed.","Неподдерживаемое расширение Lua или синтаксис. Ничего не выполнено.");}
-    });
-    run.addEventListener("click",()=>{
-      if(!selected)return;
-      const commands=selected.actions;
-      if(commands.some(a=>a.op!=="message")&&!current()){info.textContent=t("Open media first.","Сначала откройте медиафайл.");return;}
-      if(commands.some(a=>a.op==="next"&&byId("next").disabled||a.op==="prev"&&byId("previous").disabled)){info.textContent=t("No adjacent queue item.","Нет соседнего файла в очереди.");return;}
-      run.disabled=true;
-      try{
-        for(const a of commands){
-          if(a.op==="volume")setVolume(a.value);
-          else if(a.op==="message")continue;
-          else if(a.op==="play"){if(media.paused||media.ended||state.stopped)playCurrent();}
-          else if(a.op==="pause")togglePlayback();
-          else if(a.op==="stop")stopCurrent();
-          else if(a.op==="next")byId("next").click();
-          else if(a.op==="prev")byId("previous").click();
-        }
-        info.textContent=t("Commands dispatched. Reopen the file to run again.","Команды переданы. Откройте файл повторно для нового запуска.");
-      }catch(_){info.textContent=t("A playback command failed; earlier commands may have run.","Ошибка команды воспроизведения; предыдущие команды могли выполниться.");}
-    });
+    const refresh=async()=>{if(pending||!dialog.isConnected)return;try{render(await bridge.luaExtension("status"));}catch(_){info.textContent=t("Extension runtime unavailable","Среда выполнения расширений недоступна");}};
+    const action=async(name,data=null)=>{
+      if(pending)return;pending=true;start.disabled=true;stop.disabled=true;
+      try{await bridge.luaExtension(name,data);}
+      catch(e){info.textContent=String(e.message||e);}
+      finally{pending=false;void refresh();}
+    };
+    picker.onchange=async()=>{const ticket=++epoch;selected=null;start.disabled=true;const file=picker.files?.[0];if(!file)return;
+      try{const source=await file.text();if(ticket!==epoch||!dialog.isConnected)return;selected={name:file.name,source};void refresh();}
+      catch(_){info.textContent=t("Could not read extension","Не удалось прочитать расширение");}
+    };
+    start.onclick=()=>{if(selected)void action("start",selected);};
+    stop.onclick=()=>void action("stop");
     close.onclick=()=>dialog.close();
-    dialog.addEventListener("close",()=>{epoch++;dialog.remove();},{once:true});
-    dialog.showModal();
+    const timer=setInterval(()=>void refresh(),700);
+    dialog.addEventListener("close",()=>{epoch++;clearInterval(timer);dialog.remove();},{once:true});
+    dialog.showModal();void refresh();
   };
 
   // Bounded, local playback command scripts. Never evaluate source as JS.
@@ -7789,7 +7715,7 @@
       ]],
       ["Tools",[
         [streamSay("Playback script…","Сценарий воспроизведения…"),openPlaybackScript,()=>hasMedia()&&current()?.kind==="file"&&!isStream(current())],
-        [streamSay("Import VLC extension…","Импорт расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.internalPages],
+        [streamSay("VLC extensions…","Расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.luaExtension],
         [window.DKLocale?.get()==="ru"?"Обрезка видео":"Trim Video",()=>openTrimVideo(),()=>!!window.DKLibraryBridge?.editMedia],
         [window.DKLocale?.get()==="ru"?"Объединение видео":"Join Videos",()=>openJoinVideos(),()=>!!window.DKLibraryBridge?.editMedia],
         [window.DKLocale?.get()==="ru"?"Преобразование видео":"Convert Video",()=>openVideoConverter(),()=>!!window.DKLibraryBridge?.extractAudio],

@@ -700,7 +700,7 @@ async function digitalStart(source,device,index,position){
  digitalSession=s;
  try{
   const socketPath=path.join(dir,"mpv.sock");
-  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid=no","--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-server="+socketPath,"--",file];
+  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid="+String(index+1),"--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-server="+socketPath,"--",file];
   s.child=spawn(mpv,args,{stdio:"ignore",shell:false,env:mpv===binary("mpv")?codecEnvironment():process.env});
   s.child.once("error",()=>{if(digitalSession===s)closeDigital();});
   s.child.once("exit",()=>{if(digitalSession===s)closeDigital();});

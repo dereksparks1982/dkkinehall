@@ -100,3 +100,7 @@ The worker supports `vlc.stream(url)`, `vlc.memory_stream(data)`, stream `read`,
 ### Extension playback events
 
 Declare `capabilities = {"input-listener", "playing-listener", "meta-listener"}` in the extension descriptor, and implement `input_changed()`, `playing_changed(state)` and `meta_changed()` as needed. Kinehall delivers media-selection, playback-state and observed title/duration/track metadata changes to active extension workers. A legacy `status_changed(state)` handler is used if `playing_changed` is absent. Pending events of the same kind coalesce while a Lua callback is running, and stop discards pending callbacks. Load `docs/tests/vlc-lua-events.lua` through Tools → VLC extensions to observe callbacks. State mapping and complete installed-runtime compatibility remain pending verification.
+
+### Lua dialog rich-content widgets (1.6.0)
+
+`dialog:add_html(text, ...)` displays non-editable rich content; `dialog:add_image(path, ...)` displays a local image (absolute or installation-relative path); `dialog:add_spin_icon(loop_count, ...)` creates a spin icon, with zero for continuous animation. Use `widget:animate()` or `widget:stop()` to restart or stop animation. HTML is displayed in an isolated read-only frame. Full installed runtime acceptance remains pending.

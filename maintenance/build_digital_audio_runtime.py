@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Maintainer-only, offline-capable mpv build for DK Kinehall digital audio.
 
-Use a clean checkout of the pinned upstream revision, development SDK matching
-the audited FFmpeg bundle, and independently reviewed dependency notices.
+Use a clean checkout of the pinned upstream revision, the private LGPL FFmpeg
+SDK (PKG_CONFIG_PATH and LD_LIBRARY_PATH), and reviewed dependency notices.
+The base general-purpose codec bundle is retained without mixing libraries.
 Creates a NEW codec bundle; never modifies the installed application.
 """
 from pathlib import Path
@@ -29,6 +30,8 @@ def output(args,**kwargs):
 
 def dependencies(binary,lib):
     env=dict(os.environ,LC_ALL="C",LD_LIBRARY_PATH=str(lib))
+    env.pop("LD_PRELOAD",None)
+    env.pop("LD_AUDIT",None)
     listing=output(["ldd",str(binary)],env=env)
     if "not found" in listing:
         raise RuntimeError("Unresolved mpv shared libraries:\n"+listing)
@@ -68,6 +71,10 @@ def build(source,base,notices,destination):
         work=Path(tmp)
         builddir=work/"build"
         env=dict(os.environ,LC_ALL="C")
+        if not env.get("PKG_CONFIG_PATH") or not env.get("LD_LIBRARY_PATH"):
+            raise RuntimeError("Set PKG_CONFIG_PATH and LD_LIBRARY_PATH to the private LGPL FFmpeg SDK")
+        env.pop("LD_PRELOAD",None)
+        env.pop("LD_AUDIT",None)
         subprocess.run(["meson","setup",str(builddir),str(source),*OPTIONS],
                        check=True,env=env,timeout=180)
         subprocess.run(["meson","compile","-C",str(builddir),"-j",str(min(8,os.cpu_count() or 2))],

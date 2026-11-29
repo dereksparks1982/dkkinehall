@@ -11,6 +11,7 @@ import re
 import shutil
 import sys
 import tempfile
+import subprocess
 
 REQUIRED_DECODERS=(
     "h264","hevc","vp9","av1","mpeg2video","mpeg4",
@@ -45,7 +46,49 @@ def demuxer_lines(text):
                           for part in match.group(1).split(",") if part.strip())
     return result
 
-def verify(source):
+
+def verify_digital_runtime(source, execute=False):
+    """Check the separately licensed, maintainer-built mpv payload.
+    Release-gated source/notice review is still mandatory."""
+    mpv=source/"bin/mpv"
+    if not mpv.is_file() or not os.access(mpv,os.X_OK):
+        raise RuntimeError("Bundled digital audio executable missing: mpv")
+    with mpv.open("rb") as handle:
+        header=handle.read(20)
+    if len(header)!=20 or header[:6]!=b"\x7fELF\x02\x01" or header[18:20]!=b"\x3e\x00":
+        raise RuntimeError("mpv must be a Linux x86-64 ELF")
+    info=read(source/"MPV_BUILD_INFO.txt")
+    if not re.search(r"(?m)^Source: https://\S+\s*$",info) or not re.search(r"(?m)^Revision: [0-9a-f]{40}\s*$",info):
+        raise RuntimeError("mpv source URL and pinned revision are required")
+    if not re.search(r"(?m)^License: LGPL-2\.1-or-later\s*$",info):
+        raise RuntimeError("An audited LGPL mpv build is required")
+    if not re.search(r"(?m)^Configuration: .*\-Dgpl=false(?:\s|$)",info):
+        raise RuntimeError("mpv GPL-disabled build configuration is required")
+    notices=source/"mpv-notices"
+    if not notices.is_dir() or not any(p.is_file() and p.stat().st_size>0 for p in notices.rglob("*")):
+        raise RuntimeError("mpv and linked dependency notices are missing")
+    if execute:
+        env=dict(os.environ,LD_LIBRARY_PATH=str(source/"lib"),LC_ALL="C")
+        def run(*args):
+            return subprocess.run([str(mpv),"--no-config",*args],env=env,
+                                  check=True,timeout=15,stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT,text=True).stdout
+        version=run("--version")
+        if not re.search(r"(?im)^mpv\s",version):
+            raise RuntimeError("mpv runtime version check failed")
+        drivers=run("--ao=help")
+        if not re.search(r"(?m)^\s*alsa(?:\s|$)",drivers):
+            raise RuntimeError("mpv build lacks the ALSA audio driver")
+        options=run("--list-options")
+        for option in ("audio-spdif","audio-device","input-ipc-server","access-references"):
+            if not re.search(r"(?m)^\s*--"+re.escape(option)+r"(?:\s|=|$)",options):
+                raise RuntimeError("mpv build lacks option: "+option)
+        # The decoder capability is independent of any attached receiver.
+        # Actual encoded output and sync must be accepted on physical hardware.
+        return version.splitlines()[0]
+    return None
+
+def verify(source, require_digital=False):
     for name in ("ffmpeg","ffprobe"):
         path=source/"bin"/name
         if not path.is_file() or not os.access(path,os.X_OK):
@@ -72,18 +115,23 @@ def verify(source):
     # LGPL-only portable codec terms. Audit licensing separately if needed.
     if re.search(r"(?<!\S)--enable-(?:gpl|nonfree)(?!\S)",config):
         raise RuntimeError("Codec build enables GPL/nonfree components; LGPL bundle rejected")
+    if require_digital or (source/"bin/mpv").exists():
+        verify_digital_runtime(source)
 
 def stage(root,source):
     root=root.resolve()
     source=source.resolve()
-    verify(source)
+    verify(source, require_digital=True)
+    verify_digital_runtime(source, execute=True)
     output=root/"desktop-codecs"
     temp=Path(tempfile.mkdtemp(prefix=".dk-codecs-",dir=root))
     try:
         (temp/"bin").mkdir()
-        for name in ("ffmpeg","ffprobe"):
+        for name in ("ffmpeg","ffprobe","mpv"):
             shutil.copy2(source/"bin"/name,temp/"bin"/name)
         shutil.copytree(source/"lib",temp/"lib",symlinks=False)
+        shutil.copytree(source/"mpv-notices",temp/"mpv-notices",symlinks=False)
+        shutil.copy2(source/"MPV_BUILD_INFO.txt",temp/"MPV_BUILD_INFO.txt")
         for filename in (
             "CODECS_INCLUDED.txt","CONTAINERS_INCLUDED.txt",
             "ENCODERS_INCLUDED.txt","FFMPEG_CONFIGURATION.txt",
@@ -91,6 +139,8 @@ def stage(root,source):
             shutil.copy2(source/filename,temp/filename)
         if (root/"THIRD_PARTY_NOTICES.md").is_file():
             shutil.copy2(root/"THIRD_PARTY_NOTICES.md",temp/"THIRD_PARTY_NOTICES.md")
+        verify(temp, require_digital=True)
+        verify_digital_runtime(temp, execute=True)
         if output.exists():
             shutil.rmtree(output)
         os.replace(temp,output)

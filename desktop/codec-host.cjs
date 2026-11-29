@@ -807,10 +807,11 @@ async function digitalAudioDiagnostics(){
   }catch(_){}
  }
  const list=async flag=>{try{return await processOutput(binary("ffmpeg"),["-hide_banner",flag],5000);}catch(_){return "";}};
- const [muxers,outputs,decoders]=await Promise.all([list("-muxers"),list("-devices"),list("-decoders")]);
+ const mpv=digitalMpv();
+ const [muxers,outputs,decoders,drivers]=await Promise.all([list("-muxers"),list("-devices"),list("-decoders"),mpv?processOutput(mpv,["--no-config","--ao=help"],5000,65536,digitalEnvironment()).catch(()=>""):""]);
  const decoded=["ac3","eac3","dca","truehd"].filter(name=>decoders.split("\n").some(line=>new RegExp("^\\s*A\\S{5}\\s+"+name+"\\s").test(line)));
  return {platform:process.platform,receivers:receivers.slice(0,32),devices:devices.slice(0,32),
-  spdifMuxer:/^\s*E\s+spdif\s/m.test(muxers),alsaOutput:/^\s*(?:DE|E)\s+alsa\s/m.test(outputs)||/^\s*D?\s+E\s+alsa\s/m.test(outputs),
+  spdifMuxer:/^\s*E\s+spdif\s/m.test(muxers),alsaOutput:/^\s*alsa\s/m.test(drivers)||/^\s*(?:DE|E)\s+alsa\s/m.test(outputs)||/^\s*D?\s+E\s+alsa\s/m.test(outputs),
   decoders:decoded,backend:digitalSession?.format?"native-digital":"decoded-pcm",passthroughActive:!!digitalSession?.format,nativeRuntime:!!digitalMpv()};
 }
 async function status() {

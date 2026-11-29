@@ -2223,15 +2223,6 @@ function openStudio(){
  }
  render();
 }
-function openStudioMaintenance(){
- const dlg=studioDialog("dkStudioMaintenance","Maintenance","Обслуживание");if(!dlg)return;
- const actions=create("div","dk-studio-actions");
- for(const [id,en,ru] of [["addLibraryFolder","Add folder","Добавить папку"],["scanLibrary","Scan library","Проверить медиатеку"],["libraryRefreshMetadata","Refresh metadata","Обновить метаданные"],["libraryEmptyTrash","Empty library trash","Очистить корзину медиатеки"]]){
-  const source=$(id);if(!source)continue;actions.append(cinemaButton(en,ru,()=>{dlg.close();source.click();}));
- }
- actions.append(cinemaButton("Server settings and diagnostics","Настройки и диагностика сервера",()=>{dlg.close();void openCinemaSettings?.("server");}));
- dlg.append(actions,create("p","helper",say("Backup, duplicate review and file repair workspaces are planned.","Резервное копирование, поиск дубликатов и восстановление файлов запланированы.")));
-}
 function openStudioSkins(){
  const dlg=studioDialog("dkStudioSkins","Skins","Оформление");if(!dlg)return;
  dlg.append(create("h3",null,say("DK Kinehall default","Стандартное оформление ДК Кинехолл")),create("p",null,say("Active: red, white and blue. Native skin import and adaptive Kodi layouts are planned. Imported skins will preserve access to DK-only controls.","Активно: красный, белый и синий. Импорт собственных тем и адаптивных тем Коди запланирован. Темы сохранят доступ ко всем функциям ДК.")));
@@ -2257,14 +2248,14 @@ function setupCinema(){
  for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
  nav.append(navButton("dkNavWatch","☆","Watchlist","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")));
  const player=adopt($("showPlayer"),"▶","Player","Проигрыватель");if(player)nav.append(player);
- if(nativeBridge?.openMediaTool)nav.append(navButton("dkNavStudio","▣","Studio","Студия",openStudio),navButton("dkNavAddons","◇","Add-ons","Дополнения",()=>void launchLibraryTool("addons")),navButton("dkNavSkins","◈","Skins","Оформление",openStudioSkins),navButton("dkNavMaintenance","⚙","Maintenance","Обслуживание",openStudioMaintenance));
+ if(nativeBridge?.openMediaTool)nav.append(navButton("dkNavStudio","▣","Studio","Студия",openStudio),navButton("dkNavAddons","◇","Add-ons","Дополнения",()=>void launchLibraryTool("addons")),navButton("dkNavSkins","◈","Skins","Оформление",openStudioSkins));
  const settings=adopt($("librarySettings"),"⚙","Settings","Настройки");if(settings)bottom.append(settings);
  if(settings&&openCinemaSettings){
   const server=cinemaButton("Server","Сервер",()=>void openCinemaSettings("server"),"dk-sidebar-server");
   server.id="dkSidebarServer";
   const lamp=create("span","dk-server-light");lamp.id="dkSidebarServerLight";lamp.dataset.state=jfLast?.state||"unknown";lamp.setAttribute("aria-hidden","true");
   const label=create("span","dk-cinema-nav-label",say("Server","Сервер"));
-  server.replaceChildren(lamp,label);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));bottom.append(server);
+  server.replaceChildren(lamp,label);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));$("languageSelect").before(server);
   if(jfLast)paintJellyfinState(jfLast);
  }
  tabs.hidden=true;
@@ -2653,7 +2644,7 @@ function connect(){
     header.append(title,close);dlg.append(header,feedback,body);document.querySelector(".library-shell > main").prepend(dlg);
     dlg.id="dkInlineLibrarySettings";button.setAttribute("aria-controls",dlg.id);button.setAttribute("aria-expanded","false");
     let epoch=0,busy=false,selectedCategory=null;
-    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["disc","DVD & Disc"],["network","Network"],["library","Library"],["server",say("Server","Сервер")],["tools",say("Tools","Инструменты")],["general","General"]];
+    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["disc","DVD & Disc"],["network","Network"],["library","Library"],["maintenance",say("Maintenance","Обслуживание")],["server",say("Server","Сервер")],["tools",say("Tools","Инструменты")],["general","General"]];
     const nav=create("div","dk-settings-category-nav");dlg.insertBefore(nav,body);
     const back=create("button","btn small","Back to settings");back.type="button";nav.append(back);
     const categoryButtons=new Map();
@@ -2813,9 +2804,12 @@ function connect(){
       if(id==="tools"&&nativeBridge.screenRecordSources)toolButton(say("Media Recording","Запись медиа"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("screen-recording");dlg.close();}catch(_){setFeedback(say("Could not open media recording.","Не удалось открыть запись медиа."));}finally{busy=false;}});
       if(id==="library"){
         if(nativeBridge.librarySources)toolButton(say("Library Management","Управление медиатекой"),()=>{dlg.close();void openLibraryManagement();});
-        toolButton("Scan Library",()=>{dlg.close();void scan(true);});
-        toolButton("Refresh Metadata",()=>{dlg.close();void libraryMaintenance("refresh");});
-        toolButton("Empty Trash",()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
+      }
+      if(id==="maintenance"){
+        toolButton(say("Scan Library","Проверить медиатеку"),()=>{dlg.close();void scan(true);});
+        toolButton(say("Refresh Metadata","Обновить метаданные"),()=>{dlg.close();void libraryMaintenance("refresh");});
+        if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
+        extra.append(create("p","helper",say("Backup, duplicate review and file repair are planned.","Резервное копирование, поиск дубликатов и восстановление файлов запланированы.")));
       }
       if(id==="general")extra.append(create("p","helper","Use the header language selector to change the interface language."));
       if(id==="general")extra.hidden=false;
@@ -2886,6 +2880,7 @@ function connect(){
       finally{busy=false;body.inert=false;}
     };
     button.addEventListener("click",()=>void openCinemaSettings(null));
+    nativeBridge.onOpenHomeSettings?.(category=>void openCinemaSettings(category));
   }
   if(nativeBridge?.internalPages)setupCinema();
   $("backToSeries").addEventListener("click",()=>{

@@ -1926,3 +1926,15 @@ html.dk-standalone .dk-library-settings-dialog.dk-inline-library-settings[open]{
 
 html.dk-standalone dialog.dk-foreign-addons-dialog[open]{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(760px,90vw);max-width:90vw;max-height:85vh;overflow:auto;padding:18px;background:#182333;color:#fff;border:1px solid #647fa9;border-radius:12px;z-index:10000;}
 html.dk-standalone dialog[open]:not(:modal){z-index:10000;}
+
+/* Settings uses the same approved white faceted artwork as Server. */
+html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"],
+html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"]:is(:hover,:focus-visible,:active,[aria-expanded="true"]){
+ color:#17243b!important;text-shadow:none!important;border-image-source:var(--dk-faceted-white)!important;
+}
+html.dk-standalone .folder-actions #playerServer{display:flex;align-items:center;justify-content:center;gap:8px;}
+html.dk-standalone .folder-actions #playerServer[hidden]{display:none!important;}
+#playerServerLight{width:12px;height:12px;box-sizing:border-box;display:inline-block;flex:none;border-radius:50%;background:#777;border:1px solid #aaa;}
+#playerServerLight:is([data-state="ready"],[data-state="scanning"]){background:#36bc65;border-color:#7ee6a3;box-shadow:0 0 7px #36bc6570;}
+#playerServerLight:is([data-state="off"],[data-state="unavailable"]){background:#d52b35;border-color:#ff9096;}
+#playerServerLight:is([data-state="starting"],[data-state="stopping"]){background:#f5f7fb;border-color:#b6a04e;}

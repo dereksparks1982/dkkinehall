@@ -16,9 +16,10 @@ class Stream:
         self.end = 0
         self.eof = False
 
-    def fill(self, end):
+    def fill(self, end, once=False):
         while self.end < end and not self.eof:
-            chunk = self.source.read(min(65536, end-self.end))
+            reader=getattr(self.source,'read1',self.source.read)
+            chunk = reader(min(65536, end-self.end))
             if not chunk:
                 self.eof = True
                 self.size = self.end
@@ -26,6 +27,7 @@ class Stream:
             self.cache.seek(self.end)
             self.cache.write(chunk)
             self.end += len(chunk)
+            if once: break
 
     def read(self, count):
         if self.cache is None:
@@ -43,7 +45,7 @@ class Stream:
         parts = []
         while True:
             if self.pos >= self.end:
-                self.fill(self.pos+65536)
+                self.fill(self.pos+65536,once=True)
             self.cache.seek(self.pos)
             data = self.cache.readline(min(65536,self.end-self.pos))
             if not data:
@@ -107,6 +109,19 @@ class Network:
                 pass
 
     def dispatch(self, op, *args):
+        if op == 'url-decode':
+            return urllib.parse.unquote_to_bytes(args[0])
+        if op == 'url-encode':
+            return urllib.parse.quote_from_bytes(args[0],safe='')
+        if op == 'url-make':
+            scheme=args[1] if len(args)>1 and args[1] else 'file'
+            return str(scheme)+'://'+urllib.request.pathname2url(os.path.abspath(args[0]))
+        if op == 'url-field':
+            parsed=urllib.parse.urlsplit(args[0])
+            return {'protocol':parsed.scheme or None,'username':parsed.username,
+                    'password':parsed.password,'host':parsed.hostname,
+                    'port':parsed.port or 0,'path':parsed.path or None,
+                    'option':parsed.query or None}.get(args[1])
         if op == 'net-connect':
             try:
                 return self.add(socket.create_connection((args[0],integer(args[1]))))

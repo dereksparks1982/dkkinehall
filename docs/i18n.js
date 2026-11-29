@@ -68,6 +68,7 @@
     "Interface language":"Язык интерфейса",
     "Settings":"Настройки",
     "Back to settings":"К настройкам",
+    "Button click sound":"Звук нажатия кнопок",
     "DVD & Disc":"ДВД и диски",
     "Network":"Сеть",
     "General":"Общие",

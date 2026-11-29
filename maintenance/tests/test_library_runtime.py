@@ -22,10 +22,9 @@ class LibraryRuntimeTest(unittest.TestCase):
         self.bridge=LibraryBundle(ROOT)
 
 
-    def test_up_next_only_landscape_exception(self):
-        # Use the exact production styles, then exercise the same validator
-        # against an intentionally broadened or changed rule.
-        allowed = "#libraryUpNext > .library-card > .library-poster"
+    def test_only_history_shelves_allow_landscape(self):
+        allowed = ("#libraryUpNext > .library-card > .library-poster",
+                   "#continueWatching > .library-card > .library-poster")
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             docs = root / "docs"
@@ -37,17 +36,18 @@ class LibraryRuntimeTest(unittest.TestCase):
             validator.assert_portrait_cards()
             css = docs / "library-home.css"
             original = css.read_text()
-            self.assertIn(allowed + "{aspect-ratio:16/9!important", original)
-            for selector in ("#continueWatching > .library-card > .library-poster",
-                             ".library-card .library-poster",
-                             allowed + ", #continueWatching .library-poster"):
-                with self.subTest(selector=selector):
-                    css.write_text(original.replace(allowed + "{aspect-ratio:16/9", selector + "{aspect-ratio:16/9"))
-                    with self.assertRaisesRegex(RuntimeError, "Non-portrait"):
-                        validator.assert_portrait_cards()
-            css.write_text(original.replace(allowed + "{aspect-ratio:16/9", allowed + "{aspect-ratio:4/3"))
-            with self.assertRaisesRegex(RuntimeError, "Non-portrait"):
-                validator.assert_portrait_cards()
+            for shelf in allowed:
+                self.assertIn(shelf + "{aspect-ratio:16/9!important", original)
+                for selector in ("#libraryCollection > .library-card > .library-poster",
+                                 ".library-card .library-poster",
+                                 shelf + ", #libraryCollection .library-poster"):
+                    with self.subTest(shelf=shelf, selector=selector):
+                        css.write_text(original.replace(shelf + "{aspect-ratio:16/9", selector + "{aspect-ratio:16/9"))
+                        with self.assertRaisesRegex(RuntimeError, "Non-portrait"):
+                            validator.assert_portrait_cards()
+                css.write_text(original.replace(shelf + "{aspect-ratio:16/9", shelf + "{aspect-ratio:4/3"))
+                with self.assertRaisesRegex(RuntimeError, "Non-portrait"):
+                    validator.assert_portrait_cards()
 
     def test_background_staging_accepts_current_source_and_legacy_rules(self):
         desired = 'url("./images/tricolour-mosaic.png") center center / 100% 100% fixed no-repeat'

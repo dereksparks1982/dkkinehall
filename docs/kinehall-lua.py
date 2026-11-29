@@ -84,6 +84,23 @@ function vlc.config.datadir_list(name)
   name=tostring(name or '')
   return {ncall('config-path','userdatadir',name),ncall('config-path','datadir',name)}
 end
+vlc.io={}
+function vlc.io.readdir(path)
+  local count=ncall('fs-dir-count',path)
+  local rows={}
+  for i=1,count do rows[i]=ncall('fs-dir-entry',i) end
+  return rows
+end
+function vlc.io.stat(path)
+  local kind,err=native('fs-stat',path,'type')
+  if not kind then return nil,err end
+  local result={type=kind}
+  for _,field in ipairs({'size','mode','uid','gid','atime','mtime','ctime','ino','dev','nlink'}) do result[field]=ncall('fs-stat',path,field) end
+  return result
+end
+function vlc.io.mkdir(path,mode) return native('fs-mkdir',path,mode) end
+function vlc.io.unlink(path) return native('fs-unlink',path) end
+function vlc.io.rename(old,new) return native('fs-rename',old,new) end
 vlc.net={}
 for key,value in pairs({POLLIN=1,POLLPRI=2,POLLOUT=4,POLLERR=8,POLLHUP=16,POLLNVAL=32,POLLRDHUP=8192}) do vlc.net[key]=value end
 function vlc.net.connect_tcp(host,port) return native('net-connect',host,port) end
@@ -332,7 +349,29 @@ def main():
     lua=None; network=None
     try:
         network=runpy.run_path(str(Path(__file__).resolve().with_name('kinehall-lua-network.py')))['Network']()
+        dir_entries=[]
         def dispatch(op,*args):
+            if op=='fs-dir-count':
+                dir_entries[:] = os.listdir(os.path.expanduser(args[0]))
+                return len(dir_entries)
+            if op=='fs-dir-entry':
+                return dir_entries[int(args[0])-1]
+            if op=='fs-stat':
+                import stat
+                info=os.stat(os.path.expanduser(args[0]))
+                field=args[1]
+                if field=='type':
+                    return 'dir' if stat.S_ISDIR(info.st_mode) else 'file' if stat.S_ISREG(info.st_mode) else 'other'
+                return getattr(info,'st_'+field)
+            if op=='fs-mkdir':
+                os.mkdir(os.path.expanduser(args[0]),int(args[1]) if len(args)>1 and args[1] is not None else 0o777)
+                return 0
+            if op=='fs-unlink':
+                os.unlink(os.path.expanduser(args[0]))
+                return 0
+            if op=='fs-rename':
+                os.rename(os.path.expanduser(args[0]),os.path.expanduser(args[1]))
+                return 0
             if op=='config-path':
                 name=args[0]
                 base=Path(__file__).resolve().parent.parent

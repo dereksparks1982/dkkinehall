@@ -3903,7 +3903,7 @@ function removeInstalledLua(id){
   return luaSnapshot();
 }
 
-const luaSnapshot=()=>({installed:listInstalledLua(),extensions:[...luaExtensions.values()].map(s=>({id:s.id,installedId:s.installedId,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),message:s.message})),error:luaLastError});
+const luaSnapshot=()=>({installed:listInstalledLua(),extensions:[...luaExtensions.values()].map(s=>({id:s.id,installedId:s.installedId,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),dialogs:[...s.dialogs.values()].map(d=>({...d,widgets:[...d.widgets.values()]})),message:s.message})),error:luaLastError});
 function luaWrite(session,data){if(!session.child.stdin.destroyed)session.child.stdin.write(JSON.stringify(data)+"\n");}
 function stopLuaExtension(id,force=false){
   const session=luaExtensions.get(id);
@@ -3913,8 +3913,73 @@ function stopLuaExtension(id,force=false){
   session.stopTimer=setTimeout(()=>{if(luaExtensions.get(session.id)===session)session.child.kill("SIGTERM");},3000);
   return luaSnapshot();
 }
+
+function luaDialogRPC(session,op,args){
+  if(op==="dialog-new"){
+    const id=++session.dialogSerial;session.dialogs.set(id,{id,title:String(args[0]??""),visible:true,widgets:new Map()});return id;
+  }
+  const d=session.dialogs.get(args[0]);if(!d)throw Error("Unknown extension dialog");
+  if(op==="dialog-delete"){session.dialogs.delete(d.id);return true;}
+  if(op==="dialog-title"){d.title=String(args[1]??"");return true;}
+  if(op==="dialog-visible"){d.visible=Boolean(args[1]);return true;}
+  if(op==="dialog-update")return true;
+  if(op==="dialog-add"){
+    const [_,kind,text,col,row,colspan,rowspan,width,height]=args;
+    if(!["label","text","password","checkbox","dropdown","list","button"].includes(kind))throw Error("Unknown widget type");
+    const dimension=v=>Number.isSafeInteger(v)&&v>0?v:null;
+    const id=++session.dialogSerial;
+    d.widgets.set(id,{id,kind,text:String(text??""),checked:false,value:null,selection:[],options:[],visible:true,enabled:true,col:dimension(col),row:dimension(row),colspan:dimension(colspan),rowspan:dimension(rowspan),width:dimension(width),height:dimension(height)});
+    return id;
+  }
+  const w=d.widgets.get(args[1]);if(!w)throw Error("Unknown extension widget");
+  if(op==="widget-delete"){d.widgets.delete(w.id);return true;}
+  if(op==="widget-option"){
+    const value=args[3];if(!Number.isSafeInteger(value))throw Error("Invalid widget option ID");
+    const old=w.options.find(o=>o.value===value);
+    if(old)old.label=String(args[2]??"");else w.options.push({value,label:String(args[2]??"")});
+    if(w.kind==="dropdown"&&w.value===null)w.value=value;return true;
+  }
+  if(op==="widget-clear"){w.options=[];w.selection=[];w.value=null;return true;}
+  if(op==="widget-set"){
+    const key=args[2],value=args[3];
+    if(key==="text")w.text=String(value??"");
+    else if(["checked","visible","enabled"].includes(key))w[key]=Boolean(value);
+    else if(key==="value"){if(!w.options.some(o=>o.value===value))throw Error("Unknown widget option");w.value=value;if(w.kind==="list")w.selection=[value];}
+    else throw Error("Unknown widget property");
+    return true;
+  }
+  if(op==="widget-get"){
+    if(!["text","checked","value","visible","enabled"].includes(args[2]))throw Error("Unknown widget property");
+    return w[args[2]]??null;
+  }
+  const selected=w.options.filter(o=>w.selection.includes(o.value));
+  if(op==="widget-selection-count")return selected.length;
+  if(op==="widget-selection-key")return selected[args[2]-1]?.value??null;
+  if(op==="widget-selection-label")return selected[args[2]-1]?.label??null;
+  throw Error("Unknown dialog API");
+}
+function luaDialogEvent(session,data){
+  const d=session.dialogs.get(data?.dialogId);if(!d)throw Error("Unknown extension dialog");
+  if(!d.visible||session.busy)throw Error("Extension dialog is busy or hidden");
+  // Apply form edits before invoking the callback, even if the user has
+  // not left the focused field. Never accept renderer-supplied callbacks.
+  if(Array.isArray(data.values))for(const entry of data.values){
+    const w=d.widgets.get(entry?.id);if(!w||!w.enabled||!w.visible)continue;
+    if(["text","password"].includes(w.kind)&&typeof entry.value==="string")w.text=entry.value;
+    else if(w.kind==="checkbox"&&typeof entry.value==="boolean")w.checked=entry.value;
+    else if(w.kind==="dropdown"&&w.options.some(o=>o.value===entry.value))w.value=entry.value;
+    else if(w.kind==="list"&&Array.isArray(entry.value))w.selection=w.options.filter(o=>entry.value.includes(o.value)).map(o=>o.value);
+  }
+  if(data.kind==="change")return luaSnapshot();
+  if(data.kind==="close"){d.visible=false;session.busy=true;luaWrite(session,{action:"dialog-event",id:d.id,kind:"close"});return luaSnapshot();}
+  const w=d.widgets.get(data.widgetId);
+  if(data.kind!=="click"||w?.kind!=="button"||!w.visible||!w.enabled)throw Error("Invalid dialog callback");
+  session.busy=true;luaWrite(session,{action:"dialog-event",id:w.id,kind:"click"});return luaSnapshot();
+}
+
 async function luaExtensionRPC(session,op,args){
   if(!Array.isArray(args))throw Error("Invalid Lua API arguments");
+  if(typeof op==="string"&&(op.startsWith("dialog-")||op.startsWith("widget-")))return luaDialogRPC(session,op,args);
   if(op==="descriptor"){[session.title,session.author,session.version]=args.map(v=>String(v??""));return true;}
   if(op==="menu"){if(!Number.isSafeInteger(args[0])||typeof args[1]!=="string")throw Error("Invalid extension menu");session.menu.set(args[0],args[1]);return true;}
   if(op==="message"){session.message=String(args[1]??"");console.info("DK Kinehall Lua:",session.message);return true;}
@@ -3945,7 +4010,7 @@ function startLuaExtension(source,name,installedId=null){
   const env={...process.env,LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
   delete env.LD_PRELOAD;delete env.LD_AUDIT;
   const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
-  const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),message:"",waitTimer:null,waitResolve:null,stopTimer:null};
+  const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),dialogs:new Map(),dialogSerial:0,message:"",waitTimer:null,waitResolve:null,stopTimer:null};
   luaExtensions.set(session.id,session);luaLastError="";
   const finish=error=>{
     if(luaExtensions.get(session.id)!==session)return;
@@ -4393,6 +4458,10 @@ function install(originalWindow,originalPlayer){
     }
     if(action==="remove-installed")return removeInstalledLua(data?.installedId);
     if(action==="stop")return stopLuaExtension(data?.extensionId);
+    if(action==="dialog-event"){
+      const session=luaExtensions.get(data?.extensionId);if(!session)throw Error("Extension unavailable");
+      return luaDialogEvent(session,data);
+    }
     if(action==="invoke"){
       const session=luaExtensions.get(data?.extensionId);
       if(!session||session.busy||!session.menu.has(data?.id))throw Error("Extension menu unavailable");

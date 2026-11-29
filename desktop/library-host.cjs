@@ -3774,6 +3774,79 @@ async function startVideoWallpaper(){
   }finally{clearTimeout(timer);wallpaperBusy=false;}
 }
 
+
+/* Same-user playback control. No HTTP listener, no LAN exposure and no
+ * arbitrary media path, filesystem, renderer script or shell command. */
+function validateRemoteCommand(value){
+  if(!value||typeof value!=="object"||Array.isArray(value)||typeof value.command!=="string")return null;
+  const command=value.command;
+  if(["status","play","pause","toggle","stop","next","previous","mute"].includes(command)&&Object.keys(value).length===1)return {command};
+  if(Object.keys(value).length!==2||typeof value.value!=="number"||!Number.isFinite(value.value))return null;
+  if(command==="volume"&&Number.isInteger(value.value)&&value.value>=0&&value.value<=200)return {command,value:value.value};
+  if(command==="seek"&&value.value>=0&&value.value<=864000)return {command,value:value.value};
+  return null;
+}
+let remoteControlServer=null,remoteControlPath=null;
+const remoteControlClients=new Set(),remoteControlPending=new Map();
+function stopRemoteControl(){
+  const server=remoteControlServer,filename=remoteControlPath;
+  remoteControlServer=null;remoteControlPath=null;
+  for(const socket of remoteControlClients)socket.destroy();
+  for(const task of remoteControlPending.values()){clearTimeout(task.timer);task.resolve({ok:false,error:"closed"});}
+  remoteControlPending.clear();
+  if(server)try{server.close();}catch(_){}
+  if(filename)try{const stat=fs.lstatSync(filename);if(stat.isSocket()&&stat.uid===process.getuid())fs.unlinkSync(filename);}catch(_){}
+}
+function remoteDispatch(command){
+  if(!installedWindow()||playerLoading)return Promise.resolve(command.command==="status"?{ok:true,state:"idle"}:{ok:false,error:"player-not-ready"});
+  if(remoteControlPending.size>=8)return Promise.resolve({ok:false,error:"busy"});
+  const id=randomBytes(16).toString("hex");
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>{remoteControlPending.delete(id);resolve({ok:false,error:"timeout"});},3000);
+    remoteControlPending.set(id,{resolve,timer});
+    try{player.webContents.send("dk-library:remote-command",{id,...command});}
+    catch(_){clearTimeout(timer);remoteControlPending.delete(id);resolve({ok:false,error:"player-not-ready"});}
+  });
+}
+function startRemoteControl(){
+  if(process.platform!=="linux"||remoteControlServer||!process.env.XDG_RUNTIME_DIR)return;
+  try{
+    const root=process.env.XDG_RUNTIME_DIR,uid=process.getuid();
+    if(!path.isAbsolute(root))return;
+    const validDirectory=dir=>{const st=fs.lstatSync(dir);return st.isDirectory()&&st.uid===uid&&(st.mode&0o077)===0;};
+    if(!validDirectory(root))return;
+    const folder=path.join(root,"dk-kinehall-control");
+    try{fs.mkdirSync(folder,{mode:0o700});}catch(error){if(error.code!=="EEXIST")throw error;}
+    if(!validDirectory(folder))return;
+    const filename=path.join(folder,"control.sock");
+    if(Buffer.byteLength(filename)>=104)return;
+    try{const st=fs.lstatSync(filename);if(!st.isSocket()||st.uid!==uid)return;fs.unlinkSync(filename);}catch(error){if(error.code!=="ENOENT")throw error;}
+    const server=require("node:net").createServer(socket=>{
+      if(remoteControlClients.size>=16){socket.destroy();return;}
+      remoteControlClients.add(socket);socket.setTimeout(5000);
+      socket.on("timeout",()=>socket.destroy());socket.on("error",()=>socket.destroy());
+      socket.once("close",()=>remoteControlClients.delete(socket));
+      let buffer=Buffer.alloc(0),handled=false;
+      socket.on("data",chunk=>{
+        if(handled)return;
+        if(buffer.length+chunk.length>2048){handled=true;socket.end(JSON.stringify({ok:false,error:"request-too-large"})+"\n");return;}
+        buffer=Buffer.concat([buffer,chunk]);const end=buffer.indexOf(10);if(end<0)return;
+        handled=true;let command=null;
+        try{if(buffer.subarray(end+1).toString("utf8").trim()==="")command=validateRemoteCommand(JSON.parse(buffer.subarray(0,end).toString("utf8")));}catch(_){}
+        if(!command){socket.end(JSON.stringify({ok:false,error:"invalid-command"})+"\n");return;}
+        void remoteDispatch(command).then(result=>{if(!socket.destroyed)socket.end(JSON.stringify(result)+"\n");});
+      });
+    });
+    remoteControlServer=server;
+    server.on("error",()=>{if(remoteControlServer===server)stopRemoteControl();});
+    server.listen(filename,()=>{
+      if(remoteControlServer!==server){server.close();return;}
+      remoteControlPath=filename;
+      try{fs.chmodSync(filename,0o600);}catch(_){stopRemoteControl();}
+    });
+  }catch(error){console.warn("DK Kinehall local control:",error.message);}
+}
+
 function onlyPlayer(event){
   return player&&!player.webContents.isDestroyed()&&
     event.sender===player.webContents&&
@@ -4184,6 +4257,14 @@ function install(originalWindow,originalPlayer){
     if(installedWindow())player.webContents.send("dk-library:fullscreen-state",home.isFullScreen());
   });
   if(!app.requestSingleInstanceLock()){app.quit();return;}
+  startRemoteControl();
+  home.once("closed",stopRemoteControl);app.once("before-quit",stopRemoteControl);
+  ipcMain.handle("dk-library:remote-reply",(event,id,result)=>{
+    if(!onlyPlayer(event)||typeof id!=="string"||!remoteControlPending.has(id))return false;
+    const task=remoteControlPending.get(id);remoteControlPending.delete(id);clearTimeout(task.timer);
+    if(!result||typeof result!=="object"||JSON.stringify(result).length>4096){task.resolve({ok:false,error:"invalid-reply"});return false;}
+    task.resolve(result);return true;
+  });
   viewerStart();
   try{if(fs.existsSync(path.join(__dirname,"codec-host.cjs")))require("./codec-host.cjs").startScheduledBroadcastWorker?.();}catch(error){console.warn("DK Kinehall broadcast startup:",error.message);}
   cleanVoiceCacheTemporary();

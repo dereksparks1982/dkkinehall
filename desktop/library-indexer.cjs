@@ -9,7 +9,7 @@ const path=require("node:path");
 const os=require("node:os");
 const crypto=require("node:crypto");
 const {pathToFileURL}=require("node:url");
-const VIDEO=/\.(mp4|m4v|mov|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut)$/i;
+const VIDEO=/\.(mp4|m4v|mov|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc)$/i;
 const NEVER=new Set([
   ".git",".cache",".config",".local",".npm",".cargo",".rustup",
   ".gradle",".venv","venv","node_modules","__pycache__","site-packages",
@@ -30,7 +30,8 @@ function excludedPath(filePath){
 }
 const verificationCache=new Map();
 async function inspectCandidate(file,stat,signal,probe){
-  if(excludedPath(file)||stat.size<1024*1024)return false;
+  const flic=/\.(fli|flc)$/i.test(file);
+  if(excludedPath(file)||stat.size<(flic?128:1024*1024))return false;
   const key=JSON.stringify([file,stat.size,stat.mtimeMs,!!probe]);
   if(verificationCache.has(key))return verificationCache.get(key);
   // Reject obvious source/text masquerading as transport-stream video.
@@ -38,6 +39,9 @@ async function inspectCandidate(file,stat,signal,probe){
   let bytes;
   try{const buffer=Buffer.alloc(8192);const read=await handle.read(buffer,0,buffer.length,0);bytes=buffer.subarray(0,read.bytesRead);}
   finally{await handle.close();}
+  // Classic Autodesk animations are often only a few kilobytes.
+  const flicHeader=bytes.length>=128&&[0xaf11,0xaf12].includes(bytes.readUInt16LE(4))&&bytes.readUInt16LE(6)>0&&bytes.readUInt16LE(8)>0&&bytes.readUInt16LE(10)>0&&bytes.readUInt32LE(0)>=128&&bytes.readUInt32LE(0)<=stat.size;
+  if(flic&&!flicHeader)return false;
   const sample=bytes.subarray(0,2048);
   const text=sample.length>0&&sample.every(b=>b===9||b===10||b===13||b>=32&&b<=126);
   if(text)return false;
@@ -50,7 +54,7 @@ async function inspectCandidate(file,stat,signal,probe){
     // Recognize common binary containers if the bundled probe is absent.
     const ascii=(from,to)=>bytes.toString("ascii",from,to);
     const ts=[188,192,204].some(stride=>[0,4].some(offset=>bytes[offset]===0x47&&bytes[offset+stride]===0x47&&bytes[offset+stride*2]===0x47));
-    result=ts||ascii(4,8)==="ftyp"||bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))||
+    result=flicHeader||ts||ascii(4,8)==="ftyp"||bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))||
       ascii(0,4)==="RIFF"&&ascii(8,12)==="AVI "||ascii(0,4)==="OggS"||ascii(0,3)==="FLV"||
       bytes.subarray(0,4).equals(Buffer.from([0,0,1,0xba]))||
       bytes.subarray(0,4).equals(Buffer.from([0x30,0x26,0xb2,0x75]));

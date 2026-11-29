@@ -5,9 +5,13 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.7.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.8.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
-## Owner-approved execution queue (2026-11-28)
+## Current owner override (2026-11-29)
+
+VLC work is temporarily paused at owner direction. The active workstream is Kodi and legacy Plex add-on compatibility: shared package manager (source added in 1.8.0), Kodi Python API and playable plugin routes, then legacy Plex framework and media routes. Preserve all unfinished VLC items below; the previous sequence resumes when directed. No claim of executable compatibility until runtime tests pass.
+
+## Owner-approved execution queue (2026-11-28; temporarily paused)
 
 **Current item: digital audio passthrough.** This queue governs future builds and supersedes older priority lists wherever they conflict, without deleting any existing requirement or acceptance history. Only one feature may be in active implementation at a time. Finish its code, dependencies, packaging, installed-runtime and regression testing, documentation and owner acceptance before beginning another. A blocker must stay visible on the current item; do not quietly switch to a different feature, claim source-only work is finished, or use this queue to authorize unrelated builds.
 
@@ -1021,3 +1025,11 @@ VLC Lua dialog API adds HTML/rich-text widgets, local image widgets, and spin ic
 Player header: Library and language selector now share the measured Choose folder button width and height, the same 8px gap, and the same 14px inset from the right panel border. The existing ResizeObserver updates sizing as the sidebar changes. Library stays red, language white; no changes to menu appearance, library card sizing or shelf navigation.
 
 VLC Lua compatibility: add documented config.datadir(), userdatadir(), homedir(), configdir(), cachedir() and datadir_list(name) directory lookups. The native worker uses the installed root, user's home and app-owned persistent lua-data, lua-config and lua-cache subdirectories of Electron userData; these are created on demand. This does not implement arbitrary VLC config.get/set, multi-file package installation or full extension compatibility. Source committed; installed visual and runtime verification remain pending. No release tag created because tag creation is not exposed by the available GitHub connector.
+
+## 1.8.0 development build (2026-11-29)
+
+Owner-directed pause of VLC parity: preserve the unfinished VLC backlog and resume it later. Active work is the shared foreign add-on manager, beginning with Kodi and legacy Plex.
+
+Tools → DK Add-ons Manager imports Kodi ZIP or unpacked add-on folders (addon.xml) and legacy Plex ZIP or .bundle folders (Contents/Info.plist). It identifies package type, ID, name, version, Kodi author, declared dependencies and entry points. Imported copies and metadata persist in the application user-data directory; listing and removal work without touching the original. Archives remain intact and are not extracted or executed. Duplicate IDs are rejected rather than silently overwritten; path traversal, duplicate paths and symbolic links are rejected during inspection. The native chooser and existing player IPC are used; no new third-party Python dependency or network service. The separate VLC manager remains available.
+
+This is the package-management foundation, not executable Kodi/Plex compatibility. Next: implement Kodi Python plugin API, directory browsing and media playback handoff, then Plex legacy Python framework adapter and media routes. Repository catalogs, dependency resolution, updates, unified VLC manager and installed acceptance are pending. Both complete modified JavaScript files passed syntax checks. Python package operations and installed Electron UI are not yet verified. No Git tag created (connector lacks tag creation).

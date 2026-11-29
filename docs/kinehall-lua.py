@@ -76,6 +76,14 @@ local function ncall(op,...)
   if err then error(err,2) end
   return value
 end
+vlc.config={}
+for _,name in ipairs({'datadir','userdatadir','homedir','configdir','cachedir'}) do
+  vlc.config[name]=function() return ncall('config-path',name) end
+end
+function vlc.config.datadir_list(name)
+  name=tostring(name or '')
+  return {ncall('config-path','userdatadir',name),ncall('config-path','datadir',name)}
+end
 vlc.net={}
 for key,value in pairs({POLLIN=1,POLLPRI=2,POLLOUT=4,POLLERR=8,POLLHUP=16,POLLNVAL=32,POLLRDHUP=8192}) do vlc.net[key]=value end
 function vlc.net.connect_tcp(host,port) return native('net-connect',host,port) end
@@ -325,6 +333,16 @@ def main():
     try:
         network=runpy.run_path(str(Path(__file__).resolve().with_name('kinehall-lua-network.py')))['Network']()
         def dispatch(op,*args):
+            if op=='config-path':
+                name=args[0]
+                base=Path(__file__).resolve().parent.parent
+                user=Path(os.environ['DK_LUA_USER_DATA'])
+                locations={'datadir':base,'homedir':Path.home(),'userdatadir':user/'lua-data',
+                           'configdir':user/'lua-config','cachedir':user/'lua-cache'}
+                directory=locations[name]
+                if name in ('userdatadir','configdir','cachedir'):
+                    directory.mkdir(parents=True,exist_ok=True)
+                return str(directory/str(args[1])) if len(args)>1 and args[1] else str(directory)
             if op=='widget-image-uri':
                 name=args[0]
                 if not name: return ''

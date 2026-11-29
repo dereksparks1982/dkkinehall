@@ -7561,7 +7561,7 @@
     const bridge=window.DKLibraryBridge,t=streamSay,dialog=document.createElement("dialog");
     dialog.id="dkForeignAddons";dialog.className="dialog";
     const title=document.createElement("h2");title.textContent=t("DK Add-ons Manager","Менеджер дополнений ДК");
-    const help=document.createElement("p");help.textContent=t("Import Kodi ZIP add-ons or legacy Plex bundles. Installed packages are preserved for the upcoming compatibility runtimes; execution is not yet available.","Импорт дополнений Коди в архивах и устаревших пакетов Плекс. Установленные пакеты сохраняются для будущей среды совместимости; запуск пока недоступен.");
+    const help=document.createElement("p");help.textContent=t("Import Kodi ZIP add-ons or legacy Plex bundles. Compatible Python Kodi video plug-ins can be opened; Plex execution is not yet available.","Импорт дополнений Коди и устаревших пакетов Плекс. Совместимые видеодополнения Коди можно открыть; запуск Плекс пока недоступен.");
     const info=document.createElement("p");info.setAttribute("role","status");
     const list=document.createElement("div");list.style.cssText="display:grid;gap:8px;max-height:52vh;overflow:auto";
     const buttons=document.createElement("div");buttons.className="inline-buttons";
@@ -7581,11 +7581,41 @@
           row.append(heading,details);
           if(pkg.dependencies?.length){const deps=document.createElement("p");deps.textContent=t("Declared dependencies: ","Заявленные зависимости: ")+pkg.dependencies.map(d=>d.id+(d.version?" ≥ "+d.version:"")+(d.optional?t(" (optional)"," (необязательно)"):"")).join(", ");row.append(deps);}
           if(pkg.entrypoints?.length){const entry=document.createElement("p");entry.textContent=t("Entry points: ","Точки входа: ")+pkg.entrypoints.map(x=>x.point+(x.library?" · "+x.library:"")).join(", ");row.append(entry);}
+          if(pkg.kind==="kodi"&&pkg.entrypoints?.some(e=>e.point==="xbmc.python.pluginsource"))button(row,t("Open","Открыть"),()=>void browse(pkg));
           button(row,t("Remove","Удалить"),()=>void run("addons-remove",{key:pkg.key}));
           list.append(row);
         }
         info.textContent=t("Installed packages: ","Установленные пакеты: ")+(report.packages||[]).length;
       }catch(error){info.textContent=t("Package operation failed: ","Ошибка операции с пакетом: ")+(window.DKLocale?.get()==="ru"?"":String(error.message||error));}
+      finally{busy=false;for(const b of dialog.querySelectorAll("button"))b.disabled=false;}
+    };
+
+    const playAddonUrl=async(value,name)=>{
+      const url=new URL(value);
+      if(!["http:","https:"].includes(url.protocol))throw Error(t("Unsupported media address","Неподдерживаемый адрес медиа"));
+      const grant=await bridge.networkGrant(null,url.href);
+      const item={kind:"network",networkToken:grant.token,networkSource:Object.freeze({networkToken:grant.token}),key:"network:"+grant.token,name:String(name||url.hostname),audio:false,src:grant.src,networkTransport:grant.transport||"http",embeddedSubtitles:[],embeddedAudio:[],embeddedVideo:[],chapters:[],mkvInspection:"not-mkv"};
+      const index=state.current<0?state.queue.length:state.current+1;
+      state.queue.splice(index,0,item);dialog.close();dialog.remove();load(index,true);
+    };
+    const browse=async(pkg,url="",history=[])=>{
+      if(busy)return;busy=true;for(const b of dialog.querySelectorAll("button"))b.disabled=true;
+      info.textContent=t("Opening add-on…","Открытие дополнения…");
+      try{
+        const report=await bridge.luaExtension("addons-kodi",{key:pkg.key,url});
+        if(!dialog.isConnected)return;
+        if(report.resolved){await playAddonUrl(report.resolved,pkg.name);return;}
+        if(!report.success)throw Error(t("Add-on did not return a successful directory","Дополнение не вернуло каталог"));
+        list.replaceChildren();
+        button(list,t("Back","Назад"),()=>history.length?void browse(pkg,history[history.length-1],history.slice(0,-1)):void run("addons-list"));
+        for(const item of report.items||[]){
+          button(list,(item.folder?"▸ ":"▶ ")+item.label,()=>{
+            if(item.url.startsWith("plugin://"))void browse(pkg,item.url,[...history,url]);
+            else if(!item.folder)void playAddonUrl(item.url,item.label).catch(e=>{info.textContent=String(e.message||e);});
+          });
+        }
+        info.textContent=pkg.name+" · "+(report.items||[]).length;
+      }catch(error){info.textContent=t("Unable to open add-on: ","Не удалось открыть дополнение: ")+(window.DKLocale?.get()==="ru"?"":String(error.message||error));}
       finally{busy=false;for(const b of dialog.querySelectorAll("button"))b.disabled=false;}
     };
     button(buttons,t("Import ZIP","Импорт архива"),()=>void run("addons-import",{folder:false}));

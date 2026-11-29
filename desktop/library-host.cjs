@@ -4305,6 +4305,10 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)&&!onlyPlayer(event))throw Error("External link rejected");
     await shell.openExternal("https://github.com/dereksparks1982/dkkinehall");return true;
   });
+  ipcMain.handle("dk-library:open-softworks",async event=>{
+    if(!allowed(event)&&!onlyPlayer(event))throw Error("External link rejected");
+    await shell.openExternal("https://github.com/dereksparks1982");return true;
+  });
   ipcMain.handle("dk-library:open-ru",async event=>{
     if(!allowed(event)&&!onlyPlayer(event))throw Error("External link rejected");
     await shell.openExternal("http://government.ru/en/");return true;

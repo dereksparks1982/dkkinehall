@@ -2537,7 +2537,11 @@
       footer.classList.add("dk-branded-footer");
       const brand=document.createElement("a"),link=document.createElement("a");
       brand.className="dk-repo-link";brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openRepo().catch(()=>status("Could not open external website."));});
-      brand.textContent="DK Kinehall ☭ DK Softworks";
+      brand.textContent="DK Kinehall";
+      const left=document.createElement("span"),company=document.createElement("a"),leftSymbol=document.createElement("span");
+      left.className="dk-footer-left";company.className="dk-repo-link";company.href="https://github.com/dereksparks1982";company.textContent="DK Softworks";
+      company.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openSoftworks().catch(()=>status("Could not open external website."));});
+      leftSymbol.textContent="☭";leftSymbol.setAttribute("aria-hidden","true");left.append(brand,leftSymbol,company);
       link.href="https://acp.us/";link.textContent="ACP";
       link.addEventListener("click",event=>{
         event.preventDefault();
@@ -2547,7 +2551,7 @@
       right.className="dk-footer-right";ru.textContent="RU";ru.href="http://government.ru/en/";
       ru.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openRU().catch(()=>status("Could not open external website."));});
       symbol.textContent="☭";symbol.setAttribute("aria-hidden","true");right.append(ru,symbol,link);
-      footer.replaceChildren(brand,right);
+      footer.replaceChildren(left,right);
     }
     const bridge=window.DKLibraryBridge;
     let lastSideButton=0;

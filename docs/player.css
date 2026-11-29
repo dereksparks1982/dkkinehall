@@ -1874,3 +1874,5 @@ html.dk-standalone .dk-inline-library-settings .dk-library-settings-content{max-
 /* Match the left-hand text footer with the right-hand link group. */
 html.dk-standalone .dk-branded-footer .dk-footer-right{display:inline-flex;align-items:center;justify-content:flex-end;gap:.35em;white-space:nowrap;flex:none;font-weight:inherit}
 html.dk-standalone .dk-branded-footer .dk-footer-right a{color:inherit;font-weight:inherit}
+
+html.dk-standalone .dk-branded-footer .dk-footer-left{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;flex:none;font-weight:inherit}

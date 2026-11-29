@@ -375,3 +375,6 @@ The [archived README](README_ARCHIVE_2026-11-29.md) preserves all prior feature 
 
 
 Owner footer correction (2026-11-29): Library and Player show RU ☭ ACP at the right, matching the left-hand text style. RU opens the exact requested http://government.ru/en/ address in the default browser through a fixed native IPC action; ACP retains its existing destination. Russian labels are РУ and АКП. No other layout, version or public README changes. Source syntax and footer wiring checked; installed visual and link-opening verification pending.
+
+
+November 29, 2026: separate footer links in Player and Library. DK Kinehall retains the project repository; DK Softworks opens https://github.com/dereksparks1982 via fixed native IPC. Existing symbol and RU/ACP destinations preserved. JavaScript syntax checked; installed link behavior pending. Public README and version unchanged.

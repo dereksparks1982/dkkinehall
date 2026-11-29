@@ -494,6 +494,7 @@
     "Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.":"Эквалайзер действует только при воспроизведении. Баланс каналов может преобразовать многоканальный звук в стерео. Запас уровня уменьшает расчётное усиление фильтров, но не устраняет все перегрузки.",
     "Audio enhancements unavailable for this output.":"Улучшение звука недоступно для этого выхода.",
     "DK Kinehall ☭ DK Softworks":"ДК Кинехолл ☭ ДК Софтворкс",
+    "DK Kinehall":"ДК Кинехолл",
     "RU":"РУ",
     "ACP":"АКП",
     "Could not open external website.":"Не удалось открыть внешний сайт.",

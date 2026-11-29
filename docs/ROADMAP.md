@@ -5,7 +5,7 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.13.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.13.1** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## Current owner override (2026-11-29)
 
@@ -1081,3 +1081,7 @@ Floating HTML dialogs gain mouse/touch outside-click dismissal. Require both dow
 VLC parity resumed at owner direction, preserving Studio, Kodi and Plex backlogs. Next Lua API increment provides vlc.io.readdir, stat (type/size/mode/ownership/timestamps/inode/device/link count), mkdir, unlink and rename using the local Python worker and current OS user's permissions. No added dependency or new sandbox claim. This is an initial filesystem API subset; full VLC compatibility, actual Lua runtime and installed tests remain outstanding.
 
 Four modified JavaScript sources passed syntax checks. Installed mouse/touch dismissal, modal layering, add-on handoff and Lua filesystem runtime verification remain pending. No Git tag published through the available connector.
+
+## 1.13.1 development build (2026-11-29)
+
+Settings buttons on both Home and Player use the approved white faceted artwork and dark text. Player Server shortcut beside Forget folder now includes a live status lamp using the same state colours as Home, reading the existing native Jellyfin status endpoint on startup, visibility changes and every three seconds while visible. Green for ready/scanning, red for off/unavailable, pale for transitions, grey for unknown/external. Preserve button sizes, placement and Server Settings handoff. No server lifecycle changes. Player and host JavaScript syntax checks passed; installed visual and live-status verification pending.

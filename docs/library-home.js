@@ -1044,6 +1044,42 @@ function continueStartStamp(row){
 function compareContinueRecency(a,b){
   return continueStartStamp(b)-continueStartStamp(a)||String(a.id||"").localeCompare(String(b.id||""));
 }
+function shelfArrowTarget(scroll,max,starts,direction){
+ const tolerance=2;
+ if(direction>0)return Math.min(max,starts.find(x=>x>scroll+tolerance)??max);
+ return Math.max(0,[...starts].reverse().find(x=>x<scroll-tolerance)??0);
+}
+function attachShelfArrows(list){
+ const wrap=create("div","dk-shelf-scroll-wrap");list.before(wrap);wrap.append(list);
+ const arrows=[-1,1].map(direction=>{
+  const b=create("button","dk-shelf-scroll-arrow "+(direction<0?"dk-shelf-scroll-left":"dk-shelf-scroll-right"),direction<0?"‹":"›");
+  b.type="button";b.hidden=true;b.setAttribute("aria-controls",list.id);
+  b.addEventListener("click",()=>{
+   const bounds=list.getBoundingClientRect(),scroll=list.scrollLeft,max=Math.max(0,list.scrollWidth-list.clientWidth);
+   const starts=[...list.children].filter(card=>card.classList.contains("library-card")).map(card=>card.getBoundingClientRect().left-bounds.left+scroll-list.clientLeft);
+   list.scrollLeft=shelfArrowTarget(scroll,max,starts,direction);sync();
+  });
+  wrap.append(b);return b;
+ });
+ let first=null,scheduled=false;
+ const resize=new ResizeObserver(()=>schedule());
+ function sync(){
+  const card=list.firstElementChild;
+  if(card!==first){if(first)resize.unobserve(first);first=card;if(first)resize.observe(first);}
+  const max=list.scrollWidth-list.clientWidth,scroll=list.scrollLeft;
+  const shown=!!list.clientWidth&&!list.hidden&&!!card&&max>2;
+  const poster=card?.querySelector(".library-poster");
+  if(poster){const r=poster.getBoundingClientRect(),w=wrap.getBoundingClientRect();wrap.style.setProperty("--dk-shelf-arrow-top",(r.top-w.top+r.height/2)+"px");}
+  arrows.forEach((b,i)=>{
+   const label=i===0?say("Scroll left","Прокрутить влево"):say("Scroll right","Прокрутить вправо");
+   b.title=label;b.setAttribute("aria-label",label);b.hidden=!shown||(i===0?scroll<=2:scroll>=max-2);
+  });
+ }
+ function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;sync();});}
+ list.addEventListener("scroll",schedule,{passive:true});resize.observe(list);
+ new MutationObserver(schedule).observe(list,{childList:true,attributes:true,attributeFilter:["hidden"]});
+ $("languageSelect")?.addEventListener("change",schedule);schedule();
+}
 function revealNewestContinue(list,previousFirst){
   const first=list.firstElementChild?.dataset.libraryId;
   if(first&&first!==previousFirst)list.scrollLeft=0;
@@ -2123,14 +2159,14 @@ function setupCinema(){
  const resume=$("continueWatching");
  // Wheel over the resume shelf scrolls horizontally; at either end the
  // normal vertical page scroll resumes. Do not intercept Ctrl+wheel zoom.
- for(const shelf of [resume,$("libraryUpNext")])shelf.addEventListener("wheel",event=>{
+ for(const shelf of [resume,$("libraryUpNext")]){attachShelfArrows(shelf);shelf.addEventListener("wheel",event=>{
   if(event.ctrlKey||event.metaKey||event.defaultPrevented)return;
   if(Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
   const max=shelf.scrollWidth-shelf.clientWidth;if(max<=1||!event.deltaY)return;
   const delta=event.deltaY*(event.deltaMode===1?24:event.deltaMode===2?shelf.clientWidth:1);
   if((delta<0&&shelf.scrollLeft<=1)||(delta>0&&shelf.scrollLeft>=max-1))return;
   event.preventDefault();shelf.scrollLeft+=delta;
- },{passive:false});
+ },{passive:false});}
  main.insertBefore(hero,$("libraryStatus"));hero.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
  cinema={shell,main,side,nav,bottom,collapse,heading,hero,filters,input,controls,reset,shelves,movies,tv,collection};
@@ -2323,7 +2359,7 @@ function renderHome(){
  $("libraryCollection").replaceChildren();
  if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft,previousFirst=resume.firstElementChild?.dataset.libraryId;resume.replaceChildren(...all.filter(r=>cinemaEligible(r)&&needsContinue(r)).sort(compareContinueRecency).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;revealNewestContinue(resume,previousFirst);if(!featureTimer&&!externalBusy)nextLocal();}
  else $("continueWatching").replaceChildren();
- if(home){$("libraryUpNext").replaceChildren();paintLibraryUpNext();}
+ if(home){const next=$("libraryUpNext"),first=next.firstElementChild?.dataset.libraryId,scroll=next.scrollLeft;next.replaceChildren();paintLibraryUpNext();if(first&&next.firstElementChild?.dataset.libraryId===first)next.scrollLeft=scroll;}
  if(!scanning)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");
  $("folderSummary").textContent=say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка");
 }

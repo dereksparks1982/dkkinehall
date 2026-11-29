@@ -3847,6 +3847,77 @@ function startRemoteControl(){
   }catch(error){console.warn("DK Kinehall local control:",error.message);}
 }
 
+
+/* Trusted Lua extensions run in their own OS process. This is process
+ * isolation, not a filesystem sandbox: scripts run as the current user. */
+let luaExtension=null,luaLastError="";
+const luaSnapshot=()=>luaExtension?{active:true,busy:luaExtension.busy,title:luaExtension.title,author:luaExtension.author,version:luaExtension.version,menu:[...luaExtension.menu].map(([id,label])=>({id,label})),message:luaExtension.message,error:""}:{active:false,error:luaLastError};
+function luaWrite(session,data){if(!session.child.stdin.destroyed)session.child.stdin.write(JSON.stringify(data)+"\n");}
+function stopLuaExtension(force=false){
+  const session=luaExtension;
+  if(!session)return luaSnapshot();
+  if(force||session.busy){session.child.kill("SIGTERM");return luaSnapshot();}
+  session.busy=true;luaWrite(session,{action:"stop"});
+  session.stopTimer=setTimeout(()=>{if(luaExtension===session)session.child.kill("SIGTERM");},3000);
+  return luaSnapshot();
+}
+async function luaExtensionRPC(session,op,args){
+  if(!Array.isArray(args))throw Error("Invalid Lua API arguments");
+  if(op==="descriptor"){[session.title,session.author,session.version]=args.map(v=>String(v??""));return true;}
+  if(op==="menu"){if(!Number.isSafeInteger(args[0])||typeof args[1]!=="string")throw Error("Invalid extension menu");session.menu.set(args[0],args[1]);return true;}
+  if(op==="message"){session.message=String(args[1]??"");console.info("DK Kinehall Lua:",session.message);return true;}
+  if(op==="clock")return Date.now()*1000;
+  if(op==="wait"){
+    const micros=Number(args[0]);if(!Number.isFinite(micros)||micros<0)throw Error("Invalid wait");
+    // Keep long waits in the child, without a fixed extension run duration.
+    await new Promise(resolve=>{session.waitResolve=resolve;session.waitTimer=setTimeout(()=>{session.waitResolve=null;resolve();},Math.min(micros/1000,2147483647));});return true;
+  }
+  if(op==="status"){
+    const report=await remoteDispatch({command:"status"});
+    if(!report.ok)throw Error(report.error||"Player unavailable");
+    if(!["state","title","duration","position","volume","muted","queueLength","queueIndex"].includes(args[0]))throw Error("VLC status field not implemented");
+    return report[args[0]]??null;
+  }
+  if(op==="command"){
+    const raw=args[1]===null||args[1]===undefined?{command:args[0]}:{command:args[0],value:args[1]};
+    const command=validateRemoteCommand(raw);if(!command)throw Error("Invalid playback command");
+    const report=await remoteDispatch(command);
+    if(!report.ok)throw Error(report.error||"Playback command failed");
+    return true;
+  }
+  throw Error("VLC API not implemented: "+String(op));
+}
+function startLuaExtension(source,name){
+  if(luaExtension)throw Error("Stop the active extension before starting another");
+  if(typeof source!=="string"||!source.trim())throw Error("Empty Lua source");
+  const worker=path.join(path.dirname(playerFile),"kinehall-lua.py");
+  const env={...process.env,LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
+  delete env.LD_PRELOAD;delete env.LD_AUDIT;
+  const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
+  const session={child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),message:"",waitTimer:null,waitResolve:null,stopTimer:null};
+  luaExtension=session;luaLastError="";
+  const finish=error=>{
+    if(luaExtension!==session)return;
+    clearTimeout(session.waitTimer);clearTimeout(session.stopTimer);session.waitResolve?.();
+    luaExtension=null;if(error)luaLastError=String(error);
+  };
+  child.on("error",error=>finish(error.message));
+  child.stdin.on("error",()=>{});
+  child.stderr.on("data",chunk=>{session.message=String(chunk).slice(-4096);});
+  child.on("close",(code,signal)=>finish(code&& !signal?"Lua worker exited ("+code+")":""));
+  const lines=require("node:readline").createInterface({input:child.stdout,crlfDelay:Infinity});
+  lines.on("line",line=>{
+    if(luaExtension!==session)return;
+    let row;try{row=JSON.parse(line);}catch(_){child.kill("SIGTERM");finish("Invalid Lua worker response");return;}
+    if(row.type==="rpc"){
+      void luaExtensionRPC(session,row.op,row.args).then(value=>luaWrite(session,{ok:true,value:value??null}),error=>luaWrite(session,{ok:false,error:error.message}));
+    }else if(row.type==="ready"){session.busy=false;}
+    else if(row.type==="error"){luaLastError=String(row.error);child.kill("SIGTERM");finish(luaLastError);}
+    else if(row.type==="stopped"){session.busy=true;}
+  });
+  luaWrite(session,{source});return luaSnapshot();
+}
+
 function onlyPlayer(event){
   return player&&!player.webContents.isDestroyed()&&
     event.sender===player.webContents&&
@@ -4258,6 +4329,19 @@ function install(originalWindow,originalPlayer){
   });
   if(!app.requestSingleInstanceLock()){app.quit();return;}
   startRemoteControl();
+  home.once("closed",()=>stopLuaExtension(true));app.once("before-quit",()=>stopLuaExtension(true));
+  ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
+    if(!onlyPlayer(event))throw Error("Lua extension request rejected");
+    if(action==="status")return luaSnapshot();
+    if(action==="start")return startLuaExtension(data?.source,data?.name);
+    if(action==="stop")return stopLuaExtension();
+    if(action==="invoke"){
+      const session=luaExtension;
+      if(!session||session.busy||!session.menu.has(data?.id))throw Error("Extension menu unavailable");
+      session.busy=true;luaWrite(session,{action:"invoke",id:data.id});return luaSnapshot();
+    }
+    throw Error("Unknown extension action");
+  });
   home.once("closed",stopRemoteControl);app.once("before-quit",stopRemoteControl);
   ipcMain.handle("dk-library:remote-reply",(event,id,result)=>{
     if(!onlyPlayer(event)||typeof id!=="string"||!remoteControlPending.has(id))return false;

@@ -1865,3 +1865,8 @@ html.dk-standalone .dk-library-settings-dialog.dk-inline-library-settings{
  overflow:visible;box-shadow:none;
 }
 html.dk-standalone .dk-inline-library-settings .dk-library-settings-content{max-height:none;overflow:visible}
+
+/* Inline playback script editor, matching the docked settings section. */
+.dk-playback-script-panel form{display:grid;gap:10px;min-width:0}
+.dk-playback-script-panel textarea{box-sizing:border-box;min-height:120px;max-width:100%;resize:vertical}
+.dk-playback-script-panel .inline-buttons{display:flex;flex-wrap:wrap;gap:7px}

@@ -7126,11 +7126,12 @@
   }
 
   // Bounded, local playback command scripts. Never evaluate source as JS.
+  // Versioned, declarative playback scripts: never eval imported content.
   const parsePlaybackScript=(source)=>{
     if(typeof source!=="string"||source.length>4096)throw new Error("0");
     const commands=[],aliases={volume:"volume","громкость":"volume",speed:"speed","скорость":"speed",wait:"wait","ждать":"wait",seek:"seek","переход":"seek",play:"play","воспроизвести":"play",pause:"pause","пауза":"pause"};
     let waitTotal=0;
-    for(const [index,raw] of source.split(/\r?\n/).entries()){
+    for(const [index,raw] of source.replace(/^\uFEFF/,"").split(/\r?\n/).entries()){
       const line=raw.trim();if(!line||line.startsWith("#"))continue;
       const parts=line.toLowerCase().split(/\s+/),op=Object.hasOwn(aliases,parts[0])?aliases[parts[0]]:null;
       const n=parts.length===2&&/^\d+(?:\.\d+)?$/.test(parts[1])?Number(parts[1]):NaN;
@@ -7143,51 +7144,140 @@
     if(!commands.length)throw new Error("0");
     return commands;
   };
+  const scriptName=value=>typeof value==="string"?value.trim().slice(0,80):"";
+  const validateScriptProfile=(row)=>{
+    if(!row||typeof row!=="object"||!scriptName(row.name)||typeof row.source!=="string")throw Error("Invalid script profile");
+    parsePlaybackScript(row.source);return {name:scriptName(row.name),source:row.source};
+  };
+  const readScriptImport=raw=>{
+    if(typeof raw!=="string"||raw.length>32768)throw Error("Invalid script file");
+    const text=raw.replace(/^\uFEFF/,"").trim();
+    if(text.startsWith("{")){
+      const data=JSON.parse(text);
+      if(data.format!=="dk-kinehall-playback-script"||data.version!==1)throw Error("Unsupported script version");
+      return validateScriptProfile(data);
+    }
+    return validateScriptProfile({name:"Imported script",source:text});
+  };
+  const encodeScriptProfile=row=>JSON.stringify({format:"dk-kinehall-playback-script",version:1,...validateScriptProfile(row)},null,2)+"\n";
+  const normalizeScriptProfiles=value=>{
+    if(!Array.isArray(value))return [];
+    const rows=[];
+    for(const entry of value.slice(0,50)){
+      try{const row=validateScriptProfile(entry);if(!rows.some(p=>p.name===row.name))rows.push(row);}catch(_){}
+    }
+    return rows;
+  };
+  let playbackScriptPanel=null;
   const openPlaybackScript=()=>{
     if(document.querySelector("dialog[open]")||current()?.kind!=="file"||isStream(current())||state.stopped)return;
+    if(playbackScriptPanel?.isConnected){playbackScriptPanel.scrollIntoView({block:"nearest"});return;}
     const item=current(),epoch=item.playbackEpoch,t=streamSay;
-    const dlg=document.createElement("dialog");dlg.className="dk-jump-dialog";
-    dlg.setAttribute("aria-label",t("Playback script","Сценарий воспроизведения"));
-    const form=document.createElement("form"),heading=document.createElement("strong"),help=document.createElement("p"),area=document.createElement("textarea"),feedback=document.createElement("p"),row=document.createElement("div");
+    const panel=document.createElement("section");panel.className="playback-settings-panel dk-inline-settings-panel dk-playback-script-panel";panel.id="dkPlaybackScript";
+    playbackScriptPanel=panel;
+    panel.setAttribute("aria-label",t("Playback script","Сценарий воспроизведения"));
+    const form=document.createElement("form"),heading=document.createElement("strong"),help=document.createElement("p"),area=document.createElement("textarea"),feedback=document.createElement("p"),row=document.createElement("div"),profiles=document.createElement("select"),name=document.createElement("input"),picker=document.createElement("input");
     heading.textContent=t("Playback script","Сценарий воспроизведения");
-    help.className="helper";help.textContent=t("One command per line: volume 0–200, speed 0.5/0.75/1/1.25/1.5/2, play, pause, wait 0.1–30 seconds, seek seconds (last command only). # begins a comment. Maximum 40 commands and 120 seconds of waiting.","Одна команда на строку: громкость 0–200, скорость 0.5/0.75/1/1.25/1.5/2, воспроизвести, пауза, ждать 0.1–30 секунд, переход в секундах (только последняя команда). # начинает комментарий. Не более 40 команд и 120 секунд ожидания.");
+    help.className="helper";help.textContent=t("One command per line: volume 0–200, speed 0.5/0.75/1/1.25/1.5/2, play, pause, wait 0.1–30 seconds, seek seconds (last command only). # begins a comment. Maximum 40 commands and 120 seconds of waiting. Imported scripts never run automatically.","Одна команда на строку: громкость 0–200, скорость 0.5/0.75/1/1.25/1.5/2, воспроизвести, пауза, ждать 0.1–30 секунд, переход в секундах (только последняя команда). # начинает комментарий. Не более 40 команд и 120 секунд ожидания. Импортированные сценарии не запускаются автоматически.");
     area.rows=8;area.maxLength=4096;area.spellcheck=false;area.style.width="100%";area.setAttribute("aria-label",heading.textContent);
-    const key="dk.playbackScript.v1."+ (document.documentElement.lang==="ru"?"ru":"en");
+    const key="dk.playbackScript.v1."+(document.documentElement.lang==="ru"?"ru":"en"),profileKey="dk.playbackScript.profiles.v1";
     try{area.value=localStorage.getItem(key)||"";}catch(_){}
     if(!area.value)area.value=t("volume 100\nspeed 1\nplay","громкость 100\nскорость 1\nвоспроизвести");
+    let saved=normalizeScriptProfiles(read(profileKey,[])),running=false,controller=null,closed=false,importEpoch=0;
+    name.type="text";name.maxLength=80;name.placeholder=t("Script name","Название сценария");name.setAttribute("aria-label",name.placeholder);
+    profiles.setAttribute("aria-label",t("Saved scripts","Сохранённые сценарии"));
+    picker.type="file";picker.accept=".json,.txt,.dkscript";picker.hidden=true;
     feedback.className="helper";feedback.setAttribute("role","status");row.className="inline-buttons";
     const button=(label,type="button")=>{const b=document.createElement("button");b.type=type;b.className="btn";b.textContent=label;row.append(b);return b;};
-    const run=button(t("Run","Запустить"),"submit"),save=button(t("Save script","Сохранить сценарий")),stop=button(t("Cancel / close","Отмена / закрыть"));
-    run.classList.add("primary");let running=false,cancelled=false;
-    const valid=()=>!cancelled&&dlg.open&&current()===item&&item.playbackEpoch===epoch&&!state.stopped;
+    const run=button(t("Run","Запустить"),"submit"),cancel=button(t("Stop script","Остановить сценарий")),save=button(t("Save script","Сохранить сценарий")),remove=button(t("Delete saved script","Удалить сохранённый сценарий")),importButton=button(t("Import script","Импорт сценария")),exportButton=button(t("Export script","Экспорт сценария")),close=button(t("Close","Закрыть"));
+    run.classList.add("primary");cancel.disabled=true;
+    const refreshProfiles=selected=>{
+      profiles.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=t("Saved scripts","Сохранённые сценарии");profiles.append(empty);
+      saved.forEach((p,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=p.name;profiles.append(o);});
+      const i=saved.findIndex(p=>p.name===selected);profiles.value=i<0?"":String(i);
+      remove.disabled=running||profiles.value==="";
+    };
+    refreshProfiles("");
+    const valid=()=>!closed&&panel.isConnected&&current()===item&&item.playbackEpoch===epoch&&!state.stopped;
     const parse=()=>{try{return parsePlaybackScript(area.value);}catch(e){feedback.textContent=e.message==="0"?t("Enter a valid nonempty script.","Введите допустимый непустой сценарий."):t("Invalid command on line ","Недопустимая команда в строке ")+e.message;return null;}};
-    save.addEventListener("click",()=>{if(!parse())return;try{localStorage.setItem(key,area.value);feedback.textContent=t("Saved locally.","Сохранено локально.");}catch(_){feedback.textContent=t("Unable to save.","Не удалось сохранить.");}});
-    stop.addEventListener("click",()=>dlg.close());
+    const updateBusy=value=>{running=value;for(const b of [run,save,profiles,name,area,importButton,exportButton])b.disabled=value;cancel.disabled=!value;remove.disabled=value||profiles.value==="";};
+    const persist=next=>{try{localStorage.setItem(profileKey,JSON.stringify(next));saved=next;return true;}catch(_){feedback.textContent=t("Unable to save.","Не удалось сохранить.");return false;}};
+    profiles.addEventListener("change",()=>{if(running)return;remove.disabled=profiles.value==="";if(profiles.value==="")return;const p=saved[Number(profiles.value)];if(p){name.value=p.name;area.value=p.source;feedback.textContent="";}});
+    save.addEventListener("click",()=>{
+      if(running||!parse())return;
+      const label=scriptName(name.value)||t("My script","Мой сценарий");
+      const p={name:label,source:area.value},next=saved.slice(),i=next.findIndex(r=>r.name===label);
+      if(i<0&&next.length>=50){feedback.textContent=t("Delete a saved script before adding another.","Удалите сохранённый сценарий, прежде чем добавить новый.");return;}
+      if(i<0)next.push(p);else next[i]=p;
+      if(!persist(next))return;
+      try{localStorage.setItem(key,area.value);}catch(_){}
+      name.value=label;refreshProfiles(label);feedback.textContent=t("Saved locally.","Сохранено локально.");
+    });
+    remove.addEventListener("click",()=>{
+      if(running||profiles.value==="")return;
+      const index=Number(profiles.value),next=saved.filter((_,i)=>i!==index);
+      if(!persist(next))return;
+      refreshProfiles("");feedback.textContent=t("Saved script deleted. Editor contents retained.","Сохранённый сценарий удалён. Содержимое редактора сохранено.");
+    });
+    importButton.addEventListener("click",()=>{if(!running){picker.value="";picker.click();}});
+    picker.addEventListener("change",async()=>{
+      const file=picker.files?.[0],ticket=++importEpoch;if(!file||running)return;
+      try{
+        if(file.size>32768)throw Error("Script too large");
+        const p=readScriptImport(await file.text());
+        if(closed||running||ticket!==importEpoch)return;
+        name.value=p.name==="Imported script"?t("Imported script","Импортированный сценарий"):p.name;area.value=p.source;refreshProfiles("");
+        feedback.textContent=t("Imported. Review and press Run to execute.","Импорт завершён. Проверьте сценарий и нажмите «Запустить».");
+      }catch(_){if(!closed&&ticket===importEpoch)feedback.textContent=t("Invalid or unsupported script file.","Недопустимый или неподдерживаемый файл сценария.");}
+    });
+    exportButton.addEventListener("click",()=>{
+      if(running||!parse())return;
+      try{
+        const p={name:scriptName(name.value)||t("My script","Мой сценарий"),source:area.value};
+        const url=URL.createObjectURL(new Blob([encodeScriptProfile(p)],{type:"application/json"}));
+        const link=document.createElement("a");link.hidden=true;link.href=url;link.download=(p.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_")||"script")+".dkscript";
+        document.body.append(link);try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+      }catch(_){feedback.textContent=t("Unable to export script.","Не удалось экспортировать сценарий.");}
+    });
+    cancel.addEventListener("click",()=>controller?.abort());
+    const dispose=()=>{closed=true;importEpoch++;controller?.abort();panel.remove();if(playbackScriptPanel===panel)playbackScriptPanel=null;revealControls();};
+    close.addEventListener("click",dispose);
+    panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();if(running)controller?.abort();else dispose();}});
+    const wait=(ms,signal)=>new Promise(resolve=>{
+      if(signal.aborted){resolve();return;}
+      const done=()=>{clearTimeout(timer);signal.removeEventListener("abort",done);resolve();};
+      const timer=setTimeout(done,ms);signal.addEventListener("abort",done,{once:true});
+    });
     form.addEventListener("submit",async event=>{
       event.preventDefault();if(running)return;
-      const commands=parse();if(!commands||!valid())return;
+      const commands=parse();if(!commands)return;
+      if(!valid()){feedback.textContent=t("Media changed. Reopen the script editor for the current file.","Медиафайл изменился. Откройте редактор для текущего файла.");return;}
       const seek=commands.find(c=>c.op==="seek");
       if(seek&&(!canJumpToTime()||seek.n>=playbackDuration())){feedback.textContent=t("Seek is unavailable or outside this media.","Переход недоступен или находится за пределами медиа.");return;}
-      running=true;run.disabled=save.disabled=area.disabled=true;
+      const job=new AbortController();controller=job;importEpoch++;updateBusy(true);
+      const active=()=>!job.signal.aborted&&valid();
       try{
         for(const [i,c] of commands.entries()){
-          if(!valid())throw new Error("cancel");
+          if(!active())throw Error("cancel");
           feedback.textContent=t("Running command ","Выполнение команды ")+(i+1)+"/"+commands.length;
           if(c.op==="volume")setVolume(c.n);
           else if(c.op==="speed"){const control=byId("rate");control.value=String(c.n);control.dispatchEvent(new Event("change",{bubbles:true}));}
           else if(c.op==="play"){if(media.paused)playCurrent();}
           else if(c.op==="pause"){if(!media.paused)media.pause();}
-          else if(c.op==="seek"){if(!canJumpToTime()||c.n>=playbackDuration())throw new Error("seek");setPlaybackPosition(c.n);}
-          else if(c.op==="wait"){const end=performance.now()+c.n*1000;while(valid()&&performance.now()<end)await new Promise(resolve=>setTimeout(resolve,Math.min(100,Math.max(1,end-performance.now()))));}
+          else if(c.op==="seek"){if(!canJumpToTime()||c.n>=playbackDuration())throw Error("seek");setPlaybackPosition(c.n);}
+          else if(c.op==="wait"){
+            const end=performance.now()+c.n*1000;
+            while(active()&&performance.now()<end)await wait(Math.min(100,Math.max(1,end-performance.now())),job.signal);
+          }
+          if(c.op!=="seek"&&!active())throw Error("cancel");
         }
-        if(!valid())throw new Error("cancel");
         feedback.textContent=t("Script commands dispatched.","Команды сценария отправлены.");
       }catch(_){feedback.textContent=t("Script stopped. Previous changes are retained.","Сценарий остановлен. Предыдущие изменения сохранены.");}
-      finally{running=false;run.disabled=save.disabled=area.disabled=false;}
+      finally{controller=null;if(!closed)updateBusy(false);}
     });
-    form.append(heading,help,area,feedback,row);dlg.append(form);
-    dlg.addEventListener("close",()=>{cancelled=true;dlg.remove();revealControls();},{once:true});
-    screen.append(dlg);dlg.showModal();area.focus();revealControls();
+    form.append(heading,help,profiles,name,area,feedback,row,picker);panel.append(form);
+    document.querySelector(".shell > main").before(panel);panel.scrollIntoView({block:"nearest"});area.focus({preventScroll:true});revealControls();
+    window.DKLocale?.apply();
   };
 
   // Standalone application menu and toolbar are aliases of the real controls.

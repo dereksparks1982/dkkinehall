@@ -71,3 +71,11 @@ No compilation or playback validation was performed while writing this plan.
 ## Audio and automatic output recovery
 
 The native probe distinguishes real video streams from attached album-cover images. Audio-only files can use AAC in fragmented MP4 or Opus in WebM without a video encoder. Native output explicitly maps the selected real video and audio streams, and WebM video is converted to 8-bit 4:2:0 for compatibility. Automatic playback can retry the other available native output once after a decoder output error; explicit format selection is unchanged. These changes do not publish the required bundled codec release asset.
+
+## 1.15.0 development build (2026-11-29)
+
+Owner-directed priority: universal native video format coverage beyond VLC; keep extension infrastructure as a bridge for features not yet native, rather than the main development focus.
+
+First historical format increment: Autodesk Animator FLI and FLC animation. Accept .fli/.flc through existing Add Files, folder ingestion and Library classification; native discovery recognizes valid FLIC headers and permits small classic animations below the existing 1 MiB threshold. Existing Automatic playback probes the source video codec and routes non-browser FLIC video through bundled FFmpeg. Require the flic decoder and demuxer in future verified codec payloads. No additional end-user dependencies or UI changes. Existing installed codec binaries remain unchanged by the standard updater; FLIC must be present in that payload for playback.
+
+Five complete JavaScript syntax checks and filename classification checks passed. A generated three-frame palette-based FLC sample was probed and decoded/transcoded by this environment's system FFmpeg to VP9 WebM; FFprobe confirmed all three decoded output frames. This validates a representative codec path, not installed Kinehall playback, the existing installed decoder inventory, or every FLI/FLC variant. Installed acceptance remains pending. No tag published through available connector.

@@ -76,7 +76,8 @@
     format: validPlaybackFormats.includes(savedPlayback?.format) ? savedPlayback.format : "auto",
     hardware: savedPlayback?.hardware !== false,
     remember: savedPlayback?.remember !== false,
-    removeWatched: savedPlayback?.removeWatched !== false
+    removeWatched: savedPlayback?.removeWatched !== false,
+    continuousAudio: savedPlayback?.continuousAudio === true
   };
   const deinterlaceKey="dk-kinehall.deinterlace.v1";
   const standaloneDeinterlace=Boolean(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.probe);
@@ -113,12 +114,25 @@
   hardwareInput.checked = playbackSettings.hardware;
   rememberInput.checked = playbackSettings.remember;
   removeWatchedInput.checked = playbackSettings.removeWatched;
+  const continuousAudioInput=document.createElement("input");
+  continuousAudioInput.type="checkbox";continuousAudioInput.id="dkContinuousAudio";
+  continuousAudioInput.checked=playbackSettings.continuousAudio;
+  const continuousAudioLabel=document.createElement("label"),continuousAudioText=document.createTextNode("");
+  continuousAudioLabel.append(continuousAudioInput,continuousAudioText);
+  removeWatchedInput.closest("label").after(continuousAudioLabel);
+  const refreshContinuousAudioLabel=()=>{
+    continuousAudioText.textContent=byId("languageSelect").value==="ru"?
+      " Непрерывное воспроизведение музыки (без отсчёта)":" Continuous music playback (no countdown)";
+  };
+  byId("languageSelect").addEventListener("change",refreshContinuousAudioLabel);
+  refreshContinuousAudioLabel();
   const updatePlaybackSettings = event => {
     const formatChanged = event?.target === playbackFormatInput;
     playbackSettings.format = playbackFormatInput.value;
     playbackSettings.hardware = hardwareInput.checked;
     playbackSettings.remember = rememberInput.checked;
     playbackSettings.removeWatched = removeWatchedInput.checked;
+    playbackSettings.continuousAudio = continuousAudioInput.checked;
     try {
       if (playbackSettings.remember) write(store.playbackSettings, playbackSettings);
       else localStorage.removeItem(store.playbackSettings);
@@ -128,15 +142,38 @@
       : "Supported MKV files can be remuxed without re-encoding. Full transcoding and GPU switching are not installed.";
     if (formatChanged && reapplyCurrentFormat && !sharedSettingsEditing) reapplyCurrentFormat();
   };
-  for (const control of [playbackFormatInput,hardwareInput,rememberInput,removeWatchedInput])
+  for (const control of [playbackFormatInput,hardwareInput,rememberInput,removeWatchedInput,continuousAudioInput])
     control.addEventListener("change",updatePlaybackSettings);
   const current = () => state.queue[state.current] || null;
   const cancelNextCountdown=()=>{
     if(nextCountdown){clearInterval(nextCountdown.timer);nextCountdown=null;}
     const overlay=byId("dkNextCountdown");if(overlay)overlay.hidden=true;
   };
-  const scheduleNextCountdown=item=>{
+  function continuousAudioPair(from,to,format){
+  const localAudio=item=>Boolean(item?.kind==="file"&&item.audio&&item.file&&!item.file.dvdToken&&/\.(mp3|wav|flac|ogg|oga|opus|m4a|aac)$/i.test(item.name||""));
+  return Boolean(from!==to&&localAudio(from)&&localAudio(to)&&["auto","original"].includes(format));
+}
+  // One bounded read of the next track warms the filesystem cache; it does
+  // not allocate a second decoder or retain the source bytes in the player.
+  let continuousWarmItem=null,continuousWarmFrom=null,continuousWarmBusy=false;
+  const warmContinuousAudio=()=>{
+    if(!playbackSettings.continuousAudio||continuousWarmBusy||state.stopped||media.paused||media.seeking||activeAB()||playbackOrder.loop==="one")return;
+    const from=current(),next=state.queue[state.current+1]||(playbackOrder.loop==="all"?state.queue[0]:null);
+    if(!continuousAudioPair(from,next,playbackSettings.format)||codecPlayback?.isActive(from))return;
+    const remaining=Number(media.duration)-Number(media.currentTime);
+    if(!Number.isFinite(remaining)||remaining<0||remaining>12||continuousWarmFrom===from&&continuousWarmItem===next)return;
+    const bytes=Math.min(512*1024,Number(next.file.size)||0);
+    if(bytes<=0||typeof next.file.slice!=="function")return;
+    continuousWarmFrom=from;continuousWarmItem=next;continuousWarmBusy=true;
+    void Promise.resolve().then(()=>next.file.slice(0,bytes).arrayBuffer()).catch(()=>{}).finally(()=>{continuousWarmBusy=false;});
+  };
+  const scheduleNextCountdown=(item,completed=null)=>{
     if(!item)return;
+    if(playbackSettings.continuousAudio&&continuousAudioPair(completed,item,playbackSettings.format)){
+      const index=state.queue.indexOf(item);
+      if(index>=0){cancelNextCountdown();load(index,true);}
+      return;
+    }
     if(!window.DKLibraryBridge?.internalPages){load(state.queue.indexOf(item),true);return;}
     cancelNextCountdown();
     let overlay=byId("dkNextCountdown");
@@ -4273,6 +4310,7 @@
   });
   for(const event of ["playing","pause","seeking","ended","emptied"])media.addEventListener(event,()=>clearLocalStall(current()));
   media.addEventListener("timeupdate", () => {
+    warmContinuousAudio();
     sampleWatchTime();
     if(repeatAB(false)){updateTime();return;}
     const item=current();
@@ -4391,7 +4429,7 @@
       }
     } else if (playbackOrder.loop === "all") {
       const next=state.queue[(state.current+1)%state.queue.length];
-      if(next===completed)load(state.current,true);else scheduleNextCountdown(next);
+      if(next===completed)load(state.current,true);else scheduleNextCountdown(next,completed);
     } else if (playbackSettings.removeWatched) {
       const previousIndex = state.current;
       state.queue.splice(previousIndex, 1);
@@ -4401,7 +4439,7 @@
       if(window.DKLibraryBridge?.internalPages){
         if(codecPlayback?.isActive(completed))void codecPlayback.stop();
         state.current=-1;idle();
-        if(next)scheduleNextCountdown(next);
+        if(next)scheduleNextCountdown(next,completed);
       }else{
         state.current=-1;
         if(next)load(previousIndex,true);else idle();
@@ -4411,7 +4449,7 @@
       releaseNetwork(completed);
       if (completed.kind === "file") URL.revokeObjectURL(completed.src);
     } else if (state.current < state.queue.length - 1) {
-      scheduleNextCountdown(state.queue[state.current+1]);
+      scheduleNextCountdown(state.queue[state.current+1],completed);
     } else {
       updateButtons();
       renderQueue();

@@ -152,6 +152,9 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    def terminate(_signum, _frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, terminate)
     try:
         if sys.platform != "linux":
             raise RuntimeError("Standalone CLI requires Linux")

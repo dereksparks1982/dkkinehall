@@ -112,3 +112,7 @@ Declare `capabilities = {"input-listener", "playing-listener", "meta-listener"}`
 ### DK Add-ons Manager (1.8.0)
 
 Open Tools → DK Add-ons Manager. Import a ZIP or select an unpacked Kodi add-on or Plex bundle directory. The manager identifies the package from its manifest, displays declared metadata, copies it into persistent app storage and can remove that copy without touching the original. Packages do not run yet. The existing VLC extension manager remains available separately.
+
+### Kodi video plug-in preview (1.9.0)
+
+In Tools → DK Add-ons Manager, import a trusted Python Kodi video plug-in and click Open. The initial bridge supports basic directory listing, same-plugin navigation, per-add-on settings storage and HTTP/HTTPS media handoff. The Python process runs with your OS user's access. External dependencies and full Kodi API compatibility are not yet implemented. Legacy Plex packages can be imported but not run. Installed acceptance remains pending.

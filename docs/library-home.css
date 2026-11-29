@@ -666,3 +666,11 @@ html.dk-standalone body:has(.library-shell) .dk-settings-category-nav>.btn{
 
 #continueWatching > .library-card > .library-poster{aspect-ratio:16/9!important;overflow:hidden;}
 #continueWatching > .library-card > .library-poster img{object-fit:cover!important;object-position:center!important;}
+
+/* Navigation hints on the two landscape history shelves only. */
+.dk-shelf-scroll-wrap{position:relative;min-width:0;width:100%}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{position:absolute;top:var(--dk-shelf-arrow-top,65px);transform:translateY(-50%);z-index:5;display:grid;place-items:center;width:26px;min-width:26px;max-width:26px;height:38px;min-height:38px;padding:0!important;border:1px solid #b8d4ff!important;border-radius:8px!important;background:#092f83ed!important;background-image:none!important;color:#fff!important;font:700 28px/1 sans-serif!important;box-shadow:0 2px 6px #0008;cursor:pointer}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:-12px}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:-12px}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:hover,html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:focus-visible{background:#0039a6!important;outline:2px solid white;outline-offset:1px}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow[hidden]{display:none!important}

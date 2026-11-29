@@ -4648,6 +4648,7 @@
   let digitalNotice=()=>{};
   const digitalEligible=()=>{const item=current();return Boolean(item?.kind==="file"&&item.file&&!item.file.dvdToken&&!isStream(item)&&!state.stopped&&!media.ended&&media.playbackRate===1&&!userMuted&&!audioEffectsActive()&&!explicitStereo()&&!byId("dkVoiceEnabled")?.checked);};
   const digitalIndex=()=>current()?.codecAudioIndex||0;
+  const digitalDeviceKey="dk-kinehall.digital-output.device.v1";
   const digitalEnd=async(message)=>{
     ++digitalGeneration;const link=digitalLink;clearInterval(digitalPoll);digitalPoll=0;
     if(link){try{await rawCodecBridge.digitalStop(link.id);}catch(_){}if(digitalLink===link){digitalLink=null;applyVolume();}}
@@ -4745,8 +4746,8 @@
     section.append(sinkLabel,sinkSelect,sinkRefresh,sinkNote);void refreshSinks();
 
     const surroundNote=document.createElement("p");surroundNote.className="helper";surroundNote.textContent=local("Surround mode requests supported 5.1 or 7.1 decoded PCM output. Local native decoding retains standard 5.1 AAC or Opus and 7.1 Opus channels where supported. HDMI receiver and system routing determine actual output. For compressed digital output, choose a compatible HDMI device below.","Режим объёмного звука запрашивает поддерживаемый декодированный вывод ИКМ 5.1 или 7.1. Локальное декодирование сохраняет стандартные каналы ААС или Опус 5.1 и Опус 7.1 при наличии поддержки. Фактический вывод зависит от приёмника и системных настроек. Для передачи сжатого потока выберите совместимое устройство HDMI ниже.");section.append(surroundNote);
-    const digitalTitle=document.createElement("strong");digitalTitle.textContent="Digital audio diagnostics";
-    const digitalCheck=document.createElement("button");digitalCheck.type="button";digitalCheck.className="btn small";digitalCheck.textContent="Check HDMI and digital audio";
+    const digitalTitle=document.createElement("strong");digitalTitle.textContent=local("Digital audio diagnostics","Диагностика цифрового звука");
+    const digitalCheck=document.createElement("button");digitalCheck.type="button";digitalCheck.className="btn small";digitalCheck.textContent=local("Check HDMI and digital audio","Проверить HDMI и цифровой звук");
     const digitalReport=document.createElement("div");digitalReport.className="helper";digitalReport.setAttribute("role","status");digitalReport.style.whiteSpace="pre-wrap";
     const renderDigital=async()=>{
       digitalCheck.disabled=true;digitalReport.textContent=local("Checking audio devices…","Проверка звуковых устройств…");
@@ -4786,9 +4787,12 @@
         hdmiRefresh.disabled=true;try{
           const list=await rawCodecBridge.digitalDevices();hdmiDevice.replaceChildren();
           for(const device of list){const option=document.createElement("option");option.value=device;option.textContent=device;hdmiDevice.append(option);}
+          const remembered=read(digitalDeviceKey,"");
+          if(list.includes(remembered))hdmiDevice.value=remembered;
           hdmiInfo.textContent=list.length?local("Select a connected receiver.","Выберите подключённый приёмник."):local("No supported digital output or native runtime found.","Поддерживаемые цифровые выходы или нативная среда не найдены.");
         }catch(_){hdmiInfo.textContent=local("Digital outputs unavailable.","Цифровые выходы недоступны.");}finally{hdmiRefresh.disabled=false;updateDigitalButton();}
       });
+      hdmiDevice.addEventListener("change",()=>{if(hdmiDevice.value)write(digitalDeviceKey,hdmiDevice.value);updateDigitalButton();});
       hdmiToggle.addEventListener("click",async()=>{
         if(digitalOpening)return;
         if(digitalLink){await digitalEnd();return;}
@@ -4796,9 +4800,9 @@
         const item=current(),epoch=item.playbackEpoch,index=digitalIndex(),generation=++digitalGeneration,wasPlaying=!media.paused;
         digitalOpening=true;media.pause();digitalNotice(local("Negotiating compressed output…","Согласование сжатого звукового потока…"));
         try{
-          const source=await codecSource(item.file);
-          const result=await rawCodecBridge.digitalStart(source,hdmiDevice.value,index,Number(playbackSeconds()));
+          const result=await codecCall("digitalStart",item.file,hdmiDevice.value,index,Number(playbackSeconds()));
           if(generation!==digitalGeneration||current()!==item||item.playbackEpoch!==epoch||!digitalEligible()||digitalIndex()!==index){await rawCodecBridge.digitalStop(result.id);throw Error("Media changed");}
+          write(digitalDeviceKey,result.device);
           digitalLink={...result,item,epoch,index,volume:volumePercent};
           digitalWaiting=false;applyVolume();
           digitalPoll=setInterval(()=>void digitalTick(),250);

@@ -5,13 +5,13 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.11.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.13.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## Current owner override (2026-11-29)
 
-VLC work is temporarily paused at owner direction. The active workstream is Kodi and legacy Plex add-on compatibility: shared package manager (source added in 1.8.0), Kodi Python API and playable plugin routes (initial source added in 1.9.0), then legacy Plex framework and media routes (initial channel source added in 1.10.0). Preserve all unfinished VLC items below; the previous sequence resumes when directed. No claim of executable compatibility until runtime tests pass.
+VLC parity resumed at owner direction on 2026-11-29 (1.13.0); remaining Kodi/Plex and Studio work is retained. Earlier add-on workstream: shared package manager (source added in 1.8.0), Kodi Python API and playable plugin routes (initial source added in 1.9.0), then legacy Plex framework and media routes (initial channel source added in 1.10.0). Preserve all unfinished VLC items below; the previous sequence resumes when directed. No claim of executable compatibility until runtime tests pass.
 
-## Owner-approved execution queue (2026-11-28; temporarily paused)
+## Owner-approved execution queue (2026-11-28; resumed, hardware-dependent acceptance pending)
 
 **Current item: digital audio passthrough.** This queue governs future builds and supersedes older priority lists wherever they conflict, without deleting any existing requirement or acceptance history. Only one feature may be in active implementation at a time. Finish its code, dependencies, packaging, installed-runtime and regression testing, documentation and owner acceptance before beginning another. A blocker must stay visible on the current item; do not quietly switch to a different feature, claim source-only work is finished, or use this queue to authorize unrelated builds.
 
@@ -1071,3 +1071,13 @@ Standalone Library and Player HTML dialogs share mouse/touch title-area dragging
 Owner product direction: Kinehall is the unified free media suite, with separate creation workspaces and future filmmaker-grade editing, compositing, colour grading, 3D and CGI tooling. Preserve offline-first usage, no subscriptions/premium tier, and the existing license. Keep this as a development objective, not a claim of professional pipeline readiness.
 
 Full modified JavaScript source syntax checks passed. Installed mouse/touch dragging, viewport behavior, button geometry, IPC handoff and localization remain to be tested on Ubuntu. No tag published through available connector.
+
+## 1.13.0 development build (2026-11-29)
+
+Owner UI corrections: separate Player from media navigation with a horizontal divider, and Studio/Add-ons/Skins from Player with a second matching divider; retain the Settings divider. Shared foreign add-on manager opens as a centered top-layer modal on Home or Player, rather than switching from Home to the Player to browse/install. Only selecting playable media from Home requests the existing network grant and switches to Player; add-on media is not marked as live TV. Both pages share the same catalog and manager implementation.
+
+Floating HTML dialogs gain mouse/touch outside-click dismissal. Require both down and up outside the dialog with little movement; dragging does not dismiss. Use native requestClose/cancel handling to respect existing in-progress operation guards and cleanup. Existing anchored dropdowns retain their behavior. Non-modal dialog stacking is raised; modal Add-ons is above the video surface. Native OS dialogs are outside this change.
+
+VLC parity resumed at owner direction, preserving Studio, Kodi and Plex backlogs. Next Lua API increment provides vlc.io.readdir, stat (type/size/mode/ownership/timestamps/inode/device/link count), mkdir, unlink and rename using the local Python worker and current OS user's permissions. No added dependency or new sandbox claim. This is an initial filesystem API subset; full VLC compatibility, actual Lua runtime and installed tests remain outstanding.
+
+Four modified JavaScript sources passed syntax checks. Installed mouse/touch dismissal, modal layering, add-on handoff and Lua filesystem runtime verification remain pending. No Git tag published through the available connector.

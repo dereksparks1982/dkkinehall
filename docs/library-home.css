@@ -674,3 +674,26 @@ html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:-12px}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:-12px}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:hover,html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:focus-visible{background:#0039a6!important;outline:2px solid white;outline-offset:1px}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow[hidden]{display:none!important}
+
+
+/* Studio workspace: existing library cards and player unaffected. */
+html.dk-standalone .dk-studio-dialog{box-sizing:border-box;width:min(1080px,94vw);max-width:94vw;max-height:90vh;overflow:auto;padding:20px;border:1px solid #647fa9;border-radius:12px;background:#101827;color:#fff;}
+.dk-studio-dialog::backdrop{background:#0009}
+.dk-studio-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.dk-studio-header h2,.dk-studio-work h3,.dk-studio-projects h3{margin:0 0 8px}
+.dk-studio-tabs,.dk-studio-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.dk-studio-tabs button[aria-pressed="true"],.dk-studio-projects button[aria-pressed="true"]{outline:2px solid #fff!important;outline-offset:-3px!important}
+.dk-studio-layout{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:16px}
+.dk-studio-projects,.dk-studio-work{min-width:0;background:#17243b;border:1px solid #647fa9;border-radius:10px;padding:12px}
+.dk-studio-projects{display:flex;flex-direction:column;align-items:stretch;gap:8px;overflow-wrap:anywhere}
+.dk-studio-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}
+.dk-studio-field{display:grid;gap:5px;min-width:0;margin:6px 0;color:#fff;font-size:.86rem}
+.dk-studio-field :is(input,textarea,select){width:100%;box-sizing:border-box;min-width:0;max-width:100%;color:#fff;background:#101827;border:1px solid #647fa9}
+.dk-studio-field input[type="color"]{min-height:40px;padding:4px}
+.dk-studio-assets{display:grid;gap:6px;min-width:0}
+.dk-studio-asset-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px;border-bottom:1px solid #647fa955}
+.dk-studio-asset-row span{flex:1 1 160px;overflow-wrap:anywhere}
+.dk-studio-assets progress{width:100%;accent-color:#d52b1e}
+.dk-cover-preview{display:flex;justify-content:center;margin:16px 0}
+.dk-cover-preview svg{width:min(240px,100%);height:auto;box-shadow:0 4px 18px #0008}
+@media(max-width:650px){.dk-studio-layout{grid-template-columns:1fr}}

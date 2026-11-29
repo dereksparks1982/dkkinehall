@@ -4643,6 +4643,32 @@
   volumePercent=Math.max(0,Math.min(volumeLimit,Math.round(volumePercent)));
   if(desktopVolume&&Object.hasOwn(outputPrefs.levels,outputPrefs.mode))volumePercent=Math.min(volumeLimit,outputPrefs.levels[outputPrefs.mode]);
   const saveOutputVolume=()=>{if(desktopVolume){outputPrefs.levels[outputPrefs.mode]=volumePercent;write(outputKey,outputPrefs);}};
+  // A negotiated native digital session replaces decoded audio only while active.
+  let digitalLink=null,digitalOpening=false,digitalWaiting=false,digitalPoll=0,digitalBusy=false,digitalGeneration=0;
+  let digitalNotice=()=>{};
+  const digitalEligible=()=>{const item=current();return Boolean(item?.kind==="file"&&item.file&&!item.file.dvdToken&&!isStream(item)&&!state.stopped&&!media.ended&&media.playbackRate===1&&!userMuted&&!audioEffectsActive()&&!explicitStereo()&&!byId("dkVoiceEnabled")?.checked);};
+  const digitalIndex=()=>current()?.codecAudioIndex||0;
+  const digitalEnd=async(message)=>{
+    ++digitalGeneration;const link=digitalLink;clearInterval(digitalPoll);digitalPoll=0;
+    if(link){try{await rawCodecBridge.digitalStop(link.id);}catch(_){}if(digitalLink===link){digitalLink=null;applyVolume();}}
+    digitalNotice(message||streamSay("Decoded audio restored.","Декодированный звук восстановлен."));
+  };
+  const digitalTick=async()=>{
+    const link=digitalLink;if(!link||digitalBusy)return;
+    if(!digitalEligible()||current()!==link.item||link.epoch!==link.item.playbackEpoch||digitalIndex()!==link.index||volumePercent!==link.volume){void digitalEnd(streamSay("Playback settings changed; decoded audio restored.","Настройки воспроизведения изменены; декодированный звук восстановлен."));return;}
+    digitalBusy=true;
+    try{
+      const at=Number(playbackSeconds());
+      const report=await rawCodecBridge.digitalSync(link.id,at,media.paused||media.seeking||digitalWaiting||media.readyState<2);
+      if(digitalLink!==link)return;
+      if(!report.busy)digitalNotice(streamSay("Compressed output: ","Сжатый звуковой поток: ")+report.format);
+    }catch(_){if(digitalLink===link)void digitalEnd(streamSay("Digital output lost; decoded audio restored.","Цифровой вывод потерян; декодированный звук восстановлен."));}
+    finally{digitalBusy=false;}
+  };
+  for(const name of ["waiting","seeking"])media.addEventListener(name,()=>{digitalWaiting=true;void digitalTick();});
+  for(const name of ["playing","seeked","canplay"])media.addEventListener(name,()=>{digitalWaiting=false;void digitalTick();});
+  for(const name of ["pause","ratechange","ended","emptied","error"])media.addEventListener(name,()=>void digitalTick());
+  window.addEventListener("pagehide",()=>{if(digitalLink)void rawCodecBridge.digitalStop(digitalLink.id).catch(()=>{});});
   const applyVolume = () => {
     const separateAudio=Boolean(mkvAudio?.active());
     if(!separateAudio&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
@@ -4651,10 +4677,10 @@
     const center=setVoiceCenter(separateAudio?null:voiceoverCenterFactor());
     const originalLevel=volumePercent/100*(center?1:voiceoverOriginalFactor());
     media.volume=volumeAudioGraph?1:Math.min(1,originalLevel);
-    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio?0:originalLevel;
-    media.muted=separateAudio||userMuted;
+    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio||digitalLink?0:originalLevel;
+    media.muted=separateAudio||userMuted||!!digitalLink;
     resumeBoost();
-    if(mkvAudio)mkvAudio.setVolume(userMuted?0:originalLevel);
+    if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink?0:originalLevel);
     updateVoiceoverGain();
     volumeSlider.value=String(volumePercent);
     byId("volumeValue").textContent=(userMuted?0:volumePercent)+"%";
@@ -4671,6 +4697,7 @@
     const next=Math.max(0,Math.min(volumeLimit,Math.round(Number(percent))));
     if (!Number.isFinite(next)) return;
     volumePercent=next;
+    if(digitalLink)void digitalEnd();
     userMuted = false;
     applyVolume();
     resumeBoost();
@@ -4716,7 +4743,7 @@
     sinkRefresh.addEventListener("click",()=>void refreshSinks());navigator.mediaDevices?.addEventListener?.("devicechange",()=>void refreshSinks());
     section.append(sinkLabel,sinkSelect,sinkRefresh,sinkNote);void refreshSinks();
 
-    const surroundNote=document.createElement("p");surroundNote.className="helper";surroundNote.textContent=local("Surround mode requests supported 5.1 or 7.1 decoded PCM output. Local native decoding retains standard 5.1 AAC or Opus and 7.1 Opus channels where supported. HDMI receiver and system routing determine actual output. Encoded Dolby/DTS bitstream passthrough is not available yet.","Режим объёмного звука запрашивает поддерживаемый декодированный вывод ИКМ 5.1 или 7.1. Локальное декодирование сохраняет стандартные каналы ААС или Опус 5.1 и Опус 7.1 при наличии поддержки. Фактический вывод зависит от приёмника и системных настроек. Передача закодированного потока Долби или ДТС пока недоступна.");section.append(surroundNote);
+    const surroundNote=document.createElement("p");surroundNote.className="helper";surroundNote.textContent=local("Surround mode requests supported 5.1 or 7.1 decoded PCM output. Local native decoding retains standard 5.1 AAC or Opus and 7.1 Opus channels where supported. HDMI receiver and system routing determine actual output. For compressed digital output, choose a compatible HDMI device below.","Режим объёмного звука запрашивает поддерживаемый декодированный вывод ИКМ 5.1 или 7.1. Локальное декодирование сохраняет стандартные каналы ААС или Опус 5.1 и Опус 7.1 при наличии поддержки. Фактический вывод зависит от приёмника и системных настроек. Для передачи сжатого потока выберите совместимое устройство HDMI ниже.");section.append(surroundNote);
     const digitalTitle=document.createElement("strong");digitalTitle.textContent="Digital audio diagnostics";
     const digitalCheck=document.createElement("button");digitalCheck.type="button";digitalCheck.className="btn small";digitalCheck.textContent="Check HDMI and digital audio";
     const digitalReport=document.createElement("div");digitalReport.className="helper";digitalReport.setAttribute("role","status");digitalReport.style.whiteSpace="pre-wrap";
@@ -4725,8 +4752,8 @@
       try{
         const item=current();const [report,source]=await Promise.all([window.DKCodecBridge.digitalAudioDiagnostics(),item?.file?localCodecBridge.probe(item.file).catch(()=>null):null]);
         const yes=value=>value?local("Available","Доступно"):local("Unavailable","Недоступно");
-        const rows=[local("Playback output: decoded PCM","Вывод при воспроизведении: декодированный ИКМ"),
-          local("Encoded passthrough: not active","Передача закодированного потока: не активна"),
+        const rows=[report.passthroughActive?local("Playback output: native compressed audio","Вывод: нативный сжатый поток"):local("Playback output: decoded PCM","Вывод при воспроизведении: декодированный ИКМ"),
+          report.passthroughActive?local("Encoded passthrough: active","Передача закодированного потока: активна"):local("Encoded passthrough: not active","Передача закодированного потока: не активна"),
           local("IEC 61937 muxer: ","Мультиплексор МЭК 61937: ")+yes(report.spdifMuxer),
           local("Native ALSA output: ","Нативный звуковой вывод: ")+yes(report.alsaOutput)];
         const codecNames={LPCM:local("LPCM","Линейный ИКМ"),AC3:local("Dolby Digital","Долби Диджитал"),EAC3:local("Dolby Digital Plus","Долби Диджитал Плюс"),DTS:local("DTS","ДТС"),DTSHD:local("DTS-HD","ДТС высокой чёткости"),TRUEHD:local("Dolby TrueHD","Долби Тру Эйч Ди"),MPEG1:local("MPEG-1","МПЕГ-1"),MPEG2:local("MPEG-2","МПЕГ-2"),MP3:local("MP3","МП3"),AAC:local("AAC","ААС"),ATRAC:local("ATRAC","АТРАК"),DSD:local("DSD","ДСД"),DST:local("DST","ДСТ"),WMA:local("WMA","ВМА")};
@@ -4745,6 +4772,41 @@
       finally{digitalCheck.disabled=false;}
     };
     if(window.DKCodecBridge?.digitalAudioDiagnostics){digitalCheck.addEventListener("click",()=>void renderDigital());section.append(digitalTitle,digitalCheck,digitalReport);}
+    if(window.DKCodecBridge?.digitalStart){
+      const hdmiTitle=document.createElement("strong"),hdmiDevice=document.createElement("select"),hdmiRefresh=document.createElement("button"),hdmiToggle=document.createElement("button"),hdmiInfo=document.createElement("p"),hdmiHelp=document.createElement("p");
+      hdmiTitle.textContent=local("Compressed HDMI / digital audio","Сжатый цифровой звук HDMI");
+      hdmiDevice.setAttribute("aria-label",hdmiTitle.textContent);hdmiInfo.className=hdmiHelp.className="helper";hdmiInfo.setAttribute("role","status");
+      hdmiHelp.textContent=local("Local files, normal speed, no sound processing or voiceover. Control bitstream volume on your receiver. Changing media or player volume returns to decoded audio.","Локальные файлы, обычная скорость, без обработки звука и озвучивания. Регулируйте громкость на приёмнике. При смене медиа или громкости возвращается декодированный звук.");
+      for(const b of [hdmiRefresh,hdmiToggle]){b.type="button";b.className="btn small";}
+      hdmiRefresh.textContent=local("Find digital outputs","Найти цифровые выходы");
+      const updateDigitalButton=()=>{hdmiToggle.textContent=digitalLink?local("Return to decoded audio","Вернуться к декодированному звуку"):local("Start compressed audio","Включить сжатый звук");hdmiToggle.disabled=digitalOpening||(!digitalLink&&!hdmiDevice.value);hdmiDevice.disabled=!!digitalLink||digitalOpening;};
+      digitalNotice=msg=>{hdmiInfo.textContent=msg;updateDigitalButton();};
+      hdmiRefresh.addEventListener("click",async()=>{
+        hdmiRefresh.disabled=true;try{
+          const list=await rawCodecBridge.digitalDevices();hdmiDevice.replaceChildren();
+          for(const device of list){const option=document.createElement("option");option.value=device;option.textContent=device;hdmiDevice.append(option);}
+          hdmiInfo.textContent=list.length?local("Select a connected receiver.","Выберите подключённый приёмник."):local("No supported digital output or native runtime found.","Поддерживаемые цифровые выходы или нативная среда не найдены.");
+        }catch(_){hdmiInfo.textContent=local("Digital outputs unavailable.","Цифровые выходы недоступны.");}finally{hdmiRefresh.disabled=false;updateDigitalButton();}
+      });
+      hdmiToggle.addEventListener("click",async()=>{
+        if(digitalOpening)return;
+        if(digitalLink){await digitalEnd();return;}
+        if(!digitalEligible()||!hdmiDevice.value){digitalNotice(local("Open compatible local media at normal speed with audio effects and voiceover disabled.","Откройте совместимый локальный файл с обычной скоростью, без звуковых эффектов и озвучивания."));return;}
+        const item=current(),epoch=item.playbackEpoch,index=digitalIndex(),generation=++digitalGeneration,wasPlaying=!media.paused;
+        digitalOpening=true;media.pause();digitalNotice(local("Negotiating compressed output…","Согласование сжатого звукового потока…"));
+        try{
+          const source=await codecSource(item.file);
+          const result=await rawCodecBridge.digitalStart(source,hdmiDevice.value,index,Number(playbackSeconds()));
+          if(generation!==digitalGeneration||current()!==item||item.playbackEpoch!==epoch||!digitalEligible()||digitalIndex()!==index){await rawCodecBridge.digitalStop(result.id);throw Error("Media changed");}
+          digitalLink={...result,item,epoch,index,volume:volumePercent};
+          digitalWaiting=false;applyVolume();
+          digitalPoll=setInterval(()=>void digitalTick(),250);
+          digitalNotice(local("Compressed output: ","Сжатый звуковой поток: ")+result.format);
+        }catch(_){digitalNotice(local("Compressed output unavailable; decoded audio retained.","Сжатый вывод недоступен; сохранён декодированный звук."));}
+        finally{digitalOpening=false;updateDigitalButton();if(wasPlaying&&current()===item&&item.playbackEpoch===epoch&&!state.stopped)void media.play().catch(()=>{});void digitalTick();}
+      });
+      section.append(hdmiTitle,hdmiDevice,hdmiRefresh,hdmiToggle,hdmiHelp,hdmiInfo);updateDigitalButton();
+    }
     const title=document.createElement("strong");title.textContent="Audio enhancements";section.append(title);
     const enable=document.createElement("input");enable.type="checkbox";enable.id="audioEnhancementsEnabled";
     const enabledLabel=document.createElement("label");enabledLabel.append(enable,document.createTextNode("Enable audio enhancements"));section.append(enabledLabel);

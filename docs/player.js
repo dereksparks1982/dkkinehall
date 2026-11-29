@@ -7443,23 +7443,31 @@
     const list=document.createElement("div");list.className="inline-buttons";
     const row=document.createElement("div");row.className="inline-buttons";
     const button=(parent,en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=t(en,ru);parent.append(b);return b;};
-    const start=button(row,"Start extension","Запустить расширение"),stop=button(row,"Stop extension","Остановить расширение"),close=button(row,"Close","Закрыть");
+    const start=button(row,"Start extension","Запустить расширение"),close=button(row,"Close","Закрыть");
     start.classList.add("primary");start.disabled=true;
     dialog.append(title,help,picker,info,list,row);document.body.append(dialog);
     let selected=null,pending=false,epoch=0,signature="";
     const render=report=>{
       if(!dialog.isConnected)return;
-      start.disabled=pending||!selected||report.active;stop.disabled=pending||!report.active;
-      picker.disabled=pending||report.active;
-      info.textContent=report.active?[report.title,report.author,report.version,report.busy?t("Running…","Выполняется…"):t("Active","Активно"),report.message].filter(Boolean).join(" · "):report.error||t("No active extension","Нет активного расширения");
-      const key=JSON.stringify([report.active,report.busy,report.menu]);
+      start.disabled=pending||!selected;
+      picker.disabled=pending;
+      const extensions=report.extensions||[];
+      info.textContent=report.error||(!extensions.length?t("No active extensions","Нет активных расширений"):t("Active extensions: ","Активные расширения: ")+extensions.length);
+      const key=JSON.stringify(extensions);
       if(key!==signature){signature=key;list.replaceChildren();
-        for(const item of report.menu||[]){const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=item.label;b.disabled=report.busy;b.onclick=()=>void action("invoke",{id:item.id});list.append(b);}
+        for(const extension of extensions){
+          const section=document.createElement("section"),label=document.createElement("p");
+          label.textContent=[extension.title,extension.author,extension.version,extension.busy?t("Running…","Выполняется…"):t("Active","Активно"),extension.message].filter(Boolean).join(" · ");
+          section.append(label);list.append(section);
+          const stop=button(section,"Stop extension","Остановить расширение");
+          stop.onclick=()=>void action("stop",{extensionId:extension.id});
+          for(const item of extension.menu||[]){const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=item.label;b.disabled=extension.busy;b.onclick=()=>void action("invoke",{extensionId:extension.id,id:item.id});section.append(b);}
+        }
       }
     };
     const refresh=async()=>{if(pending||!dialog.isConnected)return;try{render(await bridge.luaExtension("status"));}catch(_){info.textContent=t("Extension runtime unavailable","Среда выполнения расширений недоступна");}};
     const action=async(name,data=null)=>{
-      if(pending)return;pending=true;start.disabled=true;stop.disabled=true;
+      if(pending)return;pending=true;start.disabled=true;
       try{await bridge.luaExtension(name,data);}
       catch(e){info.textContent=String(e.message||e);}
       finally{pending=false;void refresh();}
@@ -7469,7 +7477,6 @@
       catch(_){info.textContent=t("Could not read extension","Не удалось прочитать расширение");}
     };
     start.onclick=()=>{if(selected)void action("start",selected);};
-    stop.onclick=()=>void action("stop");
     close.onclick=()=>dialog.close();
     const timer=setInterval(()=>void refresh(),700);
     dialog.addEventListener("close",()=>{epoch++;clearInterval(timer);dialog.remove();},{once:true});

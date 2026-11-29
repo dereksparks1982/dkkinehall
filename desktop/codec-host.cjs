@@ -519,10 +519,10 @@ function executable(file) {
   try {fs.accessSync(file,fs.constants.X_OK);return true;}
   catch(_){return false;}
 }
-function processOutput(command,args,timeout=15000,maxOutput=MAX_PROBE_OUTPUT) {
+function processOutput(command,args,timeout=15000,maxOutput=MAX_PROBE_OUTPUT,environment=codecEnvironment()) {
   return new Promise((resolve,reject)=>{
     const child=spawn(command,args,{stdio:["ignore","pipe","pipe"],windowsHide:true,
-      env:codecEnvironment()});
+      env:environment});
     const stdoutChunks=[];
     let stdoutBytes=0,stderr="",settled=false;
     const settle=(err,result)=>{
@@ -650,7 +650,12 @@ function parseReceiverELD(text){
 /* Native IEC 61937 output in an audio-only mpv session. The Chromium
  * picture remains in place. Never write encapsulated packets to a PCM sink. */
 let digitalSession=null;
-const digitalMpv=()=>process.platform==="linux"?(executable(binary("mpv"))?binary("mpv"):executable("/usr/bin/mpv")?"/usr/bin/mpv":null):null;
+const digitalRoot=()=>path.join(app.getAppPath(),"digital-audio");
+const digitalMpv=()=>{const file=path.join(digitalRoot(),"bin","mpv");return process.platform==="linux"&&executable(file)?file:null;};
+function digitalEnvironment(){
+ const env={...process.env,LD_LIBRARY_PATH:path.join(digitalRoot(),"lib"),LC_ALL:"C"};
+ delete env.LD_PRELOAD;delete env.LD_AUDIT;return env;
+}
 const digitalDevicePattern=/^alsa\/(?:hdmi|iec958|spdif):CARD=[A-Za-z0-9_]+(?:,DEV=\d{1,2})?$/;
 function digitalCodec(track){
  if(track?.codec==="ac3")return "ac3";
@@ -665,7 +670,7 @@ function digitalFormatMatches(codec,format,ao){
 }
 async function digitalDevices(){
  const cmd=digitalMpv();if(!cmd)return [];
- const lines=await processOutput(cmd,["--no-config","--audio-device=help"],5000,65536);
+ const lines=await processOutput(cmd,["--no-config","--audio-device=help"],5000,65536,digitalEnvironment());
  return [...new Set(lines.split(/\r?\n/).map(line=>/^\s*'([^']+)'/.exec(line)?.[1]).filter(v=>v&&digitalDevicePattern.test(v)))].slice(0,32);
 }
 function closeDigital(){
@@ -706,7 +711,7 @@ async function digitalStart(source,device,index,position){
   if(!actual.isFile()||actual.dev!==expected.dev||actual.ino!==expected.ino||actual.size!==expected.size||actual.mtimeMs!==expected.mtimeMs)throw Error("Digital source changed");
   if(digitalSession!==s||!windowRef||windowRef.isDestroyed())throw Error("Digital output closed");
   const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid="+String(index+1),"--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-client=fd://3","--","/proc/self/fd/4"];
-  s.child=spawn(mpv,args,{stdio:["ignore","ignore","ignore","pipe",handle.fd],shell:false,env:mpv===binary("mpv")?codecEnvironment():process.env});
+  s.child=spawn(mpv,args,{stdio:["ignore","ignore","ignore","pipe",handle.fd],shell:false,env:digitalEnvironment()});
   s.socket=s.child.stdio[3];
   s.child.once("error",()=>{if(digitalSession===s)closeDigital();});
   s.child.once("exit",()=>{if(digitalSession===s)closeDigital();});

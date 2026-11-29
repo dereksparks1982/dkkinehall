@@ -467,3 +467,13 @@ Legacy Plex compatibility: the DK Add-ons Manager now offers Open on installed P
 Kodi compatibility: read declared settings defaults from resources/settings.xml, support typed Boolean/integer/number/string settings access and persistence, and provide basic Monitor and notification constants. External module dependencies, repository browsing and broader Kodi API support remain pending.
 
 Both modified JavaScript files passed complete source syntax checks. Embedded Python execution, actual third-party add-ons and installed playback remain unverified. Both compatibility workers execute trusted add-on code with the user's OS access; they are not security sandboxes. VLC remains paused; no card or player layout changes. No tag published through the available connector.
+
+## 1.11.0 development build (2026-11-29)
+
+Library navigation now includes Studio, Add-ons, Skins and Maintenance, retaining the existing Player, Live TV, Server and Settings controls. Add-ons opens the existing Kodi/Plex manager via the native Player bridge. Maintenance links existing folder, scan, metadata refresh, trash and server diagnostics actions. Skins identifies the current default appearance and documents adaptive compatibility goals; importing or applying third-party skins is not yet implemented.
+
+DK Studio provides five separate workspaces: Video Studio, Audio Studio, Disc Studio, Cover Designer and Restoration Studio. Local project records support creation, selection, naming, notes, deletion, JSON import/export, source-reference lists with ordering and track categories, and persistent settings. Source references currently store filenames and byte sizes, not durable media access handles. Disc Studio estimates raw capacity for CD, DVD, dual-layer DVD and Blu-ray. Cover Designer creates a customizable 129 × 183 mm vector front-cover preview with title, subtitle and colours and downloadable SVG. Video/audio/disc/restoration shortcuts reuse existing native tools and shared settings. This is substantial workspace scaffolding, not completed timeline rendering, waveform editing, optical authoring/burning or AI restoration.
+
+Next Studio work: durable project media handles, timeline/clip model, preview and FFmpeg render pipeline; audio waveform and multitrack mixing; optical disc creation and verification; full cover layouts and artwork; restoration processing. Adaptive skins must preserve access to DK-specific controls. Existing Kodi/Plex and paused VLC work retained.
+
+Three complete modified JavaScript files passed syntax validation. Installed layout, project persistence, export and native handoffs have not yet been tested. No new dependency or branch. No tag published through the available connector.

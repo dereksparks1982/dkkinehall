@@ -522,7 +522,13 @@ async function findNextScene(row,id){
   }
  }
  if(row.kind==="tv"){
-  try{const episode=await keep(await findArtwork(row,artId(row,false),false));if(episode)return episode;}catch(_){}
+  try{
+   const result=await artworkFinder?.find(metadataFilename(row));
+   if(result?.url&&result.url!==result.seriesUrl&&/^https:\/\//.test(result.url)){
+    const response=await nativeBridge.metadataRequest(result.url,"image");
+    if(response.ok){const episode=await keep(new Blob([response.bytes],{type:response.mime}));if(episode)return episode;}
+   }
+  }catch(_){}
  }
  if(nativeBridge?.metadataRequest&&row.nativePath){
   const duration=Number(row.duration);

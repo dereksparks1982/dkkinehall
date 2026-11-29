@@ -1055,8 +1055,13 @@ function attachShelfArrows(list){
   const b=create("button","dk-shelf-scroll-arrow "+(direction<0?"dk-shelf-scroll-left":"dk-shelf-scroll-right"),direction<0?"‹":"›");
   b.type="button";b.hidden=true;b.setAttribute("aria-controls",list.id);
   b.addEventListener("click",()=>{
-   const bounds=list.getBoundingClientRect(),scroll=list.scrollLeft,max=Math.max(0,list.scrollWidth-list.clientWidth);
-   const starts=[...list.children].filter(card=>card.classList.contains("library-card")).map(card=>card.getBoundingClientRect().left-bounds.left+scroll-list.clientLeft);
+   const scroll=list.scrollLeft,max=Math.max(0,list.scrollWidth-list.clientWidth);
+   const cards=[...list.children].filter(card=>card.classList.contains("library-card"));
+   if(!cards.length)return;
+   // offsetLeft uses the same unzoomed CSS coordinate space as scrollLeft.
+   // All direct grid children share an offset parent; subtract the first origin.
+   const origin=cards[0].offsetLeft;
+   const starts=cards.map(card=>card.offsetLeft-origin);
    list.scrollLeft=shelfArrowTarget(scroll,max,starts,direction);sync();
   });
   wrap.append(b);return b;

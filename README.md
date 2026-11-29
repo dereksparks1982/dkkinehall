@@ -22,7 +22,7 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.6.0**
+**Development version: 1.7.0**
 
 - [Standalone Linux edition and update instructions](docs/PORTABLE_LINUX.md)
 - [Try the Web App](https://dereksparks1982.github.io/dkkinehall/) (limited compared with the standalone edition)

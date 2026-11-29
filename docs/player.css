@@ -1917,3 +1917,9 @@ html.dk-standalone body:has(#media) .folder-actions button#playerServer:is(:hove
 
 html.dk-standalone .dk-dialog-drag-handle{cursor:move;touch-action:none;user-select:none;}
 html.dk-standalone .dk-dialog-drag-grip{height:18px;text-align:center;line-height:14px;color:inherit;opacity:.65;margin-bottom:4px;}
+
+/* Library settings is a movable floating window, not an in-flow shelf. */
+html.dk-standalone .dk-library-settings-dialog.dk-inline-library-settings[open]{
+ position:fixed;inset:0;z-index:1000;width:min(720px,calc(94vw / var(--dk-library-zoom,1)));max-width:94vw;
+ max-height:calc(88vh / var(--dk-library-zoom,1));margin:auto;overflow:auto;box-shadow:0 8px 32px #0008;
+}

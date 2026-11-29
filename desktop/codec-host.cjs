@@ -698,6 +698,8 @@ async function digitalStart(source,device,index,position){
  const track=info.audioTracks[index],codec=digitalCodec(track);
  if(!codec||!Number.isFinite(info.duration)||position>=info.duration)throw Error("Unsupported digital soundtrack");
  const devices=await digitalDevices();
+ const options=await processOutput(mpv,["--no-config","--list-options"],5000,MAX_PROBE_OUTPUT,digitalEnvironment());
+ const scriptFlags=["load-scripts","ytdl"].filter(name=>new RegExp("^\\s*--"+name+"(?:\\s|=|$)","m").test(options)).map(name=>"--"+name+"=no");
  if(!devices.includes(device))throw Error("Digital device unavailable");
  if(digitalSession||!windowRef||windowRef.isDestroyed())throw Error("Digital output unavailable");
  const s={id:crypto.randomBytes(18).toString("hex"),pending:new Map(),seq:0,codec,device,busy:false,paused:true};
@@ -710,7 +712,7 @@ async function digitalStart(source,device,index,position){
   const actual=await handle.stat(),expected=identity;
   if(!actual.isFile()||actual.dev!==expected.dev||actual.ino!==expected.ino||actual.size!==expected.size||actual.mtimeMs!==expected.mtimeMs)throw Error("Digital source changed");
   if(digitalSession!==s||!windowRef||windowRef.isDestroyed())throw Error("Digital output closed");
-  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid="+String(index+1),"--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-client=fd://3","--","/proc/self/fd/4"];
+  const args=["--no-config",...scriptFlags,"--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid="+String(index+1),"--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-client=fd://3","--","/proc/self/fd/4"];
   s.child=spawn(mpv,args,{stdio:["ignore","ignore","ignore","pipe",handle.fd],shell:false,env:digitalEnvironment()});
   s.socket=s.child.stdio[3];
   s.child.once("error",()=>{if(digitalSession===s)closeDigital();});

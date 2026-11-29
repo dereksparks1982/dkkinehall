@@ -30,6 +30,9 @@ const dir = (name, children = []) => ({
   assert.equal((await scan(root,{maxFiles:2})).truncated,true);
   assert.equal((await scan(root,{maxDepth:1})).truncated,true);
   assert.equal(playable("test.MKV"),true);
+  assert.equal(playable("archive.MXF"),true);
+  assert.equal(playable("animation.FLI"),true);
+  assert.equal(playable("animation.FLC"),true);
   assert.equal(playable("document.pdf"),false);
   await assert.rejects(scan(null),TypeError);
   await assert.rejects(scan(root,{signal:{aborted:true}}),/cancelled/);

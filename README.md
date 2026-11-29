@@ -1,6 +1,6 @@
 # DK Kinehall
 
-**Your movies. Your music. Your player.**
+**Every era. Every format. One player.**
 
 DK Kinehall (ДК Кинехолл) is a free, offline-first media player from **DK Softworks**, with an integrated personal cinema and television library.
 
@@ -32,6 +32,7 @@ The standalone edition is under active development. Some advanced features depen
 ## Project information
 
 - [Roadmap and development status](docs/ROADMAP.md)
+- [Universal video format roadmap](docs/UNIVERSAL_FORMAT_ROADMAP.md)
 - [Development history](docs/DEVELOPMENT_HISTORY.md)
 - [Contact DK Softworks](CONTACT.md)
 - [Third-party credits](THIRD_PARTY_NOTICES.md)

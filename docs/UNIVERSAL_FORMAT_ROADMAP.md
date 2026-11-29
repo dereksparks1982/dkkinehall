@@ -61,6 +61,22 @@ Added MOD (MPEG program-stream camcorder video) and MXG (Mobotix) recognition in
 
 Nine generated media fixtures passed actual FFmpeg decoding and 12-frame video counts: AMV (including 12 IMA ADPCM audio frames), MPEG-2 program stream with MOD suffix, SpeedHQ, FFVHuff, r10k, v308, v408, y41p and yuv4. This is backend testing, not packaged Kinehall testing. The AMV fixture uses 160x128 to satisfy its encoder. The other newly required historical decoders still need authentic samples. See `maintenance/tests/smoke_discontinued_formats.py`. Blackmagic RAW, ARRIRAW and modern RED remain separate SDK/decoder investigations.
 
+## Native legacy video decoder audit
+
+This increment adds 97 further native decoder names and 11 demuxers to the future bundle acceptance inventory. All listed names were inspected in maintainer FFmpeg 7.1.5 output; the inventory does not establish actual packaged playback or decode of every profile. Added BMV, GDV, HNM, TMV and IPU recognition; PAF, PDV, DFA, IMX, CDG and SWF are explicit-open candidates, not automatic movie library entries. SWF support is limited to demuxing supported media streams, not running interactive Flash applications. Existing automatic native fallback handles non-browser codecs within normal containers.
+
+Executed `python3 maintenance/tests/smoke_remaining_video.py --ffmpeg ffmpeg --ffprobe ffprobe` using generated 12-frame fixtures: ASUS V1/V2, Avid AVRP, AccuPak, Flash Screen Video 1/2, Sorenson Spark, Microsoft MPEG-4 V2/V3, Microsoft Video 1, Snow, ZLIB and RealVideo 2.0 all passed probe frame-count and decode checks (13/13). No new packaged player was built. Original samples still needed for other decoders. New requirements apply to future codec bundles; existing installed codec payload is preserved by ordinary updater unless an approved replacement exists.
+
+## Additional decoder libraries
+
+- AVS2: [davs2](https://github.com/pkuvcl/davs2), GPL-2.0 upstream. FFmpeg `--enable-libdavs2` requires GPL-compatible build terms; current LGPL-only bundle cannot simply include it. Evaluate separate compliant distribution and IPC if necessary.
+- AVS3: [uavs3d](https://github.com/uavs3/uavs3d), BSD 3-clause per current upstream README; FFmpeg `--enable-libuavs3d`. Baseline profile and bit-depth support must be tested.
+- EVC: [xevd](https://github.com/mpeg5/xevd), FFmpeg `--enable-libxevd`. Review exact revision license/patent provisions before distribution.
+- LCEVC: [LCEVCdec](https://github.com/v-novaltd/LCEVCdec), BSD-3-Clause-Clear software terms do not grant patent rights. FFmpeg `--enable-liblcevc-dec` on a compatible version; test enhancement output rather than mere base-layer decode.
+- [FFmpeg codec documentation](https://ffmpeg.org/ffmpeg-codecs.html), [FFmpeg external libraries](https://ffmpeg.org/general.html).
+
+External libraries have not been compiled or imported; local build environment cannot resolve GitHub for source downloads. Preserve offline playback and bundle only verified redistributable dependencies. Real BRAW, ARRIRAW, modern R3D and X-OCN remain open.
+
 ## Per-format acceptance
 
 1. Record the actual demuxer, video/audio decoder, source and redistribution status.

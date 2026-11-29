@@ -31,6 +31,16 @@ REQUIRED_DECODERS=(
     # Discontinued screen, surveillance and professional editing codecs.
     "g2m","clearvideo","truemotion1","truemotion2","truemotion2rt","vp7",
     "hq_hqa","hqx","cllc","speedhq","mxpeg",
+    # Native legacy video decoder audit (FFmpeg 7.1.x).
+    "012v","agm","arbc","argo","asv1","asv2","aura","aura2","avrn","avrp","avs","avui",
+    "bitpacked","bmv_video","cdgraphics","cljr","eacmv","cpia","cri","cyuv","dfa","dxtory","dxv","fic",
+    "flashsv","flashsv2","flv","fmvc","frwu","gdv","h263i","h263p","hnm4video","hymt","imm4","imm5",
+    "ipu","kgv1","kmvc","lead","lscr","m101","eamad","media100","msa1","mscc","msmpeg4v1","msmpeg4v2",
+    "msmpeg4","mts2","mv30","mvc1","mvc2","mvdv","mvha","mwsc","notchlc","paf_video","pdv","pixlet",
+    "prosumer","rasc","rscc","rtv1","scpr","sga","sgirle","sheervideo","simbiosis_imx","smvjpeg","snow","sp5x",
+    "srgc","targa_y216","tdsc","eatgq","eatgv","tmv","eatqi","ultimotion","v210x","vb","vble","vbn",
+    "vcr1","xl","vmix","vmnc","vp4","vp6a","vqc","wcmv","wnv1","xan_wc3","xan_wc4","ylc",
+    "zerocodec",
     # Classic QuickTime video and audio; no proprietary Apple runtime.
     "qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps",
     "qdmc","qdm2","mace3","mace6","adpcm_ima_qt","pcm_s16be","alac",
@@ -44,7 +54,8 @@ REQUIRED_DEMUXERS=("matroska","mov","avi","mpegts","asf","flv","flic","mxf","r3d
     "h263","h264","hevc","vvc","vc1","mjpeg","jpeg_pipe","mpegvideo","dv","pva","gxf","yuv4mpegpipe",
     "film_cpk","thp","wtv","dxa","xmv","4xm","cavsvideo","dirac","ea","wsvqa","rm","ser","fits","apng","gif","h261",
     "av1","obu","ogg","cine","mlv","dhav","mvi","bethsoftvid","bfi","c93","dsicin","idcin","jv",
-    "mm","rl2","rpl","sga","siff","tiertexseq","yop","pmp","mtv","mjpeg_2000","smjpeg","mv","mxg","mpeg","avs2","avs3","evc")
+    "mm","rl2","rpl","sga","siff","tiertexseq","yop","pmp","mtv","mjpeg_2000","smjpeg","mv","mxg","mpeg","avs2","avs3","evc",
+    "avs","bmv","cdg","dfa","gdv","hnm","ipu","paf","pdv","simbiosis_imx","swf")
 
 def codec_lines(text,video_audio=True):
     result=set()

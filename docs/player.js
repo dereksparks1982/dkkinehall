@@ -446,7 +446,7 @@
   };
   const fileIsMedia = file => !!file && (
     (typeof file.type === "string" && /^(video|audio)\//.test(file.type)) ||
-    /\.(mp4|m4v|mov|qt|mkv|avi|webm|ogg|ogv|mp3|m4a|aac|wav|flac|opus|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq|flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|gif|fits|fit|fts|h261|obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2|mod|mxg|g2m|evc|cin|vid|seq|mm|mv|avs2|avs3|mka|mp2|aiff?|ape|alac|wma|m4b|caf|dsf|dff|amr|ac3|dts)$/i.test(file.name)
+    /\.(mp4|m4v|mov|qt|mkv|avi|webm|ogg|ogv|mp3|m4a|aac|wav|flac|opus|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq|flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|gif|fits|fit|fts|h261|obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2|mod|mxg|bmv|gdv|hnm|tmv|ipu|paf|pdv|dfa|imx|cdg|swf|g2m|evc|cin|vid|seq|mm|mv|avs2|avs3|mka|mp2|aiff?|ape|alac|wma|m4b|caf|dsf|dff|amr|ac3|dts)$/i.test(file.name)
   );
   const fileIsAudio = file => !!file && (
     file.type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|flac|opus)$/i.test(file.name)
@@ -1901,7 +1901,7 @@
         // picture track. Route known non-browser video codecs to FFmpeg.
         const videoCodec=String(info.videoCodec||"").toLowerCase();
         const nativeVideo=item.sourceVideoExpected&&videoCodec&&
-          (info.imageSequence||/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|gif|fits|fit|fts|h261|obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2|mod|mxg|g2m|evc|cin|vid|seq|mm|mv|avs2|avs3|r3d|roq|m2v|dv)$/i.test(item.file?.name||"")||!["h264","vp8","vp9","av1","theora"].includes(videoCodec)||
+          (info.imageSequence||/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|gif|fits|fit|fts|h261|obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2|mod|mxg|bmv|gdv|hnm|tmv|ipu|paf|pdv|dfa|imx|cdg|swf|g2m|evc|cin|vid|seq|mm|mv|avs2|avs3|r3d|roq|m2v|dv)$/i.test(item.file?.name||"")||!["h264","vp8","vp9","av1","theora"].includes(videoCodec)||
            videoCodec==="h264"&&info.videoPixelFormat&&!/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat));
         if(nativeVideo){
           item.codecAudioIndex=Math.max(0,ordinal);

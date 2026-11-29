@@ -112,6 +112,16 @@ class CodecInventoryTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,capability):
                     verify(root)
 
+    def test_native_legacy_audit_inventory(self):
+        for filename, capability in (("CONTAINERS_INCLUDED.txt","bmv"), ("CONTAINERS_INCLUDED.txt","simbiosis_imx"), ("CODECS_INCLUDED.txt","asv1"), ("CODECS_INCLUDED.txt","notchlc"), ("CODECS_INCLUDED.txt","vmnc"), ("CODECS_INCLUDED.txt","xan_wc4")):
+            with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                self.make_bundle(root)
+                inventory=root/filename
+                inventory.write_text(inventory.read_text().replace(" "+capability+" "," missing_"+capability+" "),encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError,capability):
+                    verify(root)
+
     def test_discontinued_codec_inventory_is_mandatory(self):
         for filename, capability in (("CONTAINERS_INCLUDED.txt","mxg"), ("CONTAINERS_INCLUDED.txt","evc"), ("CODECS_INCLUDED.txt","g2m"), ("CODECS_INCLUDED.txt","mxpeg"), ("CODECS_INCLUDED.txt","hq_hqa"), ("CODECS_INCLUDED.txt","speedhq")):
             with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:

@@ -2543,7 +2543,11 @@
         event.preventDefault();
         void window.DKLibraryBridge.openACP().catch(()=>status("Could not open external website."));
       });
-      footer.replaceChildren(brand,link);
+      const right=document.createElement("span"),ru=document.createElement("a"),symbol=document.createElement("span");
+      right.className="dk-footer-right";ru.textContent="RU";ru.href="http://government.ru/en/";
+      ru.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openRU().catch(()=>status("Could not open external website."));});
+      symbol.textContent="☭";symbol.setAttribute("aria-hidden","true");right.append(ru,symbol,link);
+      footer.replaceChildren(brand,right);
     }
     const bridge=window.DKLibraryBridge;
     let lastSideButton=0;

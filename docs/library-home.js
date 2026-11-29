@@ -2397,7 +2397,11 @@ function connect(){
         event.preventDefault();
         void nativeBridge.openACP().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));
       });
-      footer.append(brand,link);
+      const right=create("span","dk-footer-right"),ru=create("a",null,"RU"),symbol=create("span",null,"☭");
+      ru.href="http://government.ru/en/";
+      ru.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRU().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
+      symbol.setAttribute("aria-hidden","true");right.append(ru,symbol,link);
+      footer.append(brand,right);
       document.querySelector(".library-shell>main")?.after(footer);
     }
     const labels=()=>{$("scanLibrary").textContent=say(scanning?"Stop Scan":"Scan Library",scanning?"Остановить":"Проверить медиатеку");$("movieDetailsAction").textContent=say("Movie Details","О фильме");$("refreshMovieMetadata").textContent=say("Refresh Metadata","Обновить метаданные");};

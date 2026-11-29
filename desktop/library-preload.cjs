@@ -60,6 +60,7 @@ const nativeLibrary=Object.freeze({
   networkDatagramGrant:url=>libIpc.invoke("dk-network:datagram-grant",String(url)),
   networkRelease:token=>libIpc.invoke("dk-network:release",String(token)),
   openRepo:()=>libIpc.invoke("dk-library:open-repo"),
+  openRU:()=>libIpc.invoke("dk-library:open-ru"),
   openACP:()=>libIpc.invoke("dk-library:open-acp"),
   recordNavigation:value=>libIpc.invoke("dk-library:record-navigation",value),
   navigateHistory:direction=>libIpc.invoke("dk-library:navigate-history",Number(direction)),

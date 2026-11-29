@@ -751,22 +751,33 @@ async function digitalStart(source,device,index,position){
   return {id:s.id,format,device};
  }catch(error){if(digitalSession===s)closeDigital();throw error;}finally{if(handle)await handle.close().catch(()=>{});}
 }
-async function digitalSync(id,position,paused){
+// Intentional seeks are not clock instability. Repeated corrective seeks
+// are a failed synchronization session, not something to mask indefinitely.
+function digitalCorrection(history,now,drift,forced){
+ const recent=forced?[]:history.filter(at=>now-at<10000);
+ const seek=forced||Math.abs(drift)>.35;
+ if(seek&&!forced)recent.push(now);
+ return {seek,recent,unstable:recent.length>3};
+}
+async function digitalSync(id,position,paused,forced=false){
  const s=digitalSession;
  if(!s||s.id!==id)throw Error("Digital output ended");
- if(!Number.isFinite(position)||position<0||typeof paused!=="boolean")throw Error("Invalid digital clock");
+ if(!Number.isFinite(position)||position<0||typeof paused!=="boolean"||typeof forced!=="boolean")throw Error("Invalid digital clock");
  if(s.busy)return {busy:true};
  s.busy=true;s.lastCommand=Date.now();
  try{
-  const at=await digitalGet(s,"time-pos");
-  if(!Number.isFinite(at))throw Error("Digital clock unavailable");
-  const drift=position-at;
   if(paused&&!s.paused){await digitalRPC(s,["set_property","pause",true]);s.paused=true;}
-  if(Math.abs(drift)>.35)await digitalRPC(s,["seek",position,"absolute+exact"]);
+  let at=await digitalGet(s,"audio-pts").catch(()=>null);
+  if(!Number.isFinite(at))at=await digitalGet(s,"time-pos");
+  if(!Number.isFinite(at))throw Error("Digital clock unavailable");
+  const drift=position-at,plan=digitalCorrection(s.corrections||[],Date.now(),drift,forced);
+  if(plan.unstable)throw Error("Digital playback clocks could not remain synchronized");
+  s.corrections=plan.recent;
+  if(plan.seek)await digitalRPC(s,["seek",position,"absolute+exact"]);
   if(!paused&&s.paused){await digitalRPC(s,["set_property","pause",false]);s.paused=false;}
   const format=await digitalGet(s,"audio-out-params/format"),ao=await digitalGet(s,"current-ao");
   if(!digitalFormatMatches(s.codec,format,ao))throw Error("Compressed output lost");
-  return {format,drift};
+  return {format,drift,corrected:plan.seek};
  }catch(e){if(digitalSession===s)closeDigital();throw e;}finally{s.busy=false;}
 }
 
@@ -1743,7 +1754,7 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:display-hdr",async event=>{if(!onlyWindow(event))throw Error("Rejected display diagnostics");return displayHDRDiagnostics();});
   ipcMain.handle("dk-codec:digital-devices",async event=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalDevices();});
   ipcMain.handle("dk-codec:digital-start",async(event,source,device,index,position)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalStart(source,device,index,position);});
-  ipcMain.handle("dk-codec:digital-sync",async(event,id,position,paused)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalSync(id,position,paused);});
+  ipcMain.handle("dk-codec:digital-sync",async(event,id,position,paused,forced)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalSync(id,position,paused,forced===true);});
   ipcMain.handle("dk-codec:digital-stop",(event,id)=>{if(onlyWindow(event)&&digitalSession?.id===id)closeDigital();return true;});
   ipcMain.handle("dk-codec:digital-audio",async event=>{
     if(!onlyWindow(event))throw Error("Rejected digital audio request");

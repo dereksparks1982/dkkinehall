@@ -16,7 +16,7 @@ import tempfile
 from prepare_desktop_codecs import verify, verify_digital_runtime
 
 SOURCE="https://github.com/mpv-player/mpv"
-REVISION="e48ac7ce08462f5e33af6ef9deeac6fa87eef01e"  # v0.40.0
+REVISION="41f6a645068483470267271e1d09966ca3b9f413"  # v0.41.0
 OPTIONS=("--wrap-mode=nodownload","--auto-features=disabled","-Dgpl=false",
          "-Dcplayer=true","-Dlibmpv=false","-Dalsa=enabled","-Dgl=disabled",
          "-Dlua=disabled","-Dbuild-date=false","-Dbuildtype=release")
@@ -55,7 +55,7 @@ def build(source,base,notices,destination):
     if destination.exists() or base in destination.parents or source in destination.parents:
         raise RuntimeError("Choose a new output directory outside the inputs")
     if output(["git","-C",str(source),"rev-parse","HEAD"]).strip()!=REVISION:
-        raise RuntimeError("mpv checkout does not match pinned v0.40.0 revision")
+        raise RuntimeError("mpv checkout does not match pinned v0.41.0 revision")
     if output(["git","-C",str(source),"status","--porcelain","--untracked-files=all"]).strip():
         raise RuntimeError("mpv source checkout must be clean")
     verify(base)

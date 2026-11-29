@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.7.0";
+const VERSION="1.8.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -3905,6 +3905,99 @@ function removeInstalledLua(id){
 
 const luaSnapshot=()=>({installed:listInstalledLua(),extensions:[...luaExtensions.values()].map(s=>({id:s.id,installedId:s.installedId,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),dialogs:[...s.dialogs.values()].map(d=>({...d,widgets:[...d.widgets.values()]})),message:s.message})),error:luaLastError});
 
+
+// Imported foreign add-ons are stored intact; importing does not execute code.
+const foreignAddonWorker=String.raw`
+import json, os, pathlib, plistlib, shutil, stat, sys, tempfile, uuid, zipfile
+import xml.etree.ElementTree as ET
+root=pathlib.Path(sys.argv[1])
+action=sys.argv[2]
+arg=sys.argv[3] if len(sys.argv)>3 else ''
+def catalog():
+    out=[]
+    for folder in root.iterdir():
+        if not folder.is_dir() or folder.is_symlink() or len(folder.name)!=32: continue
+        try:
+            row=json.loads((folder/'record.json').read_text(encoding='utf-8'))
+            if row['key']==folder.name: out.append(row)
+        except (OSError,ValueError,KeyError): pass
+    return sorted(out,key=lambda x:(x['name'].casefold(),x['key']))
+def metadata(z):
+    entries=z.infolist()
+    names={}
+    for e in entries:
+        n=e.filename.rstrip('/')
+        if not n or '\\' in n or any(p in ('','.','..') for p in n.split('/')) or ':' in n.split('/')[0]:
+            raise ValueError('Invalid package path')
+        if n in names: raise ValueError('Duplicate package path')
+        if stat.S_ISLNK(e.external_attr>>16): raise ValueError('Symbolic link in package')
+        names[n]=e
+    candidates=[]
+    for n,e in names.items():
+        parts=n.split('/')
+        if parts[-1]=='addon.xml' and len(parts)<=2:
+            candidates.append(('kodi',n))
+        if parts[-2:]==['Contents','Info.plist'] and len(parts)<=3:
+            candidates.append(('plex',n))
+    if len(candidates)!=1: raise ValueError('Expected one Kodi add-on or Plex bundle manifest')
+    kind,n=candidates[0]
+    if names[n].file_size>2*1024*1024: raise ValueError('Manifest too large')
+    data=z.read(n)
+    if kind=='kodi':
+        if b'<!DOCTYPE' in data.upper() or b'<!ENTITY' in data.upper(): raise ValueError('Unsupported manifest declaration')
+        doc=ET.fromstring(data)
+        if doc.tag!='addon' or not doc.get('id'): raise ValueError('Invalid Kodi manifest')
+        return dict(kind=kind,id=doc.get('id'),name=doc.get('name') or doc.get('id'),version=doc.get('version',''),author=doc.get('provider-name',''),dependencies=[dict(id=x.get('addon',''),version=x.get('version',''),optional=x.get('optional')=='true') for x in doc.findall('./requires/import')],entrypoints=[dict(point=x.get('point',''),library=x.get('library','')) for x in doc.findall('./extension')])
+    doc=plistlib.loads(data)
+    ident=doc.get('CFBundleIdentifier')
+    if not isinstance(ident,str) or not ident: raise ValueError('Invalid Plex bundle manifest')
+    return dict(kind=kind,id=ident,name=str(doc.get('CFBundleName') or doc.get('CFBundleDisplayName') or ident),version=str(doc.get('CFBundleShortVersionString') or doc.get('CFBundleVersion') or ''),author='',dependencies=[],entrypoints=[])
+def import_package():
+    source=pathlib.Path(arg)
+    with tempfile.TemporaryDirectory(prefix='.import-',dir=root) as temp:
+        folder=pathlib.Path(temp)
+        archive=folder/'package.zip'
+        if source.is_dir():
+            with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
+                for f in sorted(source.rglob('*')):
+                    if f.is_symlink(): raise ValueError('Symbolic link in package')
+                    if f.is_file(): z.write(f,f.relative_to(source).as_posix())
+                    elif not f.is_dir(): raise ValueError('Unsupported package entry')
+        else:
+            shutil.copyfile(source,archive)
+        with zipfile.ZipFile(archive) as z: row=metadata(z)
+        if any(x['kind']==row['kind'] and x['id']==row['id'] for x in catalog()):
+            raise ValueError('Package is already installed; remove the old version first')
+        row.update(key=uuid.uuid4().hex,source=source.name)
+        (folder/'record.json').write_text(json.dumps(row,ensure_ascii=False),encoding='utf-8')
+        folder.rename(root/row['key'])
+    return catalog()
+try:
+    root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    if action=='list': result=catalog()
+    elif action=='import': result=import_package()
+    elif action=='remove':
+        if len(arg)!=32 or any(c not in '0123456789abcdef' for c in arg): raise ValueError('Invalid package key')
+        folder=root/arg
+        if folder.is_symlink() or not folder.is_dir(): raise ValueError('Package unavailable')
+        shutil.rmtree(folder)
+        result=catalog()
+    else: raise ValueError('Unknown action')
+    print(json.dumps({'packages':result},ensure_ascii=False))
+except Exception as e:
+    print(json.dumps({'error':str(e)},ensure_ascii=False))
+`;
+let foreignAddonChain=Promise.resolve();
+function foreignAddonAction(action,arg=""){
+  const task=foreignAddonChain.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
+    require("node:child_process").execFile("/usr/bin/python3",["-I","-c",foreignAddonWorker,path.join(app.getPath("userData"),"foreign-addons-v1"),action,arg],{maxBuffer:16*1024*1024},(error,out)=>{
+      if(error)return reject(Error("Add-on package operation failed"));
+      try{const report=JSON.parse(out);if(report.error)reject(Error(report.error));else resolve(report);}catch(e){reject(e);}
+    });
+  }));
+  foreignAddonChain=task;return task;
+}
+
 const luaEventCapabilities={input:"input-listener",playing:"playing-listener",meta:"meta-listener"};
 let luaPlayerSnapshot=null;
 function luaPlayerEventChanges(previous,next){
@@ -4493,6 +4586,13 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:lua-player-event",(event,data)=>onlyPlayer(event)&&luaReceivePlayerSnapshot(data));
   ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
     if(!onlyPlayer(event))throw Error("Lua extension request rejected");
+    if(action==="addons-list")return foreignAddonAction("list");
+    if(action==="addons-remove")return foreignAddonAction("remove",data?.key);
+    if(action==="addons-import")return (async()=>{
+      const ru=readInterfaceLanguage("en")==="ru";
+      const picked=await dialog.showOpenDialog(home,{title:ru?"Выберите пакет дополнения":"Choose add-on package",properties:[data?.folder===true?"openDirectory":"openFile"],...(data?.folder===true?{}:{filters:[{name:ru?"Архив дополнения":"Add-on ZIP",extensions:["zip"]}]})});
+      return picked.canceled?foreignAddonAction("list"):foreignAddonAction("import",picked.filePaths[0]);
+    })();
     if(action==="status")return luaSnapshot();
     if(action==="start")return startLuaExtension(data?.source,data?.name);
     if(action==="install")return installLuaSource(data?.source,data?.name);

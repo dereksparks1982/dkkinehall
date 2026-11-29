@@ -3,7 +3,6 @@
 Do not publish the result as a release until licensing, supported Linux ABI
 and real HDMI receiver acceptance have been completed.
 """
-import hashlib
 import os
 from pathlib import Path
 import re
@@ -33,7 +32,7 @@ def candidate_entries(root):
                 entries[PREFIX+member.relative_to(root).as_posix()]=member
     if len(entries)>500 or sum(p.stat().st_size for p in entries.values())>300*1024*1024:
         raise RuntimeError("Oversized digital candidate")
-    if not (root/"notices/mpv-LICENSE").is_file() or not (root/"notices/FFmpeg-LICENSE").is_file():
+    if not all((root/"notices"/name).is_file() and (root/"notices"/name).stat().st_size>0 for name in ("mpv-LICENSE","FFmpeg-LICENSE")):
         raise RuntimeError("Candidate license texts missing")
     with mpv.open("rb") as f:
         head=f.read(20)
@@ -47,6 +46,10 @@ def candidate_entries(root):
     listing=run(["ldd",str(mpv)])
     if "not found" in listing:
         raise RuntimeError("Unresolved digital candidate library")
+    system={"libc.so.6","libm.so.6","libpthread.so.0","libdl.so.2","librt.so.1","libresolv.so.2","ld-linux-x86-64.so.2"}
+    for name, origin in re.findall(r"(?m)^\s*(\S+)\s+=>\s+(/.*?)\s+\(0x[0-9a-fA-F]+\)",listing):
+        if name not in system and not name.startswith("libnss_") and Path(origin).resolve().parent!=lib:
+            raise RuntimeError("Missing private dependency: "+name)
     for stem in FFMPEG_LIBS:
         match=re.search(r"(?m)^\s*lib"+stem+r"\.so\.\d+\s+=>\s+(\S+)",listing)
         if not match or Path(match[1]).resolve().parent!=lib:
@@ -61,5 +64,12 @@ def candidate_entries(root):
         raise RuntimeError("Unexpected candidate mpv version")
     if not re.search(r"(?m)^\s*alsa\s",run([str(mpv),"--no-config","--ao=help"])):
         raise RuntimeError("Candidate has no ALSA output")
+    options=run([str(mpv),"--no-config","--list-options"])
+    for option in ("audio-spdif","audio-device","input-ipc-client","access-references","audio-fallback-to-null"):
+        if not re.search(r"(?m)^\s*--"+re.escape(option)+r"(?:\s|=|$)",options):
+            raise RuntimeError("Candidate lacks mpv option: "+option)
+    manifest=root/"MPV_BUILD_INFO.txt"
+    if manifest.is_file():
+        entries[PREFIX+"MPV_BUILD_INFO.txt"]=manifest
     print("Verified local digital audio candidate:",root)
     return entries

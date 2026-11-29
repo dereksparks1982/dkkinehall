@@ -94,7 +94,7 @@ def unpack(archive,staging):
                     output.write(block)
                     remaining-=len(block)
             target.chmod(0o755 if target.relative_to(staging).as_posix() in (
-                "bin/ffmpeg","bin/ffprobe","bin/mpv") else 0o644)
+                "bin/ffmpeg","bin/ffprobe","digital-audio/bin/mpv") else 0o644)
     if not count:raise RuntimeError("Codec archive is empty")
 
 def main(root):

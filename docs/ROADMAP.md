@@ -900,3 +900,6 @@ Complete one existing partial VLC feature before moving to another. No new unrel
 
 
 Digital audio build correction: the Surface's Ubuntu 26.04/FFmpeg 8 build of mpv 0.40.0 failed at removed FF_PROFILE_* constants. The maintainer builder now pins mpv v0.41.0 (`41f6a645068483470267271e1d09966ca3b9f413`), whose upstream Matroska demuxer uses AV_PROFILE_* constants. Recompilation and HDMI testing remain pending.
+
+
+Digital audio acceptance increment: owner successfully compiled mpv v0.41.0 against private GPL-disabled FFmpeg n8.0.1 on Ubuntu 26.04.1 and ran the 60 MB isolated audio candidate (version and ALSA confirmed). The standard updater accepts an explicit maintainer-only `DK_KINEHALL_DIGITAL_CANDIDATE` directory, checks actual private FFmpeg library resolution and LGPL library license strings, and stages it under `resources/app/digital-audio/` with archive checks. The host uses only this isolated runtime and its private library path, leaving general playback codecs untouched. Ordinary subsequent updates retain the candidate. This is local acceptance staging, not a public release: full third-party licensing/source notices, final isolated release packaging, Linux ABI compatibility, installed playback/synchronization/fallback and receiver testing remain open. No other feature started; version 0.9.4 unchanged.

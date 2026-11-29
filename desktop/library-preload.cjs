@@ -144,6 +144,7 @@ const nativeLibrary=Object.freeze({
   onActivatePlayer:callback=>subscribe("dk-library:activate-player",callback),
   onRemoteCommand:callback=>subscribe("dk-library:remote-command",callback),
   luaExtension:(action,data=null)=>libIpc.invoke("dk-library:lua-extension",String(action),data),
+  luaPlayerEvent:data=>libIpc.invoke("dk-library:lua-player-event",data),
   remoteReply:(id,result)=>libIpc.invoke("dk-library:remote-reply",String(id),result),
   librarySources:()=>libIpc.invoke("dk-library:sources"),
   addLibrarySource:(kind,language)=>libIpc.invoke("dk-library:add-source",String(kind),String(language)),

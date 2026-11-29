@@ -229,6 +229,11 @@ def sync(root, codec_source=None):
                 assert archive.extractfile("./resources/app/desktop/codec-source.cjs").read()
                 assert archive.extractfile("./resources/app/bin/ffmpeg").read(4) == b"\x7fELF"
                 assert archive.extractfile("./resources/app/bin/ffprobe").read(4) == b"\x7fELF"
+                if "resources/app/bin/mpv" in codec_bundle.extra:
+                    mpv=archive.getmember("./resources/app/bin/mpv")
+                    assert mpv.isfile() and mpv.mode & 0o111
+                    assert archive.extractfile(mpv).read(4) == b"\x7fELF"
+                    assert archive.extractfile("./resources/app/MPV_BUILD_INFO.txt").read()
         new_sha = sha(updated)
         if old_sha == new_sha:
             print("Original Chromium player is already current.")

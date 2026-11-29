@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
   broadcastChannelAction:(id,action)=>ipcRenderer.invoke("dk-codec:broadcast-channel-action",String(id),String(action)),
   broadcastStatus:()=>ipcRenderer.invoke("dk-codec:broadcast-status"),
   broadcastStop:()=>ipcRenderer.invoke("dk-codec:broadcast-stop"),
+  displayHDRDiagnostics:()=>ipcRenderer.invoke("dk-codec:display-hdr"),
   digitalAudioDiagnostics:()=>ipcRenderer.invoke("dk-codec:digital-audio"),
   selectDVD:(kind,title,chapter,angle,language)=>ipcRenderer.invoke("dk-codec:dvd-select",
     kind,Number(title),Number(chapter),Number(angle),language==="ru"?"ru":"en"),

@@ -38,7 +38,7 @@ class LibraryBundle:
         self.preload_count=0
 
     def assert_portrait_cards(self):
-        """Keep portrait artwork everywhere except the exact Up Next scene selector."""
+        """Keep portrait artwork except the two approved Home scene shelves."""
         targets = {
             "library-home.css": (".library-poster", ".dk-online-art-card img", ".dk-person-card img"),
             "player.css": (".queue-artwork",),
@@ -56,7 +56,10 @@ class LibraryBundle:
                     for ratio in ratios:
                         normalized = re.sub(r"\s+|!important", "", ratio)
                         if (name == "library-home.css" and target == ".library-poster"
-                                and re.sub(r"\s+", "", selector) == "#libraryUpNext>.library-card>.library-poster"
+                                and re.sub(r"\s+", "", selector) in {
+                                    "#libraryUpNext>.library-card>.library-poster",
+                                    "#continueWatching>.library-card>.library-poster",
+                                }
                                 and normalized == "16/9"):
                             continue
                         if normalized != "2/3":

@@ -501,3 +501,7 @@ Floating HTML dialogs gain mouse/touch outside-click dismissal. Require both dow
 VLC parity resumed at owner direction, preserving Studio, Kodi and Plex backlogs. Next Lua API increment provides vlc.io.readdir, stat (type/size/mode/ownership/timestamps/inode/device/link count), mkdir, unlink and rename using the local Python worker and current OS user's permissions. No added dependency or new sandbox claim. This is an initial filesystem API subset; full VLC compatibility, actual Lua runtime and installed tests remain outstanding.
 
 Four modified JavaScript sources passed syntax checks. Installed mouse/touch dismissal, modal layering, add-on handoff and Lua filesystem runtime verification remain pending. No Git tag published through the available connector.
+
+## 1.13.1 development build (2026-11-29)
+
+Settings buttons on both Home and Player use the approved white faceted artwork and dark text. Player Server shortcut beside Forget folder now includes a live status lamp using the same state colours as Home, reading the existing native Jellyfin status endpoint on startup, visibility changes and every three seconds while visible. Green for ready/scanning, red for off/unavailable, pale for transitions, grey for unknown/external. Preserve button sizes, placement and Server Settings handoff. No server lifecycle changes. Player and host JavaScript syntax checks passed; installed visual and live-status verification pending.

@@ -112,6 +112,18 @@ class CodecInventoryTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,capability):
                     verify(root)
 
+    def test_discontinued_codec_inventory_is_mandatory(self):
+        for filename, capability in (("CONTAINERS_INCLUDED.txt","mxg"), ("CONTAINERS_INCLUDED.txt","evc"), ("CODECS_INCLUDED.txt","g2m"), ("CODECS_INCLUDED.txt","mxpeg"), ("CODECS_INCLUDED.txt","hq_hqa"), ("CODECS_INCLUDED.txt","speedhq")):
+            with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                self.make_bundle(root)
+                inventory=root/filename
+                # Replace a whole inventory token, not a substring of another codec.
+                import re
+                inventory.write_text(re.sub(r"(?<![\\w-])"+re.escape(capability)+r"(?![\\w-])","unavailable",inventory.read_text()),encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError,capability):
+                    verify(root)
+
     def test_broadcast_and_camera_inventory_is_mandatory(self):
         for filename, capability in (("CONTAINERS_INCLUDED.txt","obu"), ("CONTAINERS_INCLUDED.txt","mlv"), ("CONTAINERS_INCLUDED.txt","dhav"), ("CODECS_INCLUDED.txt","v210"), ("CODECS_INCLUDED.txt","idcinvideo")):
             with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:

@@ -55,6 +55,12 @@ FFmpeg 7.1.5 generated five-frame fixtures passed decode and exact frame count: 
 
 Added explicit recognition for AV1 OBU/Annex B, OGM, M2T, TRP, TOD, DVR-MS, MJ2/MJP2, Phantom CINE, Magic Lantern MLV, DAV/DHAV, MVI, BFI, C93, RL2, RPL, SGA, SIFF, YOP, PMP, JV, MTV, CAVS and VC2. Ambiguous CIN/VID/SEQ/MM/MV and AVS2/AVS3 extensions are explicit-open only; AVS2/3 software decode remains unverified and not mandatory in the current runtime. Actual generated FFmpeg 7.1.5 fixtures passed raw AV1 OBU, Ogg/Theora, M2T/MPEG-2, ASF/WMV2 (DVR-MS suffix only, not a genuine DVR-MS sample), v210, r210, v410 and MOV/JPEG 2000 (MJ2 suffix only, not a genuine MJ2 profile sample). Each fixture decoded 12 frames. Other camera and game formats are source-recognized or inventory-gated only; real samples and end-to-end packaged playback remain outstanding. See `maintenance/tests/smoke_camera_formats.py`.
 
+## Discontinued codecs and surveillance increment
+
+Added MOD (MPEG program-stream camcorder video) and MXG (Mobotix) recognition in the player, folder and library filters. G2M and EVC suffixes are explicit-open candidates, not proof of decoder support. Existing native fallback handles codecs outside Chromium. Added mandatory FFmpeg decoder inventory for G2M, ClearVideo, TrueMotion 1/2/2RT, VP7, Canopus HQ/HQA, HQX and Lossless, SpeedHQ and MxPEG. Added MXG, MPEG program stream, AVS2, AVS3 and EVC demuxer inventory. The current maintainer FFmpeg 7.1.5 lists all previous mandatory decoders/demuxers and these new entries. AVS2, AVS3 and EVC have demuxers but no corresponding software decoder in this environment; LCEVC enhancement is not verified. Do not present them as playable until a supported decoder has been integrated and tested. MOD can also be a tracker music file; native library video probing must distinguish it from camera video.
+
+Nine generated media fixtures passed actual FFmpeg decoding and 12-frame video counts: AMV (including 12 IMA ADPCM audio frames), MPEG-2 program stream with MOD suffix, SpeedHQ, FFVHuff, r10k, v308, v408, y41p and yuv4. This is backend testing, not packaged Kinehall testing. The AMV fixture uses 160x128 to satisfy its encoder. The other newly required historical decoders still need authentic samples. See `maintenance/tests/smoke_discontinued_formats.py`. Blackmagic RAW, ARRIRAW and modern RED remain separate SDK/decoder investigations.
+
 ## Per-format acceptance
 
 1. Record the actual demuxer, video/audio decoder, source and redistribution status.

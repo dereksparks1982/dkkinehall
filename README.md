@@ -10,7 +10,7 @@ DK Kinehall (ДК Кинехолл) is a free, offline-first media player from *
 
 ## Features
 
-- Play local movies, TV shows and music in a wide range of formats; ongoing universal format work including professional cinema, numbered image sequences, vintage games, scientific footage, archival codecs, legacy camera formats and elementary video streams.
+- Play local movies, TV shows and music in a wide range of formats; ongoing universal format work including professional cinema, numbered image sequences, vintage games, scientific footage, archival codecs, legacy camera and surveillance formats, discontinued editing codecs and elementary video streams.
 - Browse your library with artwork, collections, Continue Watching and Up Next.
 - Enjoy Live TV, IPTV, programme guides and supported network streams.
 - Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.

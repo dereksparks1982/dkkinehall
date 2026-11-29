@@ -7432,6 +7432,93 @@
 
 
 
+
+  // Extension-created interfaces are separate nonmodal windows inside the
+  // existing Player. No new media element or browser window is needed.
+  const luaDialogViews=new Map();
+  let luaDialogPolling=false,luaDialogTimer=null;
+  const refreshLuaDialogs=async()=>{
+    if(luaDialogPolling||!window.DKLibraryBridge?.luaExtension)return;
+    luaDialogPolling=true;
+    try{
+      const report=await window.DKLibraryBridge.luaExtension("status");
+      renderLuaDialogs(report);
+    }catch(_){}finally{luaDialogPolling=false;}
+  };
+  const renderLuaDialogs=report=>{
+    const live=new Set();
+    for(const extension of report.extensions||[])for(const data of extension.dialogs||[]){
+      if(!data.visible)continue;
+      const key=extension.id+":"+data.id;live.add(key);
+      let view=luaDialogViews.get(key);
+      if(!view){
+        const dialog=document.createElement("dialog");dialog.className="dialog dk-lua-dialog";
+        dialog.style.cssText="position:fixed;inset:12% auto auto 8%;margin:0;max-width:84vw;max-height:78vh;overflow:auto;z-index:500;";
+        const title=document.createElement("h2"),grid=document.createElement("div"),close=document.createElement("button");
+        grid.style.cssText="display:grid;gap:8px;align-items:center;margin-block:12px;";
+        close.type="button";close.className="btn";close.textContent=streamSay("Close","Закрыть");
+        dialog.append(title,grid,close);document.body.append(dialog);
+        view={dialog,title,grid,close,widgets:new Map(),busy:false,signature:"",pending:false};luaDialogViews.set(key,view);
+        const collect=()=>[...view.widgets.values()].flatMap(({model,node})=>{
+          if(["text","password"].includes(model.kind))return [{id:model.id,value:node.value}];
+          if(model.kind==="checkbox")return [{id:model.id,value:node.checked}];
+          if(model.kind==="dropdown")return node.selectedIndex<0?[]:[{id:model.id,value:Number(node.value)}];
+          if(model.kind==="list")return [{id:model.id,value:[...node.selectedOptions].map(o=>Number(o.value))}];
+          return [];
+        });
+        view.send=async(kind,widgetId)=>{
+          if(view.busy||view.pending)return;
+          view.pending=true;
+          try{
+            const result=await window.DKLibraryBridge.luaExtension("dialog-event",{extensionId:extension.id,dialogId:data.id,kind,widgetId,values:collect()});
+            renderLuaDialogs(result);
+          }catch(error){status(String(error.message||error),false,true);}
+          finally{view.pending=false;}
+        };
+        close.onclick=()=>void view.send("close");
+        dialog.addEventListener("cancel",event=>{event.preventDefault();void view.send("close");});
+        dialog.show();
+      }
+      view.title.textContent=data.title;view.busy=extension.busy;view.close.disabled=extension.busy;
+      const structure=JSON.stringify(data.widgets.map(w=>[w.id,w.kind,w.visible,w.col,w.row,w.colspan,w.rowspan,w.width,w.height]));
+      if(view.signature!==structure){
+        view.signature=structure;view.grid.replaceChildren();view.widgets.clear();
+        for(const w of data.widgets){
+          if(!w.visible)continue;
+          let node,outer;
+          if(w.kind==="label"){node=document.createElement("span");outer=node;}
+          else if(w.kind==="button"){node=document.createElement("button");node.type="button";node.className="btn";node.onclick=()=>void view.send("click",w.id);outer=node;}
+          else if(w.kind==="checkbox"){outer=document.createElement("label");node=document.createElement("input");node.type="checkbox";const text=document.createElement("span");outer.append(node,text);}
+          else if(w.kind==="dropdown"||w.kind==="list"){node=document.createElement("select");node.multiple=w.kind==="list";if(node.multiple)node.size=5;outer=node;}
+          else{node=document.createElement("input");node.type=w.kind==="password"?"password":"text";outer=node;}
+          if(w.col||w.colspan)outer.style.gridColumn=(w.col||"auto")+" / span "+(w.colspan||1);
+          if(w.row||w.rowspan)outer.style.gridRow=(w.row||"auto")+" / span "+(w.rowspan||1);
+          if(w.width)outer.style.minWidth=w.width+"px";if(w.height)outer.style.minHeight=w.height+"px";
+          node.addEventListener("change",()=>void view.send("change",w.id));
+          view.grid.append(outer);view.widgets.set(w.id,{node,outer,model:w,optionsKey:null});
+        }
+      }
+      for(const w of data.widgets){
+        const entry=view.widgets.get(w.id);if(!entry)continue;
+        const {node,outer}=entry;entry.model=w;node.disabled=extension.busy||!w.enabled;
+        if(w.kind==="label"||w.kind==="button")node.textContent=w.text;
+        else if(w.kind==="checkbox"){outer.lastChild.textContent=w.text;if(document.activeElement!==node&&!view.pending)node.checked=w.checked;}
+        else if(["text","password"].includes(w.kind)){if(document.activeElement!==node&&!view.pending)node.value=w.text;}
+        else{
+          const k=JSON.stringify(w.options);
+          if(entry.optionsKey!==k){entry.optionsKey=k;node.replaceChildren();for(const option of w.options){const o=document.createElement("option");o.value=String(option.value);o.textContent=option.label;node.append(o);}}
+          if(document.activeElement!==node&&!view.pending){
+            if(w.kind==="dropdown")node.value=w.value===null?"":String(w.value);
+            else for(const o of node.options)o.selected=w.selection.includes(Number(o.value));
+          }
+        }
+      }
+    }
+    for(const [key,view] of luaDialogViews)if(!live.has(key)){view.dialog.close();view.dialog.remove();luaDialogViews.delete(key);}
+    if((report.extensions||[]).length&&!luaDialogTimer)luaDialogTimer=setInterval(()=>void refreshLuaDialogs(),500);
+    else if(!(report.extensions||[]).length&&luaDialogTimer){clearInterval(luaDialogTimer);luaDialogTimer=null;}
+  };
+
   const openVlcExtension=()=>{
     if(byId("dkVlcExtensionDialog"))return;
     const bridge=window.DKLibraryBridge,t=(en,ru)=>streamSay(en,ru),dialog=document.createElement("dialog");
@@ -7452,6 +7539,7 @@
       install.disabled=start.disabled=pending||!selected;
       picker.disabled=pending;
       const extensions=report.extensions||[],installed=report.installed||[];
+      renderLuaDialogs(report);
       info.textContent=report.error||t("Installed: ","Установлено: ")+installed.length+" · "+t("Active: ","Активно: ")+extensions.length;
       const key=JSON.stringify([installed,extensions]);
       if(key!==signature){signature=key;list.replaceChildren();
@@ -7489,7 +7577,7 @@
     close.onclick=()=>dialog.close();
     const timer=setInterval(()=>void refresh(),700);
     dialog.addEventListener("close",()=>{epoch++;clearInterval(timer);dialog.remove();},{once:true});
-    dialog.showModal();void refresh();
+    dialog.show();void refresh();
   };
 
   // Bounded, local playback command scripts. Never evaluate source as JS.

@@ -3850,15 +3850,15 @@ function startRemoteControl(){
 
 /* Trusted Lua extensions run in their own OS process. This is process
  * isolation, not a filesystem sandbox: scripts run as the current user. */
-let luaExtension=null,luaLastError="";
-const luaSnapshot=()=>luaExtension?{active:true,busy:luaExtension.busy,title:luaExtension.title,author:luaExtension.author,version:luaExtension.version,menu:[...luaExtension.menu].map(([id,label])=>({id,label})),message:luaExtension.message,error:""}:{active:false,error:luaLastError};
+const luaExtensions=new Map();let luaLastError="";
+const luaSnapshot=()=>({extensions:[...luaExtensions.values()].map(s=>({id:s.id,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),message:s.message})),error:luaLastError});
 function luaWrite(session,data){if(!session.child.stdin.destroyed)session.child.stdin.write(JSON.stringify(data)+"\n");}
-function stopLuaExtension(force=false){
-  const session=luaExtension;
+function stopLuaExtension(id,force=false){
+  const session=luaExtensions.get(id);
   if(!session)return luaSnapshot();
   if(force||session.busy){session.child.kill("SIGTERM");return luaSnapshot();}
   session.busy=true;luaWrite(session,{action:"stop"});
-  session.stopTimer=setTimeout(()=>{if(luaExtension===session)session.child.kill("SIGTERM");},3000);
+  session.stopTimer=setTimeout(()=>{if(luaExtensions.get(session.id)===session)session.child.kill("SIGTERM");},3000);
   return luaSnapshot();
 }
 async function luaExtensionRPC(session,op,args){
@@ -3888,18 +3888,17 @@ async function luaExtensionRPC(session,op,args){
   throw Error("VLC API not implemented: "+String(op));
 }
 function startLuaExtension(source,name){
-  if(luaExtension)throw Error("Stop the active extension before starting another");
   if(typeof source!=="string"||!source.trim())throw Error("Empty Lua source");
   const worker=path.join(path.dirname(playerFile),"kinehall-lua.py");
   const env={...process.env,LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
   delete env.LD_PRELOAD;delete env.LD_AUDIT;
   const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
-  const session={child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),message:"",waitTimer:null,waitResolve:null,stopTimer:null};
-  luaExtension=session;luaLastError="";
+  const session={id:randomBytes(16).toString("hex"),child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),message:"",waitTimer:null,waitResolve:null,stopTimer:null};
+  luaExtensions.set(session.id,session);luaLastError="";
   const finish=error=>{
-    if(luaExtension!==session)return;
+    if(luaExtensions.get(session.id)!==session)return;
     clearTimeout(session.waitTimer);clearTimeout(session.stopTimer);session.waitResolve?.();
-    luaExtension=null;if(error)luaLastError=String(error);
+    luaExtensions.delete(session.id);if(error)luaLastError=session.title+": "+String(error);
   };
   child.on("error",error=>finish(error.message));
   child.stdin.on("error",()=>{});
@@ -3907,7 +3906,7 @@ function startLuaExtension(source,name){
   child.on("close",(code,signal)=>finish(code&& !signal?"Lua worker exited ("+code+")":""));
   const lines=require("node:readline").createInterface({input:child.stdout,crlfDelay:Infinity});
   lines.on("line",line=>{
-    if(luaExtension!==session)return;
+    if(luaExtensions.get(session.id)!==session)return;
     let row;try{row=JSON.parse(line);}catch(_){child.kill("SIGTERM");finish("Invalid Lua worker response");return;}
     if(row.type==="rpc"){
       void luaExtensionRPC(session,row.op,row.args).then(value=>luaWrite(session,{ok:true,value:value??null}),error=>luaWrite(session,{ok:false,error:error.message}));
@@ -4329,14 +4328,15 @@ function install(originalWindow,originalPlayer){
   });
   if(!app.requestSingleInstanceLock()){app.quit();return;}
   startRemoteControl();
-  home.once("closed",()=>stopLuaExtension(true));app.once("before-quit",()=>stopLuaExtension(true));
+  const stopAllLua=()=>{for(const id of luaExtensions.keys())stopLuaExtension(id,true);};
+  home.once("closed",stopAllLua);app.once("before-quit",stopAllLua);
   ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
     if(!onlyPlayer(event))throw Error("Lua extension request rejected");
     if(action==="status")return luaSnapshot();
     if(action==="start")return startLuaExtension(data?.source,data?.name);
-    if(action==="stop")return stopLuaExtension();
+    if(action==="stop")return stopLuaExtension(data?.extensionId);
     if(action==="invoke"){
-      const session=luaExtension;
+      const session=luaExtensions.get(data?.extensionId);
       if(!session||session.busy||!session.menu.has(data?.id))throw Error("Extension menu unavailable");
       session.busy=true;luaWrite(session,{action:"invoke",id:data.id});return luaSnapshot();
     }

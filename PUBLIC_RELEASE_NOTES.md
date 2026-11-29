@@ -1,3 +1,11 @@
+# DK Kinehall 1.10.0 development build
+
+Legacy Plex compatibility: the DK Add-ons Manager now offers Open on installed Plex bundles. The initial Python 3 channel adapter loads Contents/Code/__init__.py in a separate worker, invokes Start and a registered channel handler or MainMenu/Main, handles decorated routes and serializable Callback arguments, normalizes ObjectContainer, DirectoryObject, VideoClipObject, MediaObject and PartObject results, and passes compatible HTTP/HTTPS media to the existing player. Basic HTTP, JSON, XML, logging, persistent Dict storage (explicit Save), default preferences and bundled library import paths are provided. This is an initial channel framework subset, not a complete Plex runtime. Python 2-only bundles, metadata agents, interactive preferences, complex media resolution, full framework APIs and external service compatibility remain open.
+
+Kodi compatibility: read declared settings defaults from resources/settings.xml, support typed Boolean/integer/number/string settings access and persistence, and provide basic Monitor and notification constants. External module dependencies, repository browsing and broader Kodi API support remain pending.
+
+Both modified JavaScript files passed complete source syntax checks. Embedded Python execution, actual third-party add-ons and installed playback remain unverified. Both compatibility workers execute trusted add-on code with the user's OS access; they are not security sandboxes. VLC remains paused; no card or player layout changes. No tag published through the available connector.
+
 # DK Kinehall 1.9.0 development build
 
 Both Continue Watching and Up Next arrows use card offsets relative to the first card in unzoomed CSS scroll coordinates instead of zoomed bounding rectangles. Next/previous clicks target adjacent whole-card starts and clamp at shelf ends. Existing card dimensions, arrows, wheel scrolling and recency remain unchanged. Seven target fixtures and complete library JavaScript syntax validation passed; installed zoomed UI acceptance pending.

@@ -1906,3 +1906,14 @@ html.dk-standalone body:has(#media) .shell>.topbar>.header-tools>:is(#returnToLi
 html.dk-standalone body:has(#media) .shell>.topbar>.header-tools>#languageSelect{
   padding:8px 30px 8px 10px;
 }
+
+html.dk-standalone .folder-actions #forgetFolder{grid-column:1;grid-row:2;}
+html.dk-standalone .folder-actions #playerServer{grid-column:2;grid-row:2;}
+html.dk-standalone body:has(#media) .folder-actions button#playerServer,
+html.dk-standalone body:has(#media) .folder-actions button#playerServer:is(:hover,:focus,:active,:focus-visible){
+ box-sizing:border-box!important;width:100%!important;min-width:0!important;height:var(--dk-folder-action-height,46px)!important;min-height:var(--dk-folder-action-height,46px)!important;
+ color:#17243b!important;background:transparent var(--dk-faceted-white) center/100% 100% no-repeat!important;border:1px solid transparent!important;border-image:none!important;border-radius:999px!important;box-shadow:none!important;text-shadow:none!important;
+}
+
+html.dk-standalone .dk-dialog-drag-handle{cursor:move;touch-action:none;user-select:none;}
+html.dk-standalone .dk-dialog-drag-grip{height:18px;text-align:center;line-height:14px;color:inherit;opacity:.65;margin-bottom:4px;}

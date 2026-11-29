@@ -655,7 +655,7 @@ html.dk-standalone body:has(.library-shell) .dk-settings-category-nav>.btn{
  justify-content:center;text-align:center;padding-block:calc(8px / var(--dk-library-zoom,1));
 }
 
-/* Up Next alone: landscape scene cards. All other library posters remain portrait. */
+/* Continue Watching and Up Next: matching landscape scene cards. Other posters remain portrait. */
 #libraryUpNext{direction:ltr;justify-content:start;scroll-behavior:auto;overflow-anchor:none;}
 #libraryUpNext[hidden],#libraryUpNextSection[hidden]{display:none!important;}
 #libraryUpNextSection h2{display:flex;align-items:center;gap:6px;}
@@ -663,3 +663,6 @@ html.dk-standalone body:has(.library-shell) .dk-settings-category-nav>.btn{
 
 #libraryUpNext > .library-card > .library-poster{aspect-ratio:16/9!important;overflow:hidden;}
 #libraryUpNext > .library-card > .library-poster img{object-fit:cover!important;object-position:center!important;}
+
+#continueWatching > .library-card > .library-poster{aspect-ratio:16/9!important;overflow:hidden;}
+#continueWatching > .library-card > .library-poster img{object-fit:cover!important;object-position:center!important;}

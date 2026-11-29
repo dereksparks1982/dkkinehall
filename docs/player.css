@@ -1891,3 +1891,18 @@ html.dk-standalone .dk-branded-footer .dk-footer-left{display:inline-flex;align-
 
 /* Shortcut editor inside the existing anchored settings menu. */
 .dk-hotkey-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;border-bottom:1px solid #647fa944;padding:7px 0}.dk-hotkey-row[hidden]{display:none!important}.dk-hotkey-row code{overflow-wrap:anywhere;font-size:.75rem}.dk-hotkey-row button{min-width:0;font-size:.75rem}.dk-hotkey-settings .inline-buttons{display:flex;flex-wrap:wrap;gap:6px}
+
+/* Player header and sidebar use the same measured two-column button grid. */
+html.dk-standalone body:has(#media) .shell>.topbar{padding-right:14px;}
+html.dk-standalone body:has(#media) .shell>.topbar>.header-tools{
+  display:grid;grid-template-columns:repeat(2,minmax(0,var(--dk-folder-action-width,133px)));
+  gap:8px;flex:0 0 auto;width:calc(2 * var(--dk-folder-action-width,133px) + 8px);
+  max-width:100%;margin-left:auto;align-items:center;justify-content:end;
+}
+html.dk-standalone body:has(#media) .shell>.topbar>.header-tools>:is(#returnToLibrary,#languageSelect){
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+  height:var(--dk-folder-action-height,46px);min-height:var(--dk-folder-action-height,46px);
+}
+html.dk-standalone body:has(#media) .shell>.topbar>.header-tools>#languageSelect{
+  padding:8px 30px 8px 10px;
+}

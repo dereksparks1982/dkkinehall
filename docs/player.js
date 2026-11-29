@@ -3637,6 +3637,18 @@
       const stop=makeButton("Stop stream",async()=>{if(busy)return;busy=true;revision++;render();try{report=await rawCodecBridge.broadcastStop();}catch(_){}finally{busy=false;render();}});
       const manager=document.createElement("section"),managerTitle=document.createElement("strong"),channelName=document.createElement("input"),startAt=document.createElement("input"),stopAt=document.createElement("input"),repeat=document.createElement("select"),channelList=document.createElement("div"),channelNote=document.createElement("p"),channelMessage=document.createElement("p");
       managerTitle.textContent=streamSay("Broadcast manager","Управление трансляциями");
+      const useQueue=document.createElement("input");useQueue.type="checkbox";
+      const queueLabel=field(streamSay("Broadcast current item and following queue (UDP / RTP / RTSP)","Транслировать текущий файл и следующие файлы очереди (UDP / RTP / RTSP)"),useQueue);
+      const queueInfo=document.createElement("p");queueInfo.className="helper";
+      const playlistItems=()=>state.queue.slice(Math.max(0,state.current));
+      const updatePlaylistInfo=()=>{
+        const items=selected()?playlistItems():[];
+        useQueue.disabled=protocol.value==="http"||items.length<2;
+        if(useQueue.disabled)useQueue.checked=false;
+        queueInfo.textContent=useQueue.checked?items.length+streamSay(" items, in queue order (maximum 20 local files)."," файлов в порядке очереди (не более 20 локальных файлов)."):"";
+      };
+      useQueue.addEventListener("change",updatePlaylistInfo);
+      protocol.addEventListener("change",updatePlaylistInfo);
       channelName.type="text";channelName.maxLength=64;startAt.type=stopAt.type="datetime-local";
       for(const [value,en,ru] of [["0","Once","Однократно"],["1","Daily","Ежедневно"],["7","Weekly","Еженедельно"]]){const option=document.createElement("option");option.value=value;option.textContent=streamSay(en,ru);repeat.append(option);}channelNote.className=channelMessage.className="helper";
       channelNote.textContent=streamSay("Use the output settings above to create independent channels. Leave the start empty for immediate streaming. Scheduled channels run while Kinehall is open.","Используйте параметры выше для создания независимых каналов. Пустое время начала означает немедленный запуск. Расписание действует, пока Кинехолл открыт.");
@@ -3646,12 +3658,12 @@
       const channelActive=row=>!!row.repeatDays||["scheduled","starting","waiting","sending","stopping"].includes(row.phase);
       const channelPhases={...phases,scheduled:["Scheduled","По расписанию"]};
       const paintChannels=()=>{
-        channelList.replaceChildren();
+        updatePlaylistInfo();channelList.replaceChildren();
         for(const row of channels){
           const card=document.createElement("div"),heading=document.createElement("strong"),detail=document.createElement("p"),address=document.createElement("input");
           card.style.border="1px solid #647fa9";card.style.borderRadius="8px";card.style.padding="8px";
           heading.textContent=row.name+" · "+streamSay(...(channelPhases[row.phase]||channelPhases.error));
-          detail.className="helper";detail.textContent=row.source+" · "+String(row.protocol).toUpperCase()+" · "+Math.floor(row.seconds||0)+streamSay(" s sent"," с передано");
+          detail.className="helper";detail.textContent=row.source+" · "+String(row.protocol).toUpperCase()+" · "+Math.floor(row.seconds||0)+streamSay(" s sent"," с передано");if(row.playlistCount>1)detail.textContent+=" · "+streamSay("Item","Файл")+" "+row.playlistIndex+"/"+row.playlistCount;
           if(row.startAt)detail.textContent+=" · "+streamSay("Start","Начало")+": "+new Date(row.startAt).toLocaleString(document.documentElement.lang||"en");
           if(row.stopAt)detail.textContent+=" · "+streamSay("Stop","Окончание")+": "+new Date(row.stopAt).toLocaleString(document.documentElement.lang||"en");
           if(row.repeatDays)detail.textContent+=" · "+(row.repeatDays===1?streamSay("Daily","Ежедневно"):streamSay("Weekly","Еженедельно"));
@@ -3672,13 +3684,15 @@
         if(!channelName.value.trim()||!port.value||!port.checkValidity()||(protocol.value!=="http"&&!host.value.trim())||protocol.value==="rtp"&&Number(port.value)%2||!Number.isFinite(begin)||!Number.isFinite(end)||end&&end<=Math.max(Date.now(),begin)||Number(repeat.value)&&(!begin||!end)){
           channelMessage.textContent=streamSay("Check channel name, output address, port and schedule.","Проверьте название канала, адрес, порт и расписание.");return;
         }
+        const following=useQueue.checked?playlistItems().slice(1):[];
+        if(following.length>19||following.some(row=>!row.file||row.kind==="network"||row.file.dvdToken)){channelMessage.textContent=streamSay("Use a queue of up to 20 local media files.","Используйте очередь не более чем из 20 локальных файлов.");return;}
         channelBusy=true;channelEpoch++;addChannel.disabled=true;
-        try{channels=await localCodecBridge.broadcastChannelCreate(item.file,{name:channelName.value,protocol:protocol.value,host:host.value,port:Number(port.value),route:route.value,offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0,startAt:begin,stopAt:end,repeatDays:Number(repeat.value)});channelMessage.textContent=streamSay("Channel created.","Канал создан.");channelName.value="";startAt.value=stopAt.value="";repeat.value="0";}
+        try{const extra=await Promise.all(following.map(row=>codecSource(row.file)));channels=await localCodecBridge.broadcastChannelCreate(item.file,{name:channelName.value,protocol:protocol.value,host:host.value,port:Number(port.value),route:route.value,offset:from.value==="position"?playbackSeconds():0,audioIndex:item.codecAudioIndex||0,startAt:begin,stopAt:end,repeatDays:Number(repeat.value)},extra);channelMessage.textContent=streamSay("Channel created.","Канал создан.");channelName.value="";startAt.value=stopAt.value="";repeat.value="0";useQueue.checked=false;}
         catch(_){channelMessage.textContent=streamSay("Channel could not be created. Check the schedule, destination and four-channel limit.","Не удалось создать канал. Проверьте расписание, адрес и ограничение в четыре канала.");}
         finally{channelBusy=false;paintChannels();}
       });
       manager.style.display="grid";manager.style.gap="8px";manager.style.borderTop="1px solid #647fa9";manager.style.paddingTop="12px";
-      manager.append(managerTitle,channelNote,field(streamSay("Channel name","Название канала"),channelName),field(streamSay("Start date and time (optional)","Дата и время начала (необязательно)"),startAt),field(streamSay("Stop date and time (optional)","Дата и время окончания (необязательно)"),stopAt),field(streamSay("Repeat schedule (requires start and stop)","Повтор расписания (требуется начало и окончание)"),repeat),addChannel,channelMessage,channelList);
+      manager.append(managerTitle,channelNote,field(streamSay("Channel name","Название канала"),channelName),field(streamSay("Start date and time (optional)","Дата и время начала (необязательно)"),startAt),field(streamSay("Stop date and time (optional)","Дата и время окончания (необязательно)"),stopAt),field(streamSay("Repeat schedule (requires start and stop)","Повтор расписания (требуется начало и окончание)"),repeat),queueLabel,queueInfo,addChannel,channelMessage,channelList);
       manager.hidden=!rawCodecBridge.broadcastChannelCreate;
       const close=makeButton("Close",()=>dialog.close());
       const receiverNote=document.createElement("p");receiverNote.className="helper";receiverNote.textContent="Open the receiver address on the destination device. Transmission does not confirm that a receiver is listening.";

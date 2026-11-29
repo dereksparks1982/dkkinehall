@@ -1337,7 +1337,7 @@ function broadcastDestination(options){
 function broadcastSnapshot(job=broadcast){
  if(!job)return {phase:"idle"};
  const {phase,destination,seconds,duration,speed,error}=job;
- return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:job.httpClients?.size||0,totalConnections:job.totalConnections||0,bytes:job.bytes||0,failures:job.failures||0,id:job.id||"",name:job.name||"",source:job.sourceLabel||"",startAt:job.startAt||0,stopAt:job.stopAt||0,repeatDays:job.repeatDays||0};
+ return {phase,protocol:destination.protocol,host:destination.host,port:destination.port,receiver:destination.receiver,seconds,duration,speed,error,connections:job.httpClients?.size||0,totalConnections:job.totalConnections||0,bytes:job.bytes||0,failures:job.failures||0,id:job.id||"",name:job.name||"",source:job.sourceLabel||"",startAt:job.startAt||0,stopAt:job.stopAt||0,repeatDays:job.repeatDays||0,playlistCount:job.playlist?.length||1,playlistIndex:(job.playlistIndex||0)+1};
 }
 function stopBroadcast(job=broadcast,keepSchedule=false){
  if(!activeBroadcast(job)||job.phase==="stopping")return broadcastSnapshot(job);
@@ -1356,6 +1356,31 @@ function listBroadcasts(){return [...broadcastChannels.values()].map(job=>broadc
 const broadcastSchedulePath=()=>path.join(app.getPath("userData"),"broadcast-schedules-v1.json");
 const broadcastIdentity=stat=>({dev:stat.dev,ino:stat.ino,size:stat.size,mtimeMs:stat.mtimeMs});
 const sameBroadcastIdentity=(a,b)=>a&&b&&["dev","ino","size","mtimeMs"].every(k=>Number.isFinite(a[k])&&a[k]===b[k]);
+function inspectBroadcastPlaylist(files){
+ if(!Array.isArray(files)||!files.length||files.length>20)throw Error("Select between one and twenty local media files");
+ return files.map(file=>{
+  const source=fs.realpathSync(selectedFile(file)),identity=fs.statSync(source);
+  if(!identity.isFile())throw Error("Local media unavailable");
+  return {source,identity};
+ });
+}
+function recoverBroadcastPlaylist(row){
+ const entries=row.playlist===undefined?[{source:row.source,identity:row.identity}]:row.playlist;
+ if(!Array.isArray(entries)||!entries.length||entries.length>20)throw Error("Invalid saved playlist");
+ const playlist=inspectBroadcastPlaylist(entries.map(entry=>entry.source));
+ if(playlist.some((entry,i)=>entry.source!==entries[i].source||!sameBroadcastIdentity(entries[i].identity,broadcastIdentity(entry.identity))))throw Error("Selected media changed");
+ return playlist;
+}
+function resetBroadcastPlaylist(job){
+ job.playlistIndex=0;job.sourceLabel=path.basename(job.playlist[0].source);
+ job.seconds=0;job.duration=null;job.speed=null;job.error=null;
+}
+function advanceBroadcastPlaylist(job,now){
+ if(!job.playlist||job.playlistIndex+1>=job.playlist.length||job.stopAt&&now>=job.stopAt)return false;
+ job.playlistIndex++;job.sourceLabel=path.basename(job.playlist[job.playlistIndex].source);
+ job.seconds=0;job.duration=null;job.speed=null;job.error=null;job.phase="scheduled";
+ return true;
+}
 function recoveryWindow(row,now){
  const {startAt,stopAt,repeatDays}=row;
  if(!Number.isSafeInteger(startAt)||startAt<=0||!Number.isSafeInteger(stopAt)||stopAt<0||![0,1,7].includes(repeatDays))throw Error("Invalid saved broadcast window");
@@ -1377,7 +1402,7 @@ function restoreBroadcastSchedules(){
  let rows;
  try{
   const file=broadcastSchedulePath();
-  if(fs.statSync(file).size>256*1024)throw Error("Oversized broadcast schedule file");
+  if(fs.statSync(file).size>4*1024*1024)throw Error("Oversized broadcast schedule file");
   const data=JSON.parse(fs.readFileSync(file,"utf8"));
   if(data.version!==1||!Array.isArray(data.records)||data.records.length>20)throw Error("Invalid broadcast schedule file");
   rows=data.records;
@@ -1388,14 +1413,14 @@ function restoreBroadcastSchedules(){
    const window=recoveryWindow(row,Date.now());if(!window)continue;
    const options=row.options;
    if(!options||typeof options!=="object")throw Error("Invalid saved broadcast options");
-   const source=fs.realpathSync(selectedFile(row.source)),identity=fs.statSync(source);
-   if(source!==row.source||!sameBroadcastIdentity(row.identity,broadcastIdentity(identity)))throw Error("Selected media changed");
+   const playlist=recoverBroadcastPlaylist(row),{source,identity}=playlist[0];
    const destination=broadcastDestination(options);
+   if(playlist.length>1&&destination.protocol==="http")throw Error("HTTP playlist output unavailable");
    if(destination.protocol==="http"&&typeof row.httpRoute==="string"&&/^\/stream\/[a-f0-9]{32}\.ts$/.test(row.httpRoute)){
     destination.route=row.httpRoute;destination.receiver="http://"+destination.host+":"+destination.port+destination.route;
    }
    reserveBroadcast(destination);
-   const job=newBroadcast(destination,{id:row.id,name:row.name,sourceLabel:path.basename(source),...window,repeatDays:row.repeatDays,phase:"scheduled",savedSchedule:row});
+   const job=newBroadcast(destination,{id:row.id,name:row.name,sourceLabel:path.basename(source),...window,repeatDays:row.repeatDays,phase:"scheduled",savedSchedule:row,playlist,playlistIndex:0});
    broadcastChannels.set(job.id,job);
    armBroadcastChannel(job,source,options,identity);
   }catch(error){console.warn("DK Kinehall: skipped saved broadcast",error.message);}
@@ -1432,7 +1457,7 @@ function armBroadcastChannel(job,source,options,identity){
    if(!job.repeatDays){clearInterval(job.scheduleTimer);job.scheduleTimer=null;return;}
    try{Object.assign(job,advanceBroadcastWindow(job.startAt,job.stopAt,job.repeatDays,time));}
    catch(_){clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.phase="error";return;}
-   job.phase="scheduled";job.seconds=0;job.duration=null;job.speed=null;job.error=null;
+   job.phase="scheduled";resetBroadcastPlaylist(job);
    return;
   }
   if(job.phase==="stopping")return;
@@ -1441,11 +1466,13 @@ function armBroadcastChannel(job,source,options,identity){
   }
   if(job.phase!=="scheduled"||job.startAt>time)return;
   job.phase="starting";
-  void runBroadcast(job,source,options,identity).catch(()=>{});
+  const entry=job.playlist[job.playlistIndex];
+  const itemOptions=job.playlistIndex===0?options:{...options,offset:0,audioIndex:-1};
+  void runBroadcast(job,entry.source,itemOptions,entry.identity).catch(()=>{});
  };
  job.scheduleTimer=setInterval(tick,500);job.scheduleTimer.unref();tick();
 }
-async function createBroadcastChannel(localPath,options){
+async function createBroadcastChannel(localPath,options,extraFiles=[]){
  if(broadcastChannels.size>=20)throw Error("Remove an old channel first");
  const name=String(options?.name||"").trim().slice(0,64);
  if(!name)throw Error("Enter a channel name");
@@ -1456,11 +1483,12 @@ async function createBroadcastChannel(localPath,options){
  if(repeatDays&&(!startAt||!stopAt||stopAt>=shiftBroadcastDate(startAt,repeatDays)))throw Error("Recurring channels need a start and a stop before the next occurrence");
  const destination=broadcastDestination(options);
  reserveBroadcast(destination);
- const source=fs.realpathSync(selectedFile(localPath)),identity=fs.statSync(source);
- const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,repeatDays,phase:"scheduled"});
+ const playlist=inspectBroadcastPlaylist([localPath,...extraFiles]),{source,identity}=playlist[0];
+ if(playlist.length>1&&destination.protocol==="http")throw Error("HTTP playlist output unavailable");
+ const job=newBroadcast(destination,{id:crypto.randomBytes(16).toString("hex"),name,sourceLabel:path.basename(source),startAt,stopAt,repeatDays,phase:"scheduled",playlist,playlistIndex:0});
  broadcastChannels.set(job.id,job);
  if(startAt){
-  job.savedSchedule={id:job.id,name,source,identity:broadcastIdentity(identity),options:{protocol:destination.protocol,host:options.host,port:destination.port,route:destination.route,offset:Number.isFinite(options.offset)?options.offset:0,audioIndex:Number.isInteger(options.audioIndex)?options.audioIndex:-1},httpRoute:destination.protocol==="http"?destination.route:null};
+  job.savedSchedule={id:job.id,name,source,identity:broadcastIdentity(identity),playlist:playlist.map(entry=>({source:entry.source,identity:broadcastIdentity(entry.identity)})),options:{protocol:destination.protocol,host:options.host,port:destination.port,route:destination.route,offset:Number.isFinite(options.offset)?options.offset:0,audioIndex:Number.isInteger(options.audioIndex)?options.audioIndex:-1},httpRoute:destination.protocol==="http"?destination.route:null};
   try{saveBroadcastSchedules();}catch(error){broadcastChannels.delete(job.id);throw Error("Unable to save broadcast schedule: "+error.message);}
  }
  armBroadcastChannel(job,source,options,identity);
@@ -1575,7 +1603,7 @@ async function runBroadcast(job,source,options,identity){
    }
   });
   child.stderr.resume();
-  const finish=code=>{if(finished)return;finished=true;job.child=null;if(job.phase==="stopping")job.phase="stopped";else if(code===0)job.phase="finished";else{job.phase="error";job.error="Stream transmission failed";}};
+  const finish=code=>{if(finished)return;finished=true;job.child=null;if(job.phase==="stopping")job.phase="stopped";else if(code===0){if(!ownsBroadcast(job)||!advanceBroadcastPlaylist(job,Date.now()))job.phase="finished";}else{job.phase="error";job.error="Stream transmission failed";}};
   child.once("error",()=>finish(-1));child.once("close",finish);
   return broadcastSnapshot(job);
  }catch(error){
@@ -1837,9 +1865,13 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected stream request");
     return startBroadcast(await resolveSource(source,checkVideo),options);
   });
-  ipcMain.handle("dk-codec:broadcast-channel-create",async(event,source,options)=>{
-    if(!onlyWindow(event))throw Error("Rejected broadcast request");
-    const resolved=await resolveSource(source,checkVideo);if(!onlyWindow(event))throw Error("Player closed");return createBroadcastChannel(resolved,options);
+  ipcMain.handle("dk-codec:broadcast-channel-create",async(event,source,options,extra=[])=>
+  {
+    if(!onlyWindow(event)||!Array.isArray(extra)||extra.length>19)throw Error("Rejected broadcast request");
+    const resolved=await resolveSource(source,checkVideo),files=[];
+    for(const entry of extra)files.push(await resolveSource(entry,checkVideo));
+    if(!onlyWindow(event))throw Error("Player closed");
+    return createBroadcastChannel(resolved,options,files);
   });
   ipcMain.handle("dk-codec:broadcast-channel-list",event=>onlyWindow(event)?listBroadcasts():[]);
   ipcMain.handle("dk-codec:broadcast-channel-action",(event,id,action)=>{if(!onlyWindow(event))throw Error("Rejected broadcast request");return manageBroadcast(id,action);});

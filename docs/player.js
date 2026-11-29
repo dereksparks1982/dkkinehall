@@ -7466,14 +7466,19 @@
           if(model.kind==="list")return [{id:model.id,value:[...node.selectedOptions].map(o=>Number(o.value))}];
           return [];
         });
-        view.send=async(kind,widgetId)=>{
-          if(view.busy||view.pending)return;
-          view.pending=true;
-          try{
-            const result=await window.DKLibraryBridge.luaExtension("dialog-event",{extensionId:extension.id,dialogId:data.id,kind,widgetId,values:collect()});
+        view.chain=Promise.resolve();
+        view.send=(kind,widgetId)=>{
+          if(view.busy)return;
+          const values=collect();
+          view.pending=true;view.queued=(view.queued||0)+1;
+          view.chain=view.chain.catch(()=>{}).then(async()=>{
+            if(!view.dialog.isConnected)return;
+            const result=await window.DKLibraryBridge.luaExtension("dialog-event",{extensionId:extension.id,dialogId:data.id,kind,widgetId,values});
             renderLuaDialogs(result);
-          }catch(error){status(String(error.message||error),false,true);}
-          finally{view.pending=false;}
+          }).catch(error=>status(String(error.message||error),false,true)).finally(()=>{
+            view.queued--;view.pending=view.queued>0;
+          });
+          return view.chain;
         };
         close.onclick=()=>void view.send("close");
         dialog.addEventListener("cancel",event=>{event.preventDefault();void view.send("close");});

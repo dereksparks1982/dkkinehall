@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
   digitalAudioDiagnostics:()=>ipcRenderer.invoke("dk-codec:digital-audio"),
   digitalDevices:()=>ipcRenderer.invoke("dk-codec:digital-devices"),
   digitalStart:(file,device,index,position)=>{const name=localPath(file);if(!name||typeof name==="object"&&name.kind!=="native")return Promise.reject(Error("A local file must be selected"));return ipcRenderer.invoke("dk-codec:digital-start",name,String(device),Number(index),Number(position));},
-  digitalSync:(id,position,paused)=>ipcRenderer.invoke("dk-codec:digital-sync",String(id),Number(position),paused===true),
+  digitalSync:(id,position,paused,forced=false)=>ipcRenderer.invoke("dk-codec:digital-sync",String(id),Number(position),paused===true,forced===true),
   digitalStop:id=>ipcRenderer.invoke("dk-codec:digital-stop",String(id)),
   selectDVD:(kind,title,chapter,angle,language)=>ipcRenderer.invoke("dk-codec:dvd-select",
     kind,Number(title),Number(chapter),Number(angle),language==="ru"?"ru":"en"),

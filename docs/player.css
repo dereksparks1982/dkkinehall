@@ -1923,3 +1923,6 @@ html.dk-standalone .dk-library-settings-dialog.dk-inline-library-settings[open]{
  position:fixed;inset:0;z-index:1000;width:min(720px,calc(94vw / var(--dk-library-zoom,1)));max-width:94vw;
  max-height:calc(88vh / var(--dk-library-zoom,1));margin:auto;overflow:auto;box-shadow:0 8px 32px #0008;
 }
+
+html.dk-standalone dialog.dk-foreign-addons-dialog[open]{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(760px,90vw);max-width:90vw;max-height:85vh;overflow:auto;padding:18px;background:#182333;color:#fff;border:1px solid #647fa9;border-radius:12px;z-index:10000;}
+html.dk-standalone dialog[open]:not(:modal){z-index:10000;}

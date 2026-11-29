@@ -2759,12 +2759,13 @@ function connect(){
     const matchResumeCards=()=>{
       if(!collection||!shelves.length)return;
       const style=getComputedStyle(collection);
-      // Auto-fill retains empty tracks; the first computed track therefore
-      // matches actual poster widths even with a sparse collection.
-      const track=/^([\d.]+)px(?:\s|$)/.exec(style.gridTemplateColumns);
-      if(track&&Number(track[1])>0){
+      const gap=Number.parseFloat(style.columnGap)||15;
+      const width=collection.clientWidth;
+      const tracks=Math.max(1,Math.floor((width+gap)/(220+gap)));
+      const trackWidth=(width-(tracks-1)*gap)/tracks;
+      if(trackWidth>0){
         for(const shelf of shelves){
-          shelf.style.setProperty("--dk-library-card-width",track[1]+"px");
+          shelf.style.setProperty("--dk-library-card-width",trackWidth+"px");
           shelf.style.setProperty("--dk-library-card-gap",style.columnGap);
         }
       }

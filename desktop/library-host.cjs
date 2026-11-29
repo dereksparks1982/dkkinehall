@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.9.0";
+const VERSION="1.10.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -4000,6 +4000,11 @@ def run_kodi():
         settings={}
         settings_file=profile/'settings.json'
         if settings_file.is_file(): settings=json.loads(settings_file.read_text(encoding='utf-8'))
+        defaults={}
+        settings_xml=folder/'resources'/'settings.xml'
+        if settings_xml.is_file():
+            for setting in ET.parse(settings_xml).getroot().iter('setting'):
+                if setting.get('id'): defaults[setting.get('id')]=setting.get('default',setting.findtext('default',''))
         items=[]; resolved=None
         def module(name,**attrs):
             m=types.ModuleType(name)
@@ -4025,7 +4030,15 @@ def run_kodi():
                 if id and id!=row['id']: raise ValueError('External add-on dependency not implemented: '+id)
             def getAddonInfo(self,name):
                 return str({'id':row['id'],'name':row['name'],'version':row['version'],'author':row['author'],'path':folder,'profile':profile}.get(name,''))
-            def getSetting(self,id): return str(settings.get(id,''))
+            def getSetting(self,id): return str(settings.get(id,defaults.get(id,'')))
+            def getSettingString(self,id): return self.getSetting(id)
+            def getSettingBool(self,id): return self.getSetting(id).lower()=='true'
+            def getSettingInt(self,id): return int(self.getSetting(id) or 0)
+            def getSettingNumber(self,id): return float(self.getSetting(id) or 0)
+            def setSettingString(self,id,value): self.setSetting(id,value);return True
+            def setSettingBool(self,id,value): self.setSetting(id,'true' if value else 'false');return True
+            def setSettingInt(self,id,value): self.setSetting(id,int(value));return True
+            def setSettingNumber(self,id,value): self.setSetting(id,float(value));return True
             def setSetting(self,id,value):
                 settings[id]=str(value)
                 settings_file.write_text(json.dumps(settings,ensure_ascii=False),encoding='utf-8')
@@ -4043,7 +4056,10 @@ def run_kodi():
             nonlocal resolved
             if succeeded: resolved=listitem.path
         success=True
-        module('xbmcgui',ListItem=ListItem)
+        class Monitor:
+            def abortRequested(self): return False
+            def waitForAbort(self,timeout=0): __import__('time').sleep(max(0,timeout));return False
+        module('xbmcgui',ListItem=ListItem,NOTIFICATION_INFO='info',NOTIFICATION_WARNING='warning',NOTIFICATION_ERROR='error')
         module('xbmcaddon',Addon=Addon)
         module('xbmcplugin',addDirectoryItem=add,addDirectoryItems=add_many,endOfDirectory=finish,setResolvedUrl=resolve,setContent=lambda *a,**k:None,addSortMethod=lambda *a,**k:None,setPluginCategory=lambda *a,**k:None,SORT_METHOD_NONE=0,SORT_METHOD_LABEL=1)
         def translate(value):
@@ -4051,7 +4067,7 @@ def run_kodi():
                 if value.startswith(prefix): return str(dest/value[len(prefix):])
             return value
         module('xbmcvfs',translatePath=translate,exists=lambda p:os.path.exists(translate(p)),mkdir=lambda p:os.makedirs(translate(p),exist_ok=True) is None,mkdirs=lambda p:os.makedirs(translate(p),exist_ok=True) is None,File=lambda p,m='r':open(translate(p),m))
-        module('xbmc',log=lambda *a,**k:None,LOGDEBUG=0,LOGINFO=1,LOGWARNING=2,LOGERROR=3,translatePath=translate,getInfoLabel=lambda k:'20.0' if k=='System.BuildVersion' else '',getCondVisibility=lambda k:False,sleep=lambda ms:__import__('time').sleep(ms/1000))
+        module('xbmc',Monitor=Monitor,LOGNOTICE=1,log=lambda *a,**k:None,LOGDEBUG=0,LOGINFO=1,LOGWARNING=2,LOGERROR=3,translatePath=translate,getInfoLabel=lambda k:'20.0' if k=='System.BuildVersion' else '',getCondVisibility=lambda k:False,sleep=lambda ms:__import__('time').sleep(ms/1000))
         sys.path.insert(0,str(folder));sys.path.insert(0,str(entry.parent))
         sys.argv=[plugin+(parsed.path or '/'),'1',('?' + parsed.query) if parsed.query else '']
         os.chdir(folder)
@@ -4061,11 +4077,157 @@ def run_kodi():
                 if e.code not in (None,0): raise
         return {'items':items,'resolved':resolved,'success':success}
 
+
+def run_plex():
+    import contextlib, urllib.parse, urllib.request, types, inspect
+    request=json.loads(arg)
+    key=request['key']
+    row=next((x for x in catalog() if x['key']==key and x['kind']=='plex'),None)
+    if not row: raise ValueError('Plex bundle unavailable')
+    with tempfile.TemporaryDirectory(prefix='dk-plex-') as temp:
+        base=pathlib.Path(temp)
+        with zipfile.ZipFile(root/key/'package.zip') as z:
+            metadata(z)
+            manifest=next(n for n in z.namelist() if n.split('/')[-2:]==['Contents','Info.plist'] and len(n.split('/'))<=3)
+            z.extractall(base)
+        contents=(base/manifest).parent
+        code=contents/'Code'/'__init__.py'
+        if not code.is_file(): raise ValueError('No Plex channel Python entry point')
+        routes={}; functions={}; handlers=[]
+        class Obj:
+            def __init__(self,*args,**kwargs):
+                self.__dict__.update(kwargs)
+                if args and 'key' not in kwargs: self.key=args[0]
+                if len(args)>1 and 'title' not in kwargs: self.title=args[1]
+        class Container(Obj):
+            def __init__(self,*a,**kw):
+                super().__init__(*a,**kw); self.objects=list(kw.get('objects') or [])
+            def add(self,item): self.objects.append(item)
+            Append=add
+            def __iter__(self): return iter(self.objects)
+            def __len__(self): return len(self.objects)
+        class Directory(Obj): pass
+        class Video(Obj): pass
+        class Media(Obj): pass
+        class Part(Obj): pass
+        class Ref:
+            def __init__(self,fn,kwargs): self.fn=fn;self.kwargs=kwargs
+        def callback(fn,**kw): return Ref(fn,kw)
+        def route(path,**options):
+            def decorator(fn): routes[path]=fn;return fn
+            return decorator
+        def handler(path,*a,**kw):
+            def decorator(fn):
+                routes[path]=fn;handlers.append(path);return fn
+            return decorator
+        profile=root/key/'profile'
+        profile.mkdir(exist_ok=True)
+        datafile=profile/'plex-data.json'
+        persistent=json.loads(datafile.read_text(encoding='utf-8')) if datafile.is_file() else {}
+        class Store(dict):
+            def Save(self): datafile.write_text(json.dumps(self,ensure_ascii=False),encoding='utf-8')
+            def Reset(self): self.clear();self.Save()
+        store=Store(persistent)
+        defaults={}
+        pref_file=contents/'DefaultPrefs.json'
+        if pref_file.is_file():
+            for pref in json.loads(pref_file.read_text(encoding='utf-8')):
+                if isinstance(pref,dict) and 'id' in pref: defaults[pref['id']]=pref.get('default')
+        class PrefStore(dict):
+            def __getitem__(self,k): return self.get(k)
+        prefs=PrefStore(defaults)
+        class HTTP:
+            Headers={}
+            @classmethod
+            def Request(cls,url,values=None,headers=None,timeout=30,**kw):
+                body=urllib.parse.urlencode(values).encode() if values is not None else kw.get('data')
+                if isinstance(body,str): body=body.encode()
+                req=urllib.request.Request(url,data=body,headers={**cls.Headers,**(headers or {})})
+                with urllib.request.urlopen(req,timeout=timeout) as response:
+                    return types.SimpleNamespace(content=response.read(),headers=dict(response.headers),url=response.geturl())
+        class JSON:
+            ObjectFromString=staticmethod(json.loads)
+            StringFromObject=staticmethod(json.dumps)
+            @staticmethod
+            def ObjectFromURL(url,**kw): return json.loads(HTTP.Request(url,**kw).content)
+        class XML:
+            ObjectFromString=staticmethod(ET.fromstring)
+            @staticmethod
+            def ObjectFromURL(url,**kw): return ET.fromstring(HTTP.Request(url,**kw).content)
+        class Log:
+            def __call__(self,*a,**kw): print(*a,file=sys.stderr)
+            Debug=Info=Warn=Error=Exception=__call__
+        env={'__name__':'__main__','__file__':str(code),'handler':handler,'route':route,'Callback':callback,
+             'ObjectContainer':Container,'MediaContainer':Container,'DirectoryObject':Directory,'DirectoryItem':Directory,
+             'VideoClipObject':Video,'VideoItem':Video,'MovieObject':Video,'EpisodeObject':Video,
+             'MediaObject':Media,'PartObject':Part,'HTTP':HTTP,'JSON':JSON,'XML':XML,'Log':Log(),
+             'Dict':store,'Prefs':prefs,'L':lambda x:x,'R':lambda x:str(contents/'Resources'/x),
+             'Resource':types.SimpleNamespace(ExternalPath=lambda x:str(contents/'Resources'/x)),
+             'Plugin':types.SimpleNamespace(AddPrefixHandler=lambda path,fn,*a,**kw:(routes.update({path:fn}),handlers.append(path))),
+             'Platform':types.SimpleNamespace(OS='Linux'),'Client':types.SimpleNamespace(Product='DK Kinehall')}
+        sys.path.insert(0,str(code.parent))
+        for extra in (contents/'Libraries'/'Shared',contents/'Libraries'/'Linux'):
+            if extra.is_dir(): sys.path.insert(0,str(extra))
+        os.chdir(code.parent)
+        def invoke(fn,kw):
+            sig=inspect.signature(fn)
+            if not any(p.kind==p.VAR_KEYWORD for p in sig.parameters.values()):
+                kw={k:v for k,v in kw.items() if k in sig.parameters}
+            return fn(**kw)
+        def encode_ref(ref):
+            return 'plex-route:'+urllib.parse.quote(json.dumps({'fn':ref.fn.__name__,'kwargs':ref.kwargs},ensure_ascii=False),safe='')
+        def url_for(value):
+            if isinstance(value,Ref): return encode_ref(value)
+            if isinstance(value,str):
+                if value.startswith('/'): return 'plex-path:'+value
+                return value
+            return ''
+        def normalize(obj):
+            if isinstance(obj,Container):
+                items=[]
+                for item in obj.objects:
+                    address=url_for(getattr(item,'key',None))
+                    if isinstance(item,Video):
+                        for media in getattr(item,'items',[]) or []:
+                            for part in getattr(media,'parts',[]) or []:
+                                candidate=url_for(getattr(part,'key',None))
+                                if candidate: address=candidate;break
+                            if address: break
+                    if address: items.append({'url':address,'label':str(getattr(item,'title',None) or getattr(item,'name',None) or address),'folder':isinstance(item,Directory),'playable':isinstance(item,Video)})
+                return {'items':items,'resolved':None,'success':True}
+            if isinstance(obj,Video):
+                return normalize(Container(objects=[obj]))
+            if isinstance(obj,str) and obj.startswith(('http://','https://')):
+                return {'items':[],'resolved':obj,'success':True}
+            raise ValueError('Unsupported Plex channel return type')
+        with contextlib.redirect_stdout(sys.stderr):
+            exec(compile(code.read_bytes(),str(code),'exec'),env)
+            if callable(env.get('Start')): env['Start']()
+            target=request.get('url') or ''
+            if target.startswith('plex-route:'):
+                ref=json.loads(urllib.parse.unquote(target[len('plex-route:'):]))
+                fn=env.get(ref['fn'])
+                if not callable(fn) or getattr(fn,'__globals__',None) is not env: raise ValueError('Unknown Plex callback')
+                result=invoke(fn,ref.get('kwargs',{}))
+            elif target.startswith('plex-path:'):
+                parsed=urllib.parse.urlsplit(target[len('plex-path:'):])
+                fn=routes.get(parsed.path)
+                if not fn: raise ValueError('Unknown Plex route')
+                result=invoke(fn,dict(urllib.parse.parse_qsl(parsed.query)))
+            elif not target:
+                fn=routes.get(handlers[0]) if handlers else (env.get('MainMenu') or env.get('Main'))
+                if not callable(fn): raise ValueError('No Plex channel menu')
+                result=invoke(fn,{})
+            else: raise ValueError('Unsupported Plex route')
+            return normalize(result)
+
 try:
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     if action=='list': result=catalog()
     elif action=='run-kodi':
         print(json.dumps(run_kodi(),ensure_ascii=False));sys.exit(0)
+    elif action=='run-plex':
+        print(json.dumps(run_plex(),ensure_ascii=False));sys.exit(0)
     elif action=='import': result=import_package()
     elif action=='remove':
         if len(arg)!=32 or any(c not in '0123456789abcdef' for c in arg): raise ValueError('Invalid package key')
@@ -4678,6 +4840,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
     if(!onlyPlayer(event))throw Error("Lua extension request rejected");
     if(action==="addons-kodi")return foreignAddonAction("run-kodi",JSON.stringify({key:data?.key,url:data?.url}));
+    if(action==="addons-plex")return foreignAddonAction("run-plex",JSON.stringify({key:data?.key,url:data?.url}));
     if(action==="addons-list")return foreignAddonAction("list");
     if(action==="addons-remove")return foreignAddonAction("remove",data?.key);
     if(action==="addons-import")return (async()=>{

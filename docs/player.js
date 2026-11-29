@@ -2043,7 +2043,8 @@
       applyVolume();
     }
     const resume=Number(item.historyResumeTarget||state.resume[item.key]||0);
-    const at=overridePosition!==null&&Number.isFinite(overridePosition)?Math.max(0,overridePosition):
+    const at=item.historyResumeTarget>0?Math.max(item.historyResumeTarget,Number.isFinite(overridePosition)?overridePosition:0):
+      overridePosition!==null&&Number.isFinite(overridePosition)?Math.max(0,overridePosition):
       Number.isFinite(resume)&&resume>0?resume:
       (Number.isFinite(media.currentTime)?Math.max(0,media.currentTime):0);
     const preferred=state.audioPreferences[item.key];
@@ -6619,6 +6620,11 @@
       status("The local library is unavailable.");return true;
     }
     try{
+      const active=current();
+      if(active?.libraryId===id||active?.file?.nativeId===id){
+        if(!state.stopped)rememberPosition();
+        await active.historyWrites?.catch(()=>{});
+      }
       const row=await window.DKLibraryStore.item(id);
       if(!row||row.resetArchived||row.scopeExcluded)throw new Error("The library item was not found");
       if(row.source==="native"&&window.DKLibraryBridge?.playbackAvailability&&!await window.DKLibraryBridge.playbackAvailability(row.id,row.nativePath)){

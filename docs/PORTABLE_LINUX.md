@@ -126,3 +126,5 @@ Import a trusted Plex bundle and click Open in Tools → DK Add-ons Manager. The
 Open Studio from the Library navigation. Create a project in any of the five workspaces, save notes and source references, export/import project JSON, estimate disc capacity or export a printable SVG front cover. Existing media operations remain available through Studio shortcuts. Dedicated render, mixing, burning and restoration engines are still in development. Add-ons, Skins and Maintenance are also accessible from the Library. Third-party skins are not yet supported.
 
 Version 1.11.1: the existing button click sound preference also applies to clicking or tapping the video surface.
+
+Version 1.12.0: Home replaces the Player Library button; both pages have direct Server Settings shortcuts. Maintenance is in Settings. Floating dialogs support mouse and touch dragging; anchored menus remain anchored.

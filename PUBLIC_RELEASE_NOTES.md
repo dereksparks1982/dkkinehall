@@ -1,3 +1,13 @@
+# DK Kinehall 1.13.0 development build
+
+Owner UI corrections: separate Player from media navigation with a horizontal divider, and Studio/Add-ons/Skins from Player with a second matching divider; retain the Settings divider. Shared foreign add-on manager opens as a centered top-layer modal on Home or Player, rather than switching from Home to the Player to browse/install. Only selecting playable media from Home requests the existing network grant and switches to Player; add-on media is not marked as live TV. Both pages share the same catalog and manager implementation.
+
+Floating HTML dialogs gain mouse/touch outside-click dismissal. Require both down and up outside the dialog with little movement; dragging does not dismiss. Use native requestClose/cancel handling to respect existing in-progress operation guards and cleanup. Existing anchored dropdowns retain their behavior. Non-modal dialog stacking is raised; modal Add-ons is above the video surface. Native OS dialogs are outside this change.
+
+VLC parity resumed at owner direction, preserving Studio, Kodi and Plex backlogs. Next Lua API increment provides vlc.io.readdir, stat (type/size/mode/ownership/timestamps/inode/device/link count), mkdir, unlink and rename using the local Python worker and current OS user's permissions. No added dependency or new sandbox claim. This is an initial filesystem API subset; full VLC compatibility, actual Lua runtime and installed tests remain outstanding.
+
+Four modified JavaScript sources passed syntax checks. Installed mouse/touch dismissal, modal layering, add-on handoff and Lua filesystem runtime verification remain pending. No Git tag published through the available connector.
+
 # DK Kinehall 1.12.0 development build
 
 Owner-directed interface corrections: rename the red Player Library shortcut to Home (house icon, Russian Главная); add a white Server shortcut alongside Forget folder in the two-column folder action grid, opening Home Settings → Server through the existing native page switch; move the Home Server shortcut and its status lamp from the sidebar to immediately beside the language selector, matching its 120 × 46 pixel zoom-adjusted dimensions. Remove Maintenance from the sidebar; place scan, metadata refresh and trash management in Settings → Maintenance, retain folder management under Library and diagnostics under Server. Future backup, duplicates and file repair remain planned.

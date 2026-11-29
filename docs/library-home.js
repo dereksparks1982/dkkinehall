@@ -987,7 +987,13 @@ async function openVideo(row){
   // the library's state. The web edition opens a separate browser window.
   try{
     if(window.DKLibraryBridge?.openPlayer){
+      const selectedAt=Date.now();
       await window.DKLibraryBridge.openPlayer(row.id);
+      if(store.markContinueSelected)try{
+        await store.markContinueSelected(row.id,selectedAt);
+        const latest=await store.item(row.id);
+        if(latest){all=all.map(item=>item.id===row.id?latest:item);paintContinueWatching();}
+      }catch(_){} 
       if(row.continueHidden)await store.setContinueHidden(row.id,false);
       return;
     }
@@ -1028,8 +1034,8 @@ function recordNavigation(){
 // The actual playback start controls shelf order. A late position save
 // from the previous video must never move it ahead of the newly opened one.
 function continueStartStamp(row){
-  const start=Number(row.sequenceStartedAt);
-  if(Number.isFinite(start)&&start>0)return start;
+  const start=Number(row.sequenceStartedAt)||0,selected=Number(row.continueSelectedAt)||0;
+  if(start>0||selected>0)return Math.max(start,selected);
   const n=Number(row.lastPlayed);
   if(Number.isFinite(n)&&n>0)return n;
   const date=Date.parse(row.lastPlayed||"");
@@ -1132,6 +1138,8 @@ function scheduleHistoryRefresh(){
       // Do not add/remove collection entries here; structural events own that.
       const latest=new Map(rows.map(row=>[row.id,row]));
       all=all.map(row=>latest.get(row.id)||row);
+      const known=new Set(all.map(row=>row.id));
+      for(const row of rows)if(!known.has(row.id)&&needsContinue(row))all.push(row);
       try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}catch(_){legacyResume={};}
       if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);
       paintContinueWatching();refreshWatchedCards();

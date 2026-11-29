@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.8.0";
+const VERSION="1.9.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -3972,9 +3972,100 @@ def import_package():
         (folder/'record.json').write_text(json.dumps(row,ensure_ascii=False),encoding='utf-8')
         folder.rename(root/row['key'])
     return catalog()
+
+def run_kodi():
+    import contextlib, runpy, types, urllib.parse, io
+    request=json.loads(arg)
+    key=request['key']
+    row=next((x for x in catalog() if x['key']==key and x['kind']=='kodi'),None)
+    if not row: raise ValueError('Kodi add-on unavailable')
+    plugin='plugin://'+row['id']
+    target=request.get('url') or plugin+'/'
+    parsed=urllib.parse.urlsplit(target)
+    if parsed.scheme!='plugin' or parsed.netloc!=row['id']: raise ValueError('Different add-on route')
+    with tempfile.TemporaryDirectory(prefix='dk-kodi-') as temp:
+        base=pathlib.Path(temp)
+        with zipfile.ZipFile(root/key/'package.zip') as z:
+            metadata(z)
+            manifest=next(n for n in z.namelist() if n.rstrip('/').split('/')[-1]=='addon.xml' and len(n.rstrip('/').split('/'))<=2)
+            z.extractall(base)
+        folder=(base/manifest).parent
+        doc=ET.parse(folder/'addon.xml').getroot()
+        ext=next((e for e in doc.findall('./extension') if e.get('point')=='xbmc.python.pluginsource'),None)
+        if ext is None: raise ValueError('No Python plugin source entry point')
+        entry=(folder/ext.get('library','')).resolve()
+        if folder.resolve() not in entry.parents or not entry.is_file(): raise ValueError('Invalid plugin entry point')
+        profile=root/key/'profile'
+        profile.mkdir(exist_ok=True)
+        settings={}
+        settings_file=profile/'settings.json'
+        if settings_file.is_file(): settings=json.loads(settings_file.read_text(encoding='utf-8'))
+        items=[]; resolved=None; succeeded=True
+        def module(name,**attrs):
+            m=types.ModuleType(name)
+            m.__dict__.update(attrs)
+            sys.modules[name]=m
+            return m
+        class ListItem:
+            def __init__(self,label='',label2='',path='',**kw):
+                self.label=str(label);self.label2=str(label2);self.path=str(path);self.props={};self.art={};self.info={}
+            def setLabel(self,label): self.label=str(label)
+            def getLabel(self): return self.label
+            def setPath(self,path): self.path=str(path)
+            def getPath(self): return self.path
+            def setProperty(self,key,value): self.props[str(key)]=str(value)
+            def getProperty(self,key): return self.props.get(key,'')
+            def setArt(self,art): self.art.update(art)
+            def setInfo(self,kind,info): self.info.update(info)
+            def addContextMenuItems(self,*args,**kw): pass
+            def setContentLookup(self,*args): pass
+            def setMimeType(self,*args): pass
+        class Addon:
+            def __init__(self,id=None):
+                if id and id!=row['id']: raise ValueError('External add-on dependency not implemented: '+id)
+            def getAddonInfo(self,name):
+                return str({'id':row['id'],'name':row['name'],'version':row['version'],'author':row['author'],'path':folder,'profile':profile}.get(name,''))
+            def getSetting(self,id): return str(settings.get(id,''))
+            def setSetting(self,id,value):
+                settings[id]=str(value)
+                settings_file.write_text(json.dumps(settings,ensure_ascii=False),encoding='utf-8')
+            def getLocalizedString(self,id): return str(id)
+        def add(handle,url,listitem,isFolder=False,totalItems=0):
+            items.append({'url':str(url),'label':listitem.label or str(url),'folder':bool(isFolder),'playable':listitem.props.get('IsPlayable','').lower()=='true'})
+            return True
+        def add_many(handle,rows,totalItems=0):
+            for item in rows: add(handle,*item)
+            return True
+        def finish(handle,succeeded=True,**kw):
+            nonlocal success
+            success=bool(succeeded)
+        def resolve(handle,succeeded,listitem):
+            nonlocal resolved
+            if succeeded: resolved=listitem.path
+        success=True
+        module('xbmcgui',ListItem=ListItem)
+        module('xbmcaddon',Addon=Addon)
+        module('xbmcplugin',addDirectoryItem=add,addDirectoryItems=add_many,endOfDirectory=finish,setResolvedUrl=resolve,setContent=lambda *a,**k:None,addSortMethod=lambda *a,**k:None,setPluginCategory=lambda *a,**k:None,SORT_METHOD_NONE=0,SORT_METHOD_LABEL=1)
+        def translate(value):
+            for prefix,dest in [('special://profile/',profile),('special://home/',profile),('special://temp/',base)]:
+                if value.startswith(prefix): return str(dest/value[len(prefix):])
+            return value
+        module('xbmcvfs',translatePath=translate,exists=lambda p:os.path.exists(translate(p)),mkdir=lambda p:os.makedirs(translate(p),exist_ok=True) is None,mkdirs=lambda p:os.makedirs(translate(p),exist_ok=True) is None,File=lambda p,m='r':open(translate(p),m))
+        module('xbmc',log=lambda *a,**k:None,LOGDEBUG=0,LOGINFO=1,LOGWARNING=2,LOGERROR=3,translatePath=translate,getInfoLabel=lambda k:'20.0' if k=='System.BuildVersion' else '',getCondVisibility=lambda k:False,sleep=lambda ms:__import__('time').sleep(ms/1000))
+        sys.path.insert(0,str(folder));sys.path.insert(0,str(entry.parent))
+        sys.argv=[plugin+(parsed.path or '/'),'1',('?' + parsed.query) if parsed.query else '']
+        os.chdir(folder)
+        with contextlib.redirect_stdout(sys.stderr):
+            try: runpy.run_path(str(entry),run_name='__main__')
+            except SystemExit as e:
+                if e.code not in (None,0): raise
+        return {'items':items,'resolved':resolved,'success':success}
+
 try:
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     if action=='list': result=catalog()
+    elif action=='run-kodi':
+        print(json.dumps(run_kodi(),ensure_ascii=False));sys.exit(0)
     elif action=='import': result=import_package()
     elif action=='remove':
         if len(arg)!=32 or any(c not in '0123456789abcdef' for c in arg): raise ValueError('Invalid package key')
@@ -3990,7 +4081,7 @@ except Exception as e:
 let foreignAddonChain=Promise.resolve();
 function foreignAddonAction(action,arg=""){
   const task=foreignAddonChain.catch(()=>{}).then(()=>new Promise((resolve,reject)=>{
-    require("node:child_process").execFile("/usr/bin/python3",["-I","-c",foreignAddonWorker,path.join(app.getPath("userData"),"foreign-addons-v1"),action,arg],{maxBuffer:16*1024*1024},(error,out)=>{
+    require("node:child_process").execFile("/usr/bin/python3",["-I","-c",foreignAddonWorker,path.join(app.getPath("userData"),"foreign-addons-v1"),action,arg],{maxBuffer:16*1024*1024,timeout:120000},(error,out)=>{
       if(error)return reject(Error("Add-on package operation failed"));
       try{const report=JSON.parse(out);if(report.error)reject(Error(report.error));else resolve(report);}catch(e){reject(e);}
     });
@@ -4586,6 +4677,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:lua-player-event",(event,data)=>onlyPlayer(event)&&luaReceivePlayerSnapshot(data));
   ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
     if(!onlyPlayer(event))throw Error("Lua extension request rejected");
+    if(action==="addons-kodi")return foreignAddonAction("run-kodi",JSON.stringify({key:data?.key,url:data?.url}));
     if(action==="addons-list")return foreignAddonAction("list");
     if(action==="addons-remove")return foreignAddonAction("remove",data?.key);
     if(action==="addons-import")return (async()=>{

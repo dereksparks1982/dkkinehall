@@ -7561,7 +7561,7 @@
     const bridge=window.DKLibraryBridge,t=streamSay,dialog=document.createElement("dialog");
     dialog.id="dkForeignAddons";dialog.className="dialog";
     const title=document.createElement("h2");title.textContent=t("DK Add-ons Manager","Менеджер дополнений ДК");
-    const help=document.createElement("p");help.textContent=t("Import Kodi ZIP add-ons or legacy Plex bundles. Compatible Python Kodi video plug-ins can be opened; Plex execution is not yet available.","Импорт дополнений Коди и устаревших пакетов Плекс. Совместимые видеодополнения Коди можно открыть; запуск Плекс пока недоступен.");
+    const help=document.createElement("p");help.textContent=t("Import Kodi ZIP add-ons or legacy Plex bundles. Compatible Kodi and legacy Plex Python video plug-ins can be opened. Use trusted packages.","Импорт дополнений Коди и устаревших пакетов Плекс. Совместимые видеодополнения Коди и Плекс можно открыть. Используйте только доверенные пакеты.");
     const info=document.createElement("p");info.setAttribute("role","status");
     const list=document.createElement("div");list.style.cssText="display:grid;gap:8px;max-height:52vh;overflow:auto";
     const buttons=document.createElement("div");buttons.className="inline-buttons";
@@ -7581,7 +7581,7 @@
           row.append(heading,details);
           if(pkg.dependencies?.length){const deps=document.createElement("p");deps.textContent=t("Declared dependencies: ","Заявленные зависимости: ")+pkg.dependencies.map(d=>d.id+(d.version?" ≥ "+d.version:"")+(d.optional?t(" (optional)"," (необязательно)"):"")).join(", ");row.append(deps);}
           if(pkg.entrypoints?.length){const entry=document.createElement("p");entry.textContent=t("Entry points: ","Точки входа: ")+pkg.entrypoints.map(x=>x.point+(x.library?" · "+x.library:"")).join(", ");row.append(entry);}
-          if(pkg.kind==="kodi"&&pkg.entrypoints?.some(e=>e.point==="xbmc.python.pluginsource"))button(row,t("Open","Открыть"),()=>void browse(pkg));
+          if(pkg.kind==="plex"||(pkg.kind==="kodi"&&pkg.entrypoints?.some(e=>e.point==="xbmc.python.pluginsource")))button(row,t("Open","Открыть"),()=>void browse(pkg));
           button(row,t("Remove","Удалить"),()=>void run("addons-remove",{key:pkg.key}));
           list.append(row);
         }
@@ -7602,7 +7602,7 @@
       if(busy)return;busy=true;for(const b of dialog.querySelectorAll("button"))b.disabled=true;
       info.textContent=t("Opening add-on…","Открытие дополнения…");
       try{
-        const report=await bridge.luaExtension("addons-kodi",{key:pkg.key,url});
+        const report=await bridge.luaExtension(pkg.kind==="plex"?"addons-plex":"addons-kodi",{key:pkg.key,url});
         if(!dialog.isConnected)return;
         if(report.resolved){await playAddonUrl(report.resolved,pkg.name);return;}
         if(!report.success)throw Error(t("Add-on did not return a successful directory","Дополнение не вернуло каталог"));
@@ -7610,7 +7610,7 @@
         button(list,t("Back","Назад"),()=>history.length?void browse(pkg,history[history.length-1],history.slice(0,-1)):void run("addons-list"));
         for(const item of report.items||[]){
           button(list,(item.folder?"▸ ":"▶ ")+item.label,()=>{
-            if(item.url.startsWith("plugin://"))void browse(pkg,item.url,[...history,url]);
+            if(item.url.startsWith("plugin://")||item.url.startsWith("plex-route:")||item.url.startsWith("plex-path:"))void browse(pkg,item.url,[...history,url]);
             else if(!item.folder)void playAddonUrl(item.url,item.label).catch(e=>{info.textContent=String(e.message||e);});
           });
         }

@@ -360,3 +360,8 @@ DVD folder navigation now discovers authored menu language units and program cha
 ### Playback command scripts
 
 In the standalone player, Tools → Playback script runs validated local-file commands: `volume 100`, `speed 1.25`, `play`, `pause`, `wait 2`, and a final `seek 60` (seconds). One command per line; `#` starts a comment. Save a local script without an account or network connection. English and Russian command names are supported. Scripts are bounded to 40 commands, 120 seconds of total waiting and the current media session; closing the dialog or changing media stops remaining commands. This is a restricted command runner, not arbitrary Lua/JavaScript or VLC extension compatibility. Desktop runtime validation remains pending.
+
+
+### Compressed HDMI audio
+
+Standalone Settings → Audio → Find digital outputs selects an explicit ALSA HDMI/IEC958 output, then Start compressed audio negotiates AC-3, E-AC-3, DTS, DTS-HD or TrueHD using native mpv. The existing player picture and controls stay in place. The current local soundtrack runs at normal speed; mpv's reported compressed output is checked before decoded audio is silenced. PCM is restored if negotiation fails, the session ends, media/settings change or output is lost. Control bitstream volume at the receiver. This source path requires a compatible packaged mpv executable or an already-present /usr/bin/mpv; portable packaging, receiver tests and dual-clock synchronization measurements are outstanding. Do not claim verified full passthrough parity yet.

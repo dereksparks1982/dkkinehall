@@ -496,6 +496,7 @@
     "DK Kinehall ☭ DK Softworks":"ДК Кинехолл ☭ ДК Софтворкс",
     "DK Kinehall":"ДК Кинехолл",
     "RU":"РУ",
+    "Hotkeys":"Горячие клавиши",
     "ACP":"АКП",
     "Could not open external website.":"Не удалось открыть внешний сайт.",
     "Zoom and cropping":"Масштаб и обрезка",

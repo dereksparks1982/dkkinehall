@@ -6300,7 +6300,124 @@
       status("Subtitle track loaded.", true);
     } catch (_) { status("Couldn't read that subtitle file."); }
   });
+  // Player-only keyboard preferences. Keep the original handler as the
+  // default behavior, replacing only bindings explicitly edited by the owner.
+  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:""});
+  const hotkeyKey="dk-kinehall.hotkeys.player.v1";
+  const allowedHotkey=value=>typeof value==="string"&&(value===""||/^(?:(?:Ctrl\+Shift|Ctrl|Shift)\+)?(?:[A-Z0-9]|Space|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F[2-9]|F10|F12)$/.test(value)&&!["Ctrl+A","Ctrl+C","Ctrl+V","Ctrl+X","Ctrl+Z","Ctrl+Y","Ctrl+R","Ctrl+W","Ctrl+Q","Ctrl+N","Ctrl+P","Ctrl+F","Ctrl+L","Ctrl+S","Ctrl+O","Ctrl+Shift+I","Ctrl+Shift+J","Ctrl+Shift+R"].includes(value));
+  function keyCombination(event){
+    if(event.altKey||event.metaKey||event.isComposing)return null;
+    let key=event.key===" "?"Space":event.key;
+    if(/^[a-z]$/i.test(key))key=key.toUpperCase();
+    else if(/^[а-яё]$/i.test(key)&&/^Key[A-Z]$/.test(event.code||""))key=event.code.slice(3);
+    if(event.ctrlKey)key=(event.shiftKey?"Ctrl+Shift+":"Ctrl+")+key;
+    else if(event.shiftKey)key="Shift+"+key;
+    return allowedHotkey(key)&&key?key:null;
+  }
+  function validatedHotkeys(value){
+    if(!value||typeof value!=="object"||Array.isArray(value))throw Error("Invalid shortcut profile");
+    const next={...hotkeyDefaults},used=new Set();
+    for(const [id,key] of Object.entries(value)){
+      if(!Object.hasOwn(hotkeyDefaults,id)||!allowedHotkey(key))throw Error("Invalid shortcut");
+      next[id]=key;
+    }
+    for(const key of Object.values(next)){if(key&&used.has(key))throw Error("Duplicate shortcut");if(key)used.add(key);}
+    return next;
+  }
+  let hotkeyBindings=(()=>{try{return validatedHotkeys(read(hotkeyKey,{}));}catch(_){return {...hotkeyDefaults};}})();
+  const hotkeyNames={
+    play:["Play / pause","Воспроизведение / пауза"],playAlternate:["Play / pause (alternate)","Воспроизведение / пауза (доп.)"],
+    mute:["Mute","Без звука"],back:["Back 10 seconds","Назад на 10 секунд"],forward:["Forward 10 seconds","Вперёд на 10 секунд"],
+    volumeUp:["Increase volume","Увеличить громкость"],volumeDown:["Decrease volume","Уменьшить громкость"],fullscreen:["Fullscreen","Полноэкранный режим"],
+    theater:["Theater Mode","Режим кинотеатра"],snapshot:["Take video snapshot","Снимок видео"],jump:["Jump to Time","Переход ко времени"],
+    frameBack:["Previous frame","Предыдущий кадр"],frameForward:["Next frame","Следующий кадр"],stop:["Stop","Остановить"],previous:["Previous","Предыдущий"],next:["Next","Следующий"],
+    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"]
+  };
+  const shortcutLabel=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
+  function applyHotkey(event){
+    if(!window.DKLibraryBridge?.internalPages||event.defaultPrevented||event.isComposing||event.key==="Escape")return false;
+    const target=event.target;
+    if(["INPUT","TEXTAREA","SELECT"].includes(target?.tagName)||target?.isContentEditable||target?.closest?.("dialog,[role=dialog],[role=menu],#dkApplicationMenu,.playback-settings-panel")||document.querySelector("dialog[open]")||menuOpen||settingsDetails?.open||!infoPanel.hidden)return false;
+    const combo=keyCombination(event);if(!combo)return false;
+    const id=Object.keys(hotkeyBindings).find(id=>hotkeyBindings[id]===combo);
+    const original=Object.keys(hotkeyDefaults).find(id=>hotkeyDefaults[id]===combo);
+    // Unmodified existing bindings go through the original keyboard handler.
+    if(id&&id===original&&event.key!=="Space"&&!/^[а-яё]$/i.test(event.key))return false;
+    if(!id&&!original)return false;
+    if(target?.tagName==="BUTTON"&&combo==="Space")return false;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(!id||event.repeat&&!["back","forward","volumeUp","volumeDown","frameBack","frameForward"].includes(id))return true;
+    const click=key=>{const b=byId(key);if(b&&!b.disabled&&!b.hidden)b.click();};
+    switch(id){
+      case "fullscreen":void toggleFullscreen();break;
+      case "theater":playerWindow?.toggleTheater();break;
+      case "volumeUp":setVolume(volumePercent+5);break;
+      case "volumeDown":setVolume(volumePercent-5);break;
+      case "repeat":click("dkRepeatToggle");break;
+      case "shuffle":click("dkShuffleToggle");break;
+      default:
+        if(!current()||state.stopped&&id!=="play"&&id!=="playAlternate")break;
+        switch(id){
+          case "play":case "playAlternate":click("playPause");break;
+          case "mute":click("mute");break;
+          case "back":case "forward":if(Number.isFinite(playbackDuration())&&playbackDuration()>0)skipTen(id==="back"?-10:10);break;
+          case "snapshot":if(canTakeSnapshot())void takeVideoSnapshot();break;
+          case "jump":if(canJumpToTime())openJumpToTime();break;
+          case "frameBack":case "frameForward":void stepFrame?.(id==="frameBack"?-1:1);break;
+          case "stop":click("stop");break;
+          case "previous":click("previous");break;
+          case "next":click("next");break;
+          case "subtitles":click("subtitleToggle");break;
+          case "pip":click("pip");break;
+        }
+    }
+    revealControls();return true;
+  }
+  window.addEventListener("storage",event=>{if(event.key===hotkeyKey){try{hotkeyBindings=validatedHotkeys(read(hotkeyKey,{}));}catch(_){}}});
+  function createHotkeySettings(){
+    const section=document.createElement("section");section.id="dkHotkeySettings";section.className="player-settings-section dk-hotkey-settings";
+    const heading=document.createElement("strong");heading.textContent=shortcutLabel("Player hotkeys","Горячие клавиши проигрывателя");
+    const help=document.createElement("p");help.className="helper";help.textContent=shortcutLabel("Choose Assign, then press a key combination. Escape cancels assignment and remains the window reset key. Existing shortcuts stay unchanged until edited.","Выберите «Назначить» и нажмите сочетание клавиш. Escape отменяет назначение и остаётся клавишей сброса окна. Существующие сочетания не меняются до редактирования.");
+    const search=document.createElement("input");search.type="search";search.placeholder=shortcutLabel("Search actions","Поиск действий");search.setAttribute("aria-label",search.placeholder);
+    const message=document.createElement("p");message.className="helper";message.setAttribute("role","status");
+    const list=document.createElement("div"),buttons=document.createElement("div");buttons.className="inline-buttons";
+    const btn=(en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=shortcutLabel(en,ru);return b;};
+    let capture=null;
+    const rows=new Map();
+    const keyLabel=key=>{if(!key)return shortcutLabel("Unassigned","Не назначено");if(document.documentElement.lang!=="ru")return key;return key.replace("Ctrl","Ctrl").replace("Shift","Shift").replace("Space","Пробел").replace("ArrowLeft","←").replace("ArrowRight","→").replace("ArrowUp","↑").replace("ArrowDown","↓");};
+    const update=()=>{for(const [id,row] of rows){row.value.textContent=keyLabel(hotkeyBindings[id]);row.assign.textContent=capture===id?shortcutLabel("Press keys…","Нажмите клавиши…"):shortcutLabel("Assign","Назначить");}};
+    const storeBindings=next=>{try{const validated=validatedHotkeys(next);localStorage.setItem(hotkeyKey,JSON.stringify(validated));hotkeyBindings=validated;capture=null;update();message.textContent=shortcutLabel("Shortcuts saved.","Сочетания сохранены.");return true;}catch(_){message.textContent=shortcutLabel("Conflicting or unsupported shortcut. No changes saved.","Конфликт или неподдерживаемое сочетание. Изменения не сохранены.");return false;}};
+    for(const [id,names] of Object.entries(hotkeyNames)){
+      const row=document.createElement("div");row.className="dk-hotkey-row";
+      const name=document.createElement("span");name.textContent=shortcutLabel(...names);const value=document.createElement("code");
+      const assign=btn("Assign","Назначить"),clear=btn("Clear","Очистить"),reset=btn("Reset","Сбросить");
+      rows.set(id,{row,value,assign,name});row.append(name,value,assign,clear,reset);list.append(row);
+      assign.onclick=()=>{capture=id;update();assign.focus();};
+      assign.addEventListener("keydown",e=>{
+        if(capture!==id)return;e.preventDefault();e.stopImmediatePropagation();
+        if(e.key==="Escape"){capture=null;update();return;}
+        if(["Control","Shift","Alt","Meta"].includes(e.key))return;
+        const key=keyCombination(e);
+        if(!key){message.textContent=shortcutLabel("That combination is reserved or unsupported.","Это сочетание зарезервировано или не поддерживается.");return;}
+        const other=Object.keys(hotkeyBindings).find(k=>k!==id&&hotkeyBindings[k]===key);
+        if(other){message.textContent=shortcutLabel("Already assigned to: ","Уже назначено: ")+shortcutLabel(...hotkeyNames[other]);return;}
+        storeBindings({...hotkeyBindings,[id]:key});
+      });
+      assign.addEventListener("blur",()=>{if(capture===id){capture=null;update();}});
+      clear.onclick=()=>storeBindings({...hotkeyBindings,[id]:""});
+      reset.onclick=()=>storeBindings({...hotkeyBindings,[id]:hotkeyDefaults[id]});
+    }
+    search.addEventListener("input",()=>{const query=search.value.toLowerCase();for(const row of rows.values())row.row.hidden=!row.name.textContent.toLowerCase().includes(query);});
+    const resetAll=btn("Restore defaults","Восстановить значения"),exporter=btn("Export shortcuts","Экспорт сочетаний"),importer=btn("Import shortcuts","Импорт сочетаний"),picker=document.createElement("input");
+    picker.type="file";picker.accept=".json";picker.hidden=true;
+    resetAll.onclick=()=>storeBindings({...hotkeyDefaults});
+    exporter.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:"dk-kinehall-player-hotkeys",version:1,bindings:hotkeyBindings},null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="DK-Kinehall-hotkeys.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);};
+    importer.onclick=()=>{picker.value="";picker.click();};
+    picker.addEventListener("change",async()=>{const file=picker.files?.[0];if(!file)return;try{if(file.size>16384)throw Error("Too large");const profile=JSON.parse(await file.text());if(profile.format!=="dk-kinehall-player-hotkeys"||profile.version!==1)throw Error("Version");storeBindings(profile.bindings);}catch(_){message.textContent=shortcutLabel("Invalid shortcut profile.","Недопустимый профиль сочетаний.");}});
+    buttons.append(resetAll,exporter,importer,picker);section.append(heading,help,search,message,list,buttons);update();return section;
+  }
   document.addEventListener("keydown", event => {
+    if(applyHotkey(event))return;
     if(window.DKLibraryBridge?.internalPages&&event.shiftKey&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.repeat&&event.key.toLowerCase()==="s"&&!["INPUT","TEXTAREA","SELECT"].includes(event.target?.tagName)&&!event.target?.isContentEditable&&!document.querySelector("dialog[open]")&&!settingsDetails?.open&&!event.target?.closest?.("#dkApplicationMenu")){
       if(canTakeSnapshot()){event.preventDefault();if(menuOpen)closeContextMenu();void takeVideoSnapshot();}return;
     }
@@ -7189,8 +7306,9 @@
     settingsDetails.addEventListener("toggle",()=>{if(settingsDetails.open)syncDisplayActions();});
     document.addEventListener("fullscreenchange",syncDisplayActions);
     syncDisplayActions();
-    const categoryFor=section=>section.id==="voiceoverSettings"?"voiceover":section.id==="networkSettings"?"network":section.id==="dvdSettings"?"disc":section===globalSubtitles||section.classList.contains("dk-translation")||section.contains(byId("subtitleTrackSelect"))?"subtitles":section.classList.contains("dk-audio-settings")?"audio":section.contains(byId("playbackFormat"))?"playback":section.classList.contains("dk-picture-settings")?"picture":"general";
-    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["voiceover","Voiceover"],["disc","DVD & Disc"],["network","Network"],["general","General"]];
+    panel.append(createHotkeySettings());
+    const categoryFor=section=>section.id==="dkHotkeySettings"?"hotkeys":section.id==="voiceoverSettings"?"voiceover":section.id==="networkSettings"?"network":section.id==="dvdSettings"?"disc":section===globalSubtitles||section.classList.contains("dk-translation")||section.contains(byId("subtitleTrackSelect"))?"subtitles":section.classList.contains("dk-audio-settings")?"audio":section.contains(byId("playbackFormat"))?"playback":section.classList.contains("dk-picture-settings")?"picture":"general";
+    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["voiceover","Voiceover"],["disc","DVD & Disc"],["network","Network"],["hotkeys","Hotkeys"],["general","General"]];
     const nav=document.createElement("div");nav.className="dk-settings-category-nav";
     const heading=document.createElement("strong");heading.textContent="Settings";nav.append(heading);
     const sections=Array.from(panel.querySelectorAll(":scope > .player-settings-section"));
@@ -7525,6 +7643,7 @@
         ["Voiceover",()=>settings("voiceover"),()=>categoryAvailable("voiceover")],
         ["DVD & Disc",()=>settings("disc"),()=>categoryAvailable("disc")],
         ["Network",()=>settings("network"),()=>categoryAvailable("network")],
+        ["Hotkeys",()=>settings("hotkeys"),()=>categoryAvailable("hotkeys")],
         ["General",()=>settings("general"),()=>categoryAvailable("general")]
       ]]
     ];

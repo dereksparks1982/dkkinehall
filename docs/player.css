@@ -1888,3 +1888,6 @@ html.dk-standalone .dk-branded-footer .dk-footer-left{display:inline-flex;align-
 /* Compact recording indicator: full capture controls stay hidden until clicked. */
 .screen>.dk-recording-indicator{position:absolute;top:8px;right:10px;z-index:20;min-height:24px;padding:4px 8px;border:1px solid #ff7777;border-radius:6px;background:#901c28;color:#fff;font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}
 .screen>.dk-recording-indicator[hidden]{display:none!important}
+
+/* Shortcut editor inside the existing anchored settings menu. */
+.dk-hotkey-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;border-bottom:1px solid #647fa944;padding:7px 0}.dk-hotkey-row[hidden]{display:none!important}.dk-hotkey-row code{overflow-wrap:anywhere;font-size:.75rem}.dk-hotkey-row button{min-width:0;font-size:.75rem}.dk-hotkey-settings .inline-buttons{display:flex;flex-wrap:wrap;gap:6px}

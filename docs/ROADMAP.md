@@ -5,7 +5,7 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.14.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.15.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## Current owner override (2026-11-29)
 
@@ -1093,3 +1093,11 @@ End-of-playback recommendations: after a confirmed local video completion with n
 Move Home and Player Server status lights after the word Server, preserving existing live status and button geometry.
 
 VLC Lua strings API slice: resolve_xml_special_chars, convert_xml_special_chars and from_charset, including named XML entities, numeric references and binary input for character-set decoding. Actual embedded Python/Lua runtime tests remain pending. Four JavaScript source syntax checks passed. No tag published through available connector.
+
+## 1.15.0 development build (2026-11-29)
+
+Owner-directed priority: universal native video format coverage beyond VLC; keep extension infrastructure as a bridge for features not yet native, rather than the main development focus.
+
+First historical format increment: Autodesk Animator FLI and FLC animation. Accept .fli/.flc through existing Add Files, folder ingestion and Library classification; native discovery recognizes valid FLIC headers and permits small classic animations below the existing 1 MiB threshold. Existing Automatic playback probes the source video codec and routes non-browser FLIC video through bundled FFmpeg. Require the flic decoder and demuxer in future verified codec payloads. No additional end-user dependencies or UI changes. Existing installed codec binaries remain unchanged by the standard updater; FLIC must be present in that payload for playback.
+
+Five complete JavaScript syntax checks and filename classification checks passed. A generated three-frame palette-based FLC sample was probed and decoded/transcoded by this environment's system FFmpeg to VP9 WebM; FFprobe confirmed all three decoded output frames. This validates a representative codec path, not installed Kinehall playback, the existing installed decoder inventory, or every FLI/FLC variant. Installed acceptance remains pending. No tag published through available connector.

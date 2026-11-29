@@ -3904,10 +3904,49 @@ function removeInstalledLua(id){
 }
 
 const luaSnapshot=()=>({installed:listInstalledLua(),extensions:[...luaExtensions.values()].map(s=>({id:s.id,installedId:s.installedId,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),dialogs:[...s.dialogs.values()].map(d=>({...d,widgets:[...d.widgets.values()]})),message:s.message})),error:luaLastError});
+
+const luaEventCapabilities={input:"input-listener",playing:"playing-listener",meta:"meta-listener"};
+let luaPlayerSnapshot=null;
+function luaPlayerEventChanges(previous,next){
+  if(!previous)return [];
+  const inputChanged=previous.input!==next.input;
+  const events=[];
+  if(inputChanged)events.push({kind:"input",state:next.state});
+  if(inputChanged||previous.state!==next.state)events.push({kind:"playing",state:next.state});
+  if(next.input!==null&&(inputChanged||previous.meta!==next.meta))events.push({kind:"meta",state:next.state});
+  return events;
+}
+function luaEnqueueEvent(session,event){
+  if(session.stopping||!session.capabilities.has(luaEventCapabilities[event.kind]))return;
+  // Coalesce each pending event type to its newest state while a worker
+  // is executing. Never write a callback into an outstanding RPC reply.
+  session.pendingEvents.delete(event.kind);
+  session.pendingEvents.set(event.kind,event);
+  luaDrainEvents(session);
+}
+function luaDrainEvents(session){
+  if(session.busy||session.stopping||!session.pendingEvents.size)return;
+  const [kind,event]=session.pendingEvents.entries().next().value;
+  session.pendingEvents.delete(kind);
+  session.busy=true;luaWrite(session,{action:"player-event",...event});
+}
+function luaReceivePlayerSnapshot(data){
+  if(!data||!(data.input===null||Number.isSafeInteger(data.input))||
+    !Number.isInteger(data.state)||data.state<0||data.state>6||typeof data.meta!=="string")return false;
+  const next={input:data.input,state:data.state,meta:data.meta};
+  const changes=luaPlayerEventChanges(luaPlayerSnapshot,next);luaPlayerSnapshot=next;
+  for(const session of luaExtensions.values()){
+    // Dispatch an observed change only after the initial activation completes.
+    for(const event of changes)luaEnqueueEvent(session,event);
+  }
+  return true;
+}
+
 function luaWrite(session,data){if(!session.child.stdin.destroyed)session.child.stdin.write(JSON.stringify(data)+"\n");}
 function stopLuaExtension(id,force=false){
   const session=luaExtensions.get(id);
   if(!session)return luaSnapshot();
+  session.stopping=true;session.pendingEvents.clear();
   if(force||session.busy){session.child.kill("SIGTERM");return luaSnapshot();}
   session.busy=true;luaWrite(session,{action:"stop"});
   session.stopTimer=setTimeout(()=>{if(luaExtensions.get(session.id)===session)session.child.kill("SIGTERM");},3000);
@@ -3981,6 +4020,7 @@ async function luaExtensionRPC(session,op,args){
   if(!Array.isArray(args))throw Error("Invalid Lua API arguments");
   if(typeof op==="string"&&(op.startsWith("dialog-")||op.startsWith("widget-")))return luaDialogRPC(session,op,args);
   if(op==="descriptor"){[session.title,session.author,session.version]=args.map(v=>String(v??""));return true;}
+  if(op==="event-subscribe"){if(!Object.values(luaEventCapabilities).includes(args[0]))throw Error("Unknown event capability");session.capabilities.add(args[0]);return true;}
   if(op==="menu"){if(!Number.isSafeInteger(args[0])||typeof args[1]!=="string")throw Error("Invalid extension menu");session.menu.set(args[0],args[1]);return true;}
   if(op==="message"){session.message=String(args[1]??"");console.info("DK Kinehall Lua:",session.message);return true;}
   if(op==="clock")return Date.now()*1000;
@@ -4010,7 +4050,7 @@ function startLuaExtension(source,name,installedId=null){
   const env={...process.env,LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
   delete env.LD_PRELOAD;delete env.LD_AUDIT;
   const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
-  const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),dialogs:new Map(),dialogSerial:0,message:"",waitTimer:null,waitResolve:null,stopTimer:null};
+  const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),dialogs:new Map(),dialogSerial:0,capabilities:new Set(),pendingEvents:new Map(),stopping:false,message:"",waitTimer:null,waitResolve:null,stopTimer:null};
   luaExtensions.set(session.id,session);luaLastError="";
   const finish=error=>{
     if(luaExtensions.get(session.id)!==session)return;
@@ -4027,7 +4067,7 @@ function startLuaExtension(source,name,installedId=null){
     let row;try{row=JSON.parse(line);}catch(_){child.kill("SIGTERM");finish("Invalid Lua worker response");return;}
     if(row.type==="rpc"){
       void luaExtensionRPC(session,row.op,row.args).then(value=>luaWrite(session,{ok:true,value:value??null}),error=>luaWrite(session,{ok:false,error:error.message}));
-    }else if(row.type==="ready"){session.busy=false;}
+    }else if(row.type==="ready"){session.busy=false;luaDrainEvents(session);}
     else if(row.type==="error"){luaLastError=String(row.error);child.kill("SIGTERM");finish(luaLastError);}
     else if(row.type==="stopped"){session.busy=true;}
   });
@@ -4447,6 +4487,7 @@ function install(originalWindow,originalPlayer){
   startRemoteControl();
   const stopAllLua=()=>{for(const id of luaExtensions.keys())stopLuaExtension(id,true);};
   home.once("closed",stopAllLua);app.once("before-quit",stopAllLua);
+  ipcMain.handle("dk-library:lua-player-event",(event,data)=>onlyPlayer(event)&&luaReceivePlayerSnapshot(data));
   ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
     if(!onlyPlayer(event))throw Error("Lua extension request rejected");
     if(action==="status")return luaSnapshot();

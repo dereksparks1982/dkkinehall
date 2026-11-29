@@ -6974,7 +6974,7 @@
     const buttonSoundSection=document.createElement("section");buttonSoundSection.className="player-settings-section";buttonSoundSection.id="buttonSoundSettings";
     const soundLabel=document.createElement("label"),soundInput=document.createElement("input");soundInput.type="checkbox";soundInput.id="buttonSoundEnabled";
     soundInput.checked=window.DKButtonSound?.enabled()!==false;
-    const soundCaption=document.createElement("span");soundCaption.textContent=document.documentElement.lang==="ru"?"Звук нажатия кнопок":"Button click sound";
+    const soundCaption=document.createElement("span");soundCaption.textContent="Button click sound";
     soundLabel.append(soundInput,soundCaption);buttonSoundSection.append(soundLabel);panel.append(buttonSoundSection);
     soundInput.addEventListener("change",()=>window.DKButtonSound?.set(soundInput.checked));
     const allowedSections=()=>[

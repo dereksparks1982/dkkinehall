@@ -1,3 +1,9 @@
+# DK Kinehall 1.9.0 development build
+
+Both Continue Watching and Up Next arrows use card offsets relative to the first card in unzoomed CSS scroll coordinates instead of zoomed bounding rectangles. Next/previous clicks target adjacent whole-card starts and clamp at shelf ends. Existing card dimensions, arrows, wheel scrolling and recency remain unchanged. Seven target fixtures and complete library JavaScript syntax validation passed; installed zoomed UI acceptance pending.
+
+Kodi Python compatibility increment: Tools → DK Add-ons Manager → Open on installed Python plugin-source add-ons executes the declared entry point in a separate Python process with basic xbmc, xbmcgui.ListItem, xbmcplugin directory/resolved URL, xbmcaddon metadata/settings and xbmcvfs APIs. Local package extraction is temporary, persistent settings are per package, same-add-on plugin routes can be browsed with Back, and HTTP/HTTPS results use the existing network playback bridge. The worker runs with the current OS user's access, not a security sandbox; use trusted packages. This is an initial API subset, not full Kodi compatibility. External dependencies, dialogs, header-bearing playback URLs, DRM/inputstream, repositories, broad settings and third-party tests remain open. Legacy Plex package import remains available; its execution adapter is still pending. VLC work remains paused. Full modified JavaScript syntax checks passed; Python worker execution and installed UI/media tests remain unverified. No tag published through the available connector.
+
 # DK Kinehall 1.8.0 development build
 
 Owner-directed pause of VLC parity: preserve the unfinished VLC backlog and resume it later. Active work is the shared foreign add-on manager, beginning with Kodi and legacy Plex.

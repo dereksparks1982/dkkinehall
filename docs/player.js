@@ -4395,7 +4395,7 @@
   if(preferredSink&&typeof media.setSinkId==="function")void media.setSinkId(preferredSink).catch(()=>{});
   const createAudioOutput=(context,gain)=>{
     audioContexts.add(context);
-    if(preferredSink&&typeof context.setSinkId==="function")void context.setSinkId(preferredSink).catch(()=>{});
+    if(preferredSink&&typeof context.setSinkId==="function")void context.setSinkId(preferredSink).catch(()=>{status(window.DKLocale?.pair("Selected audio device unavailable for this decoder; system output may be used.","Выбранное звуковое устройство недоступно для декодера; может использоваться системный выход.")||"Selected audio device unavailable for this decoder; system output may be used.");});
     return window.DKAudioOutput?.create(context,gain,()=>outputPrefs);
   };
   const explicitStereo=()=>outputPrefs.mode==="headphones"||outputPrefs.mode==="stereo";
@@ -4723,7 +4723,7 @@
     const renderDigital=async()=>{
       digitalCheck.disabled=true;digitalReport.textContent=local("Checking audio devices…","Проверка звуковых устройств…");
       try{
-        const report=await window.DKCodecBridge.digitalAudioDiagnostics();
+        const item=current();const [report,source]=await Promise.all([window.DKCodecBridge.digitalAudioDiagnostics(),item?.file?localCodecBridge.probe(item.file).catch(()=>null):null]);
         const yes=value=>value?local("Available","Доступно"):local("Unavailable","Недоступно");
         const rows=[local("Playback output: decoded PCM","Вывод при воспроизведении: декодированный ИКМ"),
           local("Encoded passthrough: not active","Передача закодированного потока: не активна"),
@@ -4737,6 +4737,7 @@
               local("Maximum reported PCM channels: ","Заявленное максимальное число каналов ИКМ: ")+(receiver.pcmChannels||local("Unknown","Неизвестно")));
           }
         }else rows.push(local("No valid HDMI receiver capability report found.","Не найден действительный отчёт о возможностях приёмника."));
+        if(source&&item===current()){const track=source.audioTracks?.[item.codecAudioIndex||0]||source.audioTracks?.[0];if(track){const code=({ac3:"AC3",eac3:"EAC3",dts:"DTS",truehd:"TRUEHD"})[track.codec];rows.push("",local("Selected source codec: ","Выбранный кодек источника: ")+track.codec+(track.profile?" · "+track.profile:""),local("Source channels: ","Каналы источника: ")+(track.channels||"—"));if(code)rows.push(local("Receiver advertises this format: ","Приёмник заявляет этот формат: ")+yes(report.receivers.some(receiver=>receiver.formats.includes(code))));}}
         rows.push("",local("Digital playback endpoints detected: ","Обнаружено цифровых выходов: ")+report.devices.length,
           local("These are advertised capabilities, not confirmation of active routing or bitstream support.","Это заявленные возможности, а не подтверждение активного маршрута или передачи закодированного потока."));
         digitalReport.textContent=rows.join("\n");

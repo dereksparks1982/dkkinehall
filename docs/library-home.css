@@ -718,3 +718,5 @@ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk
 }
 html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #librarySettings.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}
 @media(max-width:620px){html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}}
+
+html.dk-standalone .topbar #dkSidebarServerLight{order:1;}

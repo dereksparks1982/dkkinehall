@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import runpy
 
 P = C.c_void_p
 I = C.c_int
@@ -62,6 +63,65 @@ end
 function vlc.misc.mdate() return rpc('clock') end
 function vlc.misc.mwait(t) return rpc('wait',t) end
 vlc.version=function() return 'DK Kinehall VLC API bridge 1' end
+-- Network data stays in the Lua worker, including non-UTF-8 bytes.
+local function native(op,...)
+  return __dk_rpc(op,...)
+end
+local function ncall(op,...)
+  local value,err=native(op,...)
+  if err then error(err,2) end
+  return value
+end
+vlc.net={}
+for key,value in pairs({POLLIN=1,POLLPRI=2,POLLOUT=4,POLLERR=8,POLLHUP=16,POLLNVAL=32,POLLRDHUP=8192}) do vlc.net[key]=value end
+function vlc.net.connect_tcp(host,port) return native('net-connect',host,port) end
+function vlc.net.close(fd) return ncall('net-close',fd) end
+function vlc.net.send(fd,data,len) return native('net-send',fd,data,len) end
+function vlc.net.recv(fd,len) return native('net-recv',fd,len) end
+vlc.net.read=vlc.net.recv
+vlc.net.write=vlc.net.send
+function vlc.net.poll(fds)
+  local args={}
+  for fd,events in pairs(fds) do args[#args+1]=fd;args[#args+1]=events end
+  local count=ncall('net-poll',table.unpack(args))
+  for fd in pairs(fds) do fds[fd]=ncall('net-revents',fd) end
+  return count
+end
+function vlc.net.listen_tcp(host,port)
+  local fd,err=native('net-listen',host,port)
+  if not fd then return nil,err end
+  local listener={}
+  function listener:accept() return ncall('net-accept',fd) end
+  function listener:fds() return {fd} end
+  function listener:close() if fd then ncall('net-close',fd);fd=nil end end
+  return setmetatable(listener,{__gc=listener.close})
+end
+local function stream_object(id,err)
+  if not id then return nil,err end
+  local stream={}
+  function stream:read(n) return ncall('stream-read',id,n) end
+  function stream:readline() return ncall('stream-line',id) end
+  function stream:getsize() return ncall('stream-size',id) end
+  function stream:seek(offset) return native('stream-seek',id,offset) end
+  function stream:close() if id then ncall('stream-close',id);id=nil end end
+  return setmetatable(stream,{__gc=stream.close})
+end
+function vlc.stream(uri) return stream_object(native('stream-open',uri)) end
+function vlc.memory_stream(data) return stream_object(native('stream-memory',data)) end
+vlc.strings={}
+function vlc.strings.decode_uri(...)
+  local a={...};for i,v in ipairs(a) do a[i]=ncall('url-decode',v) end;return table.unpack(a)
+end
+function vlc.strings.encode_uri_component(...)
+  local a={...};for i,v in ipairs(a) do a[i]=ncall('url-encode',v) end;return table.unpack(a)
+end
+function vlc.strings.make_uri(path,scheme) return ncall('url-make',path,scheme) end
+function vlc.strings.url_parse(url)
+  local t={}
+  for _,key in ipairs({'protocol','username','password','host','port','path','option'}) do t[key]=ncall('url-field',url,key) end
+  return t
+end
+vlc.net.url_parse=vlc.strings.url_parse
 
 -- Native dialog objects are mirrored in the Kinehall renderer.
 local dialog_callbacks, dialog_owners = {}, {}
@@ -164,23 +224,25 @@ class Lua:
         self.callback = callback_type(self.dispatch)
         self.pushcallback(self.state, self.callback, 0)
         self.globalset(self.state, b'__dk_rpc')
-    def get(self, L, i):
+    def get(self, L, i, binary=False):
         t = self.type(L, i)
         if t == 0: return None
         if t == 1: return bool(self.boolean(L,i))
         if t == 3: return self.number(L,i,None)
         if t == 4:
-            n=Z(); p=self.string(L,i,C.byref(n)); return C.string_at(p,n.value).decode('utf-8','replace')
+            n=Z(); p=self.string(L,i,C.byref(n)); data=C.string_at(p,n.value); return data if binary else data.decode('utf-8','replace')
         raise ValueError('Expected a scalar VLC API argument')
     def push(self,L,v):
         if v is None: self.pushnil(L)
         elif isinstance(v,bool): self.pushbool(L,v)
         elif isinstance(v,(int,float)): self.pushnum(L,v)
         else:
-            data=str(v).encode(); self.pushstr(L,data,len(data))
+            data=v if isinstance(v,bytes) else str(v).encode(); self.pushstr(L,data,len(data))
     def dispatch(self,L):
         try:
-            values=[self.get(L,i) for i in range(1,self.top(L)+1)]
+            op=self.get(L,1)
+            binary_index={'net-send':3,'stream-memory':2,'url-decode':2,'url-encode':2}.get(op)
+            values=[self.get(L,i,i==binary_index) for i in range(1,self.top(L)+1)]
             self.push(L,self.rpc(*values)); self.pushnil(L)
         except Exception as exc:
             self.pushnil(L); self.push(L,str(exc))
@@ -218,9 +280,13 @@ def main():
         result=receive()
         if not result.get('ok'): raise RuntimeError(result.get('error','VLC API failed'))
         return result.get('value')
-    lua=None
+    lua=None; network=None
     try:
-        request=receive(); lua=Lua(runtime(),rpc)
+        network=runpy.run_path(str(Path(__file__).resolve().with_name('kinehall-lua-network.py')))['Network']()
+        def dispatch(op,*args):
+            if op.startswith(('net-','stream-','url-')): return network.dispatch(op,*args)
+            return rpc(op,*args)
+        request=receive(); lua=Lua(runtime(),dispatch)
         lua.execute(BOOT,'bridge'); lua.execute(request['source']); lua.execute('__dk_activate()','activate')
         send({'type':'ready'})
         while True:
@@ -242,5 +308,6 @@ def main():
     except Exception as exc: send({'type':'error','error':str(exc)})
     finally:
         if lua: lua.shutdown()
+        if network: network.shutdown()
 
 if __name__=='__main__': main()

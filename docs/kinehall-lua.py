@@ -7,6 +7,10 @@ import os
 from pathlib import Path
 import sys
 import runpy
+import base64
+import mimetypes
+import urllib.parse
+import urllib.request
 
 P = C.c_void_p
 I = C.c_int
@@ -130,7 +134,18 @@ local function widget(dialog, kind, value, callback, col, row, colspan, rowspan,
   dialog_owners[id]=dialog
   if callback then dialog_callbacks[id]=callback end
   local w={}
-  function w:set_text(text) return rpc('widget-set',dialog,id,'text',tostring(text)) end
+  function w:set_text(text)
+    if kind=='image' then
+      local source=tostring(text)
+      local uri=ncall('widget-image-uri',source)
+      rpc('widget-set',dialog,id,'image',uri)
+      return rpc('widget-set',dialog,id,'text',source)
+    end
+    return rpc('widget-set',dialog,id,'text',tostring(text))
+  end
+  function w:set_image(path) return w:set_text(path) end
+  function w:animate() return rpc('widget-animate',dialog,id) end
+  function w:stop() return rpc('widget-stop',dialog,id) end
   function w:get_text() return rpc('widget-get',dialog,id,'text') or '' end
   function w:set_checked(v) return rpc('widget-set',dialog,id,'checked',not not v) end
   function w:get_checked() return not not rpc('widget-get',dialog,id,'checked') end
@@ -157,6 +172,15 @@ function vlc.dialog(title)
   local id=rpc('dialog-new',tostring(title or ''))
   local d={}
   function d:add_label(text,...) return widget(id,'label',tostring(text or ''),nil,...) end
+  function d:add_html(text,...) return widget(id,'html',tostring(text or ''),nil,...) end
+  function d:add_image(path,...)
+    local w=widget(id,'image','',nil,...)
+    w:set_text(path or '')
+    return w
+  end
+  function d:add_spin_icon(loops,...)
+    return widget(id,'spinner',tostring(loops or 0),nil,...)
+  end
   function d:add_text_input(text,...) return widget(id,'text',tostring(text or ''),nil,...) end
   function d:add_password(text,...) return widget(id,'password',tostring(text or ''),nil,...) end
   function d:add_check_box(text,checked,...) local w=widget(id,'checkbox',tostring(text or ''),nil,...); w:set_checked(checked); return w end
@@ -301,6 +325,18 @@ def main():
     try:
         network=runpy.run_path(str(Path(__file__).resolve().with_name('kinehall-lua-network.py')))['Network']()
         def dispatch(op,*args):
+            if op=='widget-image-uri':
+                name=args[0]
+                if not name: return ''
+                parsed=urllib.parse.urlsplit(name)
+                if parsed.scheme=='file':
+                    image=Path(urllib.request.url2pathname(parsed.path))
+                else:
+                    image=Path(name).expanduser()
+                if not image.is_absolute(): image=Path(__file__).resolve().parent.parent/image
+                mime=mimetypes.guess_type(str(image))[0]
+                if not mime or not mime.startswith('image/'): raise ValueError('Unsupported image type')
+                return 'data:'+mime+';base64,'+base64.b64encode(image.read_bytes()).decode('ascii')
             if op.startswith(('net-','stream-','url-')): return network.dispatch(op,*args)
             return rpc(op,*args)
         request=receive(); lua=Lua(runtime(),dispatch)

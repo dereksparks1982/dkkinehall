@@ -120,3 +120,7 @@ In Tools → DK Add-ons Manager, import a trusted Python Kodi video plug-in and 
 ### Legacy Plex channel preview (1.10.0)
 
 Import a trusted Plex bundle and click Open in Tools → DK Add-ons Manager. The initial Python 3 framework adapter supports simple channel directories, callbacks and HTTP/HTTPS playback results. Python 2-only code, metadata agents and the complete legacy framework are not yet supported. Kodi typed settings and declared defaults are also now implemented. Runtime acceptance remains pending.
+
+### DK Studio (1.11.0)
+
+Open Studio from the Library navigation. Create a project in any of the five workspaces, save notes and source references, export/import project JSON, estimate disc capacity or export a printable SVG front cover. Existing media operations remain available through Studio shortcuts. Dedicated render, mixing, burning and restoration engines are still in development. Add-ons, Skins and Maintenance are also accessible from the Library. Third-party skins are not yet supported.

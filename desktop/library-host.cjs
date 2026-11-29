@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.13.0";
+const VERSION="1.13.1";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -5275,7 +5275,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:viewer-catalog",(event,rows)=>{if(!allowed(event))throw Error("Viewer catalog request rejected");return viewerPublish(rows);});
   ipcMain.handle("dk-library:jellyfin-power",(event,enabled)=>{if(!allowed(event))throw Error("Server control rejected");return jfSetPower(enabled);});
   ipcMain.handle("dk-library:metadata-request",(event,url,kind)=>{
-    if(!allowed(event))throw Error("Metadata request rejected");
+    if(!allowed(event)&&!(onlyPlayer(event)&&kind==="json"&&url==="dk-jellyfin://catalog/status"))throw Error("Metadata request rejected");
     return metadataRequest(url,kind);
   });
   // Use the existing persistent Player renderer as the sole settings owner.

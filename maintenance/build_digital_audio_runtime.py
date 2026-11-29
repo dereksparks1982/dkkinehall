@@ -77,30 +77,36 @@ def build(source,base,notices,destination):
             raise RuntimeError("mpv CLI was not produced")
         staged=work/"bundle"
         shutil.copytree(base,staged,symlinks=False)
-        lib=staged/"lib"
-        target=staged/"bin/mpv"
+        digital=staged/"digital-audio"
+        digital.mkdir()
+        lib=digital/"lib"
+        lib.mkdir()
+        (digital/"bin").mkdir()
+        target=digital/"bin/mpv"
         shutil.copy2(binary,target)
         target.chmod(0o755)
-        # ldd resolves the full linked closure against the existing private
-        # libraries. Never overwrite any FFmpeg library already in the bundle.
-        for name,origin in dependencies(target,lib).items():
+        # Resolve against the SDK used to build mpv, not the general player.
+        for name,origin in dependencies(binary,env.get("LD_LIBRARY_PATH") or "/nonexistent").items():
             dest=lib/name
             if not dest.exists():
                 shutil.copy2(origin,dest)
         dependencies(target,lib)
-        notice_dir=staged/"mpv-notices"
+        notice_dir=digital/"notices"
         if notice_dir.exists():
             raise RuntimeError("Base bundle already has mpv notices; use clean base")
         shutil.copytree(notices,notice_dir/"dependencies")
-        for name in ("LICENSE.LGPL","Copyright"):
-            shutil.copy2(source/name,notice_dir/name)
-        (staged/"MPV_BUILD_INFO.txt").write_text(
+        shutil.copy2(source/"LICENSE.LGPL",notice_dir/"mpv-LICENSE")
+        shutil.copy2(source/"Copyright",notice_dir/"mpv-Copyright")
+        if not (notices/"FFmpeg-LICENSE").is_file():
+            raise RuntimeError("Reviewed FFmpeg-LICENSE required")
+        shutil.copy2(notices/"FFmpeg-LICENSE",notice_dir/"FFmpeg-LICENSE")
+        (digital/"MPV_BUILD_INFO.txt").write_text(
             "Source: "+SOURCE+"\nRevision: "+REVISION+
             "\nLicense: LGPL-2.1-or-later\nConfiguration: "+" ".join(OPTIONS)+"\n",
             encoding="utf-8")
         verify(staged,require_digital=True)
         version=verify_digital_runtime(staged,execute=True)
-        with (staged/"MPV_BUILD_INFO.txt").open("a",encoding="utf-8") as f:
+        with (digital/"MPV_BUILD_INFO.txt").open("a",encoding="utf-8") as f:
             f.write("Runtime: "+version+"\n")
         os.replace(staged,destination)
     print("Built candidate codec bundle:",destination)

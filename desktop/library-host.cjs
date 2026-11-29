@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.12.0";
+const VERSION="1.13.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -4838,7 +4838,16 @@ function install(originalWindow,originalPlayer){
   home.once("closed",stopAllLua);app.once("before-quit",stopAllLua);
   ipcMain.handle("dk-library:lua-player-event",(event,data)=>onlyPlayer(event)&&luaReceivePlayerSnapshot(data));
   ipcMain.handle("dk-library:lua-extension",(event,action,data)=>{
-    if(!onlyPlayer(event))throw Error("Lua extension request rejected");
+    const fromHome=allowed(event)&&activePage==="library";
+    if(!onlyPlayer(event)&&!(fromHome&&["addons-list","addons-remove","addons-import","addons-kodi","addons-plex","addons-play"].includes(action)))throw Error("Extension request rejected");
+    if(action==="addons-play")return (async()=>{
+      if(!fromHome)throw Error("Home playback request rejected");
+      const url=new URL(data?.url);if(!["http:","https:"].includes(url.protocol))throw Error("Unsupported media address");
+      await openPlayer(null,false,true);
+      const grant=await grantExplicitLiveStream(url.href);
+      if(activePage!=="library"||!showPage("player")){dropTVGrant(grant.token);throw Error("Player unavailable");}
+      player.webContents.send("dk-live-tv:play-channel",{grant,name:String(data?.name||url.hostname),addon:true});return true;
+    })();
     if(action==="addons-kodi")return foreignAddonAction("run-kodi",JSON.stringify({key:data?.key,url:data?.url}));
     if(action==="addons-plex")return foreignAddonAction("run-plex",JSON.stringify({key:data?.key,url:data?.url}));
     if(action==="addons-list")return foreignAddonAction("list");
@@ -5283,7 +5292,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:edit-media",(event,token,order,opts,id)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Edit request rejected");return editMedia(event,token,order,opts,id);});
   ipcMain.handle("dk-library:extract-audio",(event,format,profile,id)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Audio extraction request rejected");return extractAudio(event,format,profile,id);});
   ipcMain.handle("dk-library:open-media-tool",async(event,kind)=>{
-    if(!allowed(event)||activePage!=="library"||!["network","disc","live-tv","screen-recording","audio-extraction","video-conversion","trim-video","join-videos","addons"].includes(kind))throw Error("Media tool request rejected");
+    if(!allowed(event)||activePage!=="library"||!["network","disc","live-tv","screen-recording","audio-extraction","video-conversion","trim-video","join-videos"].includes(kind))throw Error("Media tool request rejected");
     await openPlayer(null,false,true);
     if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");
     showPage("player");

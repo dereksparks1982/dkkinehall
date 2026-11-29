@@ -7610,6 +7610,17 @@
     const enabled=id=>Boolean(byId(id)&&!byId(id).disabled);
     const canLayout=()=>Boolean(playerWindow&&byId("theaterMode")&&!byId("theaterMode").disabled);
     const setSpeed=value=>{const control=byId("rate");if(control){control.value=String(value);control.dispatchEvent(new Event("change",{bubbles:true}));}};
+    const changeVideoWallpaper=async action=>{
+      try{
+        const result=await window.DKLibraryBridge.videoWallpaper(action);
+        if(result?.reason==="cancelled")return;
+        if(result?.reason==="session"){status(streamSay("Video wallpaper requires an X11 desktop session.","Для видеообоев требуется сеанс рабочего стола X11."),false,true);return;}
+        if(result?.reason==="busy"){status(streamSay("Wallpaper is starting. Please try again.","Видеообои запускаются. Повторите попытку."));return;}
+        if(result?.active){status(streamSay("Video wallpaper started.","Видеообои включены."));return;}
+        if(action==="stop"){status(streamSay("Video wallpaper stopped.","Видеообои выключены."));return;}
+        status(streamSay("Could not play the wallpaper video.","Не удалось воспроизвести видеообои."),false,true);
+      }catch(_){status(streamSay("Video wallpaper is unavailable.","Видеообои недоступны."),false,true);}
+    };
     const entries=[
       ["Media",[
         ["Open files",()=>void openLocalFiles("open")],
@@ -7671,6 +7682,8 @@
         ["Theater Mode",()=>playerWindow?.toggleTheater(),canLayout],
         ["Float player",()=>click("floatPlayer"),()=>enabled("floatPlayer")],
         ["Picture in picture",()=>click("pip"),()=>enabled("pip")&&!byId("pip").hidden],
+        [streamSay("Start video wallpaper…","Включить видеообои…"),()=>void changeVideoWallpaper("start"),()=>!!window.DKLibraryBridge?.videoWallpaper],
+        [streamSay("Stop video wallpaper","Выключить видеообои"),()=>void changeVideoWallpaper("stop"),()=>!!window.DKLibraryBridge?.videoWallpaper],
         ["Reset player size",()=>playerWindow?.reset()]
       ]],
       ["Settings",[

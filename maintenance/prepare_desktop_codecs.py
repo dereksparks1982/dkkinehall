@@ -25,6 +25,9 @@ REQUIRED_DECODERS=(
     "fits","apng","gif","h261","huffyuv","ffvhuff","lagarith","magicyuv",
     "camstudio","camtasia","tscc2","fraps","cfhd","hap","ffv1","utvideo","zmbv",
     "mszh","zlib","qpeg","msvideo1","aasc","loco","msrle","screenpresso",
+    # Broadcast RGB/YUV, early Windows and game cinematics.
+    "theora","v210","r210","r10k","v410","v308","v408","y41p","yuv4","wmv1","wmv2","wmv3","wmv3image","vc1image","mss1",
+    "mss2","bethsoftvid","bfi","c93","dsicinvideo","idcinvideo","jv","mmvideo","motionpixels","rl2","sanm","tiertexseqvideo","yop","escape124","escape130","mimic","mobiclip","cdtoons",
     # Classic QuickTime video and audio; no proprietary Apple runtime.
     "qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps",
     "qdmc","qdm2","mace3","mace6","adpcm_ima_qt","pcm_s16be","alac",
@@ -36,7 +39,9 @@ REQUIRED_ENCODERS=("libvpx-vp9","libopus","aac","webvtt")
 REQUIRED_DEMUXERS=("matroska","mov","avi","mpegts","asf","flv","flic","mxf","r3d","roq","image2",
     "cdxl","iff","anm","smk","bink","ipmovie","vmd","psxstr","vivo","nsv","nuv","ivf",
     "h263","h264","hevc","vvc","vc1","mjpeg","jpeg_pipe","mpegvideo","dv","pva","gxf","yuv4mpegpipe",
-    "film_cpk","thp","wtv","dxa","xmv","4xm","cavsvideo","dirac","ea","wsvqa","rm","ser","fits","apng","gif","h261")
+    "film_cpk","thp","wtv","dxa","xmv","4xm","cavsvideo","dirac","ea","wsvqa","rm","ser","fits","apng","gif","h261",
+    "av1","obu","ogg","cine","mlv","dhav","mvi","bethsoftvid","bfi","c93","dsicin","idcin","jv",
+    "mm","rl2","rpl","sga","siff","tiertexseq","yop","pmp","mtv","mjpeg_2000","smjpeg","mv")
 
 def codec_lines(text,video_audio=True):
     result=set()

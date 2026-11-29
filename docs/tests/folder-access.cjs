@@ -30,6 +30,9 @@ const dir = (name, children = []) => ({
   assert.equal((await scan(root,{maxFiles:2})).truncated,true);
   assert.equal((await scan(root,{maxDepth:1})).truncated,true);
   assert.equal(playable("test.MKV"),true);
+  for(const ext of "obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2".split("|"))assert.equal(playable("video."+ext),true,ext);
+  assert.equal(playable("script.avs"),false);
+  assert.equal(playable("data.seq"),false);
   assert.equal(playable("capture.SER"),true);
   assert.equal(playable("animation.APNG"),true);
   assert.equal(playable("old.H261"),true);

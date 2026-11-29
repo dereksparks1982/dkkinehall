@@ -112,6 +112,16 @@ class CodecInventoryTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,capability):
                     verify(root)
 
+    def test_broadcast_and_camera_inventory_is_mandatory(self):
+        for filename, capability in (("CONTAINERS_INCLUDED.txt","obu"), ("CONTAINERS_INCLUDED.txt","mlv"), ("CONTAINERS_INCLUDED.txt","dhav"), ("CODECS_INCLUDED.txt","v210"), ("CODECS_INCLUDED.txt","idcinvideo")):
+            with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                self.make_bundle(root)
+                inventory=root/filename
+                inventory.write_text(inventory.read_text().replace(capability,"unavailable"),encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError,capability):
+                    verify(root)
+
     def test_scientific_and_archival_inventory_is_mandatory(self):
         for filename, capability in (("CONTAINERS_INCLUDED.txt","ser"), ("CONTAINERS_INCLUDED.txt","fits"), ("CONTAINERS_INCLUDED.txt","apng"), ("CODECS_INCLUDED.txt","huffyuv"), ("CODECS_INCLUDED.txt","camstudio"), ("CODECS_INCLUDED.txt","cfhd")):
             with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:

@@ -51,6 +51,10 @@ Use Add Files or drop the first numbered DPX, EXR, TIFF or DNG frame into the pl
 
 FFmpeg 7.1.5 generated five-frame fixtures passed decode and exact frame count: GIF, APNG, H.261, HuffYUV, MagicYUV, CineForm, Hap, FFV1, Ut Video, ZMBV, multi-frame FITS, and a synthetic 8-bit monochrome SER stream (12/12). Existing native fallback is reused. GIF and FITS can be opened explicitly; they are not auto-catalogued as movies because still images and astronomical data files are common. APNG, SER and H.261 are recognized in the library/folder filters. Mandatory codec inventory additionally includes Lagarith, CamStudio, TechSmith TSCC/TSCC2, Fraps, FFVHuff, MSZH, ZLIB, QPEG, Microsoft Video 1, Autodesk RLE, LOCO, MS RLE and Screenpresso; authentic footage for those decoders is not yet verified. No installed player or codec bundle tested. Run `python3 maintenance/tests/smoke_scientific_formats.py --ffmpeg ffmpeg --ffprobe ffprobe` for backend regression. GIF/FITS explicit playback and duration/colour acceptance still need GUI testing.
 
+## Camera, broadcast and game expansion
+
+Added explicit recognition for AV1 OBU/Annex B, OGM, M2T, TRP, TOD, DVR-MS, MJ2/MJP2, Phantom CINE, Magic Lantern MLV, DAV/DHAV, MVI, BFI, C93, RL2, RPL, SGA, SIFF, YOP, PMP, JV, MTV, CAVS and VC2. Ambiguous CIN/VID/SEQ/MM/MV and AVS2/AVS3 extensions are explicit-open only; AVS2/3 software decode remains unverified and not mandatory in the current runtime. Actual generated FFmpeg 7.1.5 fixtures passed raw AV1 OBU, Ogg/Theora, M2T/MPEG-2, ASF/WMV2 (DVR-MS suffix only, not a genuine DVR-MS sample), v210, r210, v410 and MOV/JPEG 2000 (MJ2 suffix only, not a genuine MJ2 profile sample). Each fixture decoded 12 frames. Other camera and game formats are source-recognized or inventory-gated only; real samples and end-to-end packaged playback remain outstanding. See `maintenance/tests/smoke_camera_formats.py`.
+
 ## Per-format acceptance
 
 1. Record the actual demuxer, video/audio decoder, source and redistribution status.

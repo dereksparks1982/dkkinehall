@@ -1875,3 +1875,6 @@ html.dk-standalone .dk-branded-footer .dk-footer-right{display:inline-flex;align
 html.dk-standalone .dk-branded-footer .dk-footer-right a{color:inherit;font-weight:inherit}
 
 html.dk-standalone .dk-branded-footer .dk-footer-left{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;flex:none;font-weight:inherit}
+
+/* A transport menu is anchored above the gear and scrolls internally. */
+.playback-settings-panel.dk-anchored-settings:popover-open{box-sizing:border-box;min-height:0;overflow:auto;overscroll-behavior:contain;box-shadow:0 5px 14px #0007;}

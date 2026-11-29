@@ -3055,16 +3055,24 @@
       const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
     }
     select.value=spatialPreference.mode;section.append(title,label,select);
-    const rows=[];
-    const saveSpatial=()=>{write(spatialKey,spatialPreference);for(const row of rows)row.hidden=spatialPreference.mode!=="360";status("Spatial video settings apply the next time a video opens.",true);};
+    const rows=[],inputs=new Map();
+    const syncSpatial=()=>{write(spatialKey,spatialPreference);for(const row of rows)row.hidden=spatialPreference.mode!=="360";};
+    const saveSpatial=()=>{syncSpatial();status(window.DKLocale?.pair("Spatial video settings saved. Apply to the current video or open another file.","Настройки пространственного видео сохранены. Примените их к текущему видео или откройте другой файл.")||"Spatial video settings saved.",true);};
     for(const [key,text,min,max] of [["yaw","Horizontal viewing angle",-180,180],["pitch","Vertical viewing angle",-85,85],["fov","Horizontal field of view",40,120]]){
       const row=document.createElement("label");row.textContent=text;
       const input=document.createElement("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(spatialPreference[key]);input.setAttribute("aria-label",text);
       input.addEventListener("change",()=>{spatialPreference[key]=spatialBound(input.valueAsNumber,min,max,spatialPreference[key]);input.value=String(spatialPreference[key]);saveSpatial();});
-      row.append(input);row.hidden=spatialPreference.mode!=="360";rows.push(row);section.append(row);
+      inputs.set(key,input);row.append(input);row.hidden=spatialPreference.mode!=="360";rows.push(row);section.append(row);
     }
     select.addEventListener("change",()=>{spatialPreference.mode=select.value;saveSpatial();});
-    const note=document.createElement("p");note.className="helper";note.textContent="Select the source layout manually. The 360° view uses the chosen angles on the next open; it is not a live mouse-controlled viewer. Stereo modes display one eye or red/cyan anaglyph. Original mode bypasses conversion.";
+    const apply=document.createElement("button"),reset=document.createElement("button");apply.type=reset.type="button";apply.className=reset.className="btn";
+    const spatialLabel=(en,ru)=>window.DKLocale?.pair(en,ru)||en;
+    const labels=()=>{apply.textContent=spatialLabel("Apply to current video","Применить к текущему видео");reset.textContent=spatialLabel("Reset viewing angles","Сбросить углы обзора");};
+    labels();byId("languageSelect").addEventListener("change",()=>queueMicrotask(labels));
+    apply.addEventListener("click",()=>{const item=current();if(!item||item.kind!=="file"||item.audio||item.file?.dvdToken||state.stopped||playbackSettings.format==="original"){status(spatialLabel("Open a local video in Automatic, MP4 or WebM mode first.","Сначала откройте локальное видео в автоматическом режиме, MP4 или WebM."),true);return;}syncSpatial();settingsDetails.open=false;reapplyCurrentFormat?.();});
+    reset.addEventListener("click",()=>{Object.assign(spatialPreference,{yaw:0,pitch:0,fov:90});for(const [key,input] of inputs)input.value=String(spatialPreference[key]);saveSpatial();});
+    section.append(apply,reset);
+    const note=document.createElement("p");note.className="helper";const updateNote=()=>{note.textContent=spatialLabel("Choose the source layout and viewing angles, then Apply to current video. Applying restarts the decoder at the remembered playback position; live mouse-controlled projection is still pending. Original mode bypasses conversion.","Выберите формат источника и углы обзора, затем примените к текущему видео. Декодер перезапускается с сохранённой позиции; управление обзором мышью в реальном времени пока недоступно. Исходный режим обходит преобразование.");};updateNote();byId("languageSelect").addEventListener("change",()=>queueMicrotask(updateNote));
     section.append(note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
@@ -7297,6 +7305,9 @@
     const categoryAvailable=id=>Boolean(byId("playerSettingsPanel")?.querySelector('[data-category="'+id+'"]'));
     const settings=category=>{
       if(!settingsDetails)return;
+      const panel=byId("playerSettingsPanel");
+      const trigger=menu.querySelector('.dk-app-menu-trigger[data-menu="settings"]');
+      panel?.dispatchEvent(new CustomEvent("dk-settings-anchor",{detail:trigger}));
       settingsDetails.open=true;
       const back=byId("playerSettingsPanel")?.querySelector(".dk-settings-category-nav > button:not([data-category])");
       if(back&&!back.hidden)back.click();

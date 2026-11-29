@@ -91,11 +91,11 @@
   const restorationKey="dk-kinehall.video-restoration.v1",restorationModes=["off","denoise-light","denoise-strong","deband","archive"];
   const savedRestoration=standaloneDeinterlace?read(restorationKey,"off"):"off";
   let restorationPreference=restorationModes.includes(savedRestoration)?savedRestoration:"off";
-  const spatialKey="dk-kinehall.spatial-video.v1",spatialModes=["off","360","sbs-left","sbs-right","sbs-anaglyph","tb-left","tb-right","tb-anaglyph"];
+  const spatialKey="dk-kinehall.spatial-video.v1",spatialModes=["off","360","360-live","sbs-left","sbs-right","sbs-anaglyph","tb-left","tb-right","tb-anaglyph"];
   const spatialSaved=standaloneDeinterlace?read(spatialKey,{}):{};
   const spatialBound=(n,min,max,fallback)=>typeof n==="number"&&Number.isFinite(n)?Math.round(Math.min(max,Math.max(min,n))):fallback;
   let spatialPreference={mode:spatialModes.includes(spatialSaved?.mode)?spatialSaved.mode:"off",yaw:spatialBound(spatialSaved?.yaw,-180,180,0),pitch:spatialBound(spatialSaved?.pitch,-85,85,0),fov:spatialBound(spatialSaved?.fov,40,120,90)};
-  let reapplyCurrentFormat = null, sharedSettingsEditing=false;
+  let reapplyCurrentFormat = null, sharedSettingsEditing=false, refreshLiveSpatial=()=>{};
   const playbackFormatInput = byId("playbackFormat");
   if(window.DKCodecBridge?.exportVideo){
     const button=document.createElement("button");
@@ -1685,7 +1685,9 @@
     item.restorationMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?restorationPreference:"off";
     item.activeRestoration="off";item.restorationUnavailable=false;
     item.spatialOptions=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?{...spatialPreference}:{mode:"off"};
-    item.activeSpatial="off";item.spatialUnavailable=false;
+    item.liveSpatialRequested=item.spatialOptions.mode==="360-live";
+    if(item.liveSpatialRequested)item.spatialOptions={mode:"off"};
+    item.activeSpatial="off";item.spatialUnavailable=false;refreshLiveSpatial();
     item.deinterlacePending=false;
     item.playbackMethod = (item.compatSrc && item.requestedFormat === "auto")
       ? "Cached lossless remux" : "Original source";
@@ -3051,29 +3053,120 @@
     const title=document.createElement("strong");title.textContent="360° and stereoscopic video";
     const label=document.createElement("label");label.htmlFor="spatialVideoMode";label.textContent="Spatial video mode";
     const select=document.createElement("select");select.id="spatialVideoMode";
-    for(const [value,text] of [["off","Off"],["360","360° equirectangular view"],["sbs-left","Side by side: left eye"],["sbs-right","Side by side: right eye"],["sbs-anaglyph","Side by side: red/cyan 3D"],["tb-left","Top and bottom: left eye"],["tb-right","Top and bottom: right eye"],["tb-anaglyph","Top and bottom: red/cyan 3D"]]){
+    for(const [value,text] of [["off","Off"],["360","360° equirectangular view"],["360-live",window.DKLocale?.pair("360° interactive view","Интерактивный обзор 360°")||"360° interactive view"],["sbs-left","Side by side: left eye"],["sbs-right","Side by side: right eye"],["sbs-anaglyph","Side by side: red/cyan 3D"],["tb-left","Top and bottom: left eye"],["tb-right","Top and bottom: right eye"],["tb-anaglyph","Top and bottom: red/cyan 3D"]]){
       const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
     }
     select.value=spatialPreference.mode;section.append(title,label,select);
     const rows=[],inputs=new Map();
-    const syncSpatial=()=>{write(spatialKey,spatialPreference);for(const row of rows)row.hidden=spatialPreference.mode!=="360";};
+    const spatialAnglesVisible=()=>["360","360-live"].includes(spatialPreference.mode);
+    const syncSpatial=()=>{write(spatialKey,spatialPreference);for(const row of rows)row.hidden=!spatialAnglesVisible();refreshLiveSpatial();};
     const saveSpatial=()=>{syncSpatial();status(window.DKLocale?.pair("Spatial video settings saved. Apply to the current video or open another file.","Настройки пространственного видео сохранены. Примените их к текущему видео или откройте другой файл.")||"Spatial video settings saved.",true);};
     for(const [key,text,min,max] of [["yaw","Horizontal viewing angle",-180,180],["pitch","Vertical viewing angle",-85,85],["fov","Horizontal field of view",40,120]]){
       const row=document.createElement("label");row.textContent=text;
       const input=document.createElement("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(spatialPreference[key]);input.setAttribute("aria-label",text);
       input.addEventListener("change",()=>{spatialPreference[key]=spatialBound(input.valueAsNumber,min,max,spatialPreference[key]);input.value=String(spatialPreference[key]);saveSpatial();});
-      inputs.set(key,input);row.append(input);row.hidden=spatialPreference.mode!=="360";rows.push(row);section.append(row);
+      inputs.set(key,input);row.append(input);row.hidden=!spatialAnglesVisible();rows.push(row);section.append(row);
     }
     select.addEventListener("change",()=>{spatialPreference.mode=select.value;saveSpatial();});
     const apply=document.createElement("button"),reset=document.createElement("button");apply.type=reset.type="button";apply.className=reset.className="btn";
     const spatialLabel=(en,ru)=>window.DKLocale?.pair(en,ru)||en;
     const labels=()=>{apply.textContent=spatialLabel("Apply to current video","Применить к текущему видео");reset.textContent=spatialLabel("Reset viewing angles","Сбросить углы обзора");};
     labels();byId("languageSelect").addEventListener("change",()=>queueMicrotask(labels));
-    apply.addEventListener("click",()=>{const item=current();if(!item||item.kind!=="file"||item.audio||item.file?.dvdToken||state.stopped||playbackSettings.format==="original"){status(spatialLabel("Open a local video in Automatic, MP4 or WebM mode first.","Сначала откройте локальное видео в автоматическом режиме, MP4 или WebM."),true);return;}syncSpatial();settingsDetails.open=false;reapplyCurrentFormat?.();});
+    apply.addEventListener("click",()=>{const item=current();if(!item||item.kind!=="file"||item.audio||item.file?.dvdToken||state.stopped||playbackSettings.format==="original"){status(spatialLabel("Open a local video in Automatic, MP4 or WebM mode first.","Сначала откройте локальное видео в автоматическом режиме, MP4 или WebM."),true);return;}syncSpatial();settingsDetails.open=false;if(item.liveSpatialRequested&&spatialPreference.mode==="360-live"){refreshLiveSpatial();return;}reapplyCurrentFormat?.();});
     reset.addEventListener("click",()=>{Object.assign(spatialPreference,{yaw:0,pitch:0,fov:90});for(const [key,input] of inputs)input.value=String(spatialPreference[key]);saveSpatial();});
     section.append(apply,reset);
-    const note=document.createElement("p");note.className="helper";const updateNote=()=>{note.textContent=spatialLabel("Choose the source layout and viewing angles, then Apply to current video. Applying restarts the decoder at the remembered playback position; live mouse-controlled projection is still pending. Original mode bypasses conversion.","Выберите формат источника и углы обзора, затем примените к текущему видео. Декодер перезапускается с сохранённой позиции; управление обзором мышью в реальном времени пока недоступно. Исходный режим обходит преобразование.");};updateNote();byId("languageSelect").addEventListener("change",()=>queueMicrotask(updateNote));
+    const note=document.createElement("p");note.className="helper";const updateNote=()=>{note.textContent=spatialLabel("Choose the source layout and viewing angles, then Apply to current video. Applying restarts the decoder at the remembered playback position; Interactive mode supports dragging and Ctrl+wheel zoom without restarting playback. Original mode bypasses projection.","Выберите формат источника и углы обзора, затем примените к текущему видео. Декодер перезапускается с сохранённой позиции; в интерактивном режиме перетаскивайте изображение и меняйте масштаб сочетанием Ctrl и колёсика без перезапуска. Исходный режим обходит проекцию.");};updateNote();byId("languageSelect").addEventListener("change",()=>queueMicrotask(updateNote));
     section.append(note);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
+
+    // Equirectangular texture -> perspective viewport. The original video
+    // remains the only decoder and audio clock. No readback or network fetch.
+    function interactiveAngles(prefs,dx,dy,width,height,zoom=0){
+      const wrap=n=>((n+180)%360+360)%360-180;
+      return {yaw:Math.round(wrap(prefs.yaw-dx*prefs.fov/Math.max(1,width))),
+        pitch:Math.round(Math.max(-85,Math.min(85,prefs.pitch+dy*prefs.fov/Math.max(1,height)))),
+        fov:Math.round(Math.max(40,Math.min(120,prefs.fov+zoom)))};
+    }
+    const canvas=document.createElement("canvas");canvas.className="dk-live-spatial";canvas.hidden=true;canvas.tabIndex=0;
+    canvas.setAttribute("aria-label",spatialLabel("Interactive 360° view. Drag to look around, Ctrl and wheel to zoom.","Интерактивный обзор 360°. Перетаскивайте изображение, меняйте масштаб сочетанием Ctrl и колёсика."));
+    media.after(canvas);
+    let gl=null,program=null,texture=null,buffer=null,uniforms=null,frame=0,dirty=true,lastTime=-1,lastItem=null,lastEpoch=-1,failed=false,drag=null,moved=false,saveTimer=0;
+    const active=()=>{const item=current();return Boolean(item?.liveSpatialRequested&&item.kind==="file"&&!item.audio&&!state.stopped&&item.requestedFormat!=="original");};
+    const notifyFailure=()=>{if(failed)return;failed=true;canvas.hidden=true;status(spatialLabel("Interactive 360° unavailable for this video or graphics device. Fixed-angle mode is still available.","Интерактивный обзор 360° недоступен для этого видео или графического устройства. Доступен режим с фиксированным углом."),true);};
+    function makeProjection(){
+      gl=canvas.getContext("webgl",{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false});
+      if(!gl)throw Error("WebGL unavailable");
+      const compile=(type,source)=>{const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){gl.deleteShader(shader);throw Error("Projection shader unavailable");}return shader;};
+      const vertex=compile(gl.VERTEX_SHADER,"attribute vec2 a; varying vec2 uv; void main(){uv=a;gl_Position=vec4(a,0.0,1.0);}");
+      const fragment=compile(gl.FRAGMENT_SHADER,[
+        "precision mediump float; varying vec2 uv; uniform sampler2D video; uniform float yaw,pitch,scale,aspect;",
+        "void main(){vec3 v=normalize(vec3(uv.x*scale,uv.y*scale/aspect,1.0));",
+        "float cp=cos(pitch),sp=sin(pitch),cy=cos(yaw),sy=sin(yaw);",
+        "v=vec3(v.x,cp*v.y+sp*v.z,-sp*v.y+cp*v.z);",
+        "v=vec3(cy*v.x+sy*v.z,v.y,-sy*v.x+cy*v.z);",
+        "float u=fract(atan(v.x,v.z)/6.28318530718+0.5);",
+        "float t=0.5-asin(clamp(v.y,-1.0,1.0))/3.14159265359;",
+        "gl_FragColor=texture2D(video,vec2(u,t));}"
+      ].join("\n"));
+      program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);gl.deleteShader(vertex);gl.deleteShader(fragment);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Projection link failed");
+      gl.useProgram(program);buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+      const attr=gl.getAttribLocation(program,"a");gl.enableVertexAttribArray(attr);gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
+      texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+      for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+      uniforms=Object.fromEntries(["video","yaw","pitch","scale","aspect"].map(k=>[k,gl.getUniformLocation(program,k)]));
+      gl.uniform1i(uniforms.video,0);
+    }
+    const queueFrame=()=>{if(!frame&&active()&&!failed)frame=requestAnimationFrame(draw);};
+    function draw(){
+      frame=0;if(!active()||failed){canvas.hidden=true;return;}
+      if(media.readyState<2||!media.videoWidth||!media.videoHeight||document.hidden||document.pictureInPictureElement===media){canvas.hidden=true;return;}
+      // Native text cues are composited by Chromium on the original video.
+      // Do not silently cover a user's enabled native captions.
+      if(Array.from(media.textTracks||[]).some(t=>t.mode==="showing")){canvas.hidden=true;if(!media.paused)queueFrame();return;}
+      try{
+        if(!gl||!program)makeProjection();
+        const scale=Math.min(devicePixelRatio||1,1920/Math.max(1,screen.clientWidth),1080/Math.max(1,screen.clientHeight));
+        const w=Math.max(1,Math.round(screen.clientWidth*scale)),h=Math.max(1,Math.round(screen.clientHeight*scale));
+        if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;dirty=true;}
+        if(dirty||media.currentTime!==lastTime||canvas.hidden){
+          gl.useProgram(program);gl.bindTexture(gl.TEXTURE_2D,texture);
+          if(lastTime!==media.currentTime||canvas.hidden){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,media);lastTime=media.currentTime;}
+          if(gl.getError()!==gl.NO_ERROR)throw Error("Video texture unavailable");
+          const rad=Math.PI/180;gl.viewport(0,0,w,h);gl.uniform1f(uniforms.yaw,spatialPreference.yaw*rad);gl.uniform1f(uniforms.pitch,spatialPreference.pitch*rad);gl.uniform1f(uniforms.scale,Math.tan(spatialPreference.fov*rad/2));gl.uniform1f(uniforms.aspect,w/h);
+          gl.drawArrays(gl.TRIANGLE_STRIP,0,4);canvas.hidden=false;dirty=false;
+        }
+        if(!media.paused&&!media.ended)queueFrame();
+      }catch(_){notifyFailure();}
+    }
+    refreshLiveSpatial=()=>{
+      const item=current(),epoch=item?.playbackEpoch;
+      if(lastItem!==item||lastEpoch!==epoch){lastItem=item;lastEpoch=epoch;failed=false;lastTime=-1;canvas.hidden=true;drag=null;}
+      dirty=true;
+      if(!active()){cancelAnimationFrame(frame);frame=0;canvas.hidden=true;drag=null;return;}
+      queueFrame();
+    };
+    const updateAngles=(dx,dy,zoom=0)=>{
+      Object.assign(spatialPreference,interactiveAngles(spatialPreference,dx,dy,canvas.clientWidth,canvas.clientHeight,zoom));
+      for(const [key,input] of inputs)input.value=String(spatialPreference[key]);
+      dirty=true;queueFrame();clearTimeout(saveTimer);saveTimer=setTimeout(()=>write(spatialKey,spatialPreference),150);
+    };
+    canvas.addEventListener("pointerdown",e=>{if(e.button!==0||!active())return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};moved=false;canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!moved&&Math.hypot(dx,dy)<3)return;moved=true;drag.x=e.clientX;drag.y=e.clientY;updateAngles(dx,dy);});
+    for(const name of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(name,()=>{drag=null;});
+    canvas.addEventListener("click",e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false;return;}media.dispatchEvent(new MouseEvent("click",{bubbles:false,detail:e.detail}));});
+    canvas.addEventListener("wheel",e=>{if(!active()||!e.ctrlKey)return;e.preventDefault();e.stopPropagation();updateAngles(0,0,e.deltaY>0?5:-5);},{passive:false});
+    canvas.addEventListener("keydown",e=>{if(!active()||!e.altKey)return;const moves={ArrowLeft:[20,0],ArrowRight:[-20,0],ArrowUp:[0,20],ArrowDown:[0,-20]};if(!moves[e.key])return;e.preventDefault();e.stopPropagation();updateAngles(...moves[e.key]);});
+    canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();notifyFailure();});
+    canvas.addEventListener("webglcontextrestored",()=>{gl=null;program=null;lastTime=-1;failed=false;refreshLiveSpatial();});
+    media.addEventListener("loadstart",()=>{lastTime=-1;canvas.hidden=true;});
+    media.addEventListener("emptied",()=>{lastTime=-1;canvas.hidden=true;cancelAnimationFrame(frame);frame=0;});
+    for(const name of ["loadeddata","playing","pause","seeked","resize","enterpictureinpicture","leavepictureinpicture","ended"])media.addEventListener(name,refreshLiveSpatial);
+    media.textTracks?.addEventListener?.("change",refreshLiveSpatial);
+    document.addEventListener("visibilitychange",refreshLiveSpatial);
+    document.addEventListener("fullscreenchange",refreshLiveSpatial);
+    if(typeof ResizeObserver==="function")new ResizeObserver(refreshLiveSpatial).observe(screen);
+
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
     const section=document.createElement("section");section.id="dvdSettings";section.className="player-settings-section dk-picture-settings";
@@ -4046,7 +4139,7 @@
     cancelVideoClick();
     const preserveLibraryPosition=Boolean(window.DKLibraryBridge?.internalPages);
     if(preserveLibraryPosition)rememberPosition();
-    state.stopped = true;
+    state.stopped = true;refreshLiveSpatial();
     resetTVBuffer(item);refreshLiveControls();
     resetTranslation();
     media.pause();
@@ -4759,7 +4852,7 @@
     const target = event.target;
     // Only the actual media surface (including audio art and subtitles)
     // owns the volume gesture; interactive controls and overlays do not.
-    if (target !== media && target !== screen &&
+    if (target !== media && target !== screen && !target?.classList?.contains("dk-live-spatial") &&
         !target?.closest?.(".audio-art,.mkv-pgs-overlay")) return;
     event.preventDefault();
     setVolume(volumePercent + (event.deltaY < 0 ? 5 : -5));

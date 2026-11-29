@@ -3851,7 +3851,59 @@ function startRemoteControl(){
 /* Trusted Lua extensions run in their own OS process. This is process
  * isolation, not a filesystem sandbox: scripts run as the current user. */
 const luaExtensions=new Map();let luaLastError="";
-const luaSnapshot=()=>({extensions:[...luaExtensions.values()].map(s=>({id:s.id,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),message:s.message})),error:luaLastError});
+
+const luaCatalogFolder=()=>path.join(app.getPath("userData"),"lua-extensions-v1");
+function luaRecordValid(record,id){
+  return Boolean(record&&record.version===1&&record.id===id&&/^[a-f0-9]{32}$/.test(id)&&
+    typeof record.name==="string"&&record.name.trim()&&typeof record.source==="string"&&record.source.trim()&&
+    Number.isFinite(record.installedAt));
+}
+function luaCatalogPath(id){
+  if(typeof id!=="string"||!/^[a-f0-9]{32}$/.test(id))throw Error("Invalid extension ID");
+  return path.join(luaCatalogFolder(),id+".json");
+}
+function readInstalledLua(id){
+  const filename=luaCatalogPath(id);
+  const stat=fs.lstatSync(filename);
+  if(!stat.isFile())throw Error("Extension record is not a regular file");
+  const record=JSON.parse(fs.readFileSync(filename,"utf8"));
+  if(!luaRecordValid(record,id))throw Error("Invalid installed extension record");
+  return record;
+}
+function listInstalledLua(){
+  let files;try{files=fs.readdirSync(luaCatalogFolder());}catch(error){if(error.code==="ENOENT")return [];throw error;}
+  const rows=[];
+  for(const file of files){
+    if(!/^[a-f0-9]{32}\.json$/.test(file))continue;
+    const id=file.slice(0,-5);
+    try{const {name,installedAt}=readInstalledLua(id);rows.push({id,name,installedAt});}
+    catch(error){rows.push({id,name:file,invalid:true,error:String(error.message)});}
+  }
+  return rows.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+}
+function installLuaSource(source,name){
+  if(typeof source!=="string"||!source.trim()||typeof name!=="string"||!name.trim())throw Error("Invalid Lua extension");
+  // Installing saves source only; it never executes it or enables startup.
+  const folder=luaCatalogFolder();
+  fs.mkdirSync(folder,{recursive:true,mode:0o700});
+  const id=randomBytes(16).toString("hex"),filename=luaCatalogPath(id),temp=filename+".tmp";
+  const record={version:1,id,name:path.basename(name),source,installedAt:Date.now()};
+  try{
+    fs.writeFileSync(temp,JSON.stringify(record),{flag:"wx",mode:0o600});
+    fs.linkSync(temp,filename);
+  }finally{try{fs.unlinkSync(temp);}catch(_){}}
+  return luaSnapshot();
+}
+function removeInstalledLua(id){
+  const filename=luaCatalogPath(id);
+  if([...luaExtensions.values()].some(s=>s.installedId===id))throw Error("Stop this extension before removing it");
+  const stat=fs.lstatSync(filename);
+  if(!stat.isFile())throw Error("Extension record is not a regular file");
+  fs.unlinkSync(filename);
+  return luaSnapshot();
+}
+
+const luaSnapshot=()=>({installed:listInstalledLua(),extensions:[...luaExtensions.values()].map(s=>({id:s.id,installedId:s.installedId,busy:s.busy,title:s.title,author:s.author,version:s.version,menu:[...s.menu].map(([id,label])=>({id,label})),message:s.message})),error:luaLastError});
 function luaWrite(session,data){if(!session.child.stdin.destroyed)session.child.stdin.write(JSON.stringify(data)+"\n");}
 function stopLuaExtension(id,force=false){
   const session=luaExtensions.get(id);
@@ -3887,13 +3939,13 @@ async function luaExtensionRPC(session,op,args){
   }
   throw Error("VLC API not implemented: "+String(op));
 }
-function startLuaExtension(source,name){
+function startLuaExtension(source,name,installedId=null){
   if(typeof source!=="string"||!source.trim())throw Error("Empty Lua source");
   const worker=path.join(path.dirname(playerFile),"kinehall-lua.py");
   const env={...process.env,LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
   delete env.LD_PRELOAD;delete env.LD_AUDIT;
   const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
-  const session={id:randomBytes(16).toString("hex"),child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),message:"",waitTimer:null,waitResolve:null,stopTimer:null};
+  const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),message:"",waitTimer:null,waitResolve:null,stopTimer:null};
   luaExtensions.set(session.id,session);luaLastError="";
   const finish=error=>{
     if(luaExtensions.get(session.id)!==session)return;
@@ -4334,6 +4386,12 @@ function install(originalWindow,originalPlayer){
     if(!onlyPlayer(event))throw Error("Lua extension request rejected");
     if(action==="status")return luaSnapshot();
     if(action==="start")return startLuaExtension(data?.source,data?.name);
+    if(action==="install")return installLuaSource(data?.source,data?.name);
+    if(action==="start-installed"){
+      const record=readInstalledLua(data?.installedId);
+      return startLuaExtension(record.source,record.name,record.id);
+    }
+    if(action==="remove-installed")return removeInstalledLua(data?.installedId);
     if(action==="stop")return stopLuaExtension(data?.extensionId);
     if(action==="invoke"){
       const session=luaExtensions.get(data?.extensionId);

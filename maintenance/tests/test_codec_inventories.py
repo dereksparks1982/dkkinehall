@@ -67,6 +67,33 @@ class CodecInventoryTest(unittest.TestCase):
             self.make_bundle(root)
             verify(root)
 
+    def test_digital_runtime_required_for_new_release(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            self.make_bundle(root)
+            with self.assertRaisesRegex(RuntimeError,"digital audio executable"):
+                verify(root, require_digital=True)
+
+    def test_digital_runtime_manifest_and_elf(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            self.make_bundle(root)
+            mpv=root/"bin/mpv"
+            mpv.write_bytes(b"\x7fELF\x02\x01"+b"\0"*12+b"\x3e\x00")
+            mpv.chmod(0o755)
+            info=root/"MPV_BUILD_INFO.txt"
+            info.write_text("Source: https://github.com/mpv-player/mpv\nRevision: "+"a"*40+"\nLicense: LGPL-2.1-or-later\nConfiguration: -Dgpl=false -Dalsa=enabled\n")
+            notices=root/"mpv-notices"
+            notices.mkdir()
+            (notices/"COPYING").write_text("synthetic fixture")
+            verify(root, require_digital=True)
+            info.write_text(info.read_text().replace("-Dgpl=false","-Dgpl=true"))
+            with self.assertRaisesRegex(RuntimeError,"GPL-disabled"):
+                verify(root, require_digital=True)
+            mpv.write_bytes(b"not an elf")
+            with self.assertRaisesRegex(RuntimeError,"Linux x86-64 ELF"):
+                verify(root, require_digital=True)
+
     def test_missing_encoder_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.11.1";
+const VERSION="1.12.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -5468,12 +5468,14 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event))throw Error("Native deletion rejected");
     return native.deleteVideo(id,filePath,{dialog,shell,window:home});
   });
-  ipcMain.handle("dk-library:show-home",event=>{
+  ipcMain.handle("dk-library:show-home",(event,category)=>{
     if(!home||home.isDestroyed())return false;
     // A request from the video player may focus the existing library.
     if(!onlyPlayer(event)&&!allowed(event))return false;
     if(home.isFullScreen())home.setFullScreen(false);
-    return showPage("library");
+    const result=showPage("library");
+    if(category==="server")home.webContents.send("dk-library:open-home-settings","server");
+    return result;
   });
   home.on("closed",()=>{
     castClosing=true;castRelease();cancelAtsc();closeNetwork();scanController?.abort();

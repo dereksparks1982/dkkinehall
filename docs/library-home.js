@@ -2755,16 +2755,18 @@ function connect(){
     scheduleHistoryRefresh();
   });
   if(nativeBridge&&!cinema){
-    const collection=$("libraryCollection"),resume=$("continueWatching");
+    const collection=$("libraryCollection"),shelves=[$("continueWatching"),$("libraryUpNext")].filter(Boolean);
     const matchResumeCards=()=>{
-      if(!collection||!resume)return;
+      if(!collection||!shelves.length)return;
       const style=getComputedStyle(collection);
       // Auto-fill retains empty tracks; the first computed track therefore
       // matches actual poster widths even with a sparse collection.
       const track=/^([\d.]+)px(?:\s|$)/.exec(style.gridTemplateColumns);
       if(track&&Number(track[1])>0){
-        resume.style.setProperty("--dk-library-card-width",track[1]+"px");
-        resume.style.setProperty("--dk-library-card-gap",style.columnGap);
+        for(const shelf of shelves){
+          shelf.style.setProperty("--dk-library-card-width",track[1]+"px");
+          shelf.style.setProperty("--dk-library-card-gap",style.columnGap);
+        }
       }
     };
     if(typeof ResizeObserver==="function"){

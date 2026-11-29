@@ -1445,7 +1445,7 @@ html.dk-standalone .dk-app-menu-trigger:is([data-menu="playback"],[data-menu="su
 html.dk-standalone .dk-app-menu-trigger[data-menu="audio"]{--menu-bg:#fff;--menu-ink:#17243b}
 html.dk-standalone .dk-app-menu-trigger[data-menu="tools"]{--menu-bg:#fff;--menu-ink:#d52b1e}
 html.dk-standalone .dk-app-menu-trigger:is(:hover,:focus-visible,[aria-expanded="true"]){outline:2px solid currentColor;outline-offset:-4px;background:var(--menu-bg,#17243b);color:var(--menu-ink,#f5f7fb)}
-html.dk-standalone .dk-app-menu-panel{position:static;inset:auto;order:2;flex:0 0 100%;width:100%;min-width:0;max-width:100%;box-sizing:border-box;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px;padding:8px;background:#182337;border:1px solid #647fa9;border-radius:7px;box-shadow:none;z-index:auto;}
+html.dk-standalone .dk-app-menu-panel{position:absolute;top:100%;left:0;min-width:215px;max-width:calc(100vw - 24px);max-height:min(65vh,480px);overflow:auto;display:grid;gap:2px;padding:5px;background:#182337;border:1px solid #647fa9;border-radius:7px;box-shadow:0 5px 14px #0007;z-index:91}
 html.dk-standalone .dk-app-menu-panel button{background:transparent;color:#fff;border:0;border-radius:4px;text-align:left;padding:8px 10px;font-size:.82rem;white-space:normal}
 html.dk-standalone .dk-app-menu-panel button:not(:disabled):is(:hover,:focus-visible){outline:1px solid #f5f7fb;outline-offset:-1px;background:transparent}
 html.dk-desktop-fullscreen .dk-application-menu,html.dk-standalone:has(.screen:fullscreen) .dk-application-menu{display:none!important}
@@ -1849,9 +1849,8 @@ html.dk-standalone body:has(#media) dialog .dk-settings-category-nav>.btn{
 .dk-disc-menu-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
 .dk-disc-menu-actions:empty{display:none;}
 
-/* Owner-approved menu policy: normal page flow; only right-click context menus
-   retain overlay geometry. The trigger row keeps its existing button sizes. */
-html.dk-standalone .topbar:has(>.dk-application-menu>.dk-app-menu-panel:not([hidden])){align-items:flex-start}
+/* Owner correction: header commands use their original anchored dropdowns.
+   The dedicated settings and script panels remain in normal page flow. */
 html.dk-standalone .dk-app-menu-panel[hidden],.dk-inline-settings-panel[hidden]{display:none!important}
 .playback-settings-panel.dk-inline-settings-panel{
  position:static!important;inset:auto!important;z-index:auto!important;

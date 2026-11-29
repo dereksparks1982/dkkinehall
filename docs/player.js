@@ -7395,7 +7395,10 @@
       if(active===group){closeMenu(true);return;}
       closeMenu();active=group;
       group.refresh();group.panel.hidden=false;
-      // Panels occupy their own normal-flow row under the command buttons.
+      // Keep rightmost and wrapped header dropdowns inside the viewport.
+      group.panel.style.left="0px";
+      const bounds=group.panel.getBoundingClientRect();
+      group.panel.style.left=(Math.max(8,Math.min(bounds.left,innerWidth-bounds.width-8))-bounds.left)+"px";
       group.trigger.setAttribute("aria-expanded","true");
     };
     entries.forEach(([label,actions],index)=>{
@@ -7411,11 +7414,11 @@
       });
       const row={trigger,panel,refresh:()=>items.forEach(({item,available})=>{item.disabled=available?!available():false;})};
       groups.push(row);trigger.addEventListener("click",()=>openMenu(row));
-      // Opening a menu is deliberate; passing the pointer over the header does not move the layout.
-      group.append(trigger);menu.append(group);menu.append(panel);
+      trigger.addEventListener("mouseenter",()=>{if(active&&active!==row)openMenu(row);});
+      group.append(trigger,panel);menu.append(group);
     });
-    // In-flow menus adapt to resizing without losing the active selection.
-    document.addEventListener("click",event=>{if(active&&!menu.contains(event.target))closeMenu();});
+    window.addEventListener("resize",()=>closeMenu());
+    document.addEventListener("pointerdown",event=>{if(active&&!menu.contains(event.target))closeMenu();},true);
     document.addEventListener("focusin",event=>{if(active&&!menu.contains(event.target))closeMenu();});
     document.addEventListener("keydown",event=>{
       if(!active&&!menu.contains(event.target))return;

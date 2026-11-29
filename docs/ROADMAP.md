@@ -965,3 +965,6 @@ Owner documentation rule (2026-11-29): keep README public-facing and concise; ar
 
 
 Owner footer correction (2026-11-29): Library and Player show RU ☭ ACP at the right, matching the left-hand text style. RU opens the exact requested http://government.ru/en/ address in the default browser through a fixed native IPC action; ACP retains its existing destination. Russian labels are РУ and АКП. No other layout, version or public README changes. Source syntax and footer wiring checked; installed visual and link-opening verification pending.
+
+
+Owner correction (2026-11-29): restore the original vertical, button-anchored Player application dropdown menus, including viewport clamping, outside-click/Escape dismissal and keyboard navigation. Remove the expanding multi-column header command layout. Opening a dropdown must not increase header height, move the Library/language buttons or push the video down. Dedicated Picture/Playback Settings, Library Settings and the script editor remain inline; right-click context menus, existing button artwork, labels, footer links and all media behavior remain unchanged. This supersedes the earlier prohibition on anchored top-bar dropdowns; installed visual verification remains pending. Version and public README unchanged.

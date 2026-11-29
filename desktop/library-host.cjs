@@ -3706,6 +3706,74 @@ async function editMedia(event,token,order,opts,id){
   fs.linkSync(output,dest);return {name:path.basename(dest),bytes};
  }catch(error){if(conversionJob?.cancelled)return {cancelled:true};throw error;}finally{audioExtractChild=null;audioExtractBusy=false;conversionJob=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}}
 }
+
+/* Explicit X11 desktop surface. Never change the system wallpaper or
+ * reuse the main video element; closing restores the existing desktop. */
+function wallpaperSession(env,platform){
+  return platform==="linux"&&Boolean(env.DISPLAY)&&(!env.XDG_SESSION_TYPE||env.XDG_SESSION_TYPE==="x11")&&!env.WAYLAND_DISPLAY;
+}
+function wallpaperExtension(filename){return /\.(mp4|m4v|webm)$/i.test(filename);}
+let wallpaperWindow=null,wallpaperBusy=false,wallpaperGeneration=0;
+function stopVideoWallpaper(){
+  wallpaperGeneration++;
+  const win=wallpaperWindow;wallpaperWindow=null;
+  if(win&&!win.isDestroyed())win.destroy();
+  return {active:false};
+}
+async function startVideoWallpaper(){
+  if(!wallpaperSession(process.env,process.platform))return {active:false,reason:"session"};
+  if(wallpaperBusy)return {active:Boolean(wallpaperWindow),reason:"busy"};
+  if(wallpaperWindow&&!wallpaperWindow.isDestroyed())return {active:true,reason:"already"};
+  wallpaperBusy=true;
+  const generation=++wallpaperGeneration;
+  let win=null,timer=null,monitor=null;
+  const {BrowserWindow,screen:desktopScreen}=require("electron");
+  try{
+    const ru=readInterfaceLanguage("en")==="ru";
+    const picked=await dialog.showOpenDialog(home,{title:ru?"Выбрать видео для рабочего стола":"Choose a desktop wallpaper video",properties:["openFile"],filters:[{name:ru?"Видео":"Video",extensions:["mp4","m4v","webm"]}]});
+    if(generation!==wallpaperGeneration||home.isDestroyed()||picked.canceled||!picked.filePaths.length)return {active:false,reason:"cancelled"};
+    const filename=await fs.promises.realpath(picked.filePaths[0]);
+    const stat=await fs.promises.stat(filename);
+    if(!stat.isFile()||!wallpaperExtension(filename))return {active:false,reason:"format"};
+    if(generation!==wallpaperGeneration||home.isDestroyed())return {active:false,reason:"cancelled"};
+    const bounds=desktopScreen.getPrimaryDisplay().bounds;
+    win=new BrowserWindow({...bounds,type:"desktop",show:false,frame:false,focusable:false,skipTaskbar:true,resizable:false,movable:false,backgroundColor:"#000000",webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,webSecurity:true}});
+    wallpaperWindow=win;
+    win.setMenu(null);win.setIgnoreMouseEvents(true);win.webContents.setAudioMuted(true);
+    win.webContents.setWindowOpenHandler(()=>({action:"deny"}));
+    win.webContents.on("will-navigate",event=>event.preventDefault());
+    win.webContents.once("render-process-gone",()=>{if(!win.isDestroyed())win.destroy();});
+    // A display topology change ends the session rather than covering
+    // the wrong monitor or leaving an orphaned desktop surface.
+    const topologyChanged=()=>{if(!win.isDestroyed())win.destroy();};
+    for(const event of ["display-added","display-removed","display-metrics-changed"])desktopScreen.on(event,topologyChanged);
+    win.once("closed",()=>{
+      clearInterval(monitor);clearTimeout(timer);
+      for(const event of ["display-added","display-removed","display-metrics-changed"])desktopScreen.removeListener(event,topologyChanged);
+      if(wallpaperWindow===win)wallpaperWindow=null;
+    });
+    const videoURL=pathToFileURL(filename).href;
+    await Promise.race([
+      (async()=>{
+        await win.loadFile(path.join(path.dirname(playerFile),"video-wallpaper.html"));
+        return win.webContents.executeJavaScript("(async()=>{const v=document.querySelector('video');v.src="+JSON.stringify(videoURL)+";v.muted=true;await v.play();return v.videoWidth>0&&v.videoHeight>0;})()");
+      })(),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Wallpaper playback timed out")),12000);})
+    ]).then(ok=>{if(!ok)throw Error("No playable video");});
+    clearTimeout(timer);
+    if(generation!==wallpaperGeneration||win.isDestroyed()||home.isDestroyed())throw Error("Wallpaper cancelled");
+    win.showInactive();
+    monitor=setInterval(()=>{
+      if(win.isDestroyed())return;
+      void win.webContents.executeJavaScript("Boolean(document.querySelector('video')?.error)").then(failed=>{if(failed&&!win.isDestroyed())win.destroy();}).catch(()=>{if(!win.isDestroyed())win.destroy();});
+    },5000);
+    return {active:true};
+  }catch(error){
+    if(win&&!win.isDestroyed())win.destroy();
+    return {active:false,reason:generation!==wallpaperGeneration?"cancelled":"playback"};
+  }finally{clearTimeout(timer);wallpaperBusy=false;}
+}
+
 function onlyPlayer(event){
   return player&&!player.webContents.isDestroyed()&&
     event.sender===player.webContents&&
@@ -4066,6 +4134,15 @@ function install(originalWindow,originalPlayer){
   if(!originalWindow?.webContents||typeof originalPlayer!=="string")
     throw new Error("Existing DK Kinehall window was not provided");
   installed=true;home=originalWindow;playerFile=originalPlayer;
+  home.once("closed",stopVideoWallpaper);
+  app.once("before-quit",stopVideoWallpaper);
+  ipcMain.handle("dk-library:video-wallpaper",(event,action)=>{
+    if(!onlyPlayer(event)||!["start","stop","status"].includes(action))throw Error("Wallpaper request rejected");
+    if(action==="stop")return stopVideoWallpaper();
+    if(action==="status")return {active:Boolean(wallpaperWindow&&!wallpaperWindow.isDestroyed()),supported:wallpaperSession(process.env,process.platform)};
+    if(activePage!=="player")throw Error("Wallpaper request rejected");
+    return startVideoWallpaper();
+  });
   // Every new desktop session requests the private server by default.
   // A deliberate Stop remains effective until the next app launch.
   try{jfWrite(jfPowerFile(),JSON.stringify({enabled:true}));}catch(_){}

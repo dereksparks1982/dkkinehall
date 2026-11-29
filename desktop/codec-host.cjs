@@ -585,6 +585,51 @@ async function hardwarePlan(info,enabled,copyVideo,network,frameStep){
 }
 // Read-only receiver capabilities. An ELD report describes an attached sink,
 // not a promise that the OS has routed audio to that sink.
+// Read-only display capabilities: CTA-861 static HDR data blocks, not proof of active HDR scanout.
+function parseHDRDisplay(b){
+ if(b.length<128||b.length%128||[0,255,255,255,255,255,255,0].some((v,i)=>b[i]!==v))return null;
+ const valid=offset=>{let sum=0;for(let i=offset;i<offset+128;i++)sum+=b[i];return sum%256===0;};
+ if(!valid(0))return null;
+ const eotfs=new Set();let staticType1=false,bt2020=false,peakNits=null;
+ for(let i=1;i<=Math.min(b[126],b.length/128-1,16);i++){
+  const off=i*128;if(!valid(off)||b[off]!==2)continue;
+  const end=b[off+2];if(end<4||end>127)continue;
+  for(let p=off+4;p<off+end;){
+   const tag=b[p]>>5,len=b[p]&31;p++;if(p+len>off+end)break;
+   if(tag===7&&len>=3&&b[p]===6){
+    for(const [bit,name] of [[0,"SDR"],[1,"HDR"],[2,"PQ"],[3,"HLG"]])if(b[p+1]&(1<<bit))eotfs.add(name);
+    staticType1 ||= !!(b[p+2]&1);
+    if(len>=4&&b[p+3])peakNits=Math.round(50*Math.pow(2,b[p+3]/32));
+   }
+   if(tag===7&&len>=2&&b[p]===5)bt2020 ||= !!(b[p+1]&224);
+   p+=len;
+  }
+ }
+ return {eotfs:[...eotfs],staticType1,bt2020,peakNits};
+}
+async function displayHDRDiagnostics(){
+ const displays=[];
+ if(process.platform==="linux"){
+  const root="/sys/class/drm";
+  try{for(const name of (await fs.promises.readdir(root)).filter(n=>/^card\d+-(?:HDMI-A|DP|eDP|DVI-D|DVI-I|Virtual)-\d+(?:-\d+)*$/.test(n)).slice(0,32)){
+   try{if((await fs.promises.readFile(path.join(root,name,"status"),"utf8")).trim()!=="connected")continue;
+    const handle=await fs.promises.open(path.join(root,name,"edid"),"r");let caps;
+    try{const bytes=Buffer.alloc(2176),{bytesRead}=await handle.read(bytes,0,bytes.length,0);caps=parseHDRDisplay(bytes.subarray(0,bytesRead));}finally{await handle.close();}
+    displays.push({connector:name,capabilities:caps});
+   }catch(_){}
+  }}catch(_){}
+ }
+ return {platform:process.platform,sessionType:["wayland","x11"].includes(process.env.XDG_SESSION_TYPE)?process.env.XDG_SESSION_TYPE:"unknown",displays,toneMapping:await hdrFiltersAvailable(),nativeOutputVerified:false};
+}
+function sourceHDRMetadata(video){
+ const side=Array.isArray(video?.side_data_list)?video.side_data_list:[];
+ const mastering=side.find(x=>x.side_data_type==="Mastering display metadata");
+ const light=side.find(x=>x.side_data_type==="Content light level metadata");
+ const dv=side.find(x=>/DOVI configuration record|Dolby Vision configuration/i.test(x.side_data_type||""));
+ const rational=v=>{const m=/^(\d{1,12})(?:\/(\d{1,12}))?$/.exec(String(v??""));if(!m)return null;const n=Number(m[1])/Number(m[2]||1);return Number.isFinite(n)&&n>=0&&n<=100000?n:null;};
+ const integer=v=>Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=65535?Number(v):null;
+ return {masteringMax:rational(mastering?.max_luminance),masteringMin:rational(mastering?.min_luminance),maxCLL:integer(light?.max_content),maxFALL:integer(light?.max_average),dolbyVision:dv?{profile:integer(dv.dv_profile),level:integer(dv.dv_level),compatibility:integer(dv.dv_bl_signal_compatibility_id)}:null};
+}
 function parseReceiverELD(text){
  const fields=new Map(String(text).split(/\r?\n/).map(line=>{const match=/^(\S+)\s+(.+)$/.exec(line.trim());return match?[match[1],match[2].trim()]:["",""];}));
  const connected=fields.get("monitor_present")==="1",valid=fields.get("eld_valid")==="1";
@@ -668,7 +713,7 @@ async function probe(localPath) {
   try{
     const args=[
     "-v","error","-show_entries",
-    "format=duration,format_name,start_time:format_tags=title,artist,album:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,color_space,color_transfer,color_primaries,color_range,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic,default:stream_tags=language,title:chapter=start_time,end_time:chapter_tags=title,artist",
+    "format=duration,format_name,start_time:format_tags=title,artist,album:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,color_space,color_transfer,color_primaries,color_range,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic,default:stream_tags=language,title:stream_side_data=side_data_type,max_luminance,min_luminance,max_content,max_average,dv_profile,dv_level,dv_bl_signal_compatibility_id:chapter=start_time,end_time:chapter_tags=title,artist",
     "-show_chapters","-of","json",...(network?(transport==="rtsp"?rtspInputArgs(require("./library-host.cjs").rtspOptions(localPath.token)):transport==="rtmp"?rtmpInputArgs:transport==="rtmps"?rtmpsInputArgs:transport==="dash"?dashInputArgs:transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(transport)?transferInputArgs(transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(transport)?["-f","mpegts"]:[])]):dvd?dvdArgs(dvd):[]),"-i"
     ];
     if(transport==="mms"){
@@ -721,6 +766,7 @@ async function probe(localPath) {
     videoPixelFormat:String(video?.pix_fmt||""),
     colorTransfer:String(video?.color_transfer||""),colorPrimaries:String(video?.color_primaries||""),colorSpace:String(video?.color_space||""),colorRange:String(video?.color_range||""),
     hdr:video?.color_transfer==="smpte2084"?"PQ":video?.color_transfer==="arib-std-b67"?"HLG":null,
+    hdrMetadata:sourceHDRMetadata(video),
     fieldOrder:["progressive","tt","bb","tb","bt"].includes(video?.field_order)?video.field_order:"unknown",
     videoStreamIndex:hasVideo?video.index:null,sourceFps:fps,autoSmoothing,
     width:Number(video?.width)||null,height:Number(video?.height)||null,
@@ -1570,6 +1616,7 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:broadcast-channel-action",(event,id,action)=>{if(!onlyWindow(event))throw Error("Rejected broadcast request");return manageBroadcast(id,action);});
   ipcMain.handle("dk-codec:broadcast-status",event=>onlyWindow(event)?broadcastSnapshot():{phase:"idle"});
   ipcMain.handle("dk-codec:broadcast-stop",event=>onlyWindow(event)?stopBroadcast():{phase:"idle"});
+  ipcMain.handle("dk-codec:display-hdr",async event=>{if(!onlyWindow(event))throw Error("Rejected display diagnostics");return displayHDRDiagnostics();});
   ipcMain.handle("dk-codec:digital-audio",async event=>{
     if(!onlyWindow(event))throw Error("Rejected digital audio request");
     return digitalAudioDiagnostics();

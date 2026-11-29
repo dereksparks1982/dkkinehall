@@ -4000,7 +4000,7 @@ def run_kodi():
         settings={}
         settings_file=profile/'settings.json'
         if settings_file.is_file(): settings=json.loads(settings_file.read_text(encoding='utf-8'))
-        items=[]; resolved=None; succeeded=True
+        items=[]; resolved=None
         def module(name,**attrs):
             m=types.ModuleType(name)
             m.__dict__.update(attrs)
@@ -4056,7 +4056,7 @@ def run_kodi():
         sys.argv=[plugin+(parsed.path or '/'),'1',('?' + parsed.query) if parsed.query else '']
         os.chdir(folder)
         with contextlib.redirect_stdout(sys.stderr):
-            try: runpy.run_path(str(entry),run_name='__main__')
+            try: exec(compile(entry.read_bytes(),str(entry),'exec'),{'__name__':'__main__','__file__':str(entry),'__package__':None})
             except SystemExit as e:
                 if e.code not in (None,0): raise
         return {'items':items,'resolved':resolved,'success':success}

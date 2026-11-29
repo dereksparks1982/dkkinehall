@@ -6971,7 +6971,14 @@
     });
     globalSubtitles.append(subtitleHeading,subtitleLabel,subtitleChoice,subtitleNote);panel.append(globalSubtitles);
     syncSubtitleDefault();
+    const buttonSoundSection=document.createElement("section");buttonSoundSection.className="player-settings-section";buttonSoundSection.id="buttonSoundSettings";
+    const soundLabel=document.createElement("label"),soundInput=document.createElement("input");soundInput.type="checkbox";soundInput.id="buttonSoundEnabled";
+    soundInput.checked=window.DKButtonSound?.enabled()!==false;
+    const soundCaption=document.createElement("span");soundCaption.textContent=document.documentElement.lang==="ru"?"Звук нажатия кнопок":"Button click sound";
+    soundLabel.append(soundInput,soundCaption);buttonSoundSection.append(soundLabel);panel.append(buttonSoundSection);
+    soundInput.addEventListener("change",()=>window.DKButtonSound?.set(soundInput.checked));
     const allowedSections=()=>[
+      buttonSoundSection,
       byId("playbackFormat")?.closest(".player-settings-section"),
       byId("segmentSkipSettings"),
       globalSubtitles,
@@ -7040,7 +7047,7 @@
     };
     const available=node=>!exclude.has(node.id)&&!node.closest("[data-media-only]")&&!(node.id==="picture-geometry-x"||node.id==="picture-geometry-y");
     const snapshot=()=>{
-      syncSubtitleDefault();controlMap.clear();beginDefaultPicture?.();
+      syncSubtitleDefault();soundInput.checked=window.DKButtonSound?.enabled()!==false;controlMap.clear();beginDefaultPicture?.();
       try{return allowedSections().map(section=>{
         const clone=section.cloneNode(true);window.DKLocale?.restoreClone(section,clone);clone.hidden=false;clone.dataset.settingsCategory=categoryFor(section);
         const live=Array.from(section.querySelectorAll("input,select,button"));

@@ -50,25 +50,30 @@ def demuxer_lines(text):
 def verify_digital_runtime(source, execute=False):
     """Check the separately licensed, maintainer-built mpv payload.
     Release-gated source/notice review is still mandatory."""
-    mpv=source/"bin/mpv"
+    digital=source/"digital-audio"
+    mpv=digital/"bin/mpv"
     if not mpv.is_file() or not os.access(mpv,os.X_OK):
         raise RuntimeError("Bundled digital audio executable missing: mpv")
     with mpv.open("rb") as handle:
         header=handle.read(20)
     if len(header)!=20 or header[:6]!=b"\x7fELF\x02\x01" or header[18:20]!=b"\x3e\x00":
         raise RuntimeError("mpv must be a Linux x86-64 ELF")
-    info=read(source/"MPV_BUILD_INFO.txt")
+    info=read(digital/"MPV_BUILD_INFO.txt")
     if not re.search(r"(?m)^Source: https://\S+\s*$",info) or not re.search(r"(?m)^Revision: [0-9a-f]{40}\s*$",info):
         raise RuntimeError("mpv source URL and pinned revision are required")
     if not re.search(r"(?m)^License: LGPL-2\.1-or-later\s*$",info):
         raise RuntimeError("An audited LGPL mpv build is required")
     if not re.search(r"(?m)^Configuration: .*\-Dgpl=false(?:\s|$)",info):
         raise RuntimeError("mpv GPL-disabled build configuration is required")
-    notices=source/"mpv-notices"
+    notices=digital/"notices"
     if not notices.is_dir() or not any(p.is_file() and p.stat().st_size>0 for p in notices.rglob("*")):
         raise RuntimeError("mpv and linked dependency notices are missing")
     if execute:
-        env=dict(os.environ,LD_LIBRARY_PATH=str(source/"lib"),LC_ALL="C")
+        from digital_audio_candidate import candidate_entries
+        candidate_entries(digital)
+        env=dict(os.environ,LD_LIBRARY_PATH=str(digital/"lib"),LC_ALL="C")
+        env.pop("LD_PRELOAD",None)
+        env.pop("LD_AUDIT",None)
         def run(*args):
             return subprocess.run([str(mpv),"--no-config",*args],env=env,
                                   check=True,timeout=15,stdout=subprocess.PIPE,
@@ -116,7 +121,7 @@ def verify(source, require_digital=False):
     # LGPL-only portable codec terms. Audit licensing separately if needed.
     if re.search(r"(?<!\S)--enable-(?:gpl|nonfree)(?!\S)",config):
         raise RuntimeError("Codec build enables GPL/nonfree components; LGPL bundle rejected")
-    if require_digital or (source/"bin/mpv").exists():
+    if require_digital or (source/"digital-audio").exists():
         verify_digital_runtime(source)
 
 def stage(root,source):
@@ -128,11 +133,10 @@ def stage(root,source):
     temp=Path(tempfile.mkdtemp(prefix=".dk-codecs-",dir=root))
     try:
         (temp/"bin").mkdir()
-        for name in ("ffmpeg","ffprobe","mpv"):
+        for name in ("ffmpeg","ffprobe"):
             shutil.copy2(source/"bin"/name,temp/"bin"/name)
         shutil.copytree(source/"lib",temp/"lib",symlinks=False)
-        shutil.copytree(source/"mpv-notices",temp/"mpv-notices",symlinks=False)
-        shutil.copy2(source/"MPV_BUILD_INFO.txt",temp/"MPV_BUILD_INFO.txt")
+        shutil.copytree(source/"digital-audio",temp/"digital-audio",symlinks=False)
         for filename in (
             "CODECS_INCLUDED.txt","CONTAINERS_INCLUDED.txt",
             "ENCODERS_INCLUDED.txt","FFMPEG_CONFIGURATION.txt",

@@ -16,6 +16,7 @@ import tempfile
 from codec_bundle import CodecBundle, InstalledCodecBundle
 from library_bundle import LibraryBundle
 from stage_faceted_art import stage as stage_faceted_art
+from stage_button_sound import stage as stage_button_sound
 
 CHUNK = 70 * 1024 * 1024
 PREFIX = "resources/app/docs/"
@@ -90,6 +91,7 @@ def sync(root, codec_source=None):
     source_root = codec_source if codec_source is not None else root
     stage_standalone_background(source_root, docs)
     stage_faceted_art(source_root, docs)
+    stage_button_sound(source_root, docs)
     docs_map = {file.relative_to(docs).as_posix(): file
                 for file in docs.rglob("*") if file.is_file()}
     codec_bundle = CodecBundle(source_root)
@@ -108,6 +110,7 @@ def sync(root, codec_source=None):
                 "queue-autoplay.js","folder-access.js","i18n.js",
                 "library.html","library-home.css","library-home.js",
                 "library-store.js","native-file.js","images/tricolour-mosaic.png",
+                "button-sound.js","assets/sound/button-click.wav",
                 "icons/dk-media-player-512.png","icons/dk-media-player-128.png","icons/favicon.ico",
                 "images/faceted-buttons/blue.png","images/faceted-buttons/white.png","images/faceted-buttons/red.png",
                 "images/faceted-buttons/blue-square.png","images/faceted-buttons/white-square.png","images/faceted-buttons/red-square.png"}

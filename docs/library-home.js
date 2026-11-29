@@ -278,7 +278,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
   const posterSeries=series||!!(cinema&&resume&&row.kind==="tv");
-  imageQueue.push({id:artId(row,posterSeries),row,series:posterSeries,box,epoch:renderEpoch});
+  imageQueue.push({id:next?nextSceneId(row):artId(row,posterSeries),row,series:posterSeries,next,box,epoch:renderEpoch});
   return card;
 }
 function findLocalArtworkFolder(folder,relative,series=false){
@@ -495,6 +495,45 @@ async function fillCachedDetails(row,series){
     }
   }catch(_){}
 }
+// Up Next has a separate, landscape-only artwork cache. Never replace
+// the portrait art used by Continue Watching, search or the collection.
+function nextSceneId(row){return "next-scene:v1:"+row.id+":"+String(row.size||0)+":"+String(row.modified||0);}
+async function landscapeScene(blob){
+ if(!blob||!/^image\/(jpeg|png|webp)$/.test(blob.type)||blob.size>3*1024*1024)return null;
+ try{const bitmap=await createImageBitmap(blob);const landscape=bitmap.width>bitmap.height;bitmap.close();return landscape?blob:null;}catch(_){return null;}
+}
+async function findNextScene(row,id){
+ const cached=await landscapeScene((await store.artwork(id))?.blob);
+ if(cached)return cached;
+ const keep=async blob=>{const scene=await landscapeScene(blob);if(scene){await store.saveArtwork(id,scene,"Up Next scene");return scene;}return null;};
+ if(row.kind==="tv"){
+  const episode=await keep((await store.artwork(artId(row,false)))?.blob);
+  if(episode)return episode;
+ }else{
+  const backdrop=await keep((await store.artwork(backdropKey(row,"item")))?.blob);
+  if(backdrop)return backdrop;
+ }
+ if(nativeBridge?.metadataRequest&&row.nativePath){
+  const params={id:row.id,path:row.nativePath,type:row.kind==="movie"?"Movie":"Episode",scope:"item"};
+  for(const image of row.kind==="movie"?["Backdrop","Thumb"]:["Thumb","Primary"]){
+   try{const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({...params,image}),"image");
+    if(response.ok){const scene=await keep(new Blob([response.bytes],{type:response.mime}));if(scene)return scene;}}
+   catch(_){}
+  }
+ }
+ if(row.kind==="tv"){
+  try{const episode=await keep(await findArtwork(row,artId(row,false),false));if(episode)return episode;}catch(_){}
+ }
+ if(nativeBridge?.metadataRequest&&row.nativePath){
+  const duration=Number(row.duration);
+  const at=Number.isFinite(duration)&&duration>0?Math.min(600,Math.max(0,duration*.15)):60;
+  try{const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/scene?"+new URLSearchParams({id:row.id,path:row.nativePath,at:String(at)}),"image");
+   if(response.ok)return await keep(new Blob([response.bytes],{type:response.mime}));}
+  catch(_){}
+ }
+ return null;
+}
+
 async function pumpArtwork(){
   while(imageQueue.length){
     const task=imageQueue[0];
@@ -515,7 +554,7 @@ async function pumpArtwork(){
     artworkBusy++;
     (async()=>{
       try{
-        const blob=await findArtwork(task.row,task.id,task.series);
+        const blob=task.next?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series);
         if(!blob)return;
         request.blob=blob;
         for(const view of request.views)displayArtwork(view,blob);

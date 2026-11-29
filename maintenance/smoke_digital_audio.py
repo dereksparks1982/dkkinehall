@@ -6,6 +6,7 @@ Only creates temporary synthetic audio. Null audio output is NOT a bitstream tes
 """
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -66,6 +67,8 @@ def smoke(root,sdk):
     root=root.resolve(strict=True)
     sdk=sdk.resolve(strict=True)
     candidate_entries(root)
+    options=subprocess.check_output([str(root/"bin/mpv"),"--no-config","--list-options"],env=environment(root/"lib"),text=True,timeout=15)
+    script_flags=["--"+name+"=no" for name in ("load-scripts","ytdl") if re.search(r"(?m)^\s*--"+name+r"(?:\s|=|$)",options)]
     with tempfile.TemporaryDirectory(prefix="dk-audio-smoke-") as folder:
         sample=Path(folder)/"dual-track.mka"
         subprocess.run([str(sdk/"bin/ffmpeg"),"-nostdin","-v","error","-f","lavfi",
@@ -78,10 +81,10 @@ def smoke(root,sdk):
             parent,child=socket.socketpair()
             with parent,child:
                 fd=media.fileno()
-                args=[str(root/"bin/mpv"),"--no-config","--load-scripts=no",
-                      "--ytdl=no","--autoload-files=no","--access-references=no",
+                args=[str(root/"bin/mpv"),"--no-config",*script_flags,
+                      "--autoload-files=no","--access-references=no",
                       "--demuxer=lavf","--no-video","--audio-display=no","--pause",
-                      "--no-terminal","--idle=no","--aid=1","--ao=null",
+                      "--terminal=yes","--msg-level=all=v","--idle=no","--aid=1","--ao=null",
                       "--input-ipc-client=fd://"+str(child.fileno()),
                       "--","/proc/self/fd/"+str(fd)]
                 with tempfile.TemporaryFile() as log:
@@ -91,8 +94,10 @@ def smoke(root,sdk):
                     child.close()
                     ipc=IPC(parent)
                     try:
-                        tracks=wait_for(lambda:ipc.request("get_property","track-list"),
-                                        "two audio tracks")
+                        def ready_tracks():
+                            rows=ipc.request("get_property","track-list") or []
+                            return rows if sum(t.get("type")=="audio" for t in rows)==2 else None
+                        tracks=wait_for(ready_tracks,"two audio tracks")
                         tracks=[t for t in tracks if t.get("type")=="audio"]
                         if len(tracks)!=2 or {t.get("ff-index") for t in tracks}!={0,1}:
                             raise RuntimeError("Incorrect audio stream mapping: "+str(tracks))
@@ -124,8 +129,11 @@ def smoke(root,sdk):
                             proc.kill()
                             proc.wait(timeout=5)
                         if sys.exc_info()[0]:
-                            log.seek(0)
-                            print(log.read(16384).decode(errors="replace"),file=sys.stderr)
+                            log.seek(0,os.SEEK_END)
+                            log.seek(max(0,log.tell()-24000))
+                            print("\n=== MPV STARTUP / PLAYBACK LOG ===",file=sys.stderr)
+                            print(log.read().decode(errors="replace"),file=sys.stderr)
+                            print("mpv exit status:",proc.returncode,file=sys.stderr)
     print("Real mpv local playback smoke test passed. No HDMI bitstream verified.")
 
 if __name__=="__main__":

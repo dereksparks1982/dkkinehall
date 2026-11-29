@@ -1938,3 +1938,8 @@ html.dk-standalone .folder-actions #playerServer[hidden]{display:none!important;
 #playerServerLight:is([data-state="ready"],[data-state="scanning"]){background:#36bc65;border-color:#7ee6a3;box-shadow:0 0 7px #36bc6570;}
 #playerServerLight:is([data-state="off"],[data-state="unavailable"]){background:#d52b35;border-color:#ff9096;}
 #playerServerLight:is([data-state="starting"],[data-state="stopping"]){background:#f5f7fb;border-color:#b6a04e;}
+
+html.dk-standalone .dk-next-card .dk-recommend-art{width:100%;max-height:150px;object-fit:contain;border-radius:6px;}
+html.dk-standalone .dk-next-card .dk-recommend-art[hidden]{display:none!important;}
+html.dk-standalone .dk-next-card .dk-recommend-description{font-size:.85rem;margin:0;max-height:6em;overflow:auto;}
+html.dk-standalone .dk-next-card progress{width:100%;accent-color:#d52b1e;}

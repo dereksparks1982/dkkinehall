@@ -2460,13 +2460,14 @@ function connect(){
   if(nativeBridge?.openSharedSettings&&nativeBridge?.changeSharedSetting){
     const button=create("button","btn","Settings");button.type="button";button.id="librarySettings";
     $("scanLibrary").after(button);
-    const dlg=create("dialog","dk-library-settings-dialog");dlg.setAttribute("aria-label","Settings");
+    const dlg=create("dialog","dk-library-settings-dialog dk-inline-library-settings");dlg.setAttribute("aria-label","Settings");
     const header=create("div","dk-library-settings-heading");
     const title=create("strong",null,"Settings");
     const close=create("button","btn","Close");close.type="button";
     const feedback=create("p","helper");feedback.setAttribute("role","status");
     const body=create("div","playback-settings-panel dk-library-settings-content");
-    header.append(title,close);dlg.append(header,feedback,body);document.body.append(dlg);
+    header.append(title,close);dlg.append(header,feedback,body);document.querySelector(".library-shell > main").prepend(dlg);
+    dlg.id="dkInlineLibrarySettings";button.setAttribute("aria-controls",dlg.id);button.setAttribute("aria-expanded","false");
     let epoch=0,busy=false,selectedCategory=null;
     const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["disc","DVD & Disc"],["network","Network"],["library","Library"],["server",say("Server","Сервер")],["tools",say("Tools","Инструменты")],["general","General"]];
     const nav=create("div","dk-settings-category-nav");dlg.insertBefore(nav,body);
@@ -2691,10 +2692,11 @@ function connect(){
     });
     close.addEventListener("click",()=>{if(!busy)dlg.close();});
     dlg.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
-    dlg.addEventListener("close",()=>{epoch++;reportEpoch++;serverPanel.hidden=true;diagnosticPanel.hidden=true;networkDiagPanel.hidden=true;networkDiagEpoch++;body.replaceChildren();button.focus();});
+    dlg.addEventListener("keydown",event=>{if(event.key==="Escape"&&!busy){event.preventDefault();event.stopPropagation();dlg.close();}});
+    dlg.addEventListener("close",()=>{button.setAttribute("aria-expanded","false");epoch++;reportEpoch++;serverPanel.hidden=true;diagnosticPanel.hidden=true;networkDiagPanel.hidden=true;networkDiagEpoch++;body.replaceChildren();button.focus();});
     openCinemaSettings=async(category=null)=>{
       if(dlg.open){chooseCategory(category);return;}
-      const ticket=++epoch;dlg.showModal();chooseCategory(category);setFeedback(category==="server"?"":"Loading settings…");body.inert=true;busy=true;
+      const ticket=++epoch;dlg.show();button.setAttribute("aria-expanded","true");dlg.scrollIntoView({block:"nearest"});chooseCategory(category);setFeedback(category==="server"?"":"Loading settings…");body.inert=true;busy=true;
       try{const sections=await nativeBridge.openSharedSettings(lang());if(ticket===epoch&&dlg.open){renderShared(sections);setFeedback("");}}
       catch(_){if(ticket===epoch&&dlg.open&&selectedCategory!=="server")setFeedback("Could not open settings.");}
       finally{busy=false;body.inert=false;}

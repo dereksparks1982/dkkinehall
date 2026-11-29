@@ -787,7 +787,7 @@ async function updateProgress(id,position,duration,completed=false,playedDelta=0
       const progress=Number.isFinite(seconds)?Math.max(0,seconds):row.position||0;
       const standalone=typeof window!=="undefined"&&Boolean(window.DKLibraryBridge?.internalPages);
       const total=standalone?Math.max(0,Number(row.duration)||0,Number.isFinite(length)?length:0):Number.isFinite(length)&&length>0?length:row.duration||0;
-      if(standalone&&Number(row.watchResetAt)>observedAt){saved=true;return;}
+      if(standalone&&(Number(row.watchResetAt)>observedAt||Number(row.sequenceStartedAt)>observedAt)){saved=true;return;}
       if(standalone&&(!Number.isFinite(seconds)||seconds<0)){saved=true;return;}
       const finishWindow=Math.min(12,total*0.05);
       // A completion request cannot override the recorded source duration.
@@ -799,7 +799,7 @@ async function updateProgress(id,position,duration,completed=false,playedDelta=0
       // Preserve their existing eligibility when transitioning to the new clock.
       const prior=Number.isFinite(row.watchedSeconds)?row.watchedSeconds:Math.min(10,Math.max(0,Number(row.position)||0));
       object.put({...row,position:done?0:progress,duration:total,
-        lastPlayed:Date.now(),completed:done,
+        lastPlayed:standalone?Math.max(Number(row.lastPlayed)||0,Number(row.sequenceStartedAt)||0,Number(observedAt)||0):Date.now(),completed:done,
         ...(standalone?{watchedSeconds:Math.min(10,prior+delta),watchedChangedAt:done&&!row.completed?Date.now():row.watchedChangedAt}: {})});
       saved=true;
     };

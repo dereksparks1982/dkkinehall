@@ -2110,6 +2110,133 @@ async function discover(ticket,manual=false){
 function navigateCinema(page){
  window.DKLiveTV?.close();clearFeature();homeSearchOpen=false;homePage=page;collectionBrowseId=null;selectedSeries=null;selectedSeason=null;visibleCount=72;collectionFilter={kind:"",value:"",query:"",saved:false};void render();
 }
+
+const studioKey="dk-kinehall.studio.projects.v1";
+const studioTypes=[
+ ["video","Video Studio","Видеостудия","Timeline planning, editing and export","Планирование монтажа и экспорт"],
+ ["audio","Audio Studio","Аудиостудия","Soundtrack projects and audio tools","Звуковые проекты и инструменты"],
+ ["disc","Disc Studio","Студия дисков","Disc projects and capacity planning","Проекты дисков и расчёт ёмкости"],
+ ["cover","Cover Designer","Дизайн обложек","Printable front covers","Печатные обложки"],
+ ["restore","Restoration Studio","Студия восстановления","Restoration projects and playback adjustments","Проекты восстановления и настройки воспроизведения"]
+];
+function studioRead(){
+ try{const x=JSON.parse(localStorage.getItem(studioKey)||"[]");return Array.isArray(x)?x.filter(v=>v&&typeof v.id==="string"&&studioTypes.some(t=>t[0]===v.kind)&&typeof v.name==="string"):[];}catch(_){return [];}
+}
+function studioDownload(name,data,type){
+ const url=URL.createObjectURL(new Blob([data],{type})),a=create("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function studioDialog(id,en,ru){
+ if($(id)?.open)return null;
+ const dlg=create("dialog","dk-studio-dialog");dlg.id=id;dlg.setAttribute("aria-label",say(en,ru));
+ const header=create("div","dk-studio-header"),title=create("h2",null,say(en,ru)),close=cinemaButton("Close","Закрыть",()=>dlg.close());
+ header.append(title,close);dlg.append(header);document.body.append(dlg);
+ dlg.addEventListener("close",()=>dlg.remove());dlg.showModal();return dlg;
+}
+async function launchLibraryTool(kind,dlg){
+ try{await nativeBridge.openMediaTool(kind);dlg?.close();}catch(_){status("Could not open media tool.","Не удалось открыть инструмент.",true);}
+}
+function openStudio(){
+ const dlg=studioDialog("dkStudio","DK Studio","Студия ДК");if(!dlg)return;
+ let projects=studioRead(),kind="video",selected=null;
+ const tabs=create("nav","dk-studio-tabs"),layout=create("div","dk-studio-layout"),left=create("section","dk-studio-projects"),body=create("section","dk-studio-work"),message=create("p","helper");
+ message.setAttribute("role","status");layout.append(left,body);dlg.append(tabs,message,layout);
+ const b=(parent,en,ru,fn)=>{const node=cinemaButton(en,ru,fn);parent.append(node);return node;};
+ const field=(parent,en,ru,value,change,type="text")=>{
+  const label=create("label","dk-studio-field",say(en,ru)),input=create("input","field");input.type=type;input.value=value??"";input.addEventListener("input",()=>change(input.value));label.append(input);parent.append(label);return input;
+ };
+ const save=()=>{try{localStorage.setItem(studioKey,JSON.stringify(projects));message.textContent=say("Project saved locally.","Проект сохранён на устройстве.");}catch(_){message.textContent=say("Could not save projects.","Не удалось сохранить проекты.");}};
+ const active=()=>projects.find(x=>x.id===selected&&x.kind===kind);
+ const make=()=>{const p={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind,name:say("Untitled project","Новый проект"),notes:"",assets:[],options:{},updated:Date.now()};projects.push(p);selected=p.id;save();render();};
+ const mutate=(p,key,value)=>{p[key]=value;p.updated=Date.now();save();};
+ const option=(p,key,value)=>{p.options={...(p.options||{}),[key]:value};p.updated=Date.now();save();};
+ const tools={
+ video:[["Trim video","Обрезка видео","trim-video"],["Join videos","Объединение видео","join-videos"],["Convert / export","Преобразование и экспорт","video-conversion"],["Record media","Запись медиа","screen-recording"]],
+ audio:[["Extract audio","Извлечение звука","audio-extraction"],["Convert media","Преобразование медиа","video-conversion"]],
+ disc:[["Open optical disc","Открыть оптический диск","disc"]],
+ cover:[],restore:[["Convert media","Преобразование медиа","video-conversion"]]
+ };
+ function showCover(p,container){
+  const options=p.options||{},controls=create("div","dk-studio-fields"),preview=create("div","dk-cover-preview");
+  const o=(key,value)=>{option(p,key,value);draw();};
+  field(controls,"Cover title","Название обложки",options.title??p.name,v=>o("title",v));
+  field(controls,"Subtitle","Подзаголовок",options.subtitle??"",v=>o("subtitle",v));
+  field(controls,"Background","Фон",options.background||"#17243b",v=>o("background",v),"color");
+  field(controls,"Text colour","Цвет текста",options.ink||"#ffffff",v=>o("ink",v),"color");
+  container.append(controls,preview);
+  function draw(){
+   const v=p.options||{},svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+   svg.setAttribute("xmlns","http://www.w3.org/2000/svg");svg.setAttribute("viewBox","0 0 129 183");svg.setAttribute("width","129mm");svg.setAttribute("height","183mm");
+   function element(tag,attrs,text){const el=document.createElementNS(svg.namespaceURI,tag);for(const [k,val] of Object.entries(attrs))el.setAttribute(k,String(val));if(text!==undefined)el.textContent=text;svg.append(el);return el;}
+   element("rect",{width:129,height:183,fill:/^#[0-9a-f]{6}$/i.test(v.background||"")?v.background:"#17243b"});
+   const ink=/^#[0-9a-f]{6}$/i.test(v.ink||"")?v.ink:"#ffffff";
+   const lines=(String(v.title??p.name).match(/.{1,22}(?:\s|$)|.{1,22}/gu)||[""]).slice(0,6);
+   lines.forEach((line,i)=>element("text",{x:64.5,y:45+i*9,"text-anchor":"middle","font-family":"sans-serif","font-weight":"bold","font-size":8,fill:ink},line.trim()));
+   const sub=(String(v.subtitle||"").match(/.{1,32}(?:\s|$)|.{1,32}/gu)||[]).slice(0,5);
+   sub.forEach((line,i)=>element("text",{x:64.5,y:130+i*6,"text-anchor":"middle","font-family":"sans-serif","font-size":5,fill:ink},line.trim()));
+   element("rect",{x:5,y:5,width:119,height:173,fill:"none",stroke:ink,"stroke-width":.5});
+   preview.replaceChildren(svg);return svg;
+  }
+  draw();
+  b(container,"Export cover SVG","Экспорт обложки SVG",()=>studioDownload("DK-cover.svg",new XMLSerializer().serializeToString(draw()),"image/svg+xml"));
+  container.append(create("p","helper",say("Front cover, 129 × 183 mm. Print at actual size.","Лицевая обложка, 129 × 183 мм. Печатайте в исходном масштабе.")));
+ }
+ function render(){
+  tabs.replaceChildren();for(const t of studioTypes){const tab=b(tabs,t[1],t[2],()=>{kind=t[0];selected=null;render();});tab.setAttribute("aria-pressed",String(kind===t[0]));}
+  left.replaceChildren(create("h3",null,say("Projects","Проекты")));b(left,"New project","Новый проект",make);
+  for(const p of projects.filter(p=>p.kind===kind).sort((a,b)=>(b.updated||0)-(a.updated||0))){const node=b(left,p.name,p.name,()=>{selected=p.id;render();});node.setAttribute("aria-pressed",String(p.id===selected));}
+  const importLabel=create("label","dk-studio-field",say("Import project","Импорт проекта")),picker=create("input","field");picker.type="file";picker.accept=".json,application/json";importLabel.append(picker);left.append(importLabel);
+  picker.onchange=async()=>{try{const file=picker.files[0];if(!file)return;const p=JSON.parse(await file.text());if(!p||typeof p.name!=="string"||!studioTypes.some(t=>t[0]===p.kind))throw Error("Invalid project");const assets=Array.isArray(p.assets)?p.assets.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.size)&&x.size>=0).map(x=>({name:x.name,size:x.size,track:String(x.track||"")})):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets,options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
+  const t=studioTypes.find(t=>t[0]===kind);body.replaceChildren(create("h3",null,say(t[1],t[2])),create("p","helper",say(t[3],t[4])));
+  const quick=create("div","dk-studio-actions");
+  for(const [en,ru,tool] of tools[kind])b(quick,en,ru,()=>void launchLibraryTool(tool,dlg));
+  if(kind==="restore")b(quick,"Picture settings","Настройки изображения",()=>{dlg.close();void openCinemaSettings?.("picture");});
+  if(kind==="audio")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
+  body.append(quick);
+  const p=active();
+  if(!p){body.append(create("p","helper",say("Create or select a project to start.","Создайте или выберите проект.")));return;}
+  const edit=create("div","dk-studio-fields");field(edit,"Project name","Название проекта",p.name,v=>mutate(p,"name",v)).addEventListener("change",render);
+  const notesLabel=create("label","dk-studio-field",say("Project notes","Заметки проекта")),notes=create("textarea","field");notes.value=p.notes||"";notes.rows=3;notes.oninput=()=>mutate(p,"notes",notes.value);notesLabel.append(notes);edit.append(notesLabel);body.append(edit);
+  const actions=create("div","dk-studio-actions");
+  b(actions,"Export project","Экспорт проекта",()=>studioDownload("DK-studio-project.json",JSON.stringify(p,null,2),"application/json"));
+  b(actions,"Delete project","Удалить проект",()=>{if(!confirm(say("Delete this project record? Media files are not affected.","Удалить запись проекта? Медиафайлы не будут затронуты.")))return;projects=projects.filter(x=>x.id!==p.id);selected=null;save();render();});
+  body.append(actions);
+  if(kind==="cover"){showCover(p,body);return;}
+  const assets=create("section","dk-studio-assets"),assetLabel=create("label","dk-studio-field",say("Add source references","Добавить ссылки на исходники")),files=create("input","field");files.type="file";files.multiple=true;assetLabel.append(files);assets.append(assetLabel);
+  files.onchange=()=>{p.assets=[...(p.assets||[]),...Array.from(files.files).map(f=>({name:f.name,size:f.size,track:kind==="audio"?"audio":"video"}))];save();render();};
+  let total=0;for(const [i,item] of (p.assets||[]).entries()){total+=Number(item.size)||0;const row=create("div","dk-studio-asset-row"),label=create("span",null,item.name+" · "+((item.size||0)/1048576).toFixed(1)+" "+say("MiB","МиБ"));row.append(label);
+   if(kind==="video"||kind==="audio"){const select=create("select","select");for(const [id,en,ru] of [["video","Video","Видео"],["audio","Audio","Звук"],["subtitle","Subtitles","Субтитры"]]){const opt=create("option",null,say(en,ru));opt.value=id;select.append(opt);}select.value=item.track||"video";select.onchange=()=>{item.track=select.value;save();};row.append(select);}
+   const move=d=>{const j=i+d;if(j<0||j>=p.assets.length)return;[p.assets[i],p.assets[j]]=[p.assets[j],p.assets[i]];save();render();};
+   const up=b(row,"↑","↑",()=>move(-1)),down=b(row,"↓","↓",()=>move(1));up.disabled=i===0;down.disabled=i===p.assets.length-1;
+   b(row,"Remove","Удалить",()=>{p.assets.splice(i,1);save();render();});assets.append(row);
+  }
+  assets.append(create("p","helper",say("References store names and sizes only. Select actual files again in the media tools.","Ссылки содержат только имена и размеры. Выберите исходные файлы повторно в инструментах обработки.")));
+  if(kind==="disc"){
+   const types=[["cd",700000000,"CD"],["dvd",4700000000,"DVD"],["dvd-dl",8500000000,"DVD DL"],["bd",25000000000,"BD"],["bd-dl",50000000000,"BD DL"]];
+   const label=create("label","dk-studio-field",say("Target disc","Целевой диск")),select=create("select","select");
+   for(const [id,bytes,name] of types){const o=create("option",null,name);o.value=id;select.append(o);}
+   select.value=p.options?.disc||"dvd";select.onchange=()=>{option(p,"disc",select.value);render();};label.append(select);assets.append(label);
+   const cap=types.find(x=>x[0]===select.value)?.[1]||4700000000,bar=create("progress");bar.max=cap;bar.value=Math.min(total,cap);assets.append(bar,create("p","helper",(total/1e9).toFixed(2)+" / "+(cap/1e9).toFixed(2)+" "+say("GB (raw file sizes; authoring overhead excluded)","ГБ (без накладных расходов записи)")));
+   if(total>cap)assets.append(create("p",null,say("Selected files exceed nominal capacity.","Размер файлов превышает номинальную ёмкость.")));
+  }
+  if(kind==="restore"){const label=create("label","dk-studio-field",say("Restoration goal","Цель восстановления")),select=create("select","select");for(const [id,en,ru] of [["denoise","Denoise","Шумоподавление"],["upscale","Upscale","Увеличение разрешения"],["colour","Colour correction","Цветокоррекция"],["audio","Audio cleanup","Очистка звука"]]){const o=create("option",null,say(en,ru));o.value=id;select.append(o);}select.value=p.options?.goal||"denoise";select.onchange=()=>option(p,"goal",select.value);label.append(select);assets.append(label);}
+  body.append(assets,create("p","helper",say("Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.","Планирование проектов доступно. Монтаж, микширование, создание дисков и экспорт восстановления разрабатываются.")));
+ }
+ render();
+}
+function openStudioMaintenance(){
+ const dlg=studioDialog("dkStudioMaintenance","Maintenance","Обслуживание");if(!dlg)return;
+ const actions=create("div","dk-studio-actions");
+ for(const [id,en,ru] of [["addLibraryFolder","Add folder","Добавить папку"],["scanLibrary","Scan library","Проверить медиатеку"],["libraryRefreshMetadata","Refresh metadata","Обновить метаданные"],["libraryEmptyTrash","Empty library trash","Очистить корзину медиатеки"]]){
+  const source=$(id);if(!source)continue;actions.append(cinemaButton(en,ru,()=>{dlg.close();source.click();}));
+ }
+ actions.append(cinemaButton("Server settings and diagnostics","Настройки и диагностика сервера",()=>{dlg.close();void openCinemaSettings?.("server");}));
+ dlg.append(actions,create("p","helper",say("Backup, duplicate review and file repair workspaces are planned.","Резервное копирование, поиск дубликатов и восстановление файлов запланированы.")));
+}
+function openStudioSkins(){
+ const dlg=studioDialog("dkStudioSkins","Skins","Оформление");if(!dlg)return;
+ dlg.append(create("h3",null,say("DK Kinehall default","Стандартное оформление ДК Кинехолл")),create("p",null,say("Active: red, white and blue. Native skin import and adaptive Kodi layouts are planned. Imported skins will preserve access to DK-only controls.","Активно: красный, белый и синий. Импорт собственных тем и адаптивных тем Коди запланирован. Темы сохранят доступ ко всем функциям ДК.")));
+}
+
 function setupCinema(){
  const shell=document.querySelector(".library-shell"),main=shell.querySelector("main"),top=shell.querySelector(".topbar"),tabs=main.querySelector(".library-tabs");
  const side=create("aside","dk-cinema-sidebar"),nav=create("nav","dk-cinema-nav"),bottom=create("div","dk-cinema-bottom"),brand=top.querySelector(".brand");
@@ -2121,7 +2248,7 @@ function setupCinema(){
  function adopt(b,icon,en,ru){
   if(!b)return null;
   b.classList.add("dk-cinema-nav-button");b.dataset.icon=icon;b.dataset.en=en;b.dataset.ru=ru;b.removeAttribute("role");
-  const paths={dkNavSearch:"M21 21l-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0",dkNavHome:"M3 10l9-7 9 7v10H4V10M9 20v-7h6v7",tabMovies:"M4 3h16v18H4zM4 8h16M4 16h16M8 3v18M16 3v18",tabTV:"M3 5h18v14H3zM6 9h12M6 12h12M6 15h12",libraryLiveTV:"M3 7h18v13H3zM8 3l4 4 4-4",dkNavWatch:"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z",dkNavCollections:"M3 4h4v16H3zM10 4h4v16h-4zM17 4h4v16h-4z",showPlayer:"M6 3l15 9-15 9z",librarySettings:"M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"};
+  const paths={dkNavSearch:"M21 21l-5-5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0",dkNavHome:"M3 10l9-7 9 7v10H4V10M9 20v-7h6v7",tabMovies:"M4 3h16v18H4zM4 8h16M4 16h16M8 3v18M16 3v18",tabTV:"M3 5h18v14H3zM6 9h12M6 12h12M6 15h12",libraryLiveTV:"M3 7h18v13H3zM8 3l4 4 4-4",dkNavWatch:"m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-3-5.5 3 1-6.2L3 9.6l6.2-.9z",dkNavCollections:"M3 4h4v16H3zM10 4h4v16h-4zM17 4h4v16h-4z",showPlayer:"M6 3l15 9-15 9z",dkNavStudio:"M3 8h18v13H3zM3 8l3-5h15l-3 5M9 3l-3 5M15 3l-3 5",dkNavAddons:"M3 4h7v4h4V4h7v7h-4v3h4v7h-7v-4h-4v4H3v-7h4v-3H3z",dkNavSkins:"M12 3a9 9 0 1 0 9 9h-4a2 2 0 0 1-2-2V3zM7 10h.1M10 6h.1M7 15h.1",dkNavMaintenance:"M3 17h18v4H3zM5 17l2-12h10l2 12M8 19h2",librarySettings:"M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0"};
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS("http://www.w3.org/2000/svg","path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("class","dk-cinema-nav-icon");path.setAttribute("d",paths[b.id]||paths.dkNavHome);path.setAttribute("fill",b.id==="showPlayer"?"currentColor":"none");path.setAttribute("stroke","currentColor");path.setAttribute("stroke-width","1.65");path.setAttribute("stroke-linejoin","round");path.setAttribute("stroke-linecap","round");svg.append(path);
   b.replaceChildren(svg,create("span","dk-cinema-nav-label",say(en,ru)));return b;
@@ -2130,6 +2257,7 @@ function setupCinema(){
  for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
  nav.append(navButton("dkNavWatch","☆","Watchlist","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")));
  const player=adopt($("showPlayer"),"▶","Player","Проигрыватель");if(player)nav.append(player);
+ if(nativeBridge?.openMediaTool)nav.append(navButton("dkNavStudio","▣","Studio","Студия",openStudio),navButton("dkNavAddons","◇","Add-ons","Дополнения",()=>void launchLibraryTool("addons")),navButton("dkNavSkins","◈","Skins","Оформление",openStudioSkins),navButton("dkNavMaintenance","⚙","Maintenance","Обслуживание",openStudioMaintenance));
  const settings=adopt($("librarySettings"),"⚙","Settings","Настройки");if(settings)bottom.append(settings);
  if(settings&&openCinemaSettings){
   const server=cinemaButton("Server","Сервер",()=>void openCinemaSettings("server"),"dk-sidebar-server");

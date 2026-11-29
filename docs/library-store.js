@@ -337,7 +337,7 @@ async function scanFolder(folder,{manual=false,onProgress=()=>{},signal}={}){
       const from=previous[0],to=discovered[0];
       const merged={...to,
         position:from.position||0,duration:from.duration||0,
-        lastPlayed:from.lastPlayed||0,completed:from.completed||false,watchedSeconds:from.watchedSeconds,sequenceStartedAt:from.sequenceStartedAt,watchResetAt:from.watchResetAt,watchedChangedAt:from.watchedChangedAt,continueHidden:!!from.continueHidden,
+        lastPlayed:from.lastPlayed||0,completed:from.completed||false,watchedSeconds:from.watchedSeconds,sequenceStartedAt:from.sequenceStartedAt,continueSelectedAt:from.continueSelectedAt,watchResetAt:from.watchResetAt,watchedChangedAt:from.watchedChangedAt,continueHidden:!!from.continueHidden,
         episodeTitle:from.metadataVerified?
           from.episodeTitle:to.episodeTitle,
         metadataVerified:from.metadataVerified||false,
@@ -462,7 +462,7 @@ async function resetNativeLibrary(kind,keepHistory){
    if(kind==="all"||row.kind===kind){
     removed.push({id:row.id,filename:row.filename,size:row.size,modified:row.modified});art.delete(row.id);
     if(keepHistory){
-     const saved={};for(const key of ["id","source","kind","title","series","season","episode","year","folderId","nativePath","nativeRoot","volumeIdentity","filename","relative","size","modified","fileNode","position","duration","lastPlayed","completed","watchedSeconds","sequenceStartedAt","watchResetAt","watchedChangedAt","continueHidden","manualClassification"])if(row[key]!==undefined)saved[key]=row[key];
+     const saved={};for(const key of ["id","source","kind","title","series","season","episode","year","folderId","nativePath","nativeRoot","volumeIdentity","filename","relative","size","modified","fileNode","position","duration","lastPlayed","completed","watchedSeconds","sequenceStartedAt","continueSelectedAt","watchResetAt","watchedChangedAt","continueHidden","manualClassification"])if(row[key]!==undefined)saved[key]=row[key];
      cursor.update({...saved,resetArchived:true,missing:true,scopeExcluded:!!row.scopeExcluded});
     }else cursor.delete();
    }cursor.continue();
@@ -600,7 +600,7 @@ async function mergeNativeRows(old,target,candidate=null){
         if(!recent.completed&&!(Number(recent.position)>2)&&
           !other.completed&&Number(other.position)>2)recent=other;
         const updated={...to,localizations:{...from.localizations,...to.localizations},position:recent.position||0,duration:recent.duration||to.duration||0,
-          lastPlayed:recent.lastPlayed||0,completed:!!recent.completed,watchedSeconds:recent.watchedSeconds,sequenceStartedAt:recent.sequenceStartedAt,watchResetAt:recent.watchResetAt,watchedChangedAt:recent.watchedChangedAt,continueHidden:!!recent.continueHidden};
+          lastPlayed:recent.lastPlayed||0,completed:!!recent.completed,watchedSeconds:recent.watchedSeconds,sequenceStartedAt:recent.sequenceStartedAt,continueSelectedAt:recent.continueSelectedAt,watchResetAt:recent.watchResetAt,watchedChangedAt:recent.watchedChangedAt,continueHidden:!!recent.continueHidden};
         const watchedSource=(from.watchedChangedAt||0)>(to.watchedChangedAt||0)?from:(to.watchedChangedAt?to:(from.completed?from:to.completed?to:recent));
         updated.completed=!!watchedSource.completed;updated.watchedChangedAt=watchedSource.watchedChangedAt;
         if(updated.completed)updated.position=0;
@@ -674,7 +674,7 @@ async function hideEntry(id){
         nativeRoot:row.nativeRoot,volumeIdentity:row.volumeIdentity,filename:row.filename,
         relative:row.relative,size:row.size,modified:row.modified,userHidden:true,
         position:row.position,duration:row.duration,lastPlayed:row.lastPlayed,
-        completed:row.completed,watchedSeconds:row.watchedSeconds,sequenceStartedAt:row.sequenceStartedAt,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true});
+        completed:row.completed,watchedSeconds:row.watchedSeconds,sequenceStartedAt:row.sequenceStartedAt,continueSelectedAt:row.continueSelectedAt,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true});
       tx.objectStore("art").delete(id);hidden=true;
     };
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Remove from library failed"));

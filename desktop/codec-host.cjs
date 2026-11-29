@@ -659,6 +659,10 @@ function digitalCodec(track){
  if(track?.codec==="dts")return /DTS.HD|DTS:X|DTS Express/i.test(track.profile||"")?"dts-hd":"dts";
  return null;
 }
+function digitalFormatMatches(codec,format,ao){
+ const expected={ac3:"spdif-ac3",eac3:"spdif-eac3",dts:"spdif-dts","dts-hd":"spdif-dtshd",truehd:"spdif-truehd"};
+ return ao==="alsa"&&Object.hasOwn(expected,codec)&&expected[codec]===format;
+}
 async function digitalDevices(){
  const cmd=digitalMpv();if(!cmd)return [];
  const lines=await processOutput(cmd,["--no-config","--audio-device=help"],5000,65536);
@@ -696,7 +700,7 @@ async function digitalStart(source,device,index,position){
  digitalSession=s;
  try{
   const socketPath=path.join(dir,"mpv.sock");
-  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--audio-spdif="+codec,"--ao=alsa","--audio-device="+device,"--input-ipc-server="+socketPath,"--",file];
+  const args=["--no-config","--load-scripts=no","--ytdl=no","--autoload-files=no","--access-references=no","--demuxer=lavf","--no-video","--audio-display=no","--pause","--no-terminal","--idle=no","--aid=no","--audio-spdif="+codec,"--audio-fallback-to-null=no","--audio-device="+device,"--input-ipc-server="+socketPath,"--",file];
   s.child=spawn(mpv,args,{stdio:"ignore",shell:false,env:mpv===binary("mpv")?codecEnvironment():process.env});
   s.child.once("error",()=>{if(digitalSession===s)closeDigital();});
   s.child.once("exit",()=>{if(digitalSession===s)closeDigital();});
@@ -736,14 +740,15 @@ async function digitalStart(source,device,index,position){
   if(!selected||!Number.isInteger(selected.id))throw Error("Could not match selected audio stream");
   await digitalRPC(s,["set_property","aid",selected.id]);
   await digitalRPC(s,["seek",position,"absolute+exact"]);
-  let format="";
+  let format="",ao="";
   const outputDeadline=Date.now()+4000;
   while(Date.now()<outputDeadline&&digitalSession===s){
    format=String(await digitalGet(s,"audio-out-params/format").catch(()=>""));
-   if(format.startsWith("spdif-"))break;
+   ao=String(await digitalGet(s,"current-ao").catch(()=>""));
+   if(digitalFormatMatches(codec,format,ao))break;
    await new Promise(resolve=>setTimeout(resolve,100));
   }
-  if(digitalSession!==s||!format.startsWith("spdif-"))throw Error("Receiver did not negotiate compressed output");
+  if(digitalSession!==s||!digitalFormatMatches(codec,format,ao))throw Error("Receiver did not negotiate compressed output");
   s.format=format;s.lastCommand=Date.now();
   const watchdog=()=>{if(digitalSession!==s)return;if(Date.now()-s.lastCommand>4000){closeDigital();return;}s.watchdog=setTimeout(watchdog,500);};watchdog();
   return {id:s.id,format,device};
@@ -759,10 +764,11 @@ async function digitalSync(id,position,paused){
   const at=await digitalGet(s,"time-pos");
   if(!Number.isFinite(at))throw Error("Digital clock unavailable");
   const drift=position-at;
+  if(paused&&!s.paused){await digitalRPC(s,["set_property","pause",true]);s.paused=true;}
   if(Math.abs(drift)>.35)await digitalRPC(s,["seek",position,"absolute+exact"]);
-  if(s.paused!==paused){await digitalRPC(s,["set_property","pause",paused]);s.paused=paused;}
-  const format=await digitalGet(s,"audio-out-params/format");
-  if(typeof format!=="string"||!format.startsWith("spdif-"))throw Error("Compressed output lost");
+  if(!paused&&s.paused){await digitalRPC(s,["set_property","pause",false]);s.paused=false;}
+  const format=await digitalGet(s,"audio-out-params/format"),ao=await digitalGet(s,"current-ao");
+  if(!digitalFormatMatches(s.codec,format,ao))throw Error("Compressed output lost");
   return {format,drift};
  }catch(e){if(digitalSession===s)closeDigital();throw e;}finally{s.busy=false;}
 }

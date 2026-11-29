@@ -477,3 +477,7 @@ DK Studio provides five separate workspaces: Video Studio, Audio Studio, Disc St
 Next Studio work: durable project media handles, timeline/clip model, preview and FFmpeg render pipeline; audio waveform and multitrack mixing; optical disc creation and verification; full cover layouts and artwork; restoration processing. Adaptive skins must preserve access to DK-specific controls. Existing Kodi/Plex and paused VLC work retained.
 
 Three complete modified JavaScript files passed syntax validation. Installed layout, project persistence, export and native handoffs have not yet been tested. No new dependency or branch. No tag published through the available connector.
+
+## 1.11.1 development build (2026-11-29)
+
+Extend existing Maglite button sound to trusted primary clicks and touch-generated clicks on the video surface, including empty screen and canvas. Use the existing sound asset, volume, setting and debounce; no extra touch listener, no change to playback or fullscreen behavior. Exclude interactive controls and dialogs from surface fallback. Existing button and keyboard feedback remains unchanged. Source syntax checked; installed mouse/touch audio acceptance pending.

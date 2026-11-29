@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.6.0";
+const VERSION="1.7.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -4050,7 +4050,7 @@ async function luaExtensionRPC(session,op,args){
 function startLuaExtension(source,name,installedId=null){
   if(typeof source!=="string"||!source.trim())throw Error("Empty Lua source");
   const worker=path.join(path.dirname(playerFile),"kinehall-lua.py");
-  const env={...process.env,LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
+  const env={...process.env,DK_LUA_USER_DATA:app.getPath("userData"),LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
   delete env.LD_PRELOAD;delete env.LD_AUDIT;
   const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
   const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),dialogs:new Map(),dialogSerial:0,capabilities:new Set(),pendingEvents:new Map(),stopping:false,message:"",waitTimer:null,waitResolve:null,stopTimer:null};

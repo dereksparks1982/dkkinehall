@@ -3651,7 +3651,7 @@
       protocol.addEventListener("change",updatePlaylistInfo);
       channelName.type="text";channelName.maxLength=64;startAt.type=stopAt.type="datetime-local";
       for(const [value,en,ru] of [["0","Once","Однократно"],["1","Daily","Ежедневно"],["7","Weekly","Еженедельно"]]){const option=document.createElement("option");option.value=value;option.textContent=streamSay(en,ru);repeat.append(option);}channelNote.className=channelMessage.className="helper";
-      channelNote.textContent=streamSay("Use the output settings above to create independent channels. Leave the start empty for immediate streaming. Scheduled channels run while Kinehall is open.","Используйте параметры выше для создания независимых каналов. Пустое время начала означает немедленный запуск. Расписание действует, пока Кинехолл открыт.");
+      channelNote.textContent=streamSay("Use the output settings above to create independent channels. Leave the start empty for immediate streaming. Broadcasts continue after closing Kinehall. Reopen the manager to stop them.","Используйте параметры выше для создания независимых каналов. Пустое время начала означает немедленный запуск. Трансляции продолжаются после закрытия Кинехолла. Чтобы остановить их, снова откройте управление.");
       channelMessage.setAttribute("role","status");
       channelList.style.display="grid";channelList.style.gap="8px";
       let channels=[],channelBusy=false,channelEpoch=0;

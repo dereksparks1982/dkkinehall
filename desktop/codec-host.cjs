@@ -12,8 +12,18 @@ const path=require("node:path");
 const os=require("node:os");
 const http=require("node:http");
 const crypto=require("node:crypto");
-const {spawn}=require("node:child_process");
-const {app,ipcMain,dialog,BrowserWindow}=require("electron");
+const nativeSpawn=require("node:child_process").spawn;
+const workerMode=require.main===module&&process.argv[2]==="--dk-kinehall-broadcast-worker";
+const workerChildren=new Set();
+function spawn(...args){
+ const child=nativeSpawn(...args);
+ if(workerMode){workerChildren.add(child);child.once("close",()=>workerChildren.delete(child));}
+ return child;
+}
+const {app,ipcMain,dialog,BrowserWindow}=workerMode?{app:{
+ getAppPath:()=>path.dirname(__dirname),
+ getPath:name=>{if(name!=="userData")throw Error("Unavailable worker path");return process.argv[3];}
+}}:require("electron");
 const {capabilityFromEncoders,chooseOutput}=require("./codec-policy.cjs");
 const {resolveSource}=require("./codec-source.cjs");
 const checkVideo=(id,filePath)=>require("./library-host.cjs").checkPlayableSource(id,filePath);
@@ -2023,6 +2033,115 @@ async function previewFrame(source,seconds){
   });
  });
 }
+// Same-user private control socket, separate from receiver network endpoints.
+function broadcastSocketPath(){
+ const root=path.join(os.tmpdir(),"dk-kinehall-broadcast-"+process.getuid()+"-"+crypto.createHash("sha256").update(app.getPath("userData")).digest("hex").slice(0,24));
+ try{fs.mkdirSync(root,{mode:0o700});}catch(error){if(error.code!=="EEXIST")throw error;}
+ const stat=fs.lstatSync(root);
+ if(!stat.isDirectory()||stat.uid!==process.getuid()||(stat.mode&0o077))throw Error("Unsafe broadcast control directory");
+ return path.join(root,"control.sock");
+}
+function workerRequest(action,payload={},timeout=120000){
+ const body=JSON.stringify({version:1,action,payload});
+ if(Buffer.byteLength(body)>8*1024*1024)return Promise.reject(Error("Broadcast request too large"));
+ return new Promise((resolve,reject)=>{
+  const request=http.request({socketPath:broadcastSocketPath(),path:"/control",method:"POST",headers:{"Content-Type":"application/json","Content-Length":Buffer.byteLength(body)}},response=>{
+   let raw="";response.setEncoding("utf8");
+   response.on("data",chunk=>{raw+=chunk;if(raw.length>2*1024*1024)request.destroy(Error("Broadcast response too large"));});
+   response.once("error",reject);
+   response.once("end",()=>{try{const row=JSON.parse(raw);if(response.statusCode!==200||row.version!==1||row.ok!==true)throw Error(row.error||"Broadcast worker request failed");resolve(row.value);}catch(error){reject(error);}});
+  });
+  request.once("error",reject);request.setTimeout(timeout,()=>request.destroy(Error("Broadcast worker timed out")));request.end(body);
+ });
+}
+let workerStarting=null,workerChild=null;
+async function ensureBroadcastWorker(){
+ if(workerStarting)return workerStarting;
+ workerStarting=(async()=>{
+  try{return await workerRequest("ping",{},1500);}catch(error){
+   if(!["ENOENT","ECONNREFUSED"].includes(error.code))throw error;
+  }
+  const socket=broadcastSocketPath();
+  if(!workerChild){
+   try{const st=fs.lstatSync(socket);if(!st.isSocket()||st.uid!==process.getuid())throw Error("Unsafe broadcast socket");fs.unlinkSync(socket);}catch(error){if(error.code!=="ENOENT")throw error;}
+   const child=nativeSpawn(process.execPath,[__filename,"--dk-kinehall-broadcast-worker",app.getPath("userData")],{detached:true,stdio:"ignore",env:{...process.env,ELECTRON_RUN_AS_NODE:"1"}});
+   workerChild=child;
+   const clear=()=>{if(workerChild===child)workerChild=null;};
+   child.once("error",clear);child.once("exit",clear);child.unref();
+  }
+  for(let i=0;i<50;i++){
+   try{return await workerRequest("ping",{},1000);}catch(error){if(!["ENOENT","ECONNREFUSED"].includes(error.code))throw error;}
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  throw Error("Background broadcast worker unavailable");
+ })();
+ try{return await workerStarting;}finally{workerStarting=null;}
+}
+async function broadcastCommand(action,payload){
+ await ensureBroadcastWorker();
+ return workerRequest(action,payload);
+}
+function startScheduledBroadcastWorker(){
+ if(fs.existsSync(broadcastSchedulePath()))void ensureBroadcastWorker().catch(error=>console.warn("DK Kinehall broadcast worker:",error.message));
+}
+let workerPreparing=false,workerClosing=false;
+async function dispatchBroadcastWorker(action,payload){
+ if(workerClosing)throw Error("Broadcast worker stopping");
+ switch(action){
+  case "ping":return {running:true,version:1};
+  case "status":return broadcastSnapshot();
+  case "list":return listBroadcasts();
+  case "stop":return stopBroadcast();
+  case "manage":return manageBroadcast(payload.id,payload.action);
+  case "start":return startBroadcast(payload.source,payload.options);
+  case "create":
+   if(!Array.isArray(payload.extra))throw Error("Invalid broadcast playlist");
+   if(workerPreparing)throw Error("Broadcast preparation already running");
+   workerPreparing=true;
+   try{return await createBroadcastChannel(payload.source,payload.options,payload.extra,()=>!workerClosing);}
+   finally{workerPreparing=false;}
+  default:throw Error("Unknown broadcast control command");
+ }
+}
+function runBroadcastWorker(){
+ if(process.platform!=="linux"||!path.isAbsolute(app.getPath("userData")||""))throw Error("Invalid worker environment");
+ const socket=broadcastSocketPath();
+ const control=http.createServer((req,res)=>{
+  if(workerClosing||req.method!=="POST"||req.url!=="/control"){res.writeHead(404);res.end();return;}
+  const reply=(code,value)=>{if(!res.destroyed){res.writeHead(code,{"Content-Type":"application/json"});res.end(JSON.stringify(value));}};
+  let bytes=0;const chunks=[];
+  req.on("data",chunk=>{bytes+=chunk.length;if(bytes>8*1024*1024)req.destroy();else chunks.push(chunk);});
+  req.once("error",()=>{});
+  req.once("end",async()=>{
+   try{
+    const row=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if(row.version!==1||typeof row.action!=="string"||!row.payload||typeof row.payload!=="object")throw Error("Invalid broadcast command");
+    const value=await dispatchBroadcastWorker(row.action,row.payload);reply(200,{version:1,ok:true,value});
+   }catch(error){reply(400,{version:1,ok:false,error:String(error.message||error).slice(0,300)});}
+  });
+ });
+ control.maxConnections=16;control.requestTimeout=120000;control.headersTimeout=10000;
+ let socketIdentity=null;
+ const shutdown=()=>{
+  if(workerClosing)return;workerClosing=true;
+  stopAllBroadcasts();
+  for(const child of workerChildren)try{child.kill("SIGTERM");}catch(_){}
+  control.close();control.closeAllConnections?.();
+  const end=()=>{
+   for(const child of workerChildren)try{child.kill("SIGKILL");}catch(_){}
+   try{const st=fs.lstatSync(socket);if(socketIdentity&&st.ino===socketIdentity.ino&&st.dev===socketIdentity.dev)fs.unlinkSync(socket);}catch(_){}
+   process.exit(0);
+  };
+  if(!workerChildren.size)return end();
+  setTimeout(end,1500);
+ };
+ process.once("SIGTERM",shutdown);process.once("SIGINT",shutdown);
+ control.once("error",error=>{console.error(error.message);process.exitCode=1;});
+ control.listen(socket,()=>{
+  fs.chmodSync(socket,0o600);socketIdentity=fs.lstatSync(socket);
+  restoreBroadcastSchedules();
+ });
+}
 function install(win,contents=win?.webContents) {
   if(!contents)throw new Error("A DK Kinehall player view is required");
   playerContents=contents;
@@ -2032,12 +2151,12 @@ function install(win,contents=win?.webContents) {
     if(windowRef&&!windowRef.isDestroyed()&&windowRef!==win)
       throw new Error("A native decoder is already attached to another player");
     windowRef=win;
-    restoreBroadcastSchedules();
-    win.once("closed",()=>{closeDigital();stopAllBroadcasts();cancelStream();server?.close();server=null;windowRef=null;});
+    startScheduledBroadcastWorker();
+    win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
     return;
   }
   installed=true;windowRef=win;
-  restoreBroadcastSchedules();
+  startScheduledBroadcastWorker();
   ipcMain.handle("dk-codec:export",async(event,language)=>{
     if(!onlyWindow(event))throw Error("Rejected export request");
     await exportVideo(windowRef,language==="ru"?"ru":"en");
@@ -2047,7 +2166,9 @@ function install(win,contents=win?.webContents) {
     onlyWindow(event)?status():{ready:false});
   ipcMain.handle("dk-codec:broadcast-start",async(event,source,options)=>{
     if(!onlyWindow(event))throw Error("Rejected stream request");
-    return startBroadcast(await resolveSource(source,checkVideo),options);
+    const resolved=await resolveSource(source,checkVideo);
+    if(!onlyWindow(event))throw Error("Player closed");
+    return broadcastCommand("start",{source:resolved,options});
   });
   let preparingBroadcast=false;
   ipcMain.handle("dk-codec:broadcast-channel-create",async(event,source,options,extra=[])=>
@@ -2069,13 +2190,13 @@ function install(win,contents=win?.webContents) {
         if(files.length%64===0)await new Promise(resolve=>setImmediate(resolve));
       }
       if(!stillOpen())throw Error("Player closed");
-      return await createBroadcastChannel(resolved,options,files,stillOpen);
+      return await broadcastCommand("create",{source:resolved,options,extra:files});
     }finally{preparingBroadcast=false;}
   });
-  ipcMain.handle("dk-codec:broadcast-channel-list",event=>onlyWindow(event)?listBroadcasts():[]);
-  ipcMain.handle("dk-codec:broadcast-channel-action",(event,id,action)=>{if(!onlyWindow(event))throw Error("Rejected broadcast request");return manageBroadcast(id,action);});
-  ipcMain.handle("dk-codec:broadcast-status",event=>onlyWindow(event)?broadcastSnapshot():{phase:"idle"});
-  ipcMain.handle("dk-codec:broadcast-stop",event=>onlyWindow(event)?stopBroadcast():{phase:"idle"});
+  ipcMain.handle("dk-codec:broadcast-channel-list",event=>onlyWindow(event)?broadcastCommand("list",{}):[]);
+  ipcMain.handle("dk-codec:broadcast-channel-action",(event,id,action)=>{if(!onlyWindow(event))throw Error("Rejected broadcast request");return broadcastCommand("manage",{id,action});});
+  ipcMain.handle("dk-codec:broadcast-status",event=>onlyWindow(event)?broadcastCommand("status",{}):{phase:"idle"});
+  ipcMain.handle("dk-codec:broadcast-stop",event=>onlyWindow(event)?broadcastCommand("stop",{}):{phase:"idle"});
   ipcMain.handle("dk-codec:display-hdr",async event=>{if(!onlyWindow(event))throw Error("Rejected display diagnostics");return displayHDRDiagnostics();});
   ipcMain.handle("dk-codec:digital-devices",async event=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalDevices();});
   ipcMain.handle("dk-codec:digital-start",async(event,source,device,index,position)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalStart(source,device,index,position);});
@@ -2144,7 +2265,8 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))return;
     cancelStream();return true;
   });
-  win.once("closed",()=>{closeDigital();stopAllBroadcasts();cancelStream();server?.close();server=null;windowRef=null;});
-  app.once("before-quit",()=>{closeDigital();stopAllBroadcasts();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
+  win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
+  app.once("before-quit",()=>{closeDigital();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
 }
-module.exports={install};
+module.exports={install,startScheduledBroadcastWorker};
+if(workerMode)runBroadcastWorker();

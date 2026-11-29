@@ -43,13 +43,14 @@ def processes():
                 Path(exe).name.lower() == "electron" and
                 ("dk-kinehall" in exe.lower() or "dk kinehall" in exe.lower()
                  or "dk-kinehall" in command or "dk kinehall" in command))
+            worker = player and b"--dk-kinehall-broadcast-worker" in args
             server = exe.startswith(str(private) + "/") and Path(exe).name == "jellyfin"
             if player or server:
-                found[int(proc.name)] = (stat[19], "player" if player else "server")
+                found[int(proc.name)] = (stat[19], "broadcast" if worker else "player" if player else "server")
         except (OSError, IndexError):
             continue
     return found
-for group in ("player", "server"):
+for group in ("player", "broadcast", "server"):
     deadline = time.monotonic() + 30
     sent = set()
     while True:
@@ -69,7 +70,7 @@ for group in ("player", "server"):
         if time.monotonic() >= deadline:
             sys.exit("ERROR: Kinehall " + group + " did not stop; update aborted without changing installed files.")
         time.sleep(.25)
-print("DK Kinehall and private Jellyfin stopped.")
+print("DK Kinehall, broadcast worker and private Jellyfin stopped.")
 PYTHON
 
 WORK="$(mktemp -d)"

@@ -4102,6 +4102,7 @@ function install(originalWindow,originalPlayer){
   });
   if(!app.requestSingleInstanceLock()){app.quit();return;}
   viewerStart();
+  try{if(fs.existsSync(path.join(__dirname,"codec-host.cjs")))require("./codec-host.cjs").startScheduledBroadcastWorker?.();}catch(error){console.warn("DK Kinehall broadcast startup:",error.message);}
   cleanVoiceCacheTemporary();
   app.on("second-instance",(_event,argv,cwd)=>enqueueExternal(argv,cwd));
   ipcMain.handle("dk-library:language-get",(event,fallback)=>{

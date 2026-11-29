@@ -1932,7 +1932,9 @@ html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="sett
 html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"]:is(:hover,:focus-visible,:active,[aria-expanded="true"]){
  color:#17243b!important;text-shadow:none!important;border-image-source:var(--dk-faceted-white)!important;
 }
-html.dk-standalone .folder-actions #playerServer{display:flex;align-items:center;justify-content:center;gap:8px;}
+html.dk-standalone .folder-actions #playerServer{position:relative;display:flex;align-items:center;justify-content:center;gap:0;}
+/* Align the lamp with the center of the right-hand pill cap. */
+html.dk-standalone .folder-actions #playerServerLight{position:absolute;top:50%;right:calc((var(--dk-folder-action-height,46px) - 12px) / 2 - 1px);transform:translateY(-50%);margin:0;box-sizing:border-box;}
 html.dk-standalone .folder-actions #playerServer[hidden]{display:none!important;}
 #playerServerLight{width:12px;height:12px;box-sizing:border-box;display:inline-block;flex:none;border-radius:50%;background:#777;border:1px solid #aaa;}
 #playerServerLight:is([data-state="ready"],[data-state="scanning"]){background:#36bc65;border-color:#7ee6a3;box-shadow:0 0 7px #36bc6570;}

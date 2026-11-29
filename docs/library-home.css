@@ -719,4 +719,6 @@ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk
 html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #librarySettings.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}
 @media(max-width:620px){html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #librarySettings.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}}
 
-html.dk-standalone .topbar #dkSidebarServerLight{order:1;}
+/* Match the player: keep the label centered and the lamp at the right cap center. */
+html.dk-standalone .topbar #dkSidebarServer{position:relative;gap:0;}
+html.dk-standalone .topbar #dkSidebarServerLight{position:absolute;top:50%;right:calc(17px / var(--dk-library-zoom,1) - 1px);transform:translateY(-50%);margin:0;box-sizing:border-box;order:1;}

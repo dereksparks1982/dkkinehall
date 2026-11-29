@@ -28,7 +28,9 @@
     "library_single_window_verified": false,
     "shared_scan_buttons_verified": false,
     "gold_highlights_verified": false,
-    "movie_metadata_verified": false
+    "movie_metadata_verified": false,
+    "digital_audio_runtime_packaged_verified": false,
+    "digital_audio_receiver_and_sync_verified": false
   },
   "reason": "Development source is not an accepted, fully verified standalone release. Do not update the installed player.",
   "codec_bundle_asset_url": null,

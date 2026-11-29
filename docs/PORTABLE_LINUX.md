@@ -116,3 +116,7 @@ Open Tools → DK Add-ons Manager. Import a ZIP or select an unpacked Kodi add-o
 ### Kodi video plug-in preview (1.9.0)
 
 In Tools → DK Add-ons Manager, import a trusted Python Kodi video plug-in and click Open. The initial bridge supports basic directory listing, same-plugin navigation, per-add-on settings storage and HTTP/HTTPS media handoff. The Python process runs with your OS user's access. External dependencies and full Kodi API compatibility are not yet implemented. Legacy Plex packages can be imported but not run. Installed acceptance remains pending.
+
+### Legacy Plex channel preview (1.10.0)
+
+Import a trusted Plex bundle and click Open in Tools → DK Add-ons Manager. The initial Python 3 framework adapter supports simple channel directories, callbacks and HTTP/HTTPS playback results. Python 2-only code, metadata agents and the complete legacy framework are not yet supported. Kodi typed settings and declared defaults are also now implemented. Runtime acceptance remains pending.

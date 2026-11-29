@@ -5659,6 +5659,9 @@
     const widthField=field(widthInput),heightField=field(heightInput),qualityField=field(qualityInput),videoRateField=field(videoRate),audioRateField=field(audioRate),customRate=numberField(1,120,24),customRateField=field(customRate);customRate.step="0.001";
     dialog.append(title,hint,destination,sourceLabel,cameraLabel,rateLabel,customRateField.label,sizeLabel,widthField.label,heightField.label,formatLabel,videoCodecLabel,audioCodecLabel,qualityField.label,videoRateField.label,audioRateField.label,micLabel,audioLabel,systemLabel,message,controls);document.body.append(dialog);
     let recording=null,opening=false,refreshing=false,notice="";
+    const indicator=button();indicator.className="dk-recording-indicator";indicator.hidden=true;screen.append(indicator);
+    indicator.onclick=()=>{if(recording&&!dialog.open){dialog.show();labels();}};
+    const setIndicator=()=>{indicator.hidden=!recording;indicator.textContent=recording?(recording.stopping?t("Saving…","Сохранение…"):(recording.recorder.state==="paused"?t("Paused","Пауза"):"● REC")+" "+elapsed(recording)):"";indicator.title=t("Open recording controls","Открыть управление записью");indicator.setAttribute("aria-label",indicator.title+" "+indicator.textContent);};
     function labels(){
       title.textContent=t("Media Recording","Запись медиа");hint.textContent=t("Choose a capture source and output format. MP4 is encoded after recording stops.","Выберите источник и формат записи. Кодирование MP4 выполняется после остановки записи.");
       micText.textContent=t("Include microphone","Записывать микрофон");cameraText.textContent=t("Camera device","Видеокамера");audioText.textContent=t("Microphone device","Микрофон");
@@ -5674,16 +5677,16 @@
       widthField.label.hidden=heightField.label.hidden=audioOnly||resolution.value!=="custom";qualityField.label.hidden=audioOnly||!mp4;videoRateField.label.hidden=audioOnly;audioRateField.label.hidden=mp4&&audioCodec.value!=="aac";
       const controlsLocked=!!recording||opening||refreshing;widthInput.disabled=heightInput.disabled=videoRate.disabled=audioRate.disabled=controlsLocked;qualityInput.disabled=controlsLocked||Number(videoRate.value)>0;
       cameraLabel.hidden=source.value!=="dk-camera";audioLabel.hidden=source.value!=="dk-microphone"&&!mic.checked;
-      systemText.textContent=t("System audio source","Источник системного звука");systemHint.textContent=t("Choose an audio-output monitor exposed by Linux. If none appears, enable or expose a monitor in your sound settings and refresh.","Выберите доступный в Linux монитор аудиовыхода. Если его нет, включите монитор в настройках звука и обновите список.");systemLabel.hidden=source.value==="dk-microphone";
+      systemText.textContent=t("System audio source","Источник системного звука");systemHint.textContent=t("Automatic tries desktop audio, a Linux output monitor, then decoded Kinehall audio. Choose Off only for a silent recording.","Автоматический режим использует звук рабочего стола, монитор аудиовыхода Linux или декодированный звук Кинехолла. Выберите «Выключено» только для записи без звука.");systemLabel.hidden=source.value==="dk-microphone";
       rate.options[0].textContent=t("Automatic","Автоматически");rate.options[rate.options.length-1].textContent=t("Custom","Своя частота");customRateField.text.textContent=t("Custom frame rate (1–120 FPS)","Своя частота кадров (1–120 кадр/с)");customRateField.label.hidden=audioOnly||rate.value!=="custom";customRate.disabled=controlsLocked||audioOnly;
       sourceText.textContent=t("Capture source","Источник записи");rateText.textContent=t("Frame rate","Частота кадров");sizeText.textContent=t("Maximum resolution","Максимальное разрешение");
-      refresh.textContent=t("Refresh sources","Обновить источники");start.textContent=t("Start recording","Начать запись");stop.textContent=t("Stop and save","Остановить и сохранить");discard.textContent=t("Discard recording","Удалить запись");close.textContent=t("Close","Закрыть");
-      const locked=!!recording||opening;source.disabled=refresh.disabled=cameraDevice.disabled=audioDevice.disabled=systemDevice.disabled=format.disabled=videoCodec.disabled=audioCodec.disabled=locked||refreshing;rate.disabled=resolution.disabled=mic.disabled=locked||refreshing||source.value==="dk-microphone";start.disabled=locked||refreshing||!source.value;stop.disabled=!recording||recording.stopping;pause.disabled=stop.disabled;pause.textContent=recording?.recorder.state==="paused"?t("Resume recording","Продолжить запись"):t("Pause recording","Приостановить запись");discard.disabled=stop.disabled;close.disabled=opening||!!recording;
+      refresh.textContent=t("Refresh sources","Обновить источники");start.textContent=t("Start recording","Начать запись");stop.textContent=t("Stop and save","Остановить и сохранить");discard.textContent=t("Discard recording","Удалить запись");close.textContent=recording?t("Hide controls","Скрыть управление"):t("Close","Закрыть");
+      const locked=!!recording||opening;source.disabled=refresh.disabled=cameraDevice.disabled=audioDevice.disabled=systemDevice.disabled=format.disabled=videoCodec.disabled=audioCodec.disabled=locked||refreshing;rate.disabled=resolution.disabled=mic.disabled=locked||refreshing||source.value==="dk-microphone";start.disabled=locked||refreshing||!source.value;stop.disabled=!recording||recording.stopping;pause.disabled=stop.disabled;pause.textContent=recording?.recorder.state==="paused"?t("Resume recording","Продолжить запись"):t("Pause recording","Приостановить запись");discard.disabled=stop.disabled;close.disabled=opening;setIndicator();
     }
     async function refreshDevices(){
       let devices=[];try{devices=await navigator.mediaDevices.enumerateDevices();}catch(_){}
       for(const [select,kind,en,ru] of [[cameraDevice,"videoinput","Camera","Камера"],[audioDevice,"audioinput","Microphone","Микрофон"]]){const old=select.value,def=node("option",t("System default","Системное устройство"));def.value="";select.replaceChildren(def);let n=0;for(const d of devices){if(d.kind!==kind||!d.deviceId||["default","communications"].includes(d.deviceId))continue;const o=node("option",d.label||t(en,ru)+" "+(++n));o.value=d.deviceId;select.append(o);}if([...select.options].some(o=>o.value===old))select.value=old;}
-      const oldSystem=systemDevice.value,off=node("option",t("Off","Выключено"));off.value="";systemDevice.replaceChildren(off);
+      const oldSystem=systemDevice.options.length?systemDevice.value:"auto",automatic=node("option",t("Automatic (recommended)","Автоматически (рекомендуется)")),off=node("option",t("Off","Выключено"));automatic.value="auto";off.value="";systemDevice.replaceChildren(automatic,off);
       for(const d of devices){if(d.kind!=="audioinput"||!d.deviceId||["default","communications"].includes(d.deviceId)||!/(monitor|loopback|stereo mix|монитор|стереомикшер)/i.test(d.label||""))continue;const o=node("option",d.label);o.value=d.deviceId;systemDevice.append(o);}
       if([...systemDevice.options].some(o=>o.value===oldSystem))systemDevice.value=oldSystem;
     }
@@ -5699,19 +5702,20 @@
       finally{await refreshDevices();refreshing=false;labels();}
     }
     function elapsed(r){const s=Math.max(0,Math.floor(((r.pausedAt||Date.now())-r.started-r.pausedMs)/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
-    function progress(r){message.textContent=(r.recorder.state==="paused"?t("Paused","Пауза"):t("Recording","Идёт запись"))+" · "+elapsed(r)+" · "+(r.bytes/1048576).toFixed(1)+t(" MB"," МБ");}
+    function progress(r){message.textContent=(r.recorder.state==="paused"?t("Paused","Пауза"):t("Recording","Идёт запись"))+" · "+elapsed(r)+" · "+(r.bytes/1048576).toFixed(1)+t(" MB"," МБ")+(r.audioLabel?" · "+r.audioLabel:"");setIndicator();}
     async function finalize(r){
       if(r.finalizing)return;r.finalizing=true;clearInterval(r.timer);
       for(const track of r.stream.getTracks())track.stop();
       for(const input of r.audioInputs||[])for(const track of input.getTracks())track.stop();
+      if(r.tap)try{r.tap.disconnect();}catch(_){}
       if(r.mix)await r.mix.close().catch(()=>{});
       await r.writes.catch(()=>{});
       try{
         if(r.discard){await bridge.screenRecordAction("cancel",r.token);message.textContent=t("Recording discarded.","Запись удалена.");}
         else if(r.failed){const result=await bridge.screenRecordAction("recover",r.token);message.textContent=t("Recording interrupted: ","Запись прервана: ")+(r.error||"")+(result.bytes?t(" · Partial recording retained: "," · Частичная запись сохранена: ")+result.name:t(" · No recording data saved."," · Данные записи отсутствуют."));}
-        else{if(r.format==="mp4")message.textContent=t("Exporting MP4…","Экспорт MP4…");const result=await bridge.screenRecordAction("finish",r.token);message.textContent=(result.exportFailed?t("MP4 export failed. Original WebM retained: ","Ошибка экспорта MP4. Исходный WebM сохранён: "):t("Saved: ","Сохранено: "))+result.name;}
+        else{if(r.format==="mp4")message.textContent=t("Exporting MP4…","Экспорт MP4…");const result=await bridge.screenRecordAction("finish",r.token);message.textContent=(result.exportFailed?t("MP4 export failed. Original WebM retained: ","Ошибка экспорта MP4. Исходный WebM сохранён: "):t("Saved: ","Сохранено: "))+result.name;if(r.expectAudio&&result.audioVerified!==true)message.textContent+=result.audioVerified===false?t(" · Warning: no audio track in saved file."," · Внимание: в файле нет звуковой дорожки."):t(" · Audio track could not be verified."," · Не удалось проверить звуковую дорожку.");}
       }catch(_){message.textContent=t("Could not finalize the recording. Check the destination for a partial file.","Не удалось завершить запись. Проверьте папку назначения на наличие частичного файла.");}
-      finally{if(recording===r)recording=null;labels();}
+      finally{if(recording===r)recording=null;labels();if(!dialog.open)status(message.textContent,!r.failed&&!r.discard,true);}
     }
     function stopNow(r,remove=false){
       if(!r||r.stopping)return;r.stopping=true;r.discard=remove;labels();
@@ -5720,22 +5724,48 @@
     }
     async function begin(){
       if(opening||recording||!source.value)return;opening=true;labels();
-      let grant=null,stream=null,mix=null,audioInputs=[];
+      let grant=null,stream=null,mix=null,tap=null,audioInputs=[];
       try{
-        const audioOnly=source.value==="dk-microphone",systemId=audioOnly?"":systemDevice.value;
+        const audioOnly=source.value==="dk-microphone",noAudio=format.value==="mp4"&&audioCodec.value==="none",systemId=audioOnly||noAudio?"":systemDevice.value;
+        const wantMic=!audioOnly&&!noAudio&&mic.checked,expectAudio=audioOnly||wantMic||!!systemId;
         const explicitWebm=format.value==="webm"&&!audioOnly&&["vp8","vp9"].includes(videoCodec.value);
-        const mime=(explicitWebm?[`video/webm;codecs=${videoCodec.value}${mic.checked||systemId?",opus":""}`]:audioOnly?["audio/webm;codecs=opus","audio/webm"]:(mic.checked||systemId)?["video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"]:["video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm"]).find(x=>MediaRecorder.isTypeSupported(x));
-        if(!mime)throw Error("WebM recording unavailable");
+        let audioLabel="";
         const custom=resolution.value==="custom",height=custom?Number(heightInput.value):Number(resolution.value),width=custom?Number(widthInput.value):Math.round(height*16/9),fps=rate.value==="auto"?null:rate.value==="custom"?Number(customRate.value):Number(rate.value);
         if(!audioOnly&&fps!==null&&(!Number.isFinite(fps)||fps<1||fps>120)){message.textContent=t("Choose a frame rate from 1 to 120 FPS.","Выберите частоту от 1 до 120 кадр/с.");return;}
         const videoKbps=audioOnly?0:Number(videoRate.value),audioKbps=Number(audioRate.value),quality=format.value==="mp4"?Number(qualityInput.value):0;
         if((!audioOnly&&(!Number.isInteger(width)||width<160||width>7680||!Number.isInteger(height)||height<120||height>4320))||!Number.isInteger(videoKbps)||(videoKbps!==0&&(videoKbps<250||videoKbps>100000))||!Number.isInteger(audioKbps)||(audioKbps!==0&&(audioKbps<32||audioKbps>320))||!Number.isInteger(quality)||quality<0||quality>100){message.textContent=t("Check resolution and bitrate values: video 250–100000 kbps, audio 32–320 kbps, or 0 for automatic.","Проверьте разрешение и битрейт: видео 250–100000 кбит/с, звук 32–320 кбит/с или 0 для автоматического выбора.");return;}
-        grant=await bridge.screenRecordBegin(source.value,format.value,videoCodec.value,audioCodec.value,{quality,videoKbps,audioKbps});if(!grant)return;
+        grant=await bridge.screenRecordBegin(source.value,format.value,videoCodec.value,audioCodec.value,{quality,videoKbps,audioKbps,expectAudio});if(!grant)return;
         destination.textContent=t("Recordings folder: ","Папка записей: ")+grant.folder;
         const audioConstraint=audioDevice.value?{deviceId:{exact:audioDevice.value}}:true;
         stream=audioOnly?await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}):await navigator.mediaDevices.getUserMedia({audio:false,video:grant.sourceId==="dk-camera"?{...(cameraDevice.value?{deviceId:{exact:cameraDevice.value}}:{}),width:{ideal:width,max:width},height:{ideal:height,max:height},...(fps===null?{}:{frameRate:{ideal:fps,max:fps}})}:{mandatory:{chromeMediaSource:"desktop",chromeMediaSourceId:grant.sourceId,maxWidth:width,maxHeight:height,...(fps===null?{}:{maxFrameRate:fps})}}});
-        if(!audioOnly&&mic.checked)audioInputs.push(await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}));
-        if(systemId)audioInputs.push(await navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:systemId},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false}));
+        if(wantMic)audioInputs.push(await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}));
+        if(systemId){
+          const monitor=async id=>navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
+          let input=null;
+          if(systemId!=="auto"){input=await monitor(systemId);audioLabel=t("System audio monitor","Монитор системного звука");}
+          else{
+            if(grant.sourceId!=="dk-camera")try{
+              input=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:"desktop",chromeMediaSourceId:grant.sourceId}},video:false});
+              audioLabel=t("Desktop audio","Звук рабочего стола");
+            }catch(_){}
+            if(input&&!input.getAudioTracks().length){input.getTracks().forEach(track=>track.stop());input=null;}
+            if(!input){
+              for(const option of Array.from(systemDevice.options).filter(o=>o.value&&o.value!=="auto")){
+                try{input=await monitor(option.value);if(input.getAudioTracks().length){audioLabel=t("System audio monitor","Монитор системного звука");break;}input.getTracks().forEach(track=>track.stop());input=null;}catch(_){input=null;}
+              }
+            }
+            if(!input){
+              // Tap the existing decoded audio graph rather than binding the
+              // media element twice or playing a second copy of the audio.
+              if(!current()||state.stopped||digitalLink||mkvAudio||!ensureVolumeBoost())throw Error(t("System audio is unavailable. Choose an output monitor, open a decoded video, or explicitly select Off.","Системный звук недоступен. Выберите монитор аудиовыхода, откройте декодированное видео или явно отключите звук."));
+              const graph=volumeAudioGraph;await graph.context.resume();
+              const destination=graph.context.createMediaStreamDestination();
+              graph.gain.connect(destination);tap={disconnect:()=>graph.gain.disconnect(destination)};
+              input=destination.stream;audioLabel=t("Kinehall audio only","Только звук Кинехолла");
+            }
+          }
+          audioInputs.push(input);
+        }
         if(audioInputs.some(input=>!input.getAudioTracks().length))throw Error("Audio input unavailable");
         if(audioInputs.length===1){for(const track of audioInputs[0].getAudioTracks())stream.addTrack(track);}
         if(audioInputs.length>1){
@@ -5746,8 +5776,12 @@
         }
         const captureVideoRate=format.value==="webm"&&videoKbps?videoKbps*1000:height>=2160?12000000:height>=1080?6000000:3000000;
         const captureAudioRate=format.value==="webm"&&audioKbps?audioKbps*1000:128000;
+        const hasAudio=stream.getAudioTracks().some(track=>track.readyState==="live");
+        if(expectAudio&&!hasAudio)throw Error(t("Requested audio track unavailable","Запрошенная звуковая дорожка недоступна"));
+        const mime=(explicitWebm?[`video/webm;codecs=${videoCodec.value}${hasAudio?",opus":""}`]:audioOnly?["audio/webm;codecs=opus","audio/webm"]:hasAudio?["video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"]:["video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm"]).find(x=>MediaRecorder.isTypeSupported(x));
+        if(!mime)throw Error("WebM recording unavailable");
         const recorder=new MediaRecorder(stream,audioOnly?{mimeType:mime,audioBitsPerSecond:captureAudioRate}:{mimeType:mime,videoBitsPerSecond:captureVideoRate,...(stream.getAudioTracks().length?{audioBitsPerSecond:captureAudioRate}:{})});
-        const r={token:grant.token,format:format.value,stream,recorder,mix,audioInputs,started:Date.now(),pausedAt:0,pausedMs:0,bytes:0,writes:Promise.resolve(),pending:0,stopping:false,failed:false,discard:false};
+        const r={token:grant.token,format:format.value,stream,recorder,mix,tap,audioInputs,expectAudio,audioLabel,started:Date.now(),pausedAt:0,pausedMs:0,bytes:0,writes:Promise.resolve(),pending:0,stopping:false,failed:false,discard:false};
         recording=r;
         recorder.ondataavailable=e=>{
           if(!e.data.size||r.discard||r.failed)return;
@@ -5766,10 +5800,11 @@
         recorder.onerror=event=>{r.failed=true;r.error=String(event.error?.message||event.error?.name||t("Encoder error","Ошибка кодировщика"));stopNow(r);};
         recorder.onstop=()=>void finalize(r);
         for(const track of new Set([...stream.getTracks(),...audioInputs.flatMap(input=>input.getAudioTracks())]))track.addEventListener("ended",()=>{if(!r.stopping&&!r.finalizing){r.failed=true;r.error=t("Capture source ended","Источник записи отключился");stopNow(r);}}, {once:true});
-        recorder.start(1000);r.timer=setInterval(()=>{if(!r.stopping)progress(r);},1000);progress(r);grant=null;stream=null;mix=null;audioInputs=[];
+        recorder.start(1000);r.timer=setInterval(()=>{if(!r.stopping)progress(r);},1000);progress(r);dialog.close();grant=null;stream=null;mix=null;tap=null;audioInputs=[];
       }catch(error){
         if(stream)for(const track of stream.getTracks())track.stop();
         for(const input of audioInputs)for(const track of input.getTracks())track.stop();
+        if(tap)try{tap.disconnect();}catch(_){}
         if(mix)await mix.close().catch(()=>{});
         if(grant)try{await bridge.screenRecordAction("cancel",grant.token);}catch(_){}
         if(recording){clearInterval(recording.timer);recording=null;}
@@ -5779,8 +5814,9 @@
     refresh.onclick=()=>void sources();source.onchange=mic.onchange=format.onchange=resolution.onchange=rate.onchange=audioCodec.onchange=videoRate.onchange=labels;start.onclick=()=>void begin();stop.onclick=()=>stopNow(recording);
     pause.onclick=()=>{const r=recording;if(!r||r.stopping)return;try{if(r.recorder.state==="recording")r.recorder.pause();else if(r.recorder.state==="paused")r.recorder.resume();}catch(_){message.textContent=t("Recording state could not be changed.","Не удалось изменить состояние записи.");}labels();};
     discard.onclick=()=>{if(confirm(t("Discard this recording?","Удалить эту запись?")))stopNow(recording,true);};
-    close.onclick=()=>{if(!recording&&!opening)dialog.close();};
-    dialog.addEventListener("cancel",event=>{if(recording||opening)event.preventDefault();});
+    close.onclick=()=>{if(!opening)dialog.close();};
+    dialog.addEventListener("cancel",event=>{if(opening)event.preventDefault();});
+    dialog.addEventListener("keydown",event=>{if(event.key==="Escape"&&!opening){event.preventDefault();event.stopImmediatePropagation();dialog.close();}});
     openScreenRecorder=()=>{
       settingsDetails.open=false;labels();if(!dialog.open)dialog.show();if(!recording)void sources();
     };

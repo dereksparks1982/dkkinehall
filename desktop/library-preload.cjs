@@ -129,7 +129,7 @@ const nativeLibrary=Object.freeze({
   openSharedSettings:language=>libIpc.invoke("dk-library:settings-open",language==="ru"?"ru":"en"),
   recordingsFolder:()=>libIpc.invoke("dk-library:recordings-folder"),
   screenRecordSources:()=>libIpc.invoke("dk-library:screen-record-sources"),
-  screenRecordBegin:(id,format="webm",videoCodec="h264",audioCodec="aac",encoding={})=>libIpc.invoke("dk-library:screen-record-begin",String(id),String(format),String(videoCodec),String(audioCodec),{quality:Number(encoding.quality??0),videoKbps:Number(encoding.videoKbps??0),audioKbps:Number(encoding.audioKbps??0)}),
+  screenRecordBegin:(id,format="webm",videoCodec="h264",audioCodec="aac",encoding={})=>libIpc.invoke("dk-library:screen-record-begin",String(id),String(format),String(videoCodec),String(audioCodec),{quality:Number(encoding.quality??0),videoKbps:Number(encoding.videoKbps??0),audioKbps:Number(encoding.audioKbps??0),expectAudio:encoding.expectAudio===true}),
   screenRecordAction:(action,token,chunk=null)=>libIpc.invoke("dk-library:screen-record-action",String(action),String(token),chunk),
   extractAudio:(format,profile={},id)=>libIpc.invoke("dk-library:extract-audio",String(format),{height:Number(profile.height??0),quality:String(profile.quality??"standard"),bitrate:Number(profile.bitrate??0),batch:profile.batch===true,copy:profile.copy===true,sourceToken:String(profile.sourceToken||""),videoTrack:Number(profile.videoTrack??-1),audioTrack:Number(profile.audioTrack??-1),subtitleTrack:Number(profile.subtitleTrack??-2)},String(id)),
   pickConversionSource:()=>libIpc.invoke("dk-library:conversion-pick"),

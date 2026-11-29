@@ -1884,3 +1884,7 @@ html.dk-standalone .dk-branded-footer .dk-footer-left{display:inline-flex;align-
 .screen>.dk-live-spatial:active{cursor:grabbing}
 .screen>.dk-live-spatial[hidden],.screen.empty>.dk-live-spatial,.screen.stopped>.dk-live-spatial,.screen.audio>.dk-live-spatial{display:none!important}
 .screen.cursor-hidden>.dk-live-spatial{cursor:none}
+
+/* Compact recording indicator: full capture controls stay hidden until clicked. */
+.screen>.dk-recording-indicator{position:absolute;top:8px;right:10px;z-index:20;min-height:24px;padding:4px 8px;border:1px solid #ff7777;border-radius:6px;background:#901c28;color:#fff;font-size:.72rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.screen>.dk-recording-indicator[hidden]{display:none!important}

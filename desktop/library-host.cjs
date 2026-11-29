@@ -3443,9 +3443,15 @@ async function screenRecordBegin(event,sourceId,format="webm",videoCodec="h264",
   while(fs.existsSync(dest))dest=path.join(folder,base+"-"+n++ +"."+format);
   const token=randomBytes(24).toString("hex"),temp=dest+".partial-"+token.slice(0,10)+".webm";
   const fd=fs.openSync(temp,"wx",0o600);
-  screenRecord={fd,temp,dest,format,videoCodec,audioCodec,quality,videoKbps,audioKbps,token,owner:event.sender.id,bytes:0};
+  screenRecord={fd,temp,dest,format,videoCodec,audioCodec,quality,videoKbps,audioKbps,expectAudio:microphone||encoding?.expectAudio===true,token,owner:event.sender.id,bytes:0};
   return {token,sourceId,name:path.basename(dest),folder:path.dirname(dest)};
  }finally{screenRecordOpening=false;}
+}
+async function recordingHasAudio(file){
+ return new Promise(resolve=>require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-select_streams","a","-show_entries","stream=index","-of","json",file],{env:tvCodecEnv(),timeout:15000,maxBuffer:65536},(error,stdout)=>{
+  if(error)return resolve(null);
+  try{resolve(JSON.parse(stdout).streams.length>0);}catch(_){resolve(null);}
+ }));
 }
 async function screenRecordAction(event,action,token,chunk){
  const r=screenRecord;
@@ -3480,13 +3486,13 @@ async function screenRecordAction(event,action,token,chunk){
    });
    if(!fs.statSync(output).size)throw Error("Empty MP4");
    const bytes=fs.statSync(output).size;fs.linkSync(output,r.dest);fs.unlinkSync(r.temp);
-   return {name:path.basename(r.dest),bytes};
+   return {name:path.basename(r.dest),bytes,audioVerified:r.expectAudio?await recordingHasAudio(r.dest):null};
   }catch(_){
-   return {name:path.basename(r.temp),bytes:r.bytes,exportFailed:true};
+   return {name:path.basename(r.temp),bytes:r.bytes,exportFailed:true,audioVerified:r.expectAudio?await recordingHasAudio(r.temp):null};
   }finally{screenRecordExport=null;try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}}
  }
  fs.linkSync(r.temp,r.dest);fs.unlinkSync(r.temp);
- return {name:path.basename(r.dest),bytes:r.bytes};
+ return {name:path.basename(r.dest),bytes:r.bytes,audioVerified:r.expectAudio?await recordingHasAudio(r.dest):null};
 }
 let audioExtractBusy=false,audioExtractChild=null,conversionJob=null;
 function conversionBegin(event,id){

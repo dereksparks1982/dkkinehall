@@ -722,3 +722,11 @@ html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSideba
 /* Match the player: keep the label centered and the lamp at the right cap center. */
 html.dk-standalone .topbar #dkSidebarServer{position:relative;gap:0;}
 html.dk-standalone .topbar #dkSidebarServerLight{position:absolute;top:50%;right:calc(17px / var(--dk-library-zoom,1) - 1px);transform:translateY(-50%);margin:0;box-sizing:border-box;order:1;}
+
+/* Home uses the approved white faceted navigation artwork, like Settings. */
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button,
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible,[aria-current="page"]){
+ color:#17243b!important;text-shadow:none!important;border-image-source:var(--dk-faceted-white)!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}
+@media(max-width:620px){html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}}

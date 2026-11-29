@@ -7517,6 +7517,9 @@
           if(!w.visible)continue;
           let node,outer;
           if(w.kind==="label"){node=document.createElement("span");outer=node;}
+          else if(w.kind==="html"){node=document.createElement("iframe");node.setAttribute("sandbox","");node.style.cssText="width:100%;min-height:100px;border:0;background:white";node.title=streamSay("Extension content","Содержимое расширения");outer=node;}
+          else if(w.kind==="image"){node=document.createElement("img");node.style.cssText="max-width:100%;max-height:60vh;object-fit:contain";node.alt="";outer=node;}
+          else if(w.kind==="spinner"){node=document.createElement("span");node.style.cssText="display:block;width:24px;height:24px;border:3px solid #8da3be;border-top-color:#fff;border-radius:50%;";node.setAttribute("role","status");node.setAttribute("aria-label",streamSay("Working","Выполняется"));outer=node;}
           else if(w.kind==="button"){node=document.createElement("button");node.type="button";node.className="btn";node.onclick=()=>void view.send("click",w.id);outer=node;}
           else if(w.kind==="checkbox"){outer=document.createElement("label");node=document.createElement("input");node.type="checkbox";const text=document.createElement("span");outer.append(node,text);}
           else if(w.kind==="dropdown"||w.kind==="list"){node=document.createElement("select");node.multiple=w.kind==="list";if(node.multiple)node.size=5;outer=node;}
@@ -7532,6 +7535,9 @@
         const entry=view.widgets.get(w.id);if(!entry)continue;
         const {node,outer}=entry;entry.model=w;node.disabled=extension.busy||!w.enabled;
         if(w.kind==="label"||w.kind==="button")node.textContent=w.text;
+        else if(w.kind==="html"){if(entry.html!==w.text){entry.html=w.text;node.srcdoc="<meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'\"><style>body{font:14px sans-serif;overflow-wrap:anywhere}</style>"+w.text;}}
+        else if(w.kind==="image"){if(entry.image!==w.image){entry.image=w.image;if(w.image)node.src=w.image;else node.removeAttribute("src");}}
+        else if(w.kind==="spinner"){const k=String(w.spinning)+":"+w.animationRevision+":"+w.loops;if(entry.spin!==k){entry.spin=k;entry.animation?.cancel();node.style.visibility=w.spinning?"visible":"hidden";if(w.spinning)entry.animation=node.animate([{transform:"rotate(0deg)"},{transform:"rotate(360deg)"}],{duration:850,iterations:w.loops>0?w.loops:Infinity});}}
         else if(w.kind==="checkbox"){outer.lastChild.textContent=w.text;if(document.activeElement!==node&&!view.pending)node.checked=w.checked;}
         else if(["text","password"].includes(w.kind)){if(document.activeElement!==node&&!view.pending)node.value=w.text;}
         else{

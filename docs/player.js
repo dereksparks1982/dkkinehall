@@ -145,7 +145,10 @@
   for (const control of [playbackFormatInput,hardwareInput,rememberInput,removeWatchedInput,continuousAudioInput])
     control.addEventListener("change",updatePlaybackSettings);
   const current = () => state.queue[state.current] || null;
+  let recommendationEpoch=0;
   const cancelNextCountdown=()=>{
+    recommendationEpoch++;
+    const recommendation=byId("dkEndRecommendation");if(recommendation){if(recommendation.dataset.artUrl)URL.revokeObjectURL(recommendation.dataset.artUrl);recommendation.remove();}
     if(nextCountdown){clearInterval(nextCountdown.timer);nextCountdown=null;}
     const overlay=byId("dkNextCountdown");if(overlay)overlay.hidden=true;
   };
@@ -202,6 +205,84 @@
     nextCountdown={item,timer:setInterval(tick,100)};
     overlay.hidden=false;tick();window.DKLocale?.apply();
   };
+
+  function chooseEndRecommendation(rows,finished,groups,identity,random=Math.random){
+    const eligible=r=>r&&!r.missing&&!r.unavailable&&!r.userHidden&&!r.resetArchived&&!r.scopeExcluded&&!/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(r.filename||"");
+    const norm=s=>String(s||"").normalize("NFKC").trim().toLocaleLowerCase();
+    const movieKey=r=>identity(r)||r.id;
+    const tvKey=r=>norm(r.series||r.title);
+    const validEpisode=r=>Number.isInteger(Number(r.season))&&Number(r.season)>0&&Number.isInteger(Number(r.episode))&&Number(r.episode)>0;
+    const episodeOrder=(a,b)=>Number(a.season)-Number(b.season)||Number(a.episode)-Number(b.episode);
+    const filmOrder=(a,b)=>(Number(a.year)||9999)-(Number(b.year)||9999)||String(a.movieDetails?.releaseDate||"").localeCompare(String(b.movieDetails?.releaseDate||""))||String(a.title||"").localeCompare(String(b.title||""));
+    const pick=list=>list.length?list[Math.min(list.length-1,Math.floor(random()*list.length))]:null;
+    const chooseSlot=(list,key,order)=>{
+      const slots=new Map();
+      for(const r of list){const k=key(r);if(!slots.has(k))slots.set(k,[]);slots.get(k).push(r);}
+      return [...slots.values()].sort((a,b)=>order(a[0],b[0]));
+    };
+    const available=rows.filter(eligible);
+    const unwatched=slot=>!slot.some(r=>r.completed||r.id===finished.id);
+    if(finished.kind==="tv"){
+      if(!validEpisode(finished)||!tvKey(finished))return null;
+      const tv=available.filter(r=>r.kind==="tv"&&validEpisode(r)&&tvKey(r));
+      const same=tv.filter(r=>tvKey(r)===tvKey(finished)&&episodeOrder(r,finished)>0).sort(episodeOrder);
+      if(same.length)return same[0];
+      const other=new Map();
+      for(const r of tv)if(tvKey(r)!==tvKey(finished)){const k=tvKey(r);if(!other.has(k))other.set(k,[]);other.get(k).push(r);}
+      const shows=[...other.values()].map(list=>{const slots=chooseSlot(list,r=>Number(r.season)+":"+Number(r.episode),episodeOrder);return slots.find(unwatched)?.[0]||slots[0]?.[0];}).filter(Boolean);
+      return pick(shows);
+    }
+    if(finished.kind!=="movie")return null;
+    const movies=available.filter(r=>r.kind==="movie");
+    const groupIds=new Set((groups||[]).filter(g=>g.members?.includes(finished.id)).flatMap(g=>g.members));
+    const same=movies.filter(r=>groupIds.has(r.id));
+    const key=movieKey(finished);
+    const slots=chooseSlot(same,movieKey,filmOrder);
+    const at=slots.findIndex(slot=>slot.some(r=>movieKey(r)===key));
+    if(at>=0&&at+1<slots.length)return slots[at+1][0];
+    const unseen=slots.find(slot=>unwatched(slot)&&movieKey(slot[0])!==key);
+    if(unseen)return unseen[0];
+    const other=chooseSlot(movies.filter(r=>movieKey(r)!==key&&!groupIds.has(r.id)),movieKey,filmOrder);
+    const fresh=other.filter(unwatched);
+    return pick((fresh.length?fresh:other).map(slot=>slot[0]));
+  }
+
+  async function suggestAfterEnd(completed){
+    if(!window.DKLibraryBridge?.internalPages||completed.kind!=="file"||completed.audio||completed.file?.dvdToken||!window.DKLibraryStore)return;
+    cancelNextCountdown();const ticket=recommendationEpoch;
+    const valid=()=>ticket===recommendationEpoch&&(current()===completed||!current())&&(!current()||state.current===state.queue.length-1);
+    try{
+      await completed.historyWrites?.catch(()=>{});
+      if(!valid())return;
+      const store=window.DKLibraryStore,rows=await store.entries();
+      if(!valid())return;
+      const finished=rows.find(r=>r.id===(completed.libraryId||completed.file?.nativeId))||rows.find(r=>completed.file?.nativePath&&r.nativePath===completed.file.nativePath);
+      if(!finished)return;
+      const collections=window.DKCollections;
+      collections?.reload?.();collections?.rebuildLocal(rows);
+      const row=chooseEndRecommendation(rows,finished,collections?.groups()||[],r=>collections?.movieIdentity(r)||r.id);
+      if(!row)return;
+      const overlay=document.createElement("div");overlay.id="dkEndRecommendation";overlay.className="dk-next-countdown";
+      overlay.innerHTML='<div class="dk-next-card" role="dialog" aria-modal="false"><strong></strong><img class="dk-recommend-art" hidden alt=""><span class="dk-next-title"></span><p class="dk-recommend-description"></p><progress max="30" value="30"></progress><span class="dk-next-clock" role="status"></span><div class="dk-next-actions"><button type="button" class="btn primary" data-next-play></button><button type="button" class="btn" data-next-cancel></button></div></div>';
+      const t=(en,ru)=>byId("languageSelect").value==="ru"?ru:en;
+      const card=overlay.firstElementChild;card.querySelector("strong").textContent=t("Up Next","Далее");
+      card.querySelector(".dk-next-title").textContent=row.kind==="tv"?row.series+" · S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0")+(row.episodeTitle?" · "+row.episodeTitle:""):(row.title||row.filename)+(row.year?" ("+row.year+")":"");
+      card.querySelector(".dk-recommend-description").textContent=(row.kind==="tv"?row.episodeDetails?.overview||row.episodeDetails?.description:row.movieDetails?.overview||row.movieDetails?.description)||t("Would you like to watch this next?","Хотите посмотреть это далее?");
+      const play=card.querySelector("[data-next-play]"),dismiss=card.querySelector("[data-next-cancel]");
+      play.textContent=t("Play now","Воспроизвести");dismiss.textContent=t("Dismiss","Закрыть");
+      play.onclick=()=>{if(!valid())return cancelNextCountdown();cancelNextCountdown();void openFromLibrary(row.id);};
+      dismiss.onclick=cancelNextCountdown;
+      overlay.addEventListener("click",e=>{if(e.target===overlay)cancelNextCountdown();e.stopPropagation();});
+      overlay.addEventListener("dblclick",e=>e.stopPropagation());
+      screen.append(overlay);
+      const deadline=Date.now()+30000;
+      const tick=()=>{if(!valid())return cancelNextCountdown();const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));if(!remaining)return cancelNextCountdown();card.querySelector("progress").value=remaining;card.querySelector(".dk-next-clock").textContent=t("Closes in ","Закроется через ")+remaining+t(" s"," с");};
+      nextCountdown={recommendation:row.id,timer:setInterval(tick,100)};tick();
+      void (async()=>{try{const art=await store.artwork(row.id)||(row.kind==="tv"?await store.artwork("tv-series:"+String(row.series||"").normalize("NFKC").toLowerCase()):null);if(art?.blob&&valid()&&overlay.isConnected){const url=URL.createObjectURL(art.blob);overlay.dataset.artUrl=url;const image=card.querySelector("img");image.src=url;image.hidden=false;}}catch(_){}})();
+    }catch(_){if(ticket===recommendationEpoch)cancelNextCountdown();}
+  }
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&byId("dkEndRecommendation")){e.preventDefault();e.stopImmediatePropagation();cancelNextCountdown();}},true);
+  document.addEventListener("click",e=>{const overlay=byId("dkEndRecommendation");if(overlay&&!overlay.contains(e.target)){cancelNextCountdown();}},true);
   const queueIdentity = item =>
     item.kind+"|"+String(item.path||item.name||"")+"|"+String(item.key||"");
   const rememberQueueSequence = () => {
@@ -4465,7 +4546,7 @@
       if(window.DKLibraryBridge?.internalPages){
         if(codecPlayback?.isActive(completed))void codecPlayback.stop();
         state.current=-1;idle();
-        if(next)scheduleNextCountdown(next,completed);
+        if(next)scheduleNextCountdown(next,completed);else void suggestAfterEnd(completed);
       }else{
         state.current=-1;
         if(next)load(previousIndex,true);else idle();
@@ -4479,6 +4560,7 @@
     } else {
       updateButtons();
       renderQueue();
+      void suggestAfterEnd(completed);
     }
   });
   media.addEventListener("error", () => {

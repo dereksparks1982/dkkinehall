@@ -64,3 +64,19 @@ python3 "$CLI" remux "/path/to/movie.mkv" "/path/to/movie.mp4"
 ```
 
 `play` uses the installed private mpv runtime and plays audio only, with terminal controls; `--loop` repeats the queue and `--start SECONDS` selects a start position. `decode` checks actual decoding without audible or visible output; it does not open the GUI. `remux` copies compatible streams without re-encoding or overwriting an existing output. These commands operate independently of the desktop player. The CLI checks the existing launcher/runtime checksum and stages just the required codec files in temporary storage per invocation, which can take time and disk space. It fails explicitly if the required bundled codec payload is absent. Ctrl+C stops the current operation. This source increment has not yet been accepted against the installed runtime; network streaming and GUI remote control are separate future work.
+
+## Local playback control API
+
+With the standalone app running, the same Linux user can control its existing player:
+
+```bash
+CONTROL="$HOME/DKLab/Projects/DK Kinehall/docs/kinehall-control.py"
+python3 "$CONTROL" status
+python3 "$CONTROL" pause
+python3 "$CONTROL" play
+python3 "$CONTROL" volume 80
+python3 "$CONTROL" seek 120
+python3 "$CONTROL" next
+```
+
+Also supports `toggle`, `stop`, `previous` and `mute`. The API uses a Unix socket at `$XDG_RUNTIME_DIR/dk-kinehall-control/control.sock`, not a TCP port. Each connection accepts one newline-terminated UTF-8 JSON object (maximum 2048 bytes), for example `{"command":"status"}` or `{"command":"volume","value":80}`, and returns one JSON object followed by a newline. Volume is an integer 0–200; seek is seconds, finite and nonnegative, bounded by the current seekable duration. An `ok: true, accepted: true` response acknowledges dispatch, not completion of asynchronous playback or seek. Status reports the currently loaded title, playback state, position, duration, volume, mute and queue position when available. Commands require an initialized player and selected media, except status. This is a same-user automation API, not remote access from other computers; it does not expose or alter the home viewer. Actual installed-runtime verification is still pending.

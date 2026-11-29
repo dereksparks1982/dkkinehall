@@ -7625,6 +7625,7 @@
     dialog.addEventListener("cancel",()=>dialog.remove());dialog.show();void run("addons-list");
   };
 
+  window.DKLibraryBridge?.onOpenMediaTool?.(kind=>{if(kind==="addons")openForeignAddons();});
   const openVlcExtension=()=>{
     if(byId("dkVlcExtensionDialog"))return;
     const bridge=window.DKLibraryBridge,t=(en,ru)=>streamSay(en,ru),dialog=document.createElement("dialog");

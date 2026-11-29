@@ -26,6 +26,7 @@ const {app,ipcMain,dialog,BrowserWindow}=workerMode?{app:{
 }}:require("electron");
 const {capabilityFromEncoders,chooseOutput}=require("./codec-policy.cjs");
 const {resolveSource}=require("./codec-source.cjs");
+const {sequencePlan,sequenceInput}=require("./sequence-source.cjs");
 const checkVideo=(id,filePath)=>require("./library-host.cjs").checkPlayableSource(id,filePath);
 
 const BIND_ADDRESS="127.0.0.1";
@@ -856,8 +857,9 @@ async function probe(localPath) {
   const transport=network?require("./library-host.cjs").networkTransport(localPath.token):null;
   const file=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?discInput(dvd):selectedFile(localPath);
   const stat=network?null:dvd?verifyDVD(dvd):fs.statSync(file);
+  const sequence=!network&&!dvd?sequencePlan(file):null;
   const key=JSON.stringify([file,stat?.size,stat?.mtimeMs,dvd?.id||null]);
-  const cacheable=!network&&!dvd?.drive;
+  const cacheable=!network&&!dvd?.drive&&!sequence;
   if(cacheable&&probeCache.has(key))return probeCache.get(key);
   const work=(async()=>{
   if(transport==="rtmps")await requireRTMPSTLS();
@@ -876,7 +878,7 @@ async function probe(localPath) {
       let lastError;
       for(const address of candidates){try{stdout=await processOutput(binary("ffprobe"),[...args,address],15000);const parsed=JSON.parse(stdout);if(!parsed.streams?.some(s=>s.codec_type==="video"||s.codec_type==="audio"))throw Error("No MMS media tracks");host.selectMMS(localPath.token,address);break;}catch(error){stdout=undefined;lastError=error;}}
       if(stdout===undefined)throw lastError||Error("MMS stream could not be opened");
-    }else stdout=await processOutput(binary("ffprobe"),[...args,file],dvd&&!dvd.drive?90000:30000);
+    }else stdout=await processOutput(binary("ffprobe"),sequence?[...args.slice(0,-1),"-protocol_whitelist","file,pipe",...sequenceInput(sequence).args]:[...args,file],dvd&&!dvd.drive?90000:30000);
   }catch(error){
     if(!network)throw error;
     const failure=require("./library-host.cjs").networkFailure(localPath.token);
@@ -907,13 +909,14 @@ async function probe(localPath) {
   if(!hasVideo&&!hasAudio)throw new Error("The selected file has no playable media streams");
   const cdEnd=dvd?.audioCD?Math.max(0,...(Array.isArray(json.chapters)?json.chapters:[]).map(c=>Number(c.end_time)||0)):0;
   const authored=await readSelectedMPLS(dvd);
-  const seconds=cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration)||authored?.duration;
+  const seconds=sequence?sequence.count/sequence.fps:cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration)||authored?.duration;
   const fps=frameRate(video?.avg_frame_rate)||frameRate(video?.r_frame_rate);
   const cores=typeof os.availableParallelism==="function"?os.availableParallelism():os.cpus().length;
-  const autoSmoothing=Boolean(fps&&fps<59.5&&video?.width<=1280&&video?.height<=720&&
+  const autoSmoothing=Boolean(!sequence&&fps&&fps<59.5&&video?.width<=1280&&video?.height<=720&&
     video?.width>0&&video?.height>0&&cores>=8&&os.totalmem()>=7*1024**3);
   return {ready:true,duration:Number.isFinite(seconds)&&seconds>0?seconds:null,
     hasVideo,hasAudio,format:String(json.format?.format_name||"").slice(0,120),
+    ...(sequence?{imageSequence:{count:sequence.count,fps:sequence.fps,start:sequence.start}}:{}),
     startTime:Number.isFinite(Number(json.format?.start_time))?Number(json.format.start_time):0,
     videoCodec:String(video?.codec_name||""),
     videoPixelFormat:String(video?.pix_fmt||""),
@@ -961,6 +964,7 @@ async function adjacentFrame(localPath,position,direction){
   try{
     const file=selectedFile(localPath),info=await probe(file);
     if(!info.hasVideo)throw Error("No video stream");
+    if(info.imageSequence){const {fps,count}=info.imageSequence,index=Math.floor(position*fps+0.00025)+direction;if(index<0||index>=count)return null;return {target:index/fps,sample:index/fps};}
     const stat=fs.statSync(file),key=JSON.stringify([file,stat.size,stat.mtimeMs,info.videoStreamIndex]);
     const select=times=>{
       // The current frame is the final timestamp at or before the playhead.
@@ -1056,7 +1060,7 @@ function serve(req,res) {
   const args=["-hide_banner","-loglevel","error","-nostdin",
     "-progress","pipe:2","-nostats",
     ...(hardware?["-hwaccel","vaapi","-hwaccel_device",hardware.device,"-hwaccel_output_format","vaapi"]:[]),
-    ...(active.network?[...(active.transport==="rtsp"?rtspInputArgs(active.rtspOptions):active.transport==="rtmp"?rtmpInputArgs:active.transport==="rtmps"?rtmpsInputArgs:active.transport==="dash"?dashInputArgs:active.transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(active.transport)?transferInputArgs(active.transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(active.transport)?["-f","mpegts"]:[])]),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?.audioCD?[...dvdArgs(active.dvd),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?[...dvdArgs({...active.dvd,drive:true}),"-i",active.path,"-ss",String(active.position)]:["-ss",String(active.position),"-i",active.path]),
+    ...(active.network?[...(active.transport==="rtsp"?rtspInputArgs(active.rtspOptions):active.transport==="rtmp"?rtmpInputArgs:active.transport==="rtmps"?rtmpsInputArgs:active.transport==="dash"?dashInputArgs:active.transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(active.transport)?transferInputArgs(active.transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(active.transport)?["-f","mpegts"]:[])]),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?.audioCD?[...dvdArgs(active.dvd),...(active.position>0?["-ss",String(active.position)]:[]),"-i",active.path]:active.dvd?[...dvdArgs({...active.dvd,drive:true}),"-i",active.path,"-ss",String(active.position)]:active.sequence?["-protocol_whitelist","file,pipe",...sequenceInput(active.sequence,active.position).args,"-t",String(sequenceInput(active.sequence,active.position).remaining)]:["-ss",String(active.position),"-i",active.path]),
     ...(active.hasVideo?["-map",active.bitmapSubtitle!==null?"[dkvideo]":"0:"+active.videoStreamIndex]:[]),
     ...(active.hasAudio?["-map","0:a:"+active.audioOrdinal]:[]),"-sn","-dn"];
   const filters=hardware?["hwdownload","format=nv12","format=yuv420p"]:[];
@@ -1261,6 +1265,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const network=isNetwork(localPath);
   const transport=network?require("./library-host.cjs").networkTransport(localPath.token):null;
   const target=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?(verifyDVD(dvd),discInput(dvd)):selectedFile(localPath);
+  const sequence=!network&&!dvd?sequencePlan(target):null;
   let bitmapSubtitle=null;
   if(subtitleIndex!==-1){
     const track=info.subtitleTracks[subtitleIndex];
@@ -1274,9 +1279,10 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const chosen=Number(audioIndex);
   const audioOrdinal=Number.isInteger(chosen)&&chosen>=0 &&
     chosen<info.audioTracks.length ? chosen:0;
-  const position=Math.max(0,Math.min(
+  let position=Math.max(0,Math.min(
     Number.isFinite(Number(offset))?Number(offset):0,
-    info.duration===null?24*60*60:Math.max(0,info.duration-(frameStep===true?0.001:0.5))));
+    info.duration===null?24*60*60:Math.max(0,info.duration-(sequence?1/sequence.fps:frameStep===true?0.001:0.5))));
+  if(sequence)position=sequenceInput(sequence,position).position;
   const fieldPlan=deinterlacePlan(deinterlace,info,frameStep);
   const filterMode=fieldPlan?deinterlace:null;
   if(fieldPlan){
@@ -1318,7 +1324,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const port=await loopback();
   cancelStream();
   const token=crypto.randomBytes(24).toString("hex");
-  session={token,path:target,dvd,network,transport,rtspOptions:transport==="rtsp"?require("./library-host.cjs").rtspOptions(localPath.token):null,networkToken:network?localPath.token:null,position,duration:info.duration,format:selectedFormat,hardware,hardwareMode:hardware?"vaapi-pending":selectedFormat==="mp4"&&copyVideo?"copy":"software",hardwareFallback:false,decoderStalled:false,decodeSpeed:null,
+  session={token,path:target,sequence,dvd,network,transport,rtspOptions:transport==="rtsp"?require("./library-host.cjs").rtspOptions(localPath.token):null,networkToken:network?localPath.token:null,position,duration:info.duration,format:selectedFormat,hardware,hardwareMode:hardware?"vaapi-pending":selectedFormat==="mp4"&&copyVideo?"copy":"software",hardwareFallback:false,decoderStalled:false,decodeSpeed:null,
     encoder:available.h264Encoder,audioOrdinal,hasVideo:info.hasVideo,hasAudio:info.hasAudio,videoStreamIndex:info.videoStreamIndex,
     copyVideo:selectedFormat==="mp4"&&copyVideo,copyAudio,audioOutput,deinterlace:filterMode,deinterlaceFilter:fieldPlan?.expression||null,smoothing:smoothFps,bitmapSubtitle,hdrPlan,colourPlan,restoration,spatial,
     process:null,response:null};
@@ -2034,11 +2040,12 @@ async function previewFrame(source,seconds){
  if(!Number.isFinite(seconds)||seconds<0||seconds>7*86400)throw Error("Invalid preview position");
  const file=selectedFile(source),stat=fs.statSync(file),info=await probe(file);
  if(ticket!==previewSequence||!info.hasVideo||!info.duration)return null;
- const at=Math.min(Math.max(0,info.duration-.25),Math.floor(seconds/2)*2);
+ const sequence=info.imageSequence?sequencePlan(file):null;
+ const at=sequence?sequenceInput(sequence,seconds).position:Math.min(Math.max(0,info.duration-.25),Math.floor(seconds/2)*2);
  const key=JSON.stringify([file,stat.size,stat.mtimeMs,at,info.videoStreamIndex]);
- if(previewCache.has(key)){const hit=previewCache.get(key);previewCache.delete(key);previewCache.set(key,hit);return hit;}
+ if(!sequence&&previewCache.has(key)){const hit=previewCache.get(key);previewCache.delete(key);previewCache.set(key,hit);return hit;}
  return new Promise((resolve,reject)=>{
-  const child=spawn(binary("ffmpeg"),["-hide_banner","-nostdin","-v","error","-protocol_whitelist","file,pipe","-ss",String(at),"-i",file,"-map","0:"+info.videoStreamIndex,"-frames:v","1","-an","-sn","-vf","scale=240:144:force_original_aspect_ratio=decrease:force_divisible_by=2","-c:v","mjpeg","-q:v","5","-f","image2pipe","pipe:1"],{env:codecEnvironment(),stdio:["ignore","pipe","ignore"]});
+  const child=spawn(binary("ffmpeg"),["-hide_banner","-nostdin","-v","error","-protocol_whitelist","file,pipe",...(sequence?sequenceInput(sequence,at).args:["-ss",String(at),"-i",file]),"-map","0:"+info.videoStreamIndex,"-frames:v","1","-an","-sn","-vf","scale=240:144:force_original_aspect_ratio=decrease:force_divisible_by=2","-c:v","mjpeg","-q:v","5","-f","image2pipe","pipe:1"],{env:codecEnvironment(),stdio:["ignore","pipe","ignore"]});
   previewProcess=child;let size=0,done=false;const chunks=[];
   const finish=(err,result)=>{if(done)return;done=true;clearTimeout(timer);if(previewProcess===child)previewProcess=null;err?reject(err):resolve(result);};
   const timer=setTimeout(()=>{child.kill("SIGKILL");finish(null,null);},6000);
@@ -2047,7 +2054,7 @@ async function previewFrame(source,seconds){
    if(done)return;
    if(code!==0||ticket!==previewSequence||size<4)return finish(null,null);
    const bytes=Buffer.concat(chunks,size);if(bytes[0]!==255||bytes[1]!==216)return finish(null,null);
-   const result={at,base64:bytes.toString("base64")};previewCache.set(key,result);while(previewCache.size>48)previewCache.delete(previewCache.keys().next().value);finish(null,result);
+   const result={at,base64:bytes.toString("base64")};if(!sequence)previewCache.set(key,result);while(previewCache.size>48)previewCache.delete(previewCache.keys().next().value);finish(null,result);
   });
  });
 }

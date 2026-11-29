@@ -9,8 +9,8 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 | 1 | Autodesk FLIC (.fli, .flc) | 1.15.0 source recognizes files and requires decoder/demuxer. Verify actual packaged playback. |
 | 2 | MXF (.mxf) | Existing picker and library recognition. This change requires MXF and professional decoders in future codec bundles, adds Linux MIME registration and generated-fixture smoke test. Actual packaged playback remains unverified. |
 | 3 | REDCODE RAW (.r3d) | Added source recognition and required FFmpeg R3D demuxer; JPEG 2000 and PCM decoders required. Real camera sample decode, colour, clip spans and modern SDK coverage remain unverified. |
-| 4 | CinemaDNG (.dng sequences) | Require TIFF and image2 backend capabilities as groundwork; implement sequence selection, ordering, frame rate, debayering, colour pipeline and optional synchronized audio. Do not indiscriminately add individual camera photos to the movie library. |
-| 5 | DPX, OpenEXR, TIFF cinema sequences | Shared sequence pipeline, high bit depth and colour management. |
+| 4 | CinemaDNG (.dng sequences) | Numbered sequence playback source added at 24 fps; synthetic Bayer DNG FFmpeg decode/SDR conversion passed. Real camera colour, compressed RAW variants, sidecar audio and adjustable FPS remain unverified/pending. |
+| 5 | DPX, OpenEXR, TIFF cinema sequences | Numbered sequence source, seeking and preview implementation added. Generated 10-bit DPX, float EXR and 16-bit TIFF backend decode and seek passed; full GUI and HDR/colour fidelity acceptance pending. |
 | 6 | ProRes, DNxHD/DNxHR | Verify profiles, containers, PCM audio, alpha and seek behavior. |
 | 7 | Blackmagic RAW, ARRIRAW | Evaluate SDK/decode availability and redistribution; test actual camera samples. |
 | 8 | Other animation and early multimedia | Added ANM, CDXL, Smacker, Vivo, NSV extension handling and FFmpeg inventory requirements. IFF decoder/demuxer required; animated IFF identification and real files still need validation. RealVideo 1 backend fixture passed. |
@@ -42,6 +42,10 @@ R3D and RoQ are recognized in the player, folder scan and library source. Existi
 41 additional suffixes/aliases are accepted in the existing player, folder scanner and library source; the standalone's automatic native fallback is preferred for these inputs. Decoder/demuxer inventory gates cover the corresponding FFmpeg capabilities. Actual FFmpeg 7.1.5 generated fixtures passed H.263, MPEG-1, MPEG-2, MJPEG, IVF/VP8, YUV4MPEG, RealVideo 1, DV, GXF, Sega FILM/Cinepak, Dirac and H.264. MJPEG can probe as jpeg_pipe. Tests are maintainer-backend results only; no installed or packaged Kinehall build was tested. Most vintage game formats still require authentic samples. Ambiguous .avs scripts and individual DNG photographs are not auto-enrolled. No release version bump before a verified multi-feature release.
 
 Run `python3 maintenance/tests/smoke_legacy_formats.py --ffmpeg ffmpeg --ffprobe ffprobe` with a suitable maintainer fixture encoder build. The fixture generator may use encoders excluded from the redistributable player; only decode is required from the selected player runtime.
+
+## Cinema image sequence increment
+
+Use Add Files or drop the first numbered DPX, EXR, TIFF or DNG frame into the player. The standalone native decoder detects same-prefix, same-extension, contiguous, equally padded frame names in the selected directory; playback begins at that frame at 24 fps and stops at the first missing frame. It leaves source files untouched and does not auto-catalogue still photographs. A single frame is not treated as a movie sequence. Seeking and frame stepping use the sequence frame index. Generated DPX/EXR/TIFF sequence seek/decode and a synthetic Bayer-pattern DNG decode/SDR conversion passed in FFmpeg 7.1.5; actual camera DNG variants, precise colour pipeline, sidecar audio, adjustable FPS, and packaged graphical playback remain outstanding. See `node desktop/tests/sequence-source.cjs --media` for the backend regression.
 
 ## Per-format acceptance
 

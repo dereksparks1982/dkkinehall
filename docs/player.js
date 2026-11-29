@@ -1901,7 +1901,7 @@
         // picture track. Route known non-browser video codecs to FFmpeg.
         const videoCodec=String(info.videoCodec||"").toLowerCase();
         const nativeVideo=item.sourceVideoExpected&&videoCodec&&
-          (/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|r3d|roq|m2v|dv)$/i.test(item.file?.name||"")||!["h264","vp8","vp9","av1","theora"].includes(videoCodec)||
+          (info.imageSequence||/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|r3d|roq|m2v|dv)$/i.test(item.file?.name||"")||!["h264","vp8","vp9","av1","theora"].includes(videoCodec)||
            videoCodec==="h264"&&info.videoPixelFormat&&!/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat));
         if(nativeVideo){
           item.codecAudioIndex=Math.max(0,ordinal);

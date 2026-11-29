@@ -95,6 +95,12 @@ def sync(root, codec_source=None):
     codec_bundle = CodecBundle(source_root)
     if not codec_bundle.enabled and codec_source is not None:
         codec_bundle = InstalledCodecBundle(source_root)
+    from digital_audio_candidate import candidate_entries, PREFIX as DIGITAL_PREFIX
+    digital_candidate = os.environ.get("DK_KINEHALL_DIGITAL_CANDIDATE")
+    if digital_candidate:
+        if not codec_bundle.enabled:
+            raise RuntimeError("Digital candidate requires existing native codec bridge")
+        codec_bundle.extra.update(candidate_entries(digital_candidate))
     library_bundle = LibraryBundle(source_root)
     library_bundle.prepare_dvb()
     required = {"index.html","player.js","player.css","mkv-tracks.js",
@@ -129,6 +135,9 @@ def sync(root, codec_source=None):
             for entry in before:
                 name = entry.name.removeprefix("./")
                 existing.add(name)
+                if digital_candidate and name.startswith(DIGITAL_PREFIX):
+                    existing.discard(name)
+                    continue
                 relative = name[len(PREFIX):] if name.startswith(PREFIX) else ""
                 if entry.isfile() and name == "resources/app/bin/dk-atsc" and library_bundle.dvb_binary:
                     continue # replaced by the newly compiled helper below
@@ -229,6 +238,14 @@ def sync(root, codec_source=None):
                 assert archive.extractfile("./resources/app/desktop/codec-source.cjs").read()
                 assert archive.extractfile("./resources/app/bin/ffmpeg").read(4) == b"\x7fELF"
                 assert archive.extractfile("./resources/app/bin/ffprobe").read(4) == b"\x7fELF"
+                if digital_candidate:
+                    for name, source in codec_bundle.extra.items():
+                        if name.startswith(DIGITAL_PREFIX):
+                            member=archive.getmember("./"+name)
+                            assert member.isfile() and member.size==source.stat().st_size
+                            if name==DIGITAL_PREFIX+"bin/mpv":
+                                assert member.mode & 0o111
+                                assert archive.extractfile(member).read(4)==b"\x7fELF"
                 if "resources/app/bin/mpv" in codec_bundle.extra:
                     mpv=archive.getmember("./resources/app/bin/mpv")
                     assert mpv.isfile() and mpv.mode & 0o111

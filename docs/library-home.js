@@ -2255,7 +2255,7 @@ function setupCinema(){
   server.id="dkSidebarServer";
   const lamp=create("span","dk-server-light");lamp.id="dkSidebarServerLight";lamp.dataset.state=jfLast?.state||"unknown";lamp.setAttribute("aria-hidden","true");
   const label=create("span","dk-cinema-nav-label",say("Server","Сервер"));
-  server.replaceChildren(lamp,label);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));$("languageSelect").before(server);
+  server.replaceChildren(label,lamp);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));$("languageSelect").before(server);
   if(jfLast)paintJellyfinState(jfLast);
  }
  tabs.hidden=true;

@@ -62,6 +62,63 @@ end
 function vlc.misc.mdate() return rpc('clock') end
 function vlc.misc.mwait(t) return rpc('wait',t) end
 vlc.version=function() return 'DK Kinehall VLC API bridge 1' end
+
+-- Native dialog objects are mirrored in the Kinehall renderer.
+local dialog_callbacks, dialog_owners = {}, {}
+local function widget(dialog, kind, value, callback, col, row, colspan, rowspan, width, height)
+  local id=rpc('dialog-add',dialog,kind,value,col,row,colspan,rowspan,width,height)
+  dialog_owners[id]=dialog
+  if callback then dialog_callbacks[id]=callback end
+  local w={}
+  function w:set_text(text) return rpc('widget-set',dialog,id,'text',tostring(text)) end
+  function w:get_text() return rpc('widget-get',dialog,id,'text') or '' end
+  function w:set_checked(v) return rpc('widget-set',dialog,id,'checked',not not v) end
+  function w:get_checked() return not not rpc('widget-get',dialog,id,'checked') end
+  function w:add_value(text,n) return rpc('widget-option',dialog,id,tostring(text),n) end
+  function w:clear() return rpc('widget-clear',dialog,id) end
+  function w:get_value() return rpc('widget-get',dialog,id,'value') end
+  function w:set_value(v) return rpc('widget-set',dialog,id,'value',v) end
+  function w:get_selection()
+    local result={}
+    local count=rpc('widget-selection-count',dialog,id) or 0
+    for i=1,count do
+      local key=rpc('widget-selection-key',dialog,id,i)
+      if key~=nil then result[key]=rpc('widget-selection-label',dialog,id,i) end
+    end
+    return result
+  end
+  function w:set_visible(v) return rpc('widget-set',dialog,id,'visible',not not v) end
+  function w:set_enabled(v) return rpc('widget-set',dialog,id,'enabled',not not v) end
+  function w:delete() dialog_callbacks[id]=nil; dialog_owners[id]=nil; return rpc('widget-delete',dialog,id) end
+  w.__id=id
+  return w
+end
+function vlc.dialog(title)
+  local id=rpc('dialog-new',tostring(title or ''))
+  local d={}
+  function d:add_label(text,...) return widget(id,'label',tostring(text or ''),nil,...) end
+  function d:add_text_input(text,...) return widget(id,'text',tostring(text or ''),nil,...) end
+  function d:add_password(text,...) return widget(id,'password',tostring(text or ''),nil,...) end
+  function d:add_check_box(text,checked,...) local w=widget(id,'checkbox',tostring(text or ''),nil,...); w:set_checked(checked); return w end
+  function d:add_dropdown(...) return widget(id,'dropdown','',nil,...) end
+  function d:add_list(...) return widget(id,'list','',nil,...) end
+  function d:add_button(text,callback,...) if type(callback)~='function' then error('Expected button callback') end; return widget(id,'button',tostring(text or ''),callback,...) end
+  function d:set_title(text) return rpc('dialog-title',id,tostring(text)) end
+  function d:show() return rpc('dialog-visible',id,true) end
+  function d:hide() return rpc('dialog-visible',id,false) end
+  function d:update() return rpc('dialog-update',id) end
+  function d:del_widget(w) return w:delete() end
+  function d:delete()
+    for key,owner in pairs(dialog_owners) do if owner==id then dialog_owners[key]=nil;dialog_callbacks[key]=nil end end
+    return rpc('dialog-delete',id)
+  end
+  return d
+end
+function __dk_dialog_event(id, kind)
+  if kind=='close' then if type(close)=='function' then close() end
+  elseif kind=='click' then local f=dialog_callbacks[id];if f then f() end end
+end
+
 function __dk_activate()
   local d=type(descriptor)=='function' and descriptor() or {}
   if type(d)~='table' then error('Invalid descriptor') end
@@ -175,6 +232,10 @@ def main():
                     n=command.get('id');
                     if not isinstance(n,int): raise ValueError('Invalid menu ID')
                     lua.execute('__dk_trigger('+str(n)+')','trigger_menu'); send({'type':'ready'})
+                elif command.get('action')=='dialog-event':
+                    n=command.get('id'); kind=command.get('kind')
+                    if not isinstance(n,int) or kind not in ('close','click'): raise ValueError('Invalid dialog event')
+                    lua.execute('__dk_dialog_event('+str(n)+','+repr(kind)+')','dialog_event'); send({'type':'ready'})
                 else: raise ValueError('Unknown worker action')
             except Exception as exc: send({'type':'error','error':str(exc)}); break
     except EOFError: pass

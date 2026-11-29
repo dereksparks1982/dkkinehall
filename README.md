@@ -355,3 +355,8 @@ DVD folder navigation now discovers authored menu language units and program cha
 
 
 **HDR and digital audio diagnostics:** Picture Settings now reports source transfer function, pixel format, primaries, available stream mastering luminance/content-light and Dolby Vision configuration metadata, Linux connected-display CTA EDID HDR capability, browser-reported dynamic range and tone-map filter availability. These are capability reports, not verified native HDR output. Audio Settings adds an explicit decoded-audio device selector where Chromium exposes devices and sink routing, with a remembered selection, refresh and system-default fallback. Digital diagnostics compare the selected soundtrack format with advertised receiver support. Encoded Dolby/DTS passthrough and native HDR scanout are not yet implemented; both require a native synchronized rendering backend and actual hardware validation. No external account, dependency or internet service is added.
+
+
+### Playback command scripts
+
+In the standalone player, Tools → Playback script runs validated local-file commands: `volume 100`, `speed 1.25`, `play`, `pause`, `wait 2`, and a final `seek 60` (seconds). One command per line; `#` starts a comment. Save a local script without an account or network connection. English and Russian command names are supported. Scripts are bounded to 40 commands, 120 seconds of total waiting and the current media session; closing the dialog or changing media stops remaining commands. This is a restricted command runner, not arbitrary Lua/JavaScript or VLC extension compatibility. Desktop runtime validation remains pending.

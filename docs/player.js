@@ -4644,7 +4644,7 @@
   if(desktopVolume&&Object.hasOwn(outputPrefs.levels,outputPrefs.mode))volumePercent=Math.min(volumeLimit,outputPrefs.levels[outputPrefs.mode]);
   const saveOutputVolume=()=>{if(desktopVolume){outputPrefs.levels[outputPrefs.mode]=volumePercent;write(outputKey,outputPrefs);}};
   // A negotiated native digital session replaces decoded audio only while active.
-  let digitalLink=null,digitalOpening=false,digitalWaiting=false,digitalPoll=0,digitalBusy=false,digitalGeneration=0;
+  let digitalLink=null,digitalOpening=false,digitalWaiting=false,digitalPoll=0,digitalBusy=false,digitalGeneration=0,digitalSeekSerial=0;
   let digitalNotice=()=>{};
   const digitalEligible=()=>{const item=current();return Boolean(item?.kind==="file"&&item.file&&!item.file.dvdToken&&!isStream(item)&&!state.stopped&&!media.ended&&media.playbackRate===1&&!userMuted&&!audioEffectsActive()&&!explicitStereo()&&!byId("dkVoiceEnabled")?.checked);};
   const digitalIndex=()=>current()?.codecAudioIndex||0;
@@ -4659,14 +4659,15 @@
     digitalBusy=true;
     try{
       const at=Number(playbackSeconds());
-      const report=await rawCodecBridge.digitalSync(link.id,at,media.paused||media.seeking||digitalWaiting||media.readyState<2);
+      const serial=digitalSeekSerial;
+      const report=await rawCodecBridge.digitalSync(link.id,at,media.paused||media.seeking||digitalWaiting||media.readyState<2,serial!==(link.seekSerial??0));
       if(digitalLink!==link)return;
-      if(!report.busy)digitalNotice(streamSay("Compressed output: ","Сжатый звуковой поток: ")+report.format);
+      if(!report.busy){link.seekSerial=serial;digitalNotice(streamSay("Compressed output: ","Сжатый звуковой поток: ")+report.format);}
     }catch(_){if(digitalLink===link)void digitalEnd(streamSay("Digital output lost; decoded audio restored.","Цифровой вывод потерян; декодированный звук восстановлен."));}
     finally{digitalBusy=false;}
   };
-  for(const name of ["waiting","seeking"])media.addEventListener(name,()=>{digitalWaiting=true;void digitalTick();});
-  for(const name of ["playing","seeked","canplay"])media.addEventListener(name,()=>{digitalWaiting=false;void digitalTick();});
+  for(const name of ["waiting","seeking"])media.addEventListener(name,()=>{if(name==="seeking")++digitalSeekSerial;digitalWaiting=true;void digitalTick();});
+  for(const name of ["playing","seeked","canplay"])media.addEventListener(name,()=>{if(name==="seeked")++digitalSeekSerial;digitalWaiting=false;void digitalTick();});
   for(const name of ["pause","ratechange","ended","emptied","error"])media.addEventListener(name,()=>void digitalTick());
   window.addEventListener("pagehide",()=>{if(digitalLink)void rawCodecBridge.digitalStop(digitalLink.id).catch(()=>{});});
   const applyVolume = () => {

@@ -2,7 +2,7 @@
   "use strict";
   if(!window.DKStandalone&&!window.DKLibraryBridge?.internalPages)return;
   const key="dk-kinehall.button-sound.v1";
-  let enabled=true,last=0;
+  let enabled=true,last=-Infinity;
   const sound=new Audio(new URL("./assets/sound/button-click.wav",document.baseURI).href);
   sound.preload="auto";sound.volume=.32;
   const read=()=>{try{enabled=localStorage.getItem(key)!=="off";}catch(_){}return enabled;};
@@ -27,8 +27,17 @@
   },true);
   document.addEventListener("click",event=>{
     if(!event.isTrusted||!read())return;
-    const node=event.target instanceof Element?event.target.closest('button,[role="button"],[role="menuitem"],summary,input[type="button"]'):null;
-    if(!node||node.disabled||node.getAttribute("aria-disabled")==="true")return;
+    const target=event.target instanceof Element?event.target:null;
+    const node=target?.closest('button,[role="button"],[role="menuitem"],summary,input[type="button"]');
+    if(node){
+      if(node.disabled||node.getAttribute("aria-disabled")==="true")return;
+    }else{
+      // A trusted click is shared by mouse and touch: do not additionally
+      // listen to touchend/pointerup, which would duplicate tap feedback.
+      if(event.button!==0||!target?.closest("#screen")||
+         target.closest('#screenControls,dialog,input,select,textarea,label,a,[contenteditable],.player-context-menu,.media-info,.dk-live-player-tools'))return;
+      if(!target.matches("#screen,#media,canvas")&&!target.closest(".empty-screen,.audio-art"))return;
+    }
     if(event.detail===0&&performance.now()-keyboardAt<1500)return;
     play();
   },true);

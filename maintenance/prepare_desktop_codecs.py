@@ -80,7 +80,7 @@ def verify_digital_runtime(source, execute=False):
         if not re.search(r"(?m)^\s*alsa(?:\s|$)",drivers):
             raise RuntimeError("mpv build lacks the ALSA audio driver")
         options=run("--list-options")
-        for option in ("audio-spdif","audio-device","input-ipc-server","access-references"):
+        for option in ("audio-spdif","audio-device","input-ipc-client","access-references","audio-fallback-to-null"):
             if not re.search(r"(?m)^\s*--"+re.escape(option)+r"(?:\s|=|$)",options):
                 raise RuntimeError("mpv build lacks option: "+option)
         # The decoder capability is independent of any attached receiver.
@@ -93,8 +93,9 @@ def verify(source, require_digital=False):
         path=source/"bin"/name
         if not path.is_file() or not os.access(path,os.X_OK):
             raise RuntimeError("Bundled codec executable missing: "+name)
-        if path.open("rb").read(4)!=b"\x7fELF":
-            raise RuntimeError("Not a Linux ELF executable: "+name)
+        with path.open("rb") as handle:
+            if handle.read(4)!=b"\x7fELF":
+                raise RuntimeError("Not a Linux ELF executable: "+name)
     if not (source/"lib").is_dir():
         raise RuntimeError("Codec bundle has no private shared libraries")
     for stem in ("avcodec","avformat","avutil","swresample","swscale"):

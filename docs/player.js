@@ -7555,6 +7555,46 @@
     else if(!(report.extensions||[]).length&&luaDialogTimer){clearInterval(luaDialogTimer);luaDialogTimer=null;}
   };
 
+
+  const openForeignAddons=()=>{
+    if(byId("dkForeignAddons"))return;
+    const bridge=window.DKLibraryBridge,t=streamSay,dialog=document.createElement("dialog");
+    dialog.id="dkForeignAddons";dialog.className="dialog";
+    const title=document.createElement("h2");title.textContent=t("DK Add-ons Manager","Менеджер дополнений ДК");
+    const help=document.createElement("p");help.textContent=t("Import Kodi ZIP add-ons or legacy Plex bundles. Installed packages are preserved for the upcoming compatibility runtimes; execution is not yet available.","Импорт дополнений Коди в архивах и устаревших пакетов Плекс. Установленные пакеты сохраняются для будущей среды совместимости; запуск пока недоступен.");
+    const info=document.createElement("p");info.setAttribute("role","status");
+    const list=document.createElement("div");list.style.cssText="display:grid;gap:8px;max-height:52vh;overflow:auto";
+    const buttons=document.createElement("div");buttons.className="inline-buttons";
+    const button=(parent,label,action)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=label;b.onclick=action;parent.append(b);return b;};
+    let busy=false;
+    const run=async(action,data={})=>{
+      if(busy)return;busy=true;for(const b of dialog.querySelectorAll("button"))b.disabled=true;
+      info.textContent=t("Working…","Выполняется…");
+      try{
+        const report=await bridge.luaExtension(action,data);
+        if(!dialog.isConnected)return;
+        list.replaceChildren();
+        for(const pkg of report.packages||[]){
+          const row=document.createElement("section");row.style.cssText="border:1px solid #647fa9;border-radius:8px;padding:9px";
+          const heading=document.createElement("strong");heading.textContent=pkg.name+" · "+(pkg.kind==="kodi"?t("Kodi","Коди"):t("Legacy Plex","Устаревший Плекс"));
+          const details=document.createElement("p");details.textContent=[pkg.id,pkg.version,pkg.author].filter(Boolean).join(" · ");
+          row.append(heading,details);
+          if(pkg.dependencies?.length){const deps=document.createElement("p");deps.textContent=t("Declared dependencies: ","Заявленные зависимости: ")+pkg.dependencies.map(d=>d.id+(d.version?" ≥ "+d.version:"")+(d.optional?t(" (optional)"," (необязательно)"):"")).join(", ");row.append(deps);}
+          if(pkg.entrypoints?.length){const entry=document.createElement("p");entry.textContent=t("Entry points: ","Точки входа: ")+pkg.entrypoints.map(x=>x.point+(x.library?" · "+x.library:"")).join(", ");row.append(entry);}
+          button(row,t("Remove","Удалить"),()=>void run("addons-remove",{key:pkg.key}));
+          list.append(row);
+        }
+        info.textContent=t("Installed packages: ","Установленные пакеты: ")+(report.packages||[]).length;
+      }catch(error){info.textContent=t("Package operation failed: ","Ошибка операции с пакетом: ")+(window.DKLocale?.get()==="ru"?"":String(error.message||error));}
+      finally{busy=false;for(const b of dialog.querySelectorAll("button"))b.disabled=false;}
+    };
+    button(buttons,t("Import ZIP","Импорт архива"),()=>void run("addons-import",{folder:false}));
+    button(buttons,t("Import folder / bundle","Импорт папки или пакета"),()=>void run("addons-import",{folder:true}));
+    button(buttons,t("Close","Закрыть"),()=>{dialog.close();dialog.remove();});
+    dialog.append(title,help,buttons,info,list);document.body.append(dialog);
+    dialog.addEventListener("cancel",()=>dialog.remove());dialog.show();void run("addons-list");
+  };
+
   const openVlcExtension=()=>{
     if(byId("dkVlcExtensionDialog"))return;
     const bridge=window.DKLibraryBridge,t=(en,ru)=>streamSay(en,ru),dialog=document.createElement("dialog");
@@ -7855,6 +7895,7 @@
       ]],
       ["Tools",[
         [streamSay("Playback script…","Сценарий воспроизведения…"),openPlaybackScript,()=>hasMedia()&&current()?.kind==="file"&&!isStream(current())],
+        [streamSay("DK Add-ons Manager…","Менеджер дополнений ДК…"),openForeignAddons,()=>!!window.DKLibraryBridge?.luaExtension],
         [streamSay("VLC extensions…","Расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.luaExtension],
         [window.DKLocale?.get()==="ru"?"Обрезка видео":"Trim Video",()=>openTrimVideo(),()=>!!window.DKLibraryBridge?.editMedia],
         [window.DKLocale?.get()==="ru"?"Объединение видео":"Join Videos",()=>openJoinVideos(),()=>!!window.DKLibraryBridge?.editMedia],

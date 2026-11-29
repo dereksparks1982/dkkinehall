@@ -62,6 +62,8 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         if(item.activeSmoothing)item.playbackMethod="Bundled native decoder (motion interpolation)";
         item.activeHdrToneMapping=result.hdrToneMapping||"off";
         item.hdrUnavailable=result.hdrUnavailable===true;
+        item.activeColourMode=result.colourMode||"off";item.colourUnavailable=result.colourUnavailable===true;
+        if(item.activeColourMode!=="off")item.playbackMethod="Bundled native decoder (SDR colour conversion)";
         if(item.activeHdrToneMapping!=="off")item.playbackMethod="Bundled native decoder (HDR to SDR)";
         item.activeRestoration=result.restorationMode||"off";item.restorationUnavailable=result.restorationUnavailable===true;
         if(item.activeRestoration!=="off"&&item.activeHdrToneMapping==="off")item.playbackMethod="Bundled native decoder (video restoration)";

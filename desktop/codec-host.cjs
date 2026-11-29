@@ -1064,6 +1064,7 @@ function serve(req,res) {
   // Motion-compensated interpolation generates intermediate frames; no
   // fps-only duplication. Deinterlace before interpolation when enabled.
   if(active.hdrPlan)filters.push(active.hdrPlan.expression);
+  if(active.colourPlan)filters.push(active.colourPlan.expression);
   if(active.restoration)filters.push(...active.restoration.filters);
   if(active.spatial)filters.push(active.spatial.expression);
   if(active.smoothing)filters.push("minterpolate=fps="+active.smoothing+":mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1");
@@ -1074,7 +1075,7 @@ function serve(req,res) {
     args.push("-filter_complex",graph);
     if(filters.length)args.push("-fps_mode","passthrough");
   }else if(filters.length)args.push("-vf",filters.join(","),"-fps_mode","passthrough");
-  if(active.hdrPlan)args.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range","tv");
+  if(active.hdrPlan||active.colourPlan)args.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range",active.colourPlan?.range||"tv");
   if(active.format==="webm") {
     if(active.hasVideo)args.push("-c:v","libvpx-vp9","-deadline","realtime","-cpu-used","7","-b:v","0","-crf","33","-pix_fmt","yuv420p",...(!active.network&&!active.dvd?["-lag-in-frames","0"]:[]));
     if(active.hasAudio)args.push(...active.audioOutput.args);
@@ -1189,10 +1190,24 @@ function deinterlacePlan(mode,info,frameStep=false){
   return {algorithm,doubleRate,expression:algorithm+":mode="+(doubleRate?"send_field":"send_frame")+":parity="+parity+":deint="+(auto?"interlaced":"all")};
 }
 
-const hdrModes=["off","auto","hable","mobius","reinhard"];
+const hdrModes=["off","auto","hable","mobius","reinhard","sdr709-limited","sdr709-full"];
 let hdrCapability=null;
+function sdrColourPlan(info,mode){
+ if(!info.hasVideo||info.hdr||!["sdr709-limited","sdr709-full"].includes(mode))return null;
+ const primaries=["bt709","bt470bg","smpte170m","smpte240m","bt2020","smpte432"];
+ const transfers=["bt709","smpte170m","smpte240m","iec61966-2-1","bt2020-10","bt2020-12"];
+ const matrices=["bt709","bt470bg","smpte170m","smpte240m","bt2020nc"];
+ if(!primaries.includes(info.colorPrimaries)||!transfers.includes(info.colorTransfer)||!matrices.includes(info.colorSpace)||!["tv","pc"].includes(info.colorRange))return null;
+ const range=mode==="sdr709-full"?"pc":"tv";
+ return {mode,range,expression:"zscale=pin="+info.colorPrimaries+":tin="+info.colorTransfer+":min="+info.colorSpace+":rin="+info.colorRange+":p=bt709:t=bt709:m=bt709:r="+range+",format=yuv420p"};
+}
+let colourCapability=null;
+async function colourFilterAvailable(){
+ if(!colourCapability)colourCapability=processOutput(binary("ffmpeg"),["-hide_banner","-filters"],8000).then(list=>/\bzscale\s+V->V\b/.test(list)).catch(()=>false);
+ return colourCapability;
+}
 function hdrFilterPlan(info,mode){
- if(!info.hasVideo||!["PQ","HLG"].includes(info.hdr)||!hdrModes.includes(mode)||mode==="off")return null;
+ if(!info.hasVideo||!["PQ","HLG"].includes(info.hdr)||!["auto","hable","mobius","reinhard"].includes(mode))return null;
  // Only infer missing matrix/primaries for tagged BT.2020 HDR, never for SDR.
  if(info.colorPrimaries!=="bt2020"||!["bt2020nc","bt2020c"].includes(info.colorSpace))return null;
  const curve=mode==="auto"?"mobius":mode;
@@ -1285,15 +1300,18 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   }
   const hdrRequested=hdrFilterPlan(info,hdrMode);
   const hdrPlan=hdrRequested&&await hdrFiltersAvailable()?hdrRequested:null;
-  const hdrUnavailable=!!info.hdr&&hdrMode!=="off"&&!hdrPlan;
+  const hdrUnavailable=!!info.hdr&&["auto","hable","mobius","reinhard"].includes(hdrMode)&&!hdrPlan;
+  const colourRequested=sdrColourPlan(info,hdrMode);
+  const colourPlan=colourRequested&&await colourFilterAvailable()?colourRequested:null;
+  const colourUnavailable=info.hasVideo&&hdrMode.startsWith("sdr709-")&&!colourPlan;
   const restoration=info.hasVideo&&restorationMode!=="off"?restorationPlan(info,restorationMode,await restorationAvailable()):null;
   const restorationUnavailable=info.hasVideo&&restorationMode!=="off"&&!restoration;
   const spatialRequested=info.hasVideo&&spatialOptions&&spatialModes.includes(spatialOptions.mode)&&spatialOptions.mode!=="off";
   const spatial=spatialRequested?spatialPlan(info,spatialOptions,await spatialAvailable()):null;
   const spatialUnavailable=!!spatialRequested&&!spatial;
-  const copyVideo=!dvd&&bitmapSubtitle===null&&!filterMode&&!smoothFps&&!hdrPlan&&!restoration&&!spatial&&info.videoCodec==="h264"&&/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat)&&position===0;
+  const copyVideo=!dvd&&bitmapSubtitle===null&&!filterMode&&!smoothFps&&!hdrPlan&&!colourPlan&&!restoration&&!spatial&&info.videoCodec==="h264"&&/^(yuv420p|yuvj420p)$/.test(info.videoPixelFormat)&&position===0;
   const selectedFormat=chooseOutput(available,format,copyVideo,!info.hasVideo);
-  const hardware=await hardwarePlan(info,hardwareEnabled&&bitmapSubtitle===null&&!hdrPlan&&!restoration&&!spatial,selectedFormat==="mp4"&&copyVideo,network,frameStep);
+  const hardware=await hardwarePlan(info,hardwareEnabled&&bitmapSubtitle===null&&!hdrPlan&&!colourPlan&&!restoration&&!spatial,selectedFormat==="mp4"&&copyVideo,network,frameStep);
   const audioTrack=info.audioTracks[audioOrdinal];
   const audioOutput=audioOutputPlan(audioTrack,selectedFormat,network,Boolean(dvd));
   const copyAudio=network&&selectedFormat==="mp4"&&audioTrack?.codec==="aac"&&audioTrack.profile==="LC"&&audioTrack.channels===2&&[44100,48000].includes(audioTrack.sampleRate);
@@ -1302,9 +1320,9 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const token=crypto.randomBytes(24).toString("hex");
   session={token,path:target,dvd,network,transport,rtspOptions:transport==="rtsp"?require("./library-host.cjs").rtspOptions(localPath.token):null,networkToken:network?localPath.token:null,position,duration:info.duration,format:selectedFormat,hardware,hardwareMode:hardware?"vaapi-pending":selectedFormat==="mp4"&&copyVideo?"copy":"software",hardwareFallback:false,decoderStalled:false,decodeSpeed:null,
     encoder:available.h264Encoder,audioOrdinal,hasVideo:info.hasVideo,hasAudio:info.hasAudio,videoStreamIndex:info.videoStreamIndex,
-    copyVideo:selectedFormat==="mp4"&&copyVideo,copyAudio,audioOutput,deinterlace:filterMode,deinterlaceFilter:fieldPlan?.expression||null,smoothing:smoothFps,bitmapSubtitle,hdrPlan,restoration,spatial,
+    copyVideo:selectedFormat==="mp4"&&copyVideo,copyAudio,audioOutput,deinterlace:filterMode,deinterlaceFilter:fieldPlan?.expression||null,smoothing:smoothFps,bitmapSubtitle,hdrPlan,colourPlan,restoration,spatial,
     process:null,response:null};
-  return {...info,position,format:selectedFormat,deinterlace:filterMode||"off",smoothing:smoothFps,hdrToneMapping:hdrPlan?.curve||"off",hdrUnavailable,restorationMode:restoration?.mode||"off",restorationUnavailable,spatialMode:spatial?.mode||"off",spatialUnavailable,
+  return {...info,position,format:selectedFormat,deinterlace:filterMode||"off",smoothing:smoothFps,hdrToneMapping:hdrPlan?.curve||"off",hdrUnavailable,colourMode:colourPlan?.mode||"off",colourUnavailable,restorationMode:restoration?.mode||"off",restorationUnavailable,spatialMode:spatial?.mode||"off",spatialUnavailable,
     copyVideo:session.copyVideo,copyAudio:session.copyAudio,outputAudioChannels:info.hasAudio?audioOutput.channels:0,
     url:"http://"+BIND_ADDRESS+":"+port+"/media/"+token};
 }

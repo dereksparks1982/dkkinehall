@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
     return ipcRenderer.invoke("dk-codec:start",name,Number(offset)||0,
       ["mp4","webm"].includes(format)?format:"auto",
       Number.isInteger(audioIndex)?audioIndex:0,frameStep===true,["auto","on"].includes(deinterlace)?deinterlace:"off",
-      ["auto","60","120"].includes(smoothing)?smoothing:"off",Number.isInteger(subtitleIndex)?subtitleIndex:-1,hardwareEnabled!==false,["off","auto","hable","mobius","reinhard"].includes(hdrMode)?hdrMode:"off",["off","denoise-light","denoise-strong","deband","archive"].includes(restorationMode)?restorationMode:"off",spatialOptions?{mode:String(spatialOptions.mode),yaw:Number(spatialOptions.yaw),pitch:Number(spatialOptions.pitch),fov:Number(spatialOptions.fov)}:null);
+      ["auto","60","120"].includes(smoothing)?smoothing:"off",Number.isInteger(subtitleIndex)?subtitleIndex:-1,hardwareEnabled!==false,["off","auto","hable","mobius","reinhard","sdr709-limited","sdr709-full"].includes(hdrMode)?hdrMode:"off",["off","denoise-light","denoise-strong","deband","archive"].includes(restorationMode)?restorationMode:"off",spatialOptions?{mode:String(spatialOptions.mode),yaw:Number(spatialOptions.yaw),pitch:Number(spatialOptions.pitch),fov:Number(spatialOptions.fov)}:null);
   },
   identifySpeakers:(file,audioIndex,ticket)=>{
     const name=localPath(file);

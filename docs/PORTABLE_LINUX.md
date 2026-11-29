@@ -104,3 +104,7 @@ Declare `capabilities = {"input-listener", "playing-listener", "meta-listener"}`
 ### Lua dialog rich-content widgets (1.6.0)
 
 `dialog:add_html(text, ...)` displays non-editable rich content; `dialog:add_image(path, ...)` displays a local image (absolute or installation-relative path); `dialog:add_spin_icon(loop_count, ...)` creates a spin icon, with zero for continuous animation. Use `widget:animate()` or `widget:stop()` to restart or stop animation. HTML is displayed in an isolated read-only frame. Full installed runtime acceptance remains pending.
+
+### Lua configuration directory API (1.7.0)
+
+`vlc.config.datadir()`, `userdatadir()`, `homedir()`, `configdir()` and `cachedir()` return the corresponding local paths. `vlc.config.datadir_list(name)` returns the user and installation data paths with the optional name appended. The three extension-writable directories are created under the existing application user data folder on demand. VLC-specific configuration values (`get`/`set`) and third-party acceptance remain outstanding.

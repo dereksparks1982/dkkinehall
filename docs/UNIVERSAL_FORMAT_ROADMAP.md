@@ -18,6 +18,19 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 | 10 | Camera, surveillance, capture and scientific formats | DV, MJPEG, NuppelVideo, SER, FITS sequences, raw video and vendor variants. |
 | 11 | Modern and remaining historical formats | Audit FFmpeg/mpv actual inventory, missing demuxers and codecs, raw elementary streams, and additional maintained decoders. Repeat against historical inventories and newly discovered formats. |
 
+## QuickTime heritage
+
+Priority immediately after the requested MXF, REDCODE RAW and CinemaDNG sequence, before the remaining cinema and historical families. Preserve legacy QuickTime 7 media without installing the obsolete Apple runtime. MOV is already recognized; verify the codecs separately.
+
+- Containers: .mov, .qt; inspect older atom layouts, compressed headers, resource-fork/sidecar metadata and reference movies with local references.
+- Video: QuickTime Animation (qtrle), Apple Video (rpza), Apple Graphics (smc), Cinepak, Sorenson Video 1/3 (svq1/svq3), Photo-JPEG and Motion JPEG A/B (mjpeg/mjpegb), Apple Intermediate Codec (aic), QuickTime 8BPS, uncompressed video, ProRes and DV.
+- Audio: QDesign Music 1/2 (qdm/qdm2), MACE 3:1/6:1, IMA ADPCM, PCM, ALAC and AAC.
+- Audit actual packaged decoder availability; add missing legal redistributable decoders, file-picker/library recognition for .qt and MIME associations; test genuine archival clips with audio, seeking, timing and alpha handling.
+- QuickTime VR panoramas, interactive movies and other historical media tracks are separate compatibility targets, not ordinary video-decoder claims.
+- No dependency on QuickTime 7 installation, Adobe products, paid codec packs or network services. Document unsupported proprietary variants and retain originals unmodified.
+
+References: [Apple QuickTime 7 retirement](https://support.apple.com/en-us/106375), [Adobe QuickTime migration](https://blog.adobe.com/en/publish/2016/04/16/quicktime-on-windows), [FFmpeg codec inventory](https://www.ffmpeg.org/general.html).
+
 ## Per-format acceptance
 
 1. Record the actual demuxer, video/audio decoder, source and redistribution status.

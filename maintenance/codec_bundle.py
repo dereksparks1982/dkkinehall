@@ -29,6 +29,8 @@ class CodecBundle:
         self.extra={}
         if not self.enabled:
             return
+        from prepare_desktop_codecs import verify
+        verify(self.bundle, require_digital=True)
         required=[
             self.sources/"codec-host.cjs",
             self.sources/"codec-preload.cjs",
@@ -36,6 +38,8 @@ class CodecBundle:
             self.sources/"codec-source.cjs",
             self.bundle/"bin/ffmpeg",
             self.bundle/"bin/ffprobe",
+            self.bundle/"bin/mpv",
+            self.bundle/"MPV_BUILD_INFO.txt",
             self.bundle/"CODECS_INCLUDED.txt",
             self.bundle/"CONTAINERS_INCLUDED.txt",
             self.bundle/"ENCODERS_INCLUDED.txt",

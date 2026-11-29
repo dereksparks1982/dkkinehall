@@ -183,11 +183,28 @@ function __dk_activate()
   local d=type(descriptor)=='function' and descriptor() or {}
   if type(d)~='table' then error('Invalid descriptor') end
   rpc('descriptor',tostring(d.title or ''),tostring(d.author or ''),tostring(d.version or ''))
+  if type(d.capabilities)=='table' then
+    for _,cap in ipairs(d.capabilities) do
+      if cap=='input-listener' or cap=='playing-listener' or cap=='meta-listener' then
+        rpc('event-subscribe',cap)
+      end
+    end
+  end
   if type(activate)=='function' then activate() end
   if type(menu)=='function' then
     local entries=menu(); if type(entries)=='table' then
       for id,label in pairs(entries) do if type(id)=='number' and math.type(id)=='integer' and type(label)=='string' then rpc('menu',id,label) end end
     end
+  end
+end
+function __dk_event(kind, state)
+  if kind=='input' then
+    if type(input_changed)=='function' then input_changed() end
+  elseif kind=='playing' then
+    if type(playing_changed)=='function' then playing_changed(state)
+    elseif type(status_changed)=='function' then status_changed(state) end
+  elseif kind=='meta' then
+    if type(meta_changed)=='function' then meta_changed() end
   end
 end
 function __dk_deactivate() if type(deactivate)=='function' then deactivate() end end
@@ -302,6 +319,13 @@ def main():
                     n=command.get('id'); kind=command.get('kind')
                     if not isinstance(n,int) or kind not in ('close','click'): raise ValueError('Invalid dialog event')
                     lua.execute('__dk_dialog_event('+str(n)+','+repr(kind)+')','dialog_event'); send({'type':'ready'})
+                elif command.get('action')=='player-event':
+                    kind=command.get('kind')
+                    state=command.get('state',0)
+                    if kind not in ('input','playing','meta') or not isinstance(state,int):
+                        raise ValueError('Invalid player event')
+                    lua.execute('__dk_event('+repr(kind)+','+str(state)+')','player_event')
+                    send({'type':'ready'})
                 else: raise ValueError('Unknown worker action')
             except Exception as exc: send({'type':'error','error':str(exc)}); break
     except EOFError: pass

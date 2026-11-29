@@ -49,3 +49,18 @@ Automatic HLS quality attempts in-play rendition changes only for compatible une
 Playlist import supports network-address M3U/M3U8, PLS, XSPF and ASX/WAX/WVX. Imported lists cannot execute VLC options, XML external entities or nested playlist directives. Relative addresses are resolved for remotely imported lists. Local filesystem playlist entries and non-HTTP(S) streaming protocols remain unsupported in this pass.
 
 UDP/RTP MPEG-TS is receive-only and explicitly entered in Player Network Media, using a numeric IPv4 multicast group or local interface/0.0.0.0, port 1024–65535. RTP must use payload type 33. The app does not open firewall rules, discover or create broadcasts. Late/backpressured datagrams may drop; no retransmission or RTP reordering in this pass. RTSP and general RTP/SDP remain planned.
+
+## Headless command-line media tools
+
+After a normal update, use the installed CLI (Python 3.8 or newer):
+
+```bash
+CLI="$HOME/DKLab/Projects/DK Kinehall/docs/kinehall-cli.py"
+python3 "$CLI" --help
+python3 "$CLI" probe "/path/to/movie.mkv"
+python3 "$CLI" play "/path/to/song.flac" "/path/to/next.mp3"
+python3 "$CLI" decode --realtime "/path/to/movie.mkv"
+python3 "$CLI" remux "/path/to/movie.mkv" "/path/to/movie.mp4"
+```
+
+`play` uses the installed private mpv runtime and plays audio only, with terminal controls; `--loop` repeats the queue and `--start SECONDS` selects a start position. `decode` checks actual decoding without audible or visible output; it does not open the GUI. `remux` copies compatible streams without re-encoding or overwriting an existing output. These commands operate independently of the desktop player. The CLI checks the existing launcher/runtime checksum and stages just the required codec files in temporary storage per invocation, which can take time and disk space. It fails explicitly if the required bundled codec payload is absent. Ctrl+C stops the current operation. This source increment has not yet been accepted against the installed runtime; network streaming and GUI remote control are separate future work.

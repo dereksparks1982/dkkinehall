@@ -42,3 +42,49 @@
     play();
   },true);
 })();
+
+/* Shared floating-dialog movement for both standalone pages. Dropdowns stay anchored. */
+(()=>{
+ "use strict";
+ if(!window.DKStandalone&&!window.DKLibraryBridge?.internalPages)return;
+ const key="dk-kinehall.dialog-positions.v1:"+location.pathname;
+ let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){}
+ const states=new WeakMap();let drag=null;
+ const identity=d=>d.id||d.getAttribute("aria-label")||Array.from(d.classList).join(".");
+ function clamp(d,x,y){
+   const r=d.getBoundingClientRect(),z=Number(getComputedStyle(d).zoom)||1;
+   const left=r.left-x*z,top=r.top-y*z;
+   // Keep the entire dialog in view where its dimensions permit.
+   const nx=Math.min(Math.max(x,(8-left)/z),(Math.max(8,innerWidth-r.width-8)-left)/z);
+   const ny=Math.min(Math.max(y,(8-top)/z),(Math.max(8,innerHeight-r.height-8)-top)/z);
+   return [nx,ny];
+ }
+ function put(d,x,y,limit=true){
+   const st=states.get(d);if(!st)return;
+   st.x=x;st.y=y;d.style.translate=x+"px "+y+"px";
+   if(limit){const v=clamp(d,x,y);st.x=v[0];st.y=v[1];d.style.translate=st.x+"px "+st.y+"px";}
+ }
+ function persist(d){const st=states.get(d),id=identity(d);if(!st||!id)return;saved[id]=[st.x,st.y];try{localStorage.setItem(key,JSON.stringify(saved));}catch(_){}}
+ function attach(d){
+   if(states.has(d))return;
+   const handle=d.querySelector(":scope > .dk-studio-header,:scope > .dk-library-settings-heading,:scope > header,:scope > h2,:scope > h3,:scope > strong,:scope > .dialog-header,:scope > .dialog-heading");
+   // Dialogs without a heading get a small accessible drag grip.
+   let grip=handle;
+   if(!grip){grip=document.createElement("div");grip.className="dk-dialog-drag-grip";grip.setAttribute("aria-hidden","true");grip.textContent="⋯";d.prepend(grip);}
+   grip.classList.add("dk-dialog-drag-handle");states.set(d,{x:0,y:0,grip});
+   const value=saved[identity(d)];
+   if(Array.isArray(value)&&value.every(Number.isFinite))put(d,value[0],value[1]);
+   grip.addEventListener("pointerdown",e=>{
+     if(e.button!==0||!e.isPrimary||e.target.closest("button,input,select,textarea,a,summary,[contenteditable]"))return;
+     const st=states.get(d);drag={d,grip,id:e.pointerId,x:e.clientX,y:e.clientY,ox:st.x,oy:st.y,z:Number(getComputedStyle(d).zoom)||1};
+     grip.setPointerCapture(e.pointerId);e.preventDefault();
+   });
+   grip.addEventListener("pointermove",e=>{if(drag?.id!==e.pointerId||drag.d!==d)return;put(d,drag.ox+(e.clientX-drag.x)/drag.z,drag.oy+(e.clientY-drag.y)/drag.z);});
+   const end=e=>{if(drag?.id===e.pointerId&&drag.d===d){persist(d);drag=null;}};
+   for(const ev of ["pointerup","pointercancel","lostpointercapture"])grip.addEventListener(ev,end);
+   grip.addEventListener("dblclick",e=>{if(e.target.closest("button,input,select,textarea,a,summary"))return;put(d,0,0,false);persist(d);});
+ }
+ function scan(){for(const d of document.querySelectorAll("dialog[open]")){attach(d);const st=states.get(d);if(st&&drag?.d!==d)put(d,st.x,st.y);}}
+ new MutationObserver(records=>{if(records.some(r=>r.type==="childList"||r.attributeName==="open"))scan();}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["open"]});
+ window.addEventListener("resize",scan);scan();
+})();

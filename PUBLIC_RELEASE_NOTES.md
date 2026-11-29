@@ -1,3 +1,7 @@
+# DK Kinehall 1.11.1 development build
+
+Extend existing Maglite button sound to trusted primary clicks and touch-generated clicks on the video surface, including empty screen and canvas. Use the existing sound asset, volume, setting and debounce; no extra touch listener, no change to playback or fullscreen behavior. Exclude interactive controls and dialogs from surface fallback. Existing button and keyboard feedback remains unchanged. Source syntax checked; installed mouse/touch audio acceptance pending.
+
 # DK Kinehall 1.11.0 development build
 
 Library navigation now includes Studio, Add-ons, Skins and Maintenance, retaining the existing Player, Live TV, Server and Settings controls. Add-ons opens the existing Kodi/Plex manager via the native Player bridge. Maintenance links existing folder, scan, metadata refresh, trash and server diagnostics actions. Skins identifies the current default appearance and documents adaptive compatibility goals; importing or applying third-party skins is not yet implemented.

@@ -2610,7 +2610,25 @@
     };
     window.addEventListener("mouseup",navigateMouse,true);window.addEventListener("auxclick",navigateMouse,true);
   }
-  if(window.DKLibraryBridge?.internalPages){const server=byId("playerServer");server.hidden=false;server.addEventListener("click",()=>void window.DKLibraryBridge.showLibrary("server"));}
+  if(window.DKLibraryBridge?.internalPages){
+    const server=byId("playerServer"),lamp=byId("playerServerLight"),bridge=window.DKLibraryBridge;
+    server.hidden=false;server.addEventListener("click",()=>void bridge.showLibrary("server"));
+    let busy=false,state="unknown";
+    const labels={
+      ready:["Server running","Сервер работает"],scanning:["Server running · Scanning library","Сервер работает · Сканирование медиатеки"],
+      off:["Server off","Сервер выключен"],unavailable:["Server unavailable","Сервер недоступен"],
+      starting:["Starting server…","Запуск сервера…"],stopping:["Stopping server…","Остановка сервера…"],
+      external:["External server configured","Настроен внешний сервер"],unknown:["Server status unknown","Состояние сервера неизвестно"]
+    };
+    const paint=()=>{const ru=byId("languageSelect").value==="ru",label=(labels[state]||labels.unknown)[ru?1:0];lamp.dataset.state=state;server.title=label;server.setAttribute("aria-label",(ru?"Настройки сервера":"Server Settings")+" · "+label);};
+    const poll=async()=>{
+      if(busy||document.hidden)return;busy=true;
+      try{const response=await bridge.metadataRequest("dk-jellyfin://catalog/status","json");if(!response.ok)throw Error("Server status unavailable");const value=JSON.parse(response.text);state=Object.hasOwn(labels,value.state)?value.state:"unknown";}
+      catch(_){state="unknown";}finally{busy=false;paint();}
+    };
+    byId("languageSelect").addEventListener("change",paint);document.addEventListener("visibilitychange",()=>void poll());
+    paint();void poll();setInterval(()=>void poll(),3000);
+  }
   byId("returnToLibrary").addEventListener("click",()=>{
     if(window.DKLibraryBridge?.showLibrary) {
       void window.DKLibraryBridge.showLibrary();

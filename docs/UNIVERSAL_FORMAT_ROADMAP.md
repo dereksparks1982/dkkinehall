@@ -15,7 +15,7 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 | 7 | Blackmagic RAW, ARRIRAW | Evaluate SDK/decode availability and redistribution; test actual camera samples. |
 | 8 | Other animation and early multimedia | Added ANM, CDXL, Smacker, Vivo, NSV extension handling and FFmpeg inventory requirements. IFF decoder/demuxer required; animated IFF identification and real files still need validation. RealVideo 1 backend fixture passed. |
 | 9 | Game and proprietary legacy video | Bink, Smacker, MVE, VMD, STR, THP, CPK, DXA, XMV, 4XM, VQA source recognition added. Sega FILM CPK backend fixture passed. Other real game samples pending. RoQ source recognition and required video/audio decoders added; generated fixture decoded on maintainer FFmpeg 7.1.5. Packaged playback remains unverified. Bink, MVE, VMD, STR and other cinematics pending. |
-| 10 | Camera, surveillance, capture and scientific formats | DV, MJPEG, NuppelVideo, SER, FITS sequences, raw video and vendor variants. |
+| 10 | Camera, surveillance, capture and scientific formats | SER and multi-frame FITS backend fixtures passed; APNG, GIF, H.261, archival and screen capture decoder requirements expanded. Raw sensor variants and genuine recordings need testing. |
 | 11 | Modern and remaining historical formats | Audit FFmpeg/mpv actual inventory, missing demuxers and codecs, raw elementary streams, and additional maintained decoders. Repeat against historical inventories and newly discovered formats. |
 
 ## QuickTime heritage
@@ -46,6 +46,10 @@ Run `python3 maintenance/tests/smoke_legacy_formats.py --ffmpeg ffmpeg --ffprobe
 ## Cinema image sequence increment
 
 Use Add Files or drop the first numbered DPX, EXR, TIFF or DNG frame into the player. The standalone native decoder detects same-prefix, same-extension, contiguous, equally padded frame names in the selected directory; playback begins at that frame at 24 fps and stops at the first missing frame. It leaves source files untouched and does not auto-catalogue still photographs. A single frame is not treated as a movie sequence. Seeking and frame stepping use the sequence frame index. Generated DPX/EXR/TIFF sequence seek/decode and a synthetic Bayer-pattern DNG decode/SDR conversion passed in FFmpeg 7.1.5; actual camera DNG variants, precise colour pipeline, sidecar audio, adjustable FPS, and packaged graphical playback remain outstanding. See `node desktop/tests/sequence-source.cjs --media` for the backend regression.
+
+## Scientific, animation and archival expansion
+
+FFmpeg 7.1.5 generated five-frame fixtures passed decode and exact frame count: GIF, APNG, H.261, HuffYUV, MagicYUV, CineForm, Hap, FFV1, Ut Video, ZMBV, multi-frame FITS, and a synthetic 8-bit monochrome SER stream (12/12). Existing native fallback is reused. GIF and FITS can be opened explicitly; they are not auto-catalogued as movies because still images and astronomical data files are common. APNG, SER and H.261 are recognized in the library/folder filters. Mandatory codec inventory additionally includes Lagarith, CamStudio, TechSmith TSCC/TSCC2, Fraps, FFVHuff, MSZH, ZLIB, QPEG, Microsoft Video 1, Autodesk RLE, LOCO, MS RLE and Screenpresso; authentic footage for those decoders is not yet verified. No installed player or codec bundle tested. Run `python3 maintenance/tests/smoke_scientific_formats.py --ffmpeg ffmpeg --ffprobe ffprobe` for backend regression. GIF/FITS explicit playback and duration/colour acceptance still need GUI testing.
 
 ## Per-format acceptance
 

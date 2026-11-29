@@ -9,7 +9,7 @@ const path=require("node:path");
 const os=require("node:os");
 const crypto=require("node:crypto");
 const {pathToFileURL}=require("node:url");
-const VIDEO=/\.(mp4|m4v|mov|qt|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq|flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser)$/i;
+const VIDEO=/\.(mp4|m4v|mov|qt|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq|flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|h261)$/i;
 const NEVER=new Set([
   ".git",".cache",".config",".local",".npm",".cargo",".rustup",
   ".gradle",".venv","venv","node_modules","__pycache__","site-packages",
@@ -33,7 +33,7 @@ async function inspectCandidate(file,stat,signal,probe){
   const flic=/\.(fli|flc|flx)$/i.test(file);
   const quicktime=/\.(mov|qt)$/i.test(file);
   const roq=/\.roq$/i.test(file),red=/\.r3d$/i.test(file);
-  const legacy=/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser)$/i.test(file);
+  const legacy=/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|h261)$/i.test(file);
   if(excludedPath(file)||stat.size<(flic?128:quicktime||roq||red||legacy?8:1024*1024))return false;
   const key=JSON.stringify([file,stat.size,stat.mtimeMs,!!probe]);
   if(verificationCache.has(key))return verificationCache.get(key);

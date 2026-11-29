@@ -3,6 +3,10 @@
 Updated 2026-11-28. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
 
+## Versioning policy (owner directive, 2026-11-29)
+
+The current development baseline is **1.5.0**. Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+
 ## Owner-approved execution queue (2026-11-28)
 
 **Current item: digital audio passthrough.** This queue governs future builds and supersedes older priority lists wherever they conflict, without deleting any existing requirement or acceptance history. Only one feature may be in active implementation at a time. Finish its code, dependencies, packaging, installed-runtime and regression testing, documentation and owner acceptance before beginning another. A blocker must stay visible on the current item; do not quietly switch to a different feature, claim source-only work is finished, or use this queue to authorize unrelated builds.
@@ -60,7 +64,7 @@ Retain the detailed existing backlog, deduplicate features already delivered in 
 - Support open standards first, license review for every dependency and add-on, no unauthorized access or DRM bypass. GPL code cannot be incorporated under conflicting no-commercial-redistribution terms; use compatible licensing or independent implementations and preserve notices. No changes to existing project license without owner approval.
 - Maintain one main branch and owner-authorized builds, README and roadmap updates, normal installed update workflow. Source, runtime verified, and owner accepted are distinct statuses. No fake test builds; no blanket claims that every codec, source or extension works.
 
-### VLC parity audit: required before a 1.0 parity claim
+### VLC parity audit: required before a full parity claim
 Reference baseline: VideoLAN's official feature matrix (https://www.videolan.org/vlc/features.html), desktop documentation (https://docs.videolan.me/vlc-user/desktop/3.0/en/) and advanced guides (https://docs.videolan.me/vlc-user/desktop/3.0/en/advanced/index.html). Maintain a version-pinned granular capability matrix with supported/partial/missing/unsupported-by-design, rationale, platform, implementation location and reproducible real-media acceptance evidence. Audit released VLC capabilities and update as VLC evolves; no claim of exhaustive verified coverage until checked.
 
 1. **Input and codecs:** local files, directories, drag/drop, archives and supported image sequences; MPEG PS/TS, MP4/MOV, Matroska/WebM, AVI, ASF/WMV, FLV, Ogg, RealMedia, MXF, raw elementary streams, legacy formats, corrupt/truncated media recovery; AVC/H.264, HEVC, AV1, VP8/9, MPEG-1/2/4, VC-1, Theora, DV, ProRes, DNx, MJPEG, Cinepak and other bundled decoder coverage; AAC, MP3, FLAC, ALAC, Vorbis, Opus, AC-3/E-AC-3, DTS, PCM, WMA, TrueHD and other audio formats. Inspect actual packaged demuxers, protocols, decoders, encoders and hardware backends; capability detection rather than marketing promises.

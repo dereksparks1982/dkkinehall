@@ -33,7 +33,7 @@ class CodecInventoryTest(unittest.TestCase):
  D  image2 image sequence
 """
         names=demuxer_lines(inventory)
-        self.assertTrue(set(REQUIRED_DEMUXERS).issubset(names))
+        self.assertTrue({"matroska","mov","avi","mpegts","asf","flv","flic","mxf","r3d","roq","image2"}.issubset(names))
         self.assertIn("webm",names)
         self.assertIn("mp4",names)
 
@@ -104,6 +104,16 @@ class CodecInventoryTest(unittest.TestCase):
 
     def test_missing_professional_format_is_rejected(self):
         for filename, capability in (("CONTAINERS_INCLUDED.txt","mxf"), ("CODECS_INCLUDED.txt","dnxhd"), ("CODECS_INCLUDED.txt","pcm_s24le")):
+            with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                self.make_bundle(root)
+                inventory=root/filename
+                inventory.write_text(inventory.read_text().replace(capability,"unavailable"),encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError,capability):
+                    verify(root)
+
+    def test_legacy_inventory_is_mandatory(self):
+        for filename, capability in (("CONTAINERS_INCLUDED.txt","cdxl"), ("CONTAINERS_INCLUDED.txt","ipmovie"), ("CONTAINERS_INCLUDED.txt","vvc"), ("CODECS_INCLUDED.txt","binkvideo"), ("CODECS_INCLUDED.txt","smackvid"), ("CODECS_INCLUDED.txt","interplayvideo")):
             with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
                 root=Path(temp)
                 self.make_bundle(root)

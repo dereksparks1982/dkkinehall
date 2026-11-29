@@ -17,6 +17,10 @@ REQUIRED_DECODERS=(
     "h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000",
     "pcm_s16le","pcm_s24le","pcm_s32be",
     "roqvideo","roq_dpcm","dpx","exr","tiff",
+    # Legacy animation, game, camera and elementary-stream coverage.
+    "anm","cdxl","iff","binkvideo","binkaudio_dct","binkaudio_rdft","smackvid","smackaud","interplayvideo","interplay_dpcm","vmdvideo","vmdaudio","mdec","nuv",
+    "rv10","rv20","rv30","rv40","vp8","vp3","vp5","vp6","vp6f","h263","indeo2","indeo3","indeo4","indeo5",
+    "cavs","dirac","vc1","dvvideo","thp","adpcm_thp","vqavideo","adpcm_ima_ws","4xm","adpcm_4xm","dxa","rawvideo","vvc","mpeg1video","amv","adpcm_ima_amv",
     # Classic QuickTime video and audio; no proprietary Apple runtime.
     "qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps",
     "qdmc","qdm2","mace3","mace6","adpcm_ima_qt","pcm_s16be","alac",
@@ -25,7 +29,10 @@ REQUIRED_DECODERS=(
 # VP9/Opus is the license-compatible baseline; MP4/H.264 is optional.
 # libx264 must never be required by an LGPL-oriented build.
 REQUIRED_ENCODERS=("libvpx-vp9","libopus","aac","webvtt")
-REQUIRED_DEMUXERS=("matroska","mov","avi","mpegts","asf","flv","flic","mxf","r3d","roq","image2")
+REQUIRED_DEMUXERS=("matroska","mov","avi","mpegts","asf","flv","flic","mxf","r3d","roq","image2",
+    "cdxl","iff","anm","smk","bink","ipmovie","vmd","psxstr","vivo","nsv","nuv","ivf",
+    "h263","h264","hevc","vvc","vc1","mjpeg","jpeg_pipe","mpegvideo","dv","pva","gxf","yuv4mpegpipe",
+    "film_cpk","thp","wtv","dxa","xmv","4xm","cavsvideo","dirac","ea","wsvqa","rm","ser")
 
 def codec_lines(text,video_audio=True):
     result=set()

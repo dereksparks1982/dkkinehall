@@ -9,7 +9,7 @@ const path=require("node:path");
 const os=require("node:os");
 const crypto=require("node:crypto");
 const {pathToFileURL}=require("node:url");
-const VIDEO=/\.(mp4|m4v|mov|qt|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq)$/i;
+const VIDEO=/\.(mp4|m4v|mov|qt|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq|flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser)$/i;
 const NEVER=new Set([
   ".git",".cache",".config",".local",".npm",".cargo",".rustup",
   ".gradle",".venv","venv","node_modules","__pycache__","site-packages",
@@ -30,10 +30,11 @@ function excludedPath(filePath){
 }
 const verificationCache=new Map();
 async function inspectCandidate(file,stat,signal,probe){
-  const flic=/\.(fli|flc)$/i.test(file);
+  const flic=/\.(fli|flc|flx)$/i.test(file);
   const quicktime=/\.(mov|qt)$/i.test(file);
   const roq=/\.roq$/i.test(file),red=/\.r3d$/i.test(file);
-  if(excludedPath(file)||stat.size<(flic?128:quicktime||roq||red?8:1024*1024))return false;
+  const legacy=/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser)$/i.test(file);
+  if(excludedPath(file)||stat.size<(flic?128:quicktime||roq||red||legacy?8:1024*1024))return false;
   const key=JSON.stringify([file,stat.size,stat.mtimeMs,!!probe]);
   if(verificationCache.has(key))return verificationCache.get(key);
   // Reject obvious source/text masquerading as transport-stream video.
@@ -43,7 +44,7 @@ async function inspectCandidate(file,stat,signal,probe){
   finally{await handle.close();}
   // Classic Autodesk animations are often only a few kilobytes.
   const flicHeader=bytes.length>=128&&[0xaf11,0xaf12].includes(bytes.readUInt16LE(4))&&bytes.readUInt16LE(6)>0&&bytes.readUInt16LE(8)>0&&bytes.readUInt16LE(10)>0&&bytes.readUInt32LE(0)>=128&&bytes.readUInt32LE(0)<=stat.size;
-  if(flic&&!flicHeader)return false;
+  if(flic&&!flicHeader&&!probe)return false;
   const roqHeader=bytes.length>=8&&bytes.readUInt16LE(0)===0x1084&&bytes.readUInt32LE(2)===0xffffffff;
   if(roq&&!roqHeader)return false;
   const sample=bytes.subarray(0,2048);
@@ -59,7 +60,8 @@ async function inspectCandidate(file,stat,signal,probe){
     const ascii=(from,to)=>bytes.toString("ascii",from,to);
     const ts=[188,192,204].some(stride=>[0,4].some(offset=>bytes[offset]===0x47&&bytes[offset+stride]===0x47&&bytes[offset+stride*2]===0x47));
     const qtAtom=quicktime&&bytes.length>=8&&["moov","mdat","wide","free","skip"].includes(ascii(4,8))&&bytes.readUInt32BE(0)>=8&&bytes.readUInt32BE(0)<=stat.size;
-    result=flicHeader||roqHeader||qtAtom||ts||ascii(4,8)==="ftyp"||bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))||
+    const legacySignature=legacy&&(ascii(0,4)==="DKIF"||ascii(0,4)==="SMK2"||ascii(0,4)==="SMK4"||ascii(0,3)==="BIK"||ascii(0,3)==="KB2"||ascii(0,9)==="YUV4MPEG2");
+    result=flicHeader||roqHeader||qtAtom||legacySignature||ts||ascii(4,8)==="ftyp"||bytes.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]))||
       ascii(0,4)==="RIFF"&&ascii(8,12)==="AVI "||ascii(0,4)==="OggS"||ascii(0,3)==="FLV"||
       bytes.subarray(0,4).equals(Buffer.from([0,0,1,0xba]))||
       bytes.subarray(0,4).equals(Buffer.from([0x30,0x26,0xb2,0x75]));

@@ -13,8 +13,8 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 | 5 | DPX, OpenEXR, TIFF cinema sequences | Shared sequence pipeline, high bit depth and colour management. |
 | 6 | ProRes, DNxHD/DNxHR | Verify profiles, containers, PCM audio, alpha and seek behavior. |
 | 7 | Blackmagic RAW, ARRIRAW | Evaluate SDK/decode availability and redistribution; test actual camera samples. |
-| 8 | Other animation and early multimedia | ANM, CDXL, IFF ANIM, Smacker, Cinepak, Vivo, RealVideo, NSV. |
-| 9 | Game and proprietary legacy video | RoQ source recognition and required video/audio decoders added; generated fixture decoded on maintainer FFmpeg 7.1.5. Packaged playback remains unverified. Bink, MVE, VMD, STR and other cinematics pending. |
+| 8 | Other animation and early multimedia | Added ANM, CDXL, Smacker, Vivo, NSV extension handling and FFmpeg inventory requirements. IFF decoder/demuxer required; animated IFF identification and real files still need validation. RealVideo 1 backend fixture passed. |
+| 9 | Game and proprietary legacy video | Bink, Smacker, MVE, VMD, STR, THP, CPK, DXA, XMV, 4XM, VQA source recognition added. Sega FILM CPK backend fixture passed. Other real game samples pending. RoQ source recognition and required video/audio decoders added; generated fixture decoded on maintainer FFmpeg 7.1.5. Packaged playback remains unverified. Bink, MVE, VMD, STR and other cinematics pending. |
 | 10 | Camera, surveillance, capture and scientific formats | DV, MJPEG, NuppelVideo, SER, FITS sequences, raw video and vendor variants. |
 | 11 | Modern and remaining historical formats | Audit FFmpeg/mpv actual inventory, missing demuxers and codecs, raw elementary streams, and additional maintained decoders. Repeat against historical inventories and newly discovered formats. |
 
@@ -36,6 +36,12 @@ References: [Apple QuickTime 7 retirement](https://support.apple.com/en-us/10637
 ## Current expansion increment
 
 R3D and RoQ are recognized in the player, folder scan and library source. Existing native FFmpeg fallback is reused. Future bundle inventory requires R3D, RoQ, image2 and relevant decoders. Generated RoQ video with DPCM audio passed FFmpeg 7.1.5 probe/decode; packaged app was not tested. No real R3D sample is available yet. CinemaDNG, DPX and EXR sequence playback requires separate implementation; decoder inventory is not sufficient. Individual DNG photos are not automatically catalogued. Run `python3 maintenance/tests/smoke_expanded_formats.py --ffmpeg /path/to/bundled/ffmpeg --ffprobe /path/to/bundled/ffprobe --fixture-ffmpeg /path/to/maintainer/ffmpeg` and optionally `--r3d /path/to/authorized/sample.R3D` for a bounded initial decode. No new release or bundled binary is claimed.
+
+## Legacy and elementary stream expansion
+
+41 additional suffixes/aliases are accepted in the existing player, folder scanner and library source; the standalone's automatic native fallback is preferred for these inputs. Decoder/demuxer inventory gates cover the corresponding FFmpeg capabilities. Actual FFmpeg 7.1.5 generated fixtures passed H.263, MPEG-1, MPEG-2, MJPEG, IVF/VP8, YUV4MPEG, RealVideo 1, DV, GXF, Sega FILM/Cinepak, Dirac and H.264. MJPEG can probe as jpeg_pipe. Tests are maintainer-backend results only; no installed or packaged Kinehall build was tested. Most vintage game formats still require authentic samples. Ambiguous .avs scripts and individual DNG photographs are not auto-enrolled. No release version bump before a verified multi-feature release.
+
+Run `python3 maintenance/tests/smoke_legacy_formats.py --ffmpeg ffmpeg --ffprobe ffprobe` with a suitable maintainer fixture encoder build. The fixture generator may use encoders excluded from the redistributable player; only decode is required from the selected player runtime.
 
 ## Per-format acceptance
 

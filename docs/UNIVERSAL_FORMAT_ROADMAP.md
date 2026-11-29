@@ -20,6 +20,8 @@ Goal: DK Kinehall is a free, offline-first universal video player. Open historic
 
 ## QuickTime heritage
 
+First source increment: .qt recognition in player/folder/library, recognition of small classic MOV/QT clips, and mandatory classic decoder inventory for future bundles. Six generated QuickTime clips (qtrle, rpza, smc, cinepak, svq1, mjpeg with ima4 audio) passed decoding on a maintainer FFmpeg runtime. Packaged Kinehall playback, genuine archival samples, QuickTime VR and the remaining codecs are not yet verified. Run `python3 maintenance/tests/smoke_quicktime.py --ffmpeg /path/to/bundled/ffmpeg --ffprobe /path/to/bundled/ffprobe --fixture-ffmpeg /path/to/maintainer/ffmpeg`. This is an independent compatible implementation, not a fork of Apple proprietary code.
+
 Priority immediately after the requested MXF, REDCODE RAW and CinemaDNG sequence, before the remaining cinema and historical families. Preserve legacy QuickTime 7 media without installing the obsolete Apple runtime. MOV is already recognized; verify the codecs separately.
 
 - Containers: .mov, .qt; inspect older atom layouts, compressed headers, resource-fork/sidecar metadata and reference movies with local references.

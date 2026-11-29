@@ -16,6 +16,9 @@ import subprocess
 REQUIRED_DECODERS=(
     "h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000",
     "pcm_s16le","pcm_s24le",
+    # Classic QuickTime video and audio; no proprietary Apple runtime.
+    "qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps",
+    "qdmc","qdm2","mace3","mace6","adpcm_ima_qt","pcm_s16be","alac",
     "aac","ac3","eac3","dca","truehd","mlp","flac","mp3","opus","vorbis",
 )
 # VP9/Opus is the license-compatible baseline; MP4/H.264 is optional.

@@ -44,7 +44,7 @@ class CodecInventoryTest(unittest.TestCase):
         for stem in ("avcodec","avformat","avutil","swresample","swscale"):
             (root/"lib"/("lib"+stem+".so.99")).write_bytes(
                 b"\x7fELF synthetic test fixture")
-        video={"h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000"}
+        video={"h264","hevc","vp9","av1","mpeg2video","mpeg4","flic","dnxhd","prores","jpeg2000","qtrle","rpza","smc","cinepak","svq1","svq3","mjpeg","mjpegb","aic","8bps"}
         decoders="\n".join(
             (" V..... " if x in video else " A..... ")+x+"  test decoder"
             for x in REQUIRED_DECODERS)+"\n"
@@ -105,6 +105,16 @@ class CodecInventoryTest(unittest.TestCase):
                 root=Path(temp)
                 self.make_bundle(root)
                 inventory=root/filename
+                inventory.write_text(inventory.read_text().replace(capability,"unavailable"),encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError,capability):
+                    verify(root)
+
+    def test_missing_quicktime_decoder_is_rejected(self):
+        for capability in ("qtrle", "svq3", "qdm2", "mace6"):
+            with self.subTest(capability=capability), tempfile.TemporaryDirectory() as temp:
+                root=Path(temp)
+                self.make_bundle(root)
+                inventory=root/"CODECS_INCLUDED.txt"
                 inventory.write_text(inventory.read_text().replace(capability,"unavailable"),encoding="utf-8")
                 with self.assertRaisesRegex(RuntimeError,capability):
                     verify(root)

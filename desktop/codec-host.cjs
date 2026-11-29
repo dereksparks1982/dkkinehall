@@ -1557,14 +1557,14 @@ function continuousPlaylist(job,options,caps,onData,onItem,onDone){
     let child;
     try{
      const stat=await handle.stat();
-     if(!live())return cancel();
+     if(!live()){await handle.close().catch(()=>{});return cancel();}
      if(!stat.isFile()||!sameBroadcastIdentity(broadcastIdentity(entry.identity),broadcastIdentity(stat)))throw Error("Selected media changed");
      child=spawn(binary("ffmpeg"),plan.args,{env:codecEnvironment(),stdio:["ignore","pipe","pipe",handle.fd],windowsHide:true});
      producer=child;
-    }finally{await handle.close().catch(()=>{});}
+    }catch(error){await handle.close().catch(()=>{});throw error;}
     let observed=0,pending="";
     onItem(i,0,plan.duration,offset);
-    const code=await new Promise(resolve=>{
+    const completed=new Promise(resolve=>{
      child.once("error",()=>resolve(-1));child.once("close",resolve);
      child.stdout.on("error",()=>finish(false,"Source pipe failed"));
      child.stderr.setEncoding("utf8");child.stderr.on("data",chunk=>{
@@ -1574,6 +1574,8 @@ function continuousPlaylist(job,options,caps,onData,onItem,onDone){
      if(!live()){kill(child);return;}
      child.stdout.pipe(mux.stdin,{end:false});
     });
+    await handle.close().catch(()=>{});
+    const code=await completed;
     producer=null;
     if(!live())return cancel();
     if(code!==0)throw Error("Playlist source failed");

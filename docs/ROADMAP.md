@@ -3,6 +3,50 @@
 Updated 2026-11-28. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and README at every build.
 
 
+## Owner-approved execution queue (2026-11-28)
+
+**Current item: digital audio passthrough.** This queue governs future builds and supersedes older priority lists wherever they conflict, without deleting any existing requirement or acceptance history. Only one feature may be in active implementation at a time. Finish its code, dependencies, packaging, installed-runtime and regression testing, documentation and owner acceptance before beginning another. A blocker must stay visible on the current item; do not quietly switch to a different feature, claim source-only work is finished, or use this queue to authorize unrelated builds.
+
+The owner has authorized roadmap organization only in this change, not implementation of the deferred features. No new release/version, branch, application architecture, visual changes or new feature work.
+
+### Phase 1 — close the current feature
+
+- **ACTIVE — digital audio passthrough:** AC-3, E-AC-3, DTS, DTS-HD and TrueHD; compatible HDMI/IEC958 selection; actual encoded-format negotiation, audio/video synchronization, pause/seek/stop, stream changes, receiver loss and safe PCM fallback; finish persistent routing behavior and compatible sources. The owner's Surface successfully compiled mpv v0.41.0 with ALSA and discovered four HDMI devices. That test binary links Ubuntu's GPL-enabled FFmpeg 8.0.1 and is not the approved redistributable runtime. Private LGPL FFmpeg 8.0.1 and relinked mpv compilation, dependency/license audit, portable codec bundle staging, installed playback, physical receiver verification and regression acceptance remain open. No connected HDMI receiver was reported on the Surface. Do not begin Phase 2 until this item is accepted.
+
+### Phase 2 — finish existing VLC partial implementations
+
+All entries below are **queued, not active**. This is the proposed working order following the owner's instruction to finish partials before starting new work; use the existing detailed requirements below as the acceptance scope.
+
+| Order | Feature | Completion requirement |
+|---|---|---|
+| 1 | Native HDR10/HLG | Actual native display output, correct metadata/colour pipeline and SDR fallback; physical display tests, not diagnostics alone |
+| 2 | Interactive DVD navigation | Authored menus, navigation/highlights/button activation, titles, chapters, angles, accessible disc/folder/image playback, track selection and resume |
+| 3 | Interactive Blu-ray navigation | Accessible BDMV/disc/image playlists, authored HDMV menus, angles, chapters, tracks; evaluate BD-J compatibility and licensing; no DRM bypass |
+| 4 | Chromecast | Finish compatible format conversion, receiver capability handling, seek/status, discovery and disconnect/reconnect; actual receiver tests |
+| 5 | Audio CD metadata and CD-Text | Real disc/track identification, CD-Text and optional metadata, artwork where available, correct track/rip naming and offline fallback; drive testing |
+| 6 | Teletext and broadcast captions | Actual supported caption service/page selection, timed rendering, language/encoding and live/recorded broadcast tests |
+| 7 | Persistent VLM-style broadcasting | Durable schedules, recurrence, playlist sequencing, restart/recovery and independent job control; installed sender/receiver testing |
+| 8 | Advanced playback scripting | Finish existing bounded script execution, persistence/import/export, timing/cancellation and safe documented API; foreign VLC extension compatibility separately tracked |
+| 9 | Interactive 360-degree playback | Live pan/tilt/zoom, supported projection controls, responsive rendering and real media acceptance |
+| 10 | Advanced colour management | Display profiles, gamut/transfer handling, correct range and colour-space conversion, HDR/SDR interoperability, neutral bypass and rendering tests |
+| 11 | Remaining partially implemented VLC capabilities | Reconcile the complete existing VLC matrix against current code; finish each partial individually, including network/stream output, optical media, capture, filters, subtitles, audio, device controls and format support wherever unfinished. Preserve all existing requirements. |
+
+### Phase 3 — outstanding VLC capabilities after partials are closed
+
+- **Customizable hotkeys (Settings → Hotkeys):** editable keyboard shortcuts in Player and Library; searchable action list grouped by playback, navigation, audio, subtitles, picture, window, library, tools and Live TV; current bindings shown, assign/reassign/clear, multiple bindings where appropriate, duplicate/conflict detection, reserved OS key handling, reset individual/all to defaults, persistent local settings, profile import/export and optional global hotkeys where Linux desktop permissions permit. Preserve existing working defaults until the owner approves changes. Suggested bindings for review: Space play/pause, F fullscreen, Escape exit, Left/Right 10-second seek, Up/Down volume, M mute, C subtitles, N/P next/previous chapter, Shift+S screenshot, T theater mode, Ctrl+P picture-in-picture. Cover all supported player actions, not only these examples. Test modifier combinations, focus in text inputs/dialogs, held keys, fullscreen, PiP, keyboard layouts including Russian, global shortcut availability and English/Russian localization. No change to existing button design.
+- **Gapless playback:** compatible adjacent media transitions without audible gaps; bounded preloading, queue/loop/resume correctness and safe fallback.
+- **Video wallpaper mode:** optional supported Linux desktop integration, explicit start/stop and restoration, no interference with normal playback or the approved player window.
+- **Headless CLI:** documented commands, file/queue/control and conversion/streaming options as supported, exit codes, logs and graceful shutdown.
+- **Remote control API:** documented local media commands and status, capability and permission checks, safe optional network exposure, no required external account for local playback.
+- **VLC extension compatibility:** evaluate Lua/API compatibility, isolated execution, explicit extension permissions and versioned compatibility tests; no assumption of full binary or arbitrary script compatibility.
+- **Final VLC parity audit:** audit the full pinned VLC feature inventory, reconcile every older partial/missing item, fix regressions one at a time, verify actual packaged formats/protocols, playback, UI, localization, offline use, performance and stability on installed Ubuntu. Record evidence and supported-platform limits. Do not move to competitor parity until the VLC phase is accepted.
+
+### Phase 4 — later competitive roadmap (deferred until VLC is accepted)
+
+Retain the detailed existing backlog, deduplicate features already delivered in VLC, and complete each remaining feature one at a time. Proposed competitor progression: MPC-HC → MPC-BE → PotPlayer → PopPlayer (identify exact product/version before auditing) → classic Windows Media Player → Plex non-server features → Kodi/add-on compatibility. Preserve all previously approved Nero-inspired creation tools, library and cinema intelligence, Live TV/IPTV/DVR, Jellyfin/server/Plex migration, voiceover and future Arabic, platform/packaging work and remaining reliability/acceptance requirements. Optional server development and further clients follow the appropriate prerequisite work; maintain offline-first local playback. Family Cut remains deferred at the end. The ordering within later competitor groups can be refined by the owner; nothing in this plan starts their implementation now.
+
+
+
 ## 2026-11-28 library corrections
 - Source added: collection sequence filename parsing, original-title provider fallback, cached unmatched title repair, server-independent automatic collections with exact title/year seeds and provider memberships, shared full-viewport flag sizing. Preserve user files, manual metadata, collection exclusions and playback history. Validate on the installed library with numbered Bond films, numeric-title films, local collections and all viewport sizes before acceptance.
 

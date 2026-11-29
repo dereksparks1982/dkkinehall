@@ -7443,18 +7443,26 @@
     const list=document.createElement("div");list.className="inline-buttons";
     const row=document.createElement("div");row.className="inline-buttons";
     const button=(parent,en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=t(en,ru);parent.append(b);return b;};
-    const start=button(row,"Start extension","Запустить расширение"),close=button(row,"Close","Закрыть");
-    start.classList.add("primary");start.disabled=true;
-    dialog.append(title,help,picker,info,list,row);document.body.append(dialog);
+    const install=button(row,"Install extension","Установить расширение"),start=button(row,"Run once","Запустить один раз"),close=button(row,"Close","Закрыть");
+    install.classList.add("primary");install.disabled=start.disabled=true;
+    dialog.append(title,help,picker,info,row,list);document.body.append(dialog);
     let selected=null,pending=false,epoch=0,signature="";
     const render=report=>{
       if(!dialog.isConnected)return;
-      start.disabled=pending||!selected;
+      install.disabled=start.disabled=pending||!selected;
       picker.disabled=pending;
-      const extensions=report.extensions||[];
-      info.textContent=report.error||(!extensions.length?t("No active extensions","Нет активных расширений"):t("Active extensions: ","Активные расширения: ")+extensions.length);
-      const key=JSON.stringify(extensions);
+      const extensions=report.extensions||[],installed=report.installed||[];
+      info.textContent=report.error||t("Installed: ","Установлено: ")+installed.length+" · "+t("Active: ","Активно: ")+extensions.length;
+      const key=JSON.stringify([installed,extensions]);
       if(key!==signature){signature=key;list.replaceChildren();
+        const installedTitle=document.createElement("h3");installedTitle.textContent=t("Installed extensions","Установленные расширения");list.append(installedTitle);
+        for(const entry of installed){
+          const section=document.createElement("section"),label=document.createElement("p");label.textContent=entry.name+(entry.invalid?" · "+t("Invalid record","Повреждённая запись"):"");section.append(label);list.append(section);
+          const launch=button(section,"Start","Запустить"),remove=button(section,"Remove","Удалить");
+          launch.disabled=Boolean(entry.invalid);launch.onclick=()=>void action("start-installed",{installedId:entry.id});
+          remove.disabled=extensions.some(e=>e.installedId===entry.id);remove.onclick=()=>void action("remove-installed",{installedId:entry.id});
+        }
+        const activeTitle=document.createElement("h3");activeTitle.textContent=t("Active extensions","Активные расширения");list.append(activeTitle);
         for(const extension of extensions){
           const section=document.createElement("section"),label=document.createElement("p");
           label.textContent=[extension.title,extension.author,extension.version,extension.busy?t("Running…","Выполняется…"):t("Active","Активно"),extension.message].filter(Boolean).join(" · ");
@@ -7467,15 +7475,16 @@
     };
     const refresh=async()=>{if(pending||!dialog.isConnected)return;try{render(await bridge.luaExtension("status"));}catch(_){info.textContent=t("Extension runtime unavailable","Среда выполнения расширений недоступна");}};
     const action=async(name,data=null)=>{
-      if(pending)return;pending=true;start.disabled=true;
-      try{await bridge.luaExtension(name,data);}
-      catch(e){info.textContent=String(e.message||e);}
-      finally{pending=false;void refresh();}
+      if(pending)return;pending=true;install.disabled=start.disabled=true;
+      try{const report=await bridge.luaExtension(name,data);if(name==="install"){selected=null;picker.value="";}pending=false;render(report);}
+      catch(e){pending=false;install.disabled=start.disabled=!selected;info.textContent=String(e.message||e);}
+      finally{pending=false;}
     };
-    picker.onchange=async()=>{const ticket=++epoch;selected=null;start.disabled=true;const file=picker.files?.[0];if(!file)return;
+    picker.onchange=async()=>{const ticket=++epoch;selected=null;install.disabled=start.disabled=true;const file=picker.files?.[0];if(!file)return;
       try{const source=await file.text();if(ticket!==epoch||!dialog.isConnected)return;selected={name:file.name,source};void refresh();}
       catch(_){info.textContent=t("Could not read extension","Не удалось прочитать расширение");}
     };
+    install.onclick=()=>{if(selected)void action("install",selected);};
     start.onclick=()=>{if(selected)void action("start",selected);};
     close.onclick=()=>dialog.close();
     const timer=setInterval(()=>void refresh(),700);

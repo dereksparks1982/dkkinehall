@@ -1966,3 +1966,11 @@ html.dk-standalone .dk-menu-close{justify-self:end;margin-left:auto;}
 html.dk-standalone .dk-settings-back-top{display:block;width:100%;margin-top:12px;}
 html.dk-standalone .dk-settings-back-top[hidden]{display:none!important;}
 html.dk-standalone .subtitle-sync-controls{flex-wrap:wrap;}
+
+/* One-click player-content recorder, placed between chapter transport and volume. */
+.dk-player-record-button{display:inline-flex;align-items:center;gap:5px;justify-content:center;min-width:42px;background:#872838!important;border-color:#b33e4d!important;color:white!important;font-weight:800;flex:none}
+.dk-player-record-button .dk-record-dot{width:13px;height:13px;border-radius:50%;background:#fff;display:block}
+.dk-player-record-button[aria-pressed="true"]{background:#bf2439!important;box-shadow:0 0 0 2px rgba(255,255,255,.15),0 0 14px rgba(224,24,58,.35)}
+.dk-player-record-button[aria-pressed="true"] .dk-record-dot{border-radius:2px;width:12px;height:12px}
+.dk-player-record-button .dk-record-time{font-size:.7rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dk-player-record-button:disabled{opacity:.42!important}

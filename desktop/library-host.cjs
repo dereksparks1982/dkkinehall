@@ -3552,8 +3552,8 @@ async function screenRecordBegin(event,sourceId,format="webm",videoCodec="h264",
  if(screenRecord||screenRecordOpening||screenRecordExport||typeof sourceId!=="string"||sourceId.length>200)throw Error("Recorder unavailable");
  screenRecordOpening=true;
  try{
-  const camera=sourceId==="dk-camera",microphone=sourceId==="dk-microphone";
-  if(!camera&&!microphone&&!screenRecordSourceIds.has(sourceId))throw Error("Capture source unavailable; refresh sources");
+  const camera=sourceId==="dk-camera",microphone=sourceId==="dk-microphone",playerVideo=sourceId==="dk-player-video";
+  if(!camera&&!microphone&&!playerVideo&&!screenRecordSourceIds.has(sourceId))throw Error("Capture source unavailable; refresh sources");
   if(microphone)format="webm";
   const quality=Number(encoding?.quality??0),videoKbps=Number(encoding?.videoKbps??0),audioKbps=Number(encoding?.audioKbps??0);
   if(!Number.isInteger(quality)||quality<0||quality>100||!Number.isInteger(videoKbps)||(videoKbps!==0&&(videoKbps<250||videoKbps>100000))||!Number.isInteger(audioKbps)||(audioKbps!==0&&(audioKbps<32||audioKbps>320)))throw Error("Invalid encoding settings");
@@ -3562,7 +3562,9 @@ async function screenRecordBegin(event,sourceId,format="webm",videoCodec="h264",
    fs.accessSync(tvDecoder(),fs.constants.X_OK);
   }
   if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Capture window changed");
-  const folder=recordingsFolder(),stamp=new Date().toISOString().replace(/[:.]/g,"-"),base=(microphone?"Microphone":camera?"Camera":"Screen")+"-"+stamp;
+  const folder=recordingsFolder(),stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  const title=String(encoding?.title||"Video").replace(/[^a-zA-Z0-9 _-]/g,"").trim().slice(0,70)||"Video";
+  const base=(playerVideo?title:microphone?"Microphone":camera?"Camera":"Screen")+"-"+stamp;
   let dest=path.join(folder,base+"."+format),n=2;
   while(fs.existsSync(dest))dest=path.join(folder,base+"-"+n++ +"."+format);
   const token=randomBytes(24).toString("hex"),temp=dest+".partial-"+token.slice(0,10)+".webm";

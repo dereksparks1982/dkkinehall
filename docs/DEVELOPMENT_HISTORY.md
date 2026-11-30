@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.27.0
+
+Extended existing libbluray/FFmpeg disc input with selectable playlist, opening chapter and camera angle. Added bounded backend validation, renderer settings and authorized IPC, original player chapter metadata handoff, and native codec bundling/runtime staging for the new helper. English/Russian disc labels included. Source checks and packaged-resource assertions only; installed media acceptance and authored interactive DVD/Blu-ray menus remain unfinished.
+
 ## 2026-11-30 — 1.26.0
 
 Consolidated modal Close/X behavior into the existing shared dialog controller, made Studio dialogs use one X, and identified special DVD/recording/time-jump dismiss controls. Refactored the Player Studio menu to route into Library's five native Studio workspaces; moved unrelated commands to Media, Playback or Settings without deleting functionality. Expanded workspace-appropriate existing tools, added source menu regression assertions, documented the planned Unity-style dockable professional video editor after VLC parity. Source work only; full installed GUI interaction acceptance remains pending. No new editing engine or third-party runtime.

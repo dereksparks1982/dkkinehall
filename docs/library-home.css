@@ -383,7 +383,7 @@ html.dk-standalone .dk-cinema>.dk-cinema-window-footer a{color:#f5f7fb;flex:none
 .dk-server-settings{display:grid;gap:12px;padding:8px 2px 12px;overflow:auto;min-height:0}
 .dk-server-settings[hidden]{display:none!important}
 .dk-server-settings .dk-jellyfin-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
-.dk-server-settings #jellyfinScanStatus{position:static!important;clip:auto!important;clip-path:none!important;width:auto!important;height:auto!important;margin:0!important;overflow:visible!important;white-space:normal!important;color:#f5f7fb}
+.dk-server-settings #jellyfinScanStatus{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;}
 .dk-server-settings #jellyfinPower{min-height:40px;padding:8px 14px}
 .dk-server-settings h3,.dk-server-settings p{margin:0}
 .dk-server-diagnostics{white-space:pre-wrap;overflow-wrap:anywhere;color:#ead4b1;background:#101827;border:1px solid #647fa9;border-radius:6px;padding:12px;margin:0;font-size:.85rem;line-height:1.6}
@@ -486,7 +486,7 @@ html.dk-standalone body .dk-cinema .topbar select#languageSelect.language-select
 /* Approved faceted button artwork, Library and all Library dialogs.
    Keep posters, their invisible click targets, status badges and artwork
    selectors outside this theme. Preserve the current control geometry. */
-html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-cinema-view-all,.dk-online-art-card,.dk-person-card,.dk-collection-cover,.dk-sidebar-server,#dkSidebarServer)){
+html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-cinema-view-all,.dk-online-art-card,.dk-person-card,.dk-collection-cover,.dk-sidebar-server,#dkSidebarServer,#jellyfinPower)){
   background-image:none!important;
   background-color:transparent!important;
   background-size:100% 100%!important;
@@ -549,10 +549,10 @@ border-image:none!important;}
 html.dk-standalone body:has(.library-shell) .dk-cinema .topbar select#languageSelect.language-select{
   padding-right:20px;
 }
-html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled:not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-online-art-card,.dk-person-card,#dkSidebarServer)){
+html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"]):disabled:not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-online-art-card,.dk-person-card,#dkSidebarServer,#jellyfinPower)){
   filter:grayscale(.8)!important;opacity:.55!important;background-color:transparent!important;
 }
-html.dk-standalone body:has(.library-shell) :is(button,a.btn,summary.icon-btn):not(:disabled):not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-online-art-card,.dk-person-card,#dkSidebarServer)):active{
+html.dk-standalone body:has(.library-shell) :is(button,a.btn,summary.icon-btn):not(:disabled):not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-online-art-card,.dk-person-card,#dkSidebarServer,#jellyfinPower)):active{
   filter:brightness(.84)!important;
 }
 
@@ -731,17 +731,16 @@ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinem
 html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}
 @media(max-width:620px){html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}}
 
-/* Server Settings uses the real Start/Stop Server text, not the former sidebar glyph. */
-html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinServerControls{
- display:flex;align-items:center;flex-wrap:wrap;gap:calc(10px / var(--dk-library-zoom,1));padding:0;min-height:0;
+/* Server power is a full-width peer of all other Server page buttons. */
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings .dk-server-settings #jellyfinServerControls{display:block;width:100%;padding:0;margin:0;min-height:0;}
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings .dk-server-settings #jellyfinPower{
+ position:relative;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;max-width:none!important;
+ height:calc(42px / var(--dk-library-zoom,1))!important;min-height:calc(42px / var(--dk-library-zoom,1))!important;max-height:none!important;
+ padding:0 calc(34px / var(--dk-library-zoom,1))!important;font-size:calc(14px / var(--dk-library-zoom,1))!important;font-weight:700;line-height:1.2!important;text-align:center!important;
+ color:#000!important;text-shadow:none!important;background-color:transparent!important;background-image:none!important;border:1px solid transparent!important;border-image-source:var(--dk-faceted-white)!important;border-image-slice:48 72 fill!important;border-image-width:var(--dk-glass-edge,14px) var(--dk-glass-cap,21px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;border-radius:999px!important;box-shadow:none!important;
 }
-html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower,
-html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower:is(:hover,:focus,:active,:focus-visible,:disabled){
- box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:1 1 calc(160px / var(--dk-library-zoom,1));
- min-width:calc(150px / var(--dk-library-zoom,1));height:auto!important;min-height:calc(42px / var(--dk-library-zoom,1))!important;max-height:none!important;
- padding:calc(8px / var(--dk-library-zoom,1)) calc(16px / var(--dk-library-zoom,1))!important;font-size:calc(14px / var(--dk-library-zoom,1))!important;font-weight:700;line-height:1.2!important;text-align:center!important;white-space:normal!important;
- color:#000!important;text-shadow:none!important;background:transparent var(--dk-faceted-white) center/100% 100% no-repeat!important;border:1px solid transparent!important;border-image:none!important;border-radius:999px!important;box-shadow:none!important;
-}
-html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower::after{content:none!important;display:none!important;}
-html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower:focus-visible{outline:2px solid #fff!important;outline-offset:2px;}
-html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower:disabled{opacity:.6;}
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings #jellyfinPowerLabel{color:#000!important;}
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings #jellyfinStatusLight{position:absolute;top:50%;right:calc(17px / var(--dk-library-zoom,1));transform:translateY(-50%);width:calc(10px / var(--dk-library-zoom,1));height:calc(10px / var(--dk-library-zoom,1));margin:0;box-sizing:border-box;}
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings #jellyfinPower::after{content:none!important;display:none!important;}
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings #jellyfinPower:focus-visible{outline:2px solid #fff!important;outline-offset:2px;}
+html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings #jellyfinPower:disabled{opacity:.7!important;}

@@ -7535,13 +7535,14 @@
     };
     fullAction.addEventListener("click",()=>{settingsDetails.open=false;void toggleFullscreen();});
     pipAction.addEventListener("click",()=>{settingsDetails.open=false;byId("pip").click();});
-    pictureDisplay.append(displayTitle,fullAction,pipAction);panel.append(pictureDisplay);
+    pictureDisplay.append(displayTitle,fullAction,pipAction);if(!window.DKLibraryBridge?.internalPages)panel.append(pictureDisplay);
     settingsDetails.addEventListener("toggle",()=>{if(settingsDetails.open)syncDisplayActions();});
     document.addEventListener("fullscreenchange",syncDisplayActions);
     syncDisplayActions();
     panel.append(createHotkeySettings());
-    const categoryFor=section=>section.id==="dkHotkeySettings"?"hotkeys":section.id==="voiceoverSettings"?"voiceover":section.id==="networkSettings"?"network":section.id==="dvdSettings"?"disc":section===globalSubtitles||section.classList.contains("dk-translation")||section.contains(byId("subtitleTrackSelect"))?"subtitles":section.classList.contains("dk-audio-settings")?"audio":section.contains(byId("playbackFormat"))?"playback":section.classList.contains("dk-picture-settings")?"picture":"general";
-    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["voiceover","Voiceover"],["disc","DVD & Disc"],["network","Network"],["hotkeys","Hotkeys"],["general","General"]];
+    const categoryFor=section=>section.id==="dkHotkeySettings"?"general":section.id==="voiceoverSettings"?"audio":section.id==="networkSettings"?"network":section.id==="dvdSettings"?"disc":section===globalSubtitles||section.classList.contains("dk-translation")||section.contains(byId("subtitleTrackSelect"))?"subtitles":section.classList.contains("dk-audio-settings")?"audio":section.contains(byId("playbackFormat"))?"playback":section.classList.contains("dk-picture-settings")?"picture":"general";
+    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["general","General"],["tools","Tools"],["disc","DVD & Disc"],["network","Network"]];
+    const toolSubcategories=new Set(["disc","network"]);
     const nav=document.createElement("div");nav.className="dk-settings-category-nav";
     const heading=document.createElement("strong");heading.textContent="Settings";nav.append(heading);
     const sections=Array.from(panel.querySelectorAll(":scope > .player-settings-section"));
@@ -7549,8 +7550,8 @@
     const chooseCategory=category=>{
       selectedCategory=category;
       for(const section of sections)section.hidden=categoryFor(section)!==category;
-      for(const button of nav.querySelectorAll("button[data-category]"))button.hidden=!!category;
-      back.hidden=!category;heading.textContent=categories.find(([id])=>id===category)?.[1]||"Settings";
+      for(const button of nav.querySelectorAll("button[data-category]"))button.hidden=category==="tools"?!toolSubcategories.has(button.dataset.category):!!category||toolSubcategories.has(button.dataset.category);
+      back.hidden=!category;back.textContent=toolSubcategories.has(category)?streamSay("Back to Tools","Назад к инструментам"):"Back to settings";heading.textContent=categories.find(([id])=>id===category)?.[1]||"Settings";
       panel.scrollTop=0;window.DKLocale?.apply();
       panel.dispatchEvent(new Event("dk-settings-layout"));
     };
@@ -7562,8 +7563,8 @@
       // Wait until the existing popover has entered the top layer.
       requestAnimationFrame(()=>{if(settingsDetails.open)byId("picturePreset")?.focus({preventScroll:true});});
     };
-    const back=document.createElement("button");back.type="button";back.className="btn small";back.textContent="Back to settings";back.addEventListener("click",()=>chooseCategory(null));nav.append(back);
-    for(const [id,label] of categories){if(!sections.some(section=>categoryFor(section)===id))continue;const button=document.createElement("button");button.type="button";button.className="btn";button.dataset.category=id;button.textContent=label;button.addEventListener("click",()=>chooseCategory(id));nav.append(button);}
+    const back=document.createElement("button");back.type="button";back.className="btn small";back.textContent="Back to settings";back.addEventListener("click",()=>chooseCategory(toolSubcategories.has(selectedCategory)?"tools":null));nav.append(back);
+    for(const [id,label] of categories){if(id!=="tools"&&!sections.some(section=>categoryFor(section)===id))continue;const button=document.createElement("button");button.type="button";button.className="btn";button.dataset.category=id;button.textContent=label;button.addEventListener("click",()=>chooseCategory(id));nav.append(button);}
     byId("closePlayerSettings")?.after(nav);chooseCategory(null);
     settingsDetails.addEventListener("toggle",()=>{if(!settingsDetails.open)chooseCategory(null);});
     const controlMap=new Map();
@@ -7962,7 +7963,7 @@
       panel?.dispatchEvent(new CustomEvent("dk-settings-anchor",{detail:trigger}));
       settingsDetails.open=true;
       const back=byId("playerSettingsPanel")?.querySelector(".dk-settings-category-nav > button:not([data-category])");
-      if(back&&!back.hidden)back.click();
+      for(let i=0;i<2&&back&&!back.hidden;i++)back.click();
       if(category)byId("playerSettingsPanel")?.querySelector('[data-category="'+category+'"]')?.click();
       keepControlsVisible();
     };
@@ -7989,8 +7990,6 @@
         ["Open files",()=>void openLocalFiles("open")],
         ["Choose folder",()=>click("selectFolder"),()=>enabled("selectFolder")],
         ["Import local playlist…",()=>click("addQueuePlaylist"),()=>enabled("addQueuePlaylist")],
-        ["Open DVD…",()=>click("dkOpenDVD"),()=>enabled("dkOpenDVD")],
-        ["Network media…",()=>click("dkOpenNetwork"),()=>enabled("dkOpenNetwork")],
         ["Stream output",()=>click("dkStreamOutput"),()=>enabled("dkStreamOutput")],
         ["Playback devices",()=>click("dkPlaybackDevices"),()=>enabled("dkPlaybackDevices")]
       ]],
@@ -8018,8 +8017,7 @@
         ["Audio settings",()=>settings("audio"),()=>categoryAvailable("audio")],
         ["Mute",()=>click("mute"),()=>enabled("mute")],
         ["Increase volume",()=>setVolume(volumePercent+5)],
-        ["Decrease volume",()=>setVolume(volumePercent-5)],
-        ["Voiceover",()=>settings("voiceover"),()=>categoryAvailable("voiceover")]
+        ["Decrease volume",()=>setVolume(volumePercent-5)]
       ]],
       ["Video",[
         ["Take video snapshot",()=>void takeVideoSnapshot(),canTakeSnapshot],
@@ -8031,6 +8029,11 @@
         ["Load subtitle file",()=>click("addSubtitles"),()=>enabled("addSubtitles")]
       ]],
       ["Tools",[
+        [streamSay("Server","Сервер"),()=>void window.DKLibraryBridge.showLibrary("server")],
+        ["Network",()=>settings("network"),()=>categoryAvailable("network")],
+        ["DVD & Disc",()=>settings("disc"),()=>categoryAvailable("disc")],
+        ["Open DVD…",()=>click("dkOpenDVD"),()=>enabled("dkOpenDVD")],
+        ["Network media…",()=>click("dkOpenNetwork"),()=>enabled("dkOpenNetwork")],
         [streamSay("Playback script…","Сценарий воспроизведения…"),openPlaybackScript,()=>hasMedia()&&current()?.kind==="file"&&!isStream(current())],
         [streamSay("DK Add-ons Manager…","Менеджер дополнений ДК…"),openForeignAddons,()=>!!window.DKLibraryBridge?.luaExtension],
         [streamSay("VLC extensions…","Расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.luaExtension],
@@ -8040,8 +8043,7 @@
         [window.DKLocale?.get()==="ru"?"Преобразование видео":"Convert Video",()=>openVideoConverter(),()=>!!window.DKLibraryBridge?.extractAudio],
         [window.DKLocale?.get()==="ru"?"Извлечение звука":"Extract Audio",()=>openAudioExtractor(),()=>!!window.DKLibraryBridge?.extractAudio],
         [window.DKLocale?.get()==="ru"?"Запись медиа":"Media Recording",()=>openScreenRecorder(),()=>!!window.DKLibraryBridge?.screenRecordSources&&typeof MediaRecorder==="function"],
-        ["Media information",openMediaInfo,hasMedia],
-         ["Network",()=>settings("network"),()=>categoryAvailable("network")]
+        ["Media information",openMediaInfo,hasMedia]
       ]],
       ["View",[
         ["Fullscreen",()=>void toggleFullscreen()],
@@ -8057,10 +8059,6 @@
         ["Picture Settings",()=>settings("picture"),()=>categoryAvailable("picture")],
         ["Audio",()=>settings("audio"),()=>categoryAvailable("audio")],
         ["Subtitles",()=>settings("subtitles"),()=>categoryAvailable("subtitles")],
-        ["Voiceover",()=>settings("voiceover"),()=>categoryAvailable("voiceover")],
-        ["DVD & Disc",()=>settings("disc"),()=>categoryAvailable("disc")],
-        ["Network",()=>settings("network"),()=>categoryAvailable("network")],
-        ["Hotkeys",()=>settings("hotkeys"),()=>categoryAvailable("hotkeys")],
         ["General",()=>settings("general"),()=>categoryAvailable("general")]
       ]]
     ];

@@ -1656,15 +1656,16 @@ async function jfCall(route,params={}){
 function paintJellyfinState(data){
  const controls=$("jellyfinServerControls"),button=$("jellyfinPower"),light=$("jellyfinStatusLight"),node=$("jellyfinScanStatus");
  if(!controls||!button||!light||!node)return;
- const messages={off:say("Server off","Сервер выключен"),starting:say("Starting server…","Запуск сервера…"),stopping:say("Stopping server…","Остановка сервера…"),scanning:say("Server running · Scanning library","Сервер работает · Сканирование медиатеки"),ready:say("Server running","Сервер работает"),external:say("External server configured (read only)","Настроен внешний сервер (только чтение)"),unavailable:say("Server unavailable · Fallback metadata","Сервер недоступен · Резервные метаданные"),unknown:say("Server status unknown","Состояние сервера неизвестно")};
+ const messages={off:say("Server off","Сервер выключен"),starting:say("Starting server…","Запуск сервера…"),stopping:say("Stopping server…","Остановка сервера…"),scanning:say("Server running · Scanning library","Сервер работает · Сканирование медиатеки"),ready:say("Server running","Сервер работает"),external:say("External server configured (read only)","Настроен внешний сервер (только чтение)"),unavailable:say("Server unavailable","Сервер недоступен"),unknown:say("Server status unknown","Состояние сервера неизвестно")};
  controls.hidden=false;light.dataset.state=data.state;node.textContent=(messages[data.state]||messages.unknown)+(data.state==="scanning"&&data.progress!=null?" "+Math.round(data.progress)+"%":"");
  light.title=node.textContent;light.setAttribute("aria-label",node.textContent);
  const shortcut=$("dkSidebarServer"),lamp=$("dkSidebarServerLight");
  $("dkViewerAddress")?.closest(".dk-server-settings")?.updateViewer?.(data.viewer);
  if(lamp){lamp.dataset.state=data.state;lamp.title=node.textContent;}
  if(shortcut){shortcut.title=node.textContent+(data.viewer?.url?" · "+data.viewer.url:"");shortcut.setAttribute("aria-label",say("Server Settings","Настройки сервера")+" · "+shortcut.title);}
- button.textContent=data.enabled&&(data.state!=="unavailable"||data.runningProcess)?say("Stop Server","Остановить сервер"):say("Start Server","Запустить сервер");
- button.title=button.textContent+" · "+node.textContent;button.setAttribute("aria-label",button.title);
+ const label=$("jellyfinPowerLabel"),action=data.enabled&&(data.state!=="unavailable"||data.runningProcess)?say("Stop Server","Остановить сервер"):say("Start Server","Запустить сервер");
+ if(label)label.textContent=action;
+ button.title=action+" · "+node.textContent;button.setAttribute("aria-label",button.title);
  button.disabled=jfPowerBusy||!data.controllable||!nativeBridge?.jellyfinPower;
 }
 async function toggleJellyfinPower(){
@@ -2644,7 +2645,11 @@ function connect(){
     header.append(title,close);dlg.append(header,feedback,body);document.querySelector(".library-shell > main").prepend(dlg);
     dlg.id="dkInlineLibrarySettings";button.setAttribute("aria-controls",dlg.id);button.setAttribute("aria-expanded","false");
     let epoch=0,busy=false,selectedCategory=null;
-    const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["disc","DVD & Disc"],["network","Network"],["library","Library"],["maintenance",say("Maintenance","Обслуживание")],["server",say("Server","Сервер")],["tools",say("Tools","Инструменты")],["general","General"]];
+    const categories=[["playback","Playback","Воспроизведение"],["picture","Picture Settings","Настройки изображения"],["audio","Audio","Звук"],["subtitles","Subtitles","Субтитры"],["general","General","Общие"],["tools","Tools","Инструменты"]];
+    const toolCategories=[["server","Server","Сервер"],["network","Network","Сеть"],["disc","DVD & Disc","DVD и диски"],["conversion","Media Conversion","Преобразование медиа"],["editing","Media Editing","Обработка медиа"],["recording","Recording","Запись"],["broadcast","Broadcast Tools","Инструменты вещания"],["extensions","Add-ons & Extensions","Дополнения и расширения"]];
+    const nestedCategories=[["maintenance","Maintenance","Обслуживание"],["diagnostics","Diagnostic Centre","Центр диагностики"],["network-diagnostics","Network Diagnostics","Диагностика сети"]];
+    const parents={server:"tools",network:"tools",disc:"tools",conversion:"tools",editing:"tools",recording:"tools",broadcast:"tools",extensions:"tools",maintenance:"server",diagnostics:"server","network-diagnostics":"network"};
+    const categoryTitle=id=>{const entry=[...categories,...toolCategories,...nestedCategories].find(row=>row[0]===id);return entry?say(entry[1],entry[2]):say("Settings","Настройки");};
     const nav=create("div","dk-settings-category-nav");dlg.insertBefore(nav,body);
     const back=create("button","btn small","Back to settings");back.type="button";nav.append(back);
     const categoryButtons=new Map();
@@ -2660,7 +2665,11 @@ function connect(){
     const diagnosticPanel=create("section","dk-server-settings dk-diagnostic-center");diagnosticPanel.hidden=true;dlg.append(diagnosticPanel);
     const openDiagnostics=cinemaButton("Diagnostic Centre","Центр диагностики",()=>chooseCategory("diagnostics"));
     const scanServer=cinemaButton("Scan Library","Проверить медиатеку",()=>{dlg.close();void scan(true);});
-    serverPanel.append(lifecycle,networkInfo,scanServer,openDiagnostics);
+    const manageLibrary=cinemaButton("Library Management","Управление медиатекой",()=>{dlg.close();void openLibraryManagement();});
+    const openMaintenance=cinemaButton("Maintenance","Обслуживание",()=>chooseCategory("maintenance"));
+    serverPanel.append(lifecycle,networkInfo,scanServer);
+    if(nativeBridge.librarySources)serverPanel.append(manageLibrary);
+    serverPanel.append(openMaintenance,openDiagnostics);
     const diagnosticsTitle=create("h3",null,say("Diagnostic Centre","Центр диагностики"));
     const diagnosticNote=create("p","helper",say("Read-only local checks. Reports exclude passwords, tokens, media paths and raw logs.","Локальные проверки без изменений. Отчёты не содержат пароли, ключи доступа, пути к медиафайлам и исходные журналы."));
     const totals=create("div","dk-diagnostic-totals"),facts=create("p","helper"),checks=create("div","dk-diagnostic-checks");
@@ -2785,7 +2794,8 @@ function connect(){
     }
     const chooseCategory=id=>{
       selectedCategory=id;
-      title.textContent=id==="network-diagnostics"?say("Network Diagnostics","Диагностика сети"):id==="diagnostics"?say("Server Diagnostics","Диагностика сервера"):id==="server"?say("Server","Сервер"):categories.find(([key])=>key===id)?.[1]||"Settings";
+      title.textContent=categoryTitle(id);
+      back.textContent=parents[id]?say("Back to ","Назад: ")+categoryTitle(parents[id]):say("Back to settings","Назад к настройкам");
       back.hidden=!id;for(const [key,btn] of categoryButtons)btn.hidden=!!id;
       body.hidden=!id;for(const section of body.children)section.hidden=section.dataset.settingsCategory!==id;
       extra.replaceChildren();extra.hidden=true;
@@ -2793,31 +2803,32 @@ function connect(){
       if(id==="server"){body.hidden=true;updateServerLabels();void pollJellyfin();void viewerPreviewAction();}
       if(id==="diagnostics"){body.hidden=true;enterDiagnostics();}else{reportEpoch++;refreshReport.disabled=false;}
       const toolButton=(label,handler)=>{const btn=create("button","btn",label);btn.type="button";btn.addEventListener("click",handler);extra.append(btn);extra.hidden=false;};
+      const launch=(kind)=>async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool(kind);dlg.close();}catch(_){setFeedback(say("Could not open media tool.","Не удалось открыть инструмент."));}finally{busy=false;}};
+      if(id==="tools"){body.hidden=true;for(const [key,en,ru] of toolCategories){
+        if(key==="conversion"&&!nativeBridge.extractAudio||key==="editing"&&!nativeBridge.editMedia||key==="recording"&&!nativeBridge.screenRecordSources||key==="broadcast"&&!nativeBridge.broadcastInspect||key==="extensions"&&!nativeBridge.luaExtension)continue;
+        toolButton(say(en,ru),()=>chooseCategory(key));
+      }}
       if(id==="network"&&nativeBridge.networkDiagnostics)toolButton(say("Network Diagnostics","Диагностика сети"),()=>chooseCategory("network-diagnostics"));
-      if(id==="network"||id==="disc"){
-        if(nativeBridge.openMediaTool)toolButton(id==="network"?"Network media…":"Open DVD…",async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool(id);dlg.close();}catch(_){setFeedback("Could not open media tool.");}finally{busy=false;}});
-        extra.append(create("p","helper",id==="network"?"Discover DLNA servers and open compatible local network streams.":"Open DVD drives, ISO images and DVD folders with a compatible decoder."));
+      if((id==="network"||id==="disc")&&nativeBridge.openMediaTool){
+        toolButton(id==="network"?say("Network media…","Сетевое медиа…"):say("Open DVD…","Открыть DVD…"),launch(id));
       }
-      if(id==="tools"&&nativeBridge.editMedia)for(const [en,ru,kind] of [["Trim Video","Обрезка видео","trim-video"],["Join Videos","Объединение видео","join-videos"]])toolButton(say(en,ru),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool(kind);dlg.close();}catch(_){setFeedback(say("Could not open video editing.","Не удалось открыть обработку видео."));}finally{busy=false;}});
-      if(id==="tools"&&nativeBridge.broadcastInspect)toolButton(say("Broadcast Diagnostics","Диагностика вещания"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("broadcast-diagnostics");dlg.close();}catch(_){setFeedback(say("Could not open diagnostics.","Не удалось открыть диагностику."));}finally{busy=false;}});
-      if(id==="tools"&&nativeBridge.extractAudio)toolButton(say("Convert Video","Преобразование видео"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("video-conversion");dlg.close();}catch(_){setFeedback(say("Could not open video conversion.","Не удалось открыть преобразование видео."));}finally{busy=false;}});
-      if(id==="tools"&&nativeBridge.extractAudio)toolButton(say("Extract Audio","Извлечение звука"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("audio-extraction");dlg.close();}catch(_){setFeedback(say("Could not open audio extraction.","Не удалось открыть извлечение звука."));}finally{busy=false;}});
-      if(id==="tools"&&nativeBridge.screenRecordSources)toolButton(say("Media Recording","Запись медиа"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("screen-recording");dlg.close();}catch(_){setFeedback(say("Could not open media recording.","Не удалось открыть запись медиа."));}finally{busy=false;}});
-      if(id==="library"){
-        if(nativeBridge.librarySources)toolButton(say("Library Management","Управление медиатекой"),()=>{dlg.close();void openLibraryManagement();});
+      if(id==="editing"&&nativeBridge.editMedia)for(const [en,ru,kind] of [["Trim Video","Обрезка видео","trim-video"],["Join Videos","Объединение видео","join-videos"]])toolButton(say(en,ru),launch(kind));
+      if(id==="broadcast"&&nativeBridge.broadcastInspect)toolButton(say("Broadcast Diagnostics","Диагностика вещания"),launch("broadcast-diagnostics"));
+      if(id==="conversion"&&nativeBridge.extractAudio){
+        toolButton(say("Convert Video","Преобразование видео"),launch("video-conversion"));
+        toolButton(say("Extract Audio","Извлечение звука"),launch("audio-extraction"));
       }
+      if(id==="recording"&&nativeBridge.screenRecordSources)toolButton(say("Media Recording","Запись медиа"),launch("screen-recording"));
+      if(id==="extensions"&&nativeBridge.luaExtension)toolButton(say("Add-ons Manager","Менеджер дополнений"),()=>{dlg.close();window.DKOpenForeignAddons?.((url,name)=>nativeBridge.luaExtension("addons-play",{url,name}));});
       if(id==="maintenance"){
-        toolButton(say("Scan Library","Проверить медиатеку"),()=>{dlg.close();void scan(true);});
         toolButton(say("Refresh Metadata","Обновить метаданные"),()=>{dlg.close();void libraryMaintenance("refresh");});
         if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
-        extra.append(create("p","helper",say("Backup, duplicate review and file repair are planned.","Резервное копирование, поиск дубликатов и восстановление файлов запланированы.")));
       }
-      if(id==="general")extra.append(create("p","helper","Use the header language selector to change the interface language."));
-      if(id==="general")extra.hidden=false;
+      if(id==="general"){extra.append(create("p","helper",say("Use the header language selector to change the interface language.","Для смены языка интерфейса используйте переключатель в верхней панели.")));extra.hidden=false;}
       body.scrollTop=0;window.DKLocale?.apply();
     };
-    back.addEventListener("click",()=>chooseCategory(selectedCategory==="network-diagnostics"?"network":selectedCategory==="diagnostics"?"server":null));
-    for(const [key,label] of categories){const btn=create("button","btn",label);btn.type="button";btn.addEventListener("click",()=>chooseCategory(key));nav.append(btn);categoryButtons.set(key,btn);}
+    back.addEventListener("click",()=>chooseCategory(parents[selectedCategory]||null));
+    for(const [key,en,ru] of categories){const btn=create("button","btn",say(en,ru));btn.type="button";btn.addEventListener("click",()=>chooseCategory(key));nav.append(btn);categoryButtons.set(key,btn);}
     chooseCategory(null);
     const setFeedback=message=>{feedback.textContent=message;window.DKLocale?.apply();};
     // Only copy the static settings markup owned by the local Player.

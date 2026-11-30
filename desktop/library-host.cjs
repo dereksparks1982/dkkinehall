@@ -5078,6 +5078,7 @@ function focusWindow(win){
 function showPage(page,remember=true){
   if(!home||home.isDestroyed())return false;
   if(page==="player"&&!installedWindow())return false;
+  if(page!=="player")try{require("./vlc-native-host.cjs").stop();}catch(_){}
   activePage=page;
   if(page==="player")stopTVBackground();
   if(remember)recordNavigation(page);

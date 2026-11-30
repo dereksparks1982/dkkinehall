@@ -161,6 +161,11 @@ PYTHON
 
 python3 "$WORK/repo/maintenance/sync_original_runtime.py" "$APP" "$WORK/repo"
 
+echo "Preparing the private VLC playback engine..."
+if ! python3 "$WORK/repo/maintenance/stage_vlc_runtime.py" "$WORK/repo/desktop/vlc-native.py"; then
+  echo "WARNING: Private VLC runtime could not be staged; existing playback engines remain available." >&2
+fi
+
 # Import the pinned separately licensed runtime only once. Failure leaves the player usable.
 JELLYFIN="$HOME/.local/share/dk-kinehall/jellyfin"
 if [[ ! -e "$JELLYFIN" ]]; then

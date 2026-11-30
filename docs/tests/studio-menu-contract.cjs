@@ -38,6 +38,13 @@ const menu=player.slice(menuStart,menuEnd);
 const names=["Media","Playback","Audio","Video","Subtitle","Studio","View","Settings"];
 for(const name of names)
  assert(menu.includes('["'+name+'",['),"Missing Player menu "+name);
+const declaredMenus=[...menu.matchAll(/^      \["([^"]+)",\[$/gm)].map(m=>m[1]);
+assert.deepEqual(declaredMenus,names,"Player menu groups must be unique and consistently ordered");
+for(let i=0;i<declaredMenus.length;i++){
+ const start=menu.indexOf('["'+declaredMenus[i]+'",['),end=i+1<declaredMenus.length?menu.indexOf('["'+declaredMenus[i+1]+'",[',start):menu.length;
+ const actions=[...menu.slice(start,end).matchAll(/^        \["([^"]+)",/gm)].map(m=>m[1]);
+ assert.equal(new Set(actions).size,actions.length,"Duplicate labeled action in "+declaredMenus[i]);
+}
 assert(!menu.includes('["Tools",['),"Top-level Tools menu should be named Studio");
 for(const name of ["Video Studio","Audio Studio","Disc Studio","Cover Designer","Restoration Studio"])
  assert(menu.includes('["'+name+'",()=>openStudioWorkspace('),"Missing workspace route "+name);

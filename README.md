@@ -4,9 +4,9 @@
 
 DK Kinehall is a free, offline-first media player from **DK Softworks**, with an integrated personal cinema and television library.
 
-![DK Kinehall screenshot](assets/images/Screenshot%20From%202026-11-29%2009-40-54.png)
+![DK Kinehall screenshot](assets/images/Screenshot%20From%202026-11-30%2002-36-45.png)
 
-![DK Kinehall interface screenshot](assets/images/Screenshot%20From%202026-11-29%2011-30-23.png)
+![DK Kinehall interface screenshot](assets/images/Screenshot%20From%202026-11-30%2002-41-33.png)
 
 ## Features
 

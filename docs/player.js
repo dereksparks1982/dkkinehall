@@ -4991,10 +4991,11 @@
   const syncAudioDelay=(flush=false)=>{
     const desired=audioDelayAvailable()?audioDelayFor(current()):0;
     if(desired&&!media.paused&&!media.seeking&&!media.ended){
+      const hadGraph=Boolean(volumeAudioGraph);
       if(!ensureVolumeBoost())return false;
-      // The graph may have been created by synchronization rather than volume.
-      media.volume=1;
-      if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted?0:volumePercent/100*voiceoverOriginalFactor();
+      // Initialize volume only for a newly bound source; never overwrite an
+      // existing center-matrix, voiceover or master-volume decision.
+      if(!hadGraph){media.volume=1;volumeAudioGraph.gain.gain.value=userMuted?0:volumePercent/100*voiceoverOriginalFactor();}
       return routeAudioDelay(volumeAudioGraph,desired,flush);
     }
     return routeAudioDelay(volumeAudioGraph,0,flush);
@@ -5086,7 +5087,7 @@
           for(const key of Object.keys(next))Object.defineProperty(audioDelayPrefs,key,{value:next[key],writable:true,enumerable:true,configurable:true});
           write(audioSyncKey,audioDelayPrefs);
         }
-        const ok=syncAudioDelay(true);refreshAudioDelayUI();
+        applyVolume();const ok=syncAudioDelay(true);refreshAudioDelayUI();
         status(ok?"Audio delay: "+ms+" ms":"Audio delay unavailable for this output.",ok);
       });syncRow.append(b);return b;
     });

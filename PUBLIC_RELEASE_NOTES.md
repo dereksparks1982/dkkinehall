@@ -1,5 +1,7 @@
 # DK Kinehall 1.18.0 development build
 
+Text subtitle appearance (size, font, colour, background, edge), selectable external encoding and plain-dialogue ASS/SSA import added. Full ASS effects not implemented.
+
 Signed audio synchronization for local video: native audio advance, separately decoded Matroska audio timestamps and compressed digital clock offsets. Retain per-video storage and reset. Source implementation; no hardware acceptance claim. Disc and sequence advance excluded. No tag published via connector.
 
 # DK Kinehall 1.17.0 development build

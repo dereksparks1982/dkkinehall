@@ -15,6 +15,10 @@ Implement remaining VLC features without blocking development on installed or ha
 
 Source added: signed ±5000 ms per-video offsets, native decoder audio advance via separately seeked audio input, separate MKV frame timestamp scheduling and digital audio clock offsets. Remaining per-track persistence, actual output behavior, disc/sequence exclusions and gapless playback remain open.
 
+## 1.18.0 subtitle appearance and import
+
+Source added: persistent text cue font/size/colour/background/edge settings with reset, external encoding selection and ASS/SSA plain dialogue conversion to WebVTT. Preserve image-based subtitles. Full authored ASS rendering, teletext/live captions and automatic subtitle search remain open.
+
 ## 1.17.0 initial audio synchronization
 
 PARTIAL (VLC audio synchronization): local decoded video via the media element supports 0–5000 ms audio delay in 50 ms steps, reset, per-video storage and recreating the delay on discontinuities. True negative offsets, separate MKV audio, compressed passthrough, per-track storage and installed validation remain open. Source graph assertions are not playback measurements. No production acceptance claimed.

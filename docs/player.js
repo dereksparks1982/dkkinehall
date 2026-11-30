@@ -6601,15 +6601,56 @@
       }
     }
   });
+  // Shared text subtitle appearance. Bitmap and burned-in captions retain
+  // the source artwork and are intentionally not recolored.
+  const subtitleStyleKey="dk-kinehall.subtitle-style.v1";
+  const subtitleStyleDefaults={size:"default",font:"default",foreground:"default",background:"default",edge:"default",encoding:"auto"};
+  const subtitleStyleOptions={
+    size:{default:"Automatic",small:"Small",medium:"Medium",large:"Large",huge:"Extra large"},
+    font:{default:"Source / system",sans:"Sans-serif",serif:"Serif",mono:"Monospace"},
+    foreground:{default:"Source / system",white:"White",yellow:"Yellow",cyan:"Cyan"},
+    background:{default:"Source / system",transparent:"Transparent",dark:"Translucent black",black:"Solid black"},
+    edge:{default:"Source / system",outline:"Outline",shadow:"Shadow",none:"None"},
+    encoding:{auto:"Automatic (Unicode)", "utf-8":"UTF-8","windows-1252":"Western European","windows-1251":"Cyrillic","iso-8859-6":"Arabic","windows-1256":"Arabic (Windows)","shift_jis":"Japanese","gb18030":"Chinese","euc-kr":"Korean"}
+  };
+  const savedSubtitleStyle=read(subtitleStyleKey,{})||{};
+  const subtitleStyle={...subtitleStyleDefaults};
+  for(const [key,options] of Object.entries(subtitleStyleOptions))if(Object.hasOwn(options,savedSubtitleStyle[key]))subtitleStyle[key]=savedSubtitleStyle[key];
+  const cueStyle=document.createElement("style");document.head.append(cueStyle);
+  const applySubtitleStyle=()=>{
+    const rules=[];
+    const sizes={small:"3vh",medium:"4vh",large:"5vh",huge:"6.5vh"};
+    const fonts={sans:"sans-serif",serif:"serif",mono:"monospace"};
+    const colors={white:"#fff",yellow:"#ffef5a",cyan:"#81efff"};
+    const backgrounds={transparent:"transparent",dark:"rgba(0,0,0,.6)",black:"#000"};
+    const edges={outline:"-1px -1px 1px #000,1px -1px 1px #000,-1px 1px 1px #000,1px 1px 1px #000",shadow:"2px 2px 3px #000",none:"none"};
+    for(const [key,css,values] of [["size","font-size",sizes],["font","font-family",fonts],["foreground","color",colors],["background","background-color",backgrounds],["edge","text-shadow",edges]])if(values[subtitleStyle[key]])rules.push(css+":"+values[subtitleStyle[key]]+" !important");
+    cueStyle.textContent=rules.length?"#media::cue{"+rules.join(";")+"}":"";
+  };
+  const subtitleSection=byId("subtitleTrackSelect").closest(".player-settings-section");
+  const subtitleStyleBox=document.createElement("div");subtitleStyleBox.className="player-settings-section dk-subtitle-appearance";
+  const styleTitle=document.createElement("strong");styleTitle.textContent="Subtitle appearance and encoding";subtitleStyleBox.append(styleTitle);
+  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",encoding:"External file encoding"};
+  const styleInputs={};
+  for(const [key,options] of Object.entries(subtitleStyleOptions)){
+    const label=document.createElement("label"),input=document.createElement("select");input.id="dkSubtitleStyle-"+key;label.htmlFor=input.id;label.textContent=styleLabels[key];
+    for(const [value,name] of Object.entries(options)){const o=document.createElement("option");o.value=value;o.textContent=name;input.append(o);}
+    input.value=subtitleStyle[key];styleInputs[key]=input;
+    input.addEventListener("change",()=>{subtitleStyle[key]=input.value;write(subtitleStyleKey,subtitleStyle);applySubtitleStyle();});
+    subtitleStyleBox.append(label,input);
+  }
+  const styleReset=document.createElement("button");styleReset.type="button";styleReset.className="btn small";styleReset.textContent="Reset subtitle appearance";styleReset.onclick=()=>{Object.assign(subtitleStyle,subtitleStyleDefaults);for(const [key,input] of Object.entries(styleInputs))input.value=subtitleStyle[key];write(subtitleStyleKey,subtitleStyle);applySubtitleStyle();};
+  const styleHelp=document.createElement("p");styleHelp.className="helper";styleHelp.textContent="Text subtitles only. ASS/SSA files use plain dialogue; original animation and typesetting are not reproduced. Reopen an external file after changing its encoding.";
+  subtitleStyleBox.append(styleReset,styleHelp);subtitleSection.append(subtitleStyleBox);applySubtitleStyle();
   byId("subtitlePicker").addEventListener("change", async event => {
     const file = event.target.files && event.target.files[0];
     event.target.value = "";
     const selectedItem = current();
     if (!file || !selectedItem) return;
-    if (!/\.(srt|vtt)$/i.test(file.name)) { status("Choose a .vtt or .srt subtitle file."); return; }
+    if (!/\.(srt|vtt|ass|ssa)$/i.test(file.name)) { status("Choose a VTT, SRT, ASS or SSA subtitle file."); return; }
     try {
       if (!window.DKSubtitleText) throw new Error("Subtitle conversion unavailable");
-      const body = window.DKSubtitleText.toWebVTT(await file.text(), file.name);
+      const body = window.DKSubtitleText.toWebVTT(window.DKSubtitleText.decodeBytes(await file.arrayBuffer(),subtitleStyle.encoding), file.name);
       if (current() !== selectedItem) return; // Media changed while reading.
       installSubtitleVTT(body, file.name, "und");
       status("Subtitle track loaded.", true);

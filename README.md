@@ -28,7 +28,7 @@ No mandatory account, subscription or internet connection for local playback. On
 
 Audio synchronization now includes signed offsets, native audio advance, separately decoded MKV audio timing and compressed digital clock adjustment. Physical output and media-specific behavior will be evaluated during normal use.
 
-Development increment: English-only active interface; hidden compatibility field replaces the language selector. Audio synchronization adds remembered 0–5000 ms delay in 50 ms steps for local video decoded through the media element. Negative offsets, separate MKV audio and digital passthrough synchronization remain incomplete. Source checks only; installed playback and UI acceptance pending.
+Text subtitle appearance controls, legacy file encoding selection and external ASS/SSA plain-dialogue import are also included. Full ASS typesetting, animation and bitmap styling remain separate work.
 
 Development maintenance (2026-11-30): consolidated duplicate outside-click dismissal into one shared controller, preserved primary-pointer, drag and cancel guards, and corrected the chapter trigger. Five simulated dismissal checks and syntax checks passed; installed GUI acceptance remains pending. This is a source maintenance slice, not a new VLC feature or packaged release.
 

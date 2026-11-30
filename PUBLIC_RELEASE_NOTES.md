@@ -1,4 +1,8 @@
-# DK Kinehall 1.24.0 development build\n\nOptional global desktop media keys. Settings → Hotkeys can enable OS-wide Play/Pause, Stop, Previous and Next controls. Registration uses Electron's global shortcut facility and the existing bounded Kinehall playback-command bridge; unavailable or occupied desktop shortcuts fail individually and are reported in the UI. Disabled by default so Kinehall does not seize another media application's keys. Source implementation; installed X11/Wayland desktop acceptance remains pending. No alternate player.\n\n# DK Kinehall 1.23.0 development build
+# DK Kinehall 1.24.0 development build
+
+Optional global desktop media keys. Settings → Hotkeys can enable OS-wide Play/Pause, Stop, Previous and Next controls. Registration uses Electron's global shortcut facility and the existing bounded Kinehall playback-command bridge; unavailable or occupied desktop shortcuts fail individually and are reported in the UI. Disabled by default so Kinehall does not seize another media application's keys. Source implementation; installed X11/Wayland desktop acceptance remains pending. No alternate player.
+
+# DK Kinehall 1.23.0 development build
 
 Offline libcdio CD-Text/TOC metadata for existing audio CD playback and ripping. Disc and track names, metadata tags, descriptive filenames, disc-change check and numbered fallback. No new playback engine. Online metadata/artwork remain open. No tag published via connector.
 

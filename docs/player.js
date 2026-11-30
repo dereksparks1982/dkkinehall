@@ -1162,11 +1162,12 @@
     byId("playPause").setAttribute("aria-label", isPlaying ? "Pause" : "Play");
     byId("playPause").title = isPlaying ? "Pause" : "Play";
     ["playPause", "stop"].forEach(id => { byId(id).disabled = !item; });
-    byId("previous").disabled = state.current < 0 ||
-      (state.current === 0 && !(playbackOrder.loop === "all" && state.queue.length > 1));
-    byId("next").disabled = state.current < 0 ||
+    const antennaNavigation=item?.kind==="network"&&item.networkTransport==="atsc";
+    byId("previous").disabled = !antennaNavigation&&(state.current < 0 ||
+      (state.current === 0 && !(playbackOrder.loop === "all" && state.queue.length > 1)));
+    byId("next").disabled = !antennaNavigation&&(state.current < 0 ||
       (state.current >= state.queue.length - 1 &&
-       !(playbackOrder.loop === "all" && state.queue.length > 1));
+       !(playbackOrder.loop === "all" && state.queue.length > 1)));
     byId("clearQueue").disabled = state.current >= 0 ? state.current >= state.queue.length - 1 : state.queue.length === 0;
     byId("addSubtitles").disabled = !item;
     const muted = userMuted || volumePercent === 0;
@@ -3807,6 +3808,11 @@
       item.channelArtwork=typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
+      // Channel surfing replaces the last antenna programme in Up Next.
+      // Let load() clean up the old stream first, then remove its queue entry.
+      if(payload.surf&&index>0&&state.queue[index-1]?.networkTransport==="atsc"){
+        state.queue.splice(index-1,1);state.current--;renderQueue();updateButtons();
+      }
     });
     const queuePage=async(serverId,entries)=>{
       if(opening||!entries.length)return;
@@ -4555,13 +4561,27 @@
     updateTime();
   };
   byId("stop").addEventListener("click", stopCurrent);
+  let antennaStepBusy=false;
+  const surfAntenna=direction=>{
+    const item=current();
+    if(item?.networkTransport!=="atsc")return false;
+    if(antennaStepBusy)return true;
+    if(!window.DKLibraryBridge?.liveTvChannelStep){status("Antenna channel controls unavailable. Update Kinehall.");return true;}
+    antennaStepBusy=true;
+    void window.DKLibraryBridge.liveTvChannelStep(item.networkToken,direction).catch(error=>{
+      status(streamSay("Cannot change antenna channel: "+String(error?.message||"Unavailable").slice(0,140),"Не удалось переключить канал. Проверьте антенну или повторите поиск."),false,true);
+    }).finally(()=>{antennaStepBusy=false;});
+    return true;
+  };
   byId("previous").addEventListener("click", () => {
+    if(surfAntenna(-1))return;
     if (state.current<0) return;
     const previous = state.current===0 && playbackOrder.loop==="all"
       ? state.queue.length-1 : state.current-1;
     load(previous);
   });
   byId("next").addEventListener("click", () => {
+    if(surfAntenna(1))return;
     if (state.current<0) return;
     const next = state.current===state.queue.length-1 && playbackOrder.loop==="all"
       ? 0 : state.current+1;
@@ -6494,8 +6514,8 @@
     addMenuHeading("Playback");
     addMenuItem(media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
     addMenuItem("⏹  Stop", () => byId("stop").click());
-    addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled: state.current <= 0});
-    addMenuItem("⏭  Next", () => byId("next").click(), {disabled: state.current >= state.queue.length - 1});
+    addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled:current()?.networkTransport!=="atsc"&&state.current <= 0});
+    addMenuItem("⏭  Next", () => byId("next").click(), {disabled:current()?.networkTransport!=="atsc"&&state.current >= state.queue.length - 1});
     addMenuItem("↶  Back 10 seconds", () => skipTen(-10),
       {disabled: !current() || !Number.isFinite(media.duration) || state.stopped});
     addMenuItem("↷  Forward 10 seconds", () => skipTen(10),

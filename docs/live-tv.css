@@ -84,3 +84,7 @@ html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save{
 html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save[aria-pressed=true]{
  background-image:none!important;background-color:transparent!important;border-color:transparent!important;color:#00316f!important;text-shadow:none;
 ;border-image-source:var(--dk-faceted-white-square)!important;border-image-slice:48 fill!important;border-image-width:var(--dk-glass-edge,14px)!important;border-image-repeat:stretch!important;border-image-outset:0!important;}
+
+/* New public-TV choices retain the existing six-tile grid and shared button visuals. */
+.dk-live-panel .dk-live-us,.dk-live-panel .dk-live-free,.dk-live-panel .dk-live-mine{background:#17243b;color:#f5f7fb}
+.dk-live-panel .dk-live-us{background:#d52b1e}

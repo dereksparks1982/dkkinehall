@@ -6260,6 +6260,10 @@
     quickRecord?.addEventListener("click",()=>{
       if(recording){stopNow(recording);return;}
       if(opening||!current()||state.stopped||media.readyState<2)return;
+      if(![...source.options].some(option=>option.value==="dk-player-video")){
+        const option=node("option",t("Player Video (no desktop or controls)","Видео плеера без рабочего стола и кнопок"));
+        option.value="dk-player-video";source.prepend(option);
+      }
       source.value="dk-player-video";format.value="webm";labels();void begin();
     });
     const indicator=button();indicator.className="dk-recording-indicator";indicator.hidden=true;screen.append(indicator);

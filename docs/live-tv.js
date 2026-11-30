@@ -110,7 +110,13 @@ async function play(row){
   await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":"url",row.kind==="url"?row.url:id,row.name,art,alternates);
   recent=[{...row,id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
   report("Channel sent to Player.","Канал открыт в проигрывателе.");
- }catch(_){if(epoch(rev))report("Cannot open channel or unsupported stream.","Не удалось открыть канал или поток не поддерживается.");}
+ }catch(error){if(epoch(rev)){
+  const cause=String(error?.message||"");
+  if(row.kind==="atsc")report(
+    /Updated ATSC stream helper/.test(cause)?"Update Kinehall to activate antenna playback.":/permissions|unavailable|device/i.test(cause)?"Hauppauge tuner unavailable or permission denied.":"Cannot tune this antenna channel. Run Scan Antenna and check signal.",
+    /Updated ATSC stream helper/.test(cause)?"Обновите Kinehall для просмотра эфирных каналов.":/permissions|unavailable|device/i.test(cause)?"ТВ-тюнер недоступен или нет разрешения.":"Не удалось настроить эфирный канал. Повторите поиск и проверьте сигнал.");
+  else report("Cannot open channel or unsupported stream.","Не удалось открыть канал или поток не поддерживается.");
+ }}
  finally{setBusy(false);}
 }
 function render(){

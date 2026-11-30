@@ -35,7 +35,7 @@ The following source changes are committed to the existing `main` branch. **The 
 
 ## Get DK Kinehall
 
-**Development version: 1.30.0**
+**Current version: 1.30.0**
 
 The Live TV page has built-in U.S. and Free-TV channel lists, cached listings, twelve-hour refresh, and state selection. **New for 1.30.0:** Antenna TV → Scan Antenna and Watch Live now connect saved ATSC 1.0 channels to a local DVB transport-stream helper and the original Kinehall player. The updated helper uses the scanned channel's saved frequency/program number and forwards video/audio packets for native decoding. One USB tuner can play one tuned broadcast frequency at a time. The development updater rebuilds the helper; older scan-only binaries are not accepted for live playback. **The user has confirmed antenna video playback; full codec and guide acceptance is still pending.** Antenna TV direct stream recording is now source-built; scheduled DVR, timeshift and recording reliability remain unfinished.
 

@@ -32,13 +32,14 @@ fi
 
 # Verified prior development milestones. Never move existing remote tags.
 # The current version points to the exact revision just installed.
-TAGS=("v1.23.0" "v1.24.0" "v1.25.0" "v1.25.1" "v1.26.0" "v$VERSION")
+TAGS=("v1.23.0" "v1.24.0" "v1.25.0" "v1.25.1" "v1.26.0" "v1.27.0" "v$VERSION")
 REVISIONS=(
   "e4de0b19204ed174c647f04f7339927103ce91d7"
   "004a4af1d1a554ff5b302d19117d690c0e645f2c"
   "2d0c12f5cbd84bac360d22a6190d607d929027c6"
   "d89824b0a97bdfff1ab591520e90851dabf73e25"
   "cfc98de6a2ff5a3195d67669a04ed81253c1d9b5"
+  "5710611a43b7644d80c86578dff74ecfe451d4f7"
   "$(git -C "$REPO" rev-parse HEAD)"
 )
 

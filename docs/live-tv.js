@@ -101,10 +101,19 @@ function parseDate(s){
  const offset=m[7]&&m[7]!=="Z"?((m[7][0]==="-"?-1:1)*(Number(m[7].slice(1,3))*60+Number(m[7].slice(3)))):0;
  return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/1000-offset*60;
 }
+const antennaGuideAliases=Object.freeze({
+ "3.1":["KSNW-DT","KSNW"],"3.2":["KSNW-DT2","T Mundo"],
+ "3.3":["KSNW-DT3","ION"],"3.4":["KSNW-DT4","BUSTED"],
+ "8.1":["KPTS-DT","KPTS"],"8.2":["KPTS-DT2","Explore"],
+ "8.3":["KPTS-DT3","Create"],"8.4":["KPTS-DT4","KPTSKID"],
+ "10.1":["KAKE-DT","KAKE"],"12.1":["KWCH-DT","KWCH"],
+ "24.1":["KSAS-DT","KSAS"],"33.1":["KSCW-DT","KSCW"]
+});
+const antennaGuideNames=()=>[...new Set(localChannels.flatMap(row=>[row.name,...(antennaGuideAliases[row.number]||[])]).filter(Boolean))].slice(0,300);
 function programRows(row){
  if(row.kind==="atsc"){const broadcast=broadcastPrograms.get(entryKey(row));if(broadcast?.length)return broadcast;}
- const ids=[row.guideId,row.guideId?.split("@")[0],row.catalogId,row.catalogName,row.name?.replace(/\s*\(\d+p\)\s*$/i,""),row.name].filter(Boolean);let id=ids.find(x=>programs.has(x));
- if(!id&&row.country){id=ids.map(x=>xmlNames.get(row.country+":"+compact(x.replace(/\.[a-z]{2}(?:@.*)?$/i,"")))).find(x=>x&&programs.has(x));}
+ const ids=[row.guideId,row.guideId?.split("@")[0],row.catalogId,row.catalogName,row.name?.replace(/\s*\(\d+p\)\s*$/i,""),row.name,...(row.kind==="atsc"?antennaGuideAliases[row.number]||[]:[])].filter(Boolean);let id=ids.find(x=>programs.has(x));
+ if(!id&&row.country){id=ids.map(x=>xmlNames.get(row.country+":"+compact(x.replace(/\.(?:us_locals\d+|[a-z]{2}\d*)(?:@.*)?$/i,"")))).find(x=>x&&programs.has(x));}
  return programs.get(id)||[];
 }
 function guideInfo(row){
@@ -491,9 +500,10 @@ function parseGuide(text){
   const names=new Map(),items=new Map();let count=0;
   for(const c of doc.querySelectorAll("channel")){
    const id=c.getAttribute("id");if(!id)continue;
-   const cc=/\.([a-z]{2})(?:@.*)?$/i.exec(id)?.[1]?.toUpperCase();
+   const tag=/\.(us_locals\d+|[a-z]{2}\d*)(?:@.*)?$/i.exec(id)?.[1]?.toUpperCase();
+   const cc=tag?.startsWith("US")?"US":tag?.slice(0,2);
    if(!cc)continue;
-   for(const value of [id.replace(/\.[a-z]{2}(?:@.*)?$/i,""),...Array.from(c.querySelectorAll("display-name"),n=>n.textContent)]){
+   for(const value of [id.replace(/\.(?:us_locals\d+|[a-z]{2}\d*)(?:@.*)?$/i,""),...Array.from(c.querySelectorAll("display-name"),n=>n.textContent)]){
     const k=cc+":"+compact(value);
     if(names.has(k)&&names.get(k)!==id)names.set(k,null);else names.set(k,id);
    }
@@ -520,6 +530,7 @@ function readGuideHeader(text){
  const header=text.split(/\r?\n/,1)[0]||"";
  for(const m of header.matchAll(/(?:x-tvg-url|url-tvg|tvg-url)="([^"]+)"/gi))for(const url of m[1].split(",")){const u=validURL(url.trim());if(u&&guideSources.size<6)guideSources.add(u);}
 }
+const localBroadcastGuide="https://epgshare01.online/epgshare01/epg_ripper_US_LOCALS1.xml.gz";
 const regionalGuides=Object.fromEntries(Object.entries({US:"US2",GB:"UK1",DE:"DE1",FR:"FR1",LT:"LT1",LV:"LV1",LU:"LU1",MX:"MX1",MY:"MY1",NG:"NG1",NL:"NL1",NO:"NO1",NZ:"NZ1",PA:"PA1",PE:"PE1",PH:"PH2",PL:"PL1",MT:"MT1",KZ:"KZ1",MN:"MN1"}).map(([country,tag])=>[country,"https://epgshare01.online/epgshare01/epg_ripper_"+tag+".xml.gz"]));
 let guideLoading=false;
 async function fetchGuide(value,manual=false){
@@ -527,9 +538,14 @@ async function fetchGuide(value,manual=false){
  if(!manual&&Date.now()-(guideLast.get(url)||0)<6*3600*1000)return;
  guideLoading=true;const rev=serial;report("Loading free programme guide…","Загрузка бесплатной телепрограммы…");
  try{
-  const data=await bridge.liveTvResource(url,"guide");if(!epoch(rev))return;
-  parseGuide(data.text);guideLast.set(url,Date.now());report("Guide loaded; available channel matches are shown.","Телепрограмма загружена; показаны найденные соответствия.");
- }catch(_){if(epoch(rev))report("Free guide unavailable or too large. Try another guide URL.","Бесплатная телепрограмма недоступна или слишком велика. Попробуйте другой адрес.");}
+  const local=url===localBroadcastGuide&&localChannels.length>0;
+  const data=await bridge.liveTvResource(url,"guide",local?antennaGuideNames():[]);if(!epoch(rev))return;
+  parseGuide(data.text);guideLast.set(url,Date.now());
+  report(data.matchedChannels?"Local guide: "+data.matchedChannels+" stations, "+data.matchedProgrammes+" listings.":"Guide loaded; available channel matches are shown.","Телепрограмма загружена; показаны найденные соответствия.");
+ }catch(error){if(epoch(rev)){
+   const reason=String(error?.message||"Guide unavailable").replace(/[\x00-\x1f\x7f]/g," ").slice(0,160);
+   report("Programme guide: "+reason,"Не удалось загрузить телепрограмму.");
+  }}
  finally{guideLoading=false;}
 }
 async function autoGuide(force=false){
@@ -537,7 +553,8 @@ async function autoGuide(force=false){
  const counts=new Map();for(const raw of [...imported,...directory,...saved,...localChannels]){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
  const chosen=country||directoryCountry;
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
- const urls=[...new Set([...top.map(x=>regionalGuides[x]),...guideSources].filter(Boolean))].slice(0,3);
+ const localGuide=mode==="antenna"&&localChannels.length>0;
+ const urls=localGuide?[localBroadcastGuide]:[...new Set([...top.map(x=>regionalGuides[x]),...guideSources].filter(Boolean))].slice(0,3);
  if(!urls.length){if(force)report("Select a supported country or enter a free XMLTV guide URL.","Выберите поддерживаемую страну или введите адрес бесплатной телепрограммы.");return;}
  const rev=serial;for(const url of urls){if(!epoch(rev))break;await fetchGuide(url,force);}
 

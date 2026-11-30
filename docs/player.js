@@ -1574,7 +1574,7 @@
   const streamSay=(en,ru)=>window.DKLocale?.pair(en,ru)??(document.documentElement.lang==="ru"?ru:en);
   let bufferGate=null,stallSince=0,lastStreamTime=0,lastProgressAt=0,stableSince=0,lastStatsAt=0,statsPending=false,streamStats=null,statsNode=null;
   const isStream=item=>Boolean(streamBridge&&item?.kind==="network"&&!item.tvReplay);
-  const isIPTV=item=>Boolean(isStream(item)&&item.liveChannel&&(!item.networkTransport||item.networkTransport==="http"));
+  const isIPTV=item=>Boolean(isStream(item)&&item.liveChannel&&(!item.networkTransport||["http","atsc"].includes(item.networkTransport)));
   const bufferTarget=item=>streamPrefs.buffer==="auto"?Math.min(30,5+5*(item?.streamLevel||0)):Number(streamPrefs.buffer);
   function bufferedAhead(){
     try{const at=media.currentTime,rs=media.buffered;for(let i=0;i<rs.length;i++)if(rs.start(i)<=at+.1&&rs.end(i)>=at)return Math.max(0,rs.end(i)-at);}catch(_){}
@@ -1798,7 +1798,7 @@
     item.networkToken=item.tvOriginal.token;item.networkSource=Object.freeze({networkToken:item.networkToken});item.src=item.tvOriginal.src;item.tvOriginal=null;item.tvReplay=false;item.tvPaused=false;
     load(state.queue.indexOf(item),true);
   }
-  function refreshLiveControls(){if(livePanel)livePanel.hidden=!current()?.liveChannel||state.stopped||["udp","rtp","rtsp","rtmp","rtmps","srt","rist"].includes(current()?.networkTransport);}
+  function refreshLiveControls(){if(livePanel)livePanel.hidden=!current()?.liveChannel||state.stopped||["udp","rtp","rtsp","rtmp","rtmps","srt","rist","atsc"].includes(current()?.networkTransport);}
   if(liveControlBridge?.liveTvBuffer){
     livePanel=document.createElement("div");livePanel.className="dk-live-player-tools";livePanel.hidden=true;screen.append(livePanel);
     const controls=[];
@@ -1870,7 +1870,7 @@
     item.codecRestart = false;
     item.compatPending = false;
     inspectSelectedMkv(item);
-    item.requestedFormat = item.file?.dvdToken||["udp","rtp","rtsp","rtmp","rtmps","srt","rist","dash","mms","ftp","sftp","smb"].includes(item.networkTransport)?"auto":playbackSettings.format;
+    item.requestedFormat = item.file?.dvdToken||["atsc","udp","rtp","rtsp","rtmp","rtmps","srt","rist","dash","mms","ftp","sftp","smb"].includes(item.networkTransport)?"auto":playbackSettings.format;
     item.deinterlaceMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?deinterlacePreference:"off";
     item.activeDeinterlace="off";
     item.smoothingMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?smoothingPreference:"off";

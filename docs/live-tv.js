@@ -524,7 +524,8 @@ function parseGuide(text){
   for(const [id,rows] of items)programs.set(id,rows);
   for(const [name,id] of names){if(xmlNames.has(name)&&xmlNames.get(name)!==id)xmlNames.set(name,null);else xmlNames.set(name,id);}
   while(programs.size>10000)programs.delete(programs.keys().next().value);
-  saveGuideCache();void syncSeries();render();
+  const accepted=[...items.values()].reduce((sum,rows)=>sum+rows.length,0);
+  saveGuideCache();void syncSeries();render();return accepted;
 }
 function importGuide(){
  if(busy)return;
@@ -551,7 +552,9 @@ async function fetchGuide(value,manual=false){
  try{
   const local=localBroadcastGuideSources.includes(url)&&localChannels.length>0;
   const data=await bridge.liveTvResource(url,"guide",local?antennaGuideNames():[]);if(!epoch(rev))return;
-  parseGuide(data.text);guideLast.set(url,Date.now());
+  const accepted=parseGuide(data.text);
+  if(local&&!accepted)throw Error("No current programme events match the scanned stations");
+  guideLast.set(url,Date.now());
   report(data.matchedChannels?"Local guide: "+data.matchedChannels+" stations, "+data.matchedProgrammes+" listings.":"Guide loaded; available channel matches are shown.","Телепрограмма загружена; показаны найденные соответствия.");
   return true;
  }catch(error){if(epoch(rev)){

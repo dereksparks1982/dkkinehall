@@ -17,7 +17,7 @@ Source added: signed ±5000 ms per-video offsets, native decoder audio advance v
 
 ## 1.18.0 subtitle appearance and import
 
-Source added: persistent text cue font/size/colour/background/edge settings with reset, external encoding selection and ASS/SSA plain dialogue conversion to WebVTT. Preserve image-based subtitles. Full authored ASS rendering, teletext/live captions and automatic subtitle search remain open.
+Source added: persistent text cue font/size/colour/background/edge/vertical placement settings with reset, external encoding selection and ASS/SSA plain dialogue conversion to WebVTT. Preserve image-based subtitles. Full authored ASS rendering, teletext/live captions and automatic subtitle search remain open.
 
 ## 1.17.0 initial audio synchronization
 

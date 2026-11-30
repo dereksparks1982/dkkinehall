@@ -703,10 +703,12 @@
     byId("subtitleDelayValue").textContent = sync ?
       sync.displayDelay(seconds, document.documentElement.lang) : "0.00 s";
   };
+  let refreshSubtitlePosition=()=>{};
   const applySubtitleDelayToText = () => {
     if (!sync) return;
     const delay = subtitleDelayForCurrent();
     for (const track of subtitleTracks()) sync.shiftTextTrack(track,delay);
+    refreshSubtitlePosition();
   };
   const dvdSubOn=item=>!!item&&Number.isInteger(item.dvdSubtitleIndex)&&item.dvdSubtitleIndex>=0;
   const isDVDSubtitle=(item,track)=>!!item&&(track?.codec==="dvb_subtitle"||!!item.file?.dvdToken&&track?.codec==="dvd_subtitle");
@@ -6604,19 +6606,44 @@
   // Shared text subtitle appearance. Bitmap and burned-in captions retain
   // the source artwork and are intentionally not recolored.
   const subtitleStyleKey="dk-kinehall.subtitle-style.v1";
-  const subtitleStyleDefaults={size:"default",font:"default",foreground:"default",background:"default",edge:"default",encoding:"auto"};
+  const subtitleStyleDefaults={size:"default",font:"default",foreground:"default",background:"default",edge:"default",position:"default",encoding:"auto"};
   const subtitleStyleOptions={
     size:{default:"Automatic",small:"Small",medium:"Medium",large:"Large",huge:"Extra large"},
     font:{default:"Source / system",sans:"Sans-serif",serif:"Serif",mono:"Monospace"},
     foreground:{default:"Source / system",white:"White",yellow:"Yellow",cyan:"Cyan"},
     background:{default:"Source / system",transparent:"Transparent",dark:"Translucent black",black:"Solid black"},
     edge:{default:"Source / system",outline:"Outline",shadow:"Shadow",none:"None"},
+    position:{default:"Original placement",bottom:"Bottom",middle:"Middle",top:"Top"},
     encoding:{auto:"Automatic (Unicode)", "utf-8":"UTF-8","windows-1252":"Western European","windows-1251":"Cyrillic","iso-8859-6":"Arabic","windows-1256":"Arabic (Windows)","shift_jis":"Japanese","gb18030":"Chinese","euc-kr":"Korean"}
   };
   const savedSubtitleStyle=read(subtitleStyleKey,{})||{};
   const subtitleStyle={...subtitleStyleDefaults};
   for(const [key,options] of Object.entries(subtitleStyleOptions))if(Object.hasOwn(options,savedSubtitleStyle[key]))subtitleStyle[key]=savedSubtitleStyle[key];
   const cueStyle=document.createElement("style");document.head.append(cueStyle);
+  const originalCuePositions=new WeakMap(),observedSubtitleTracks=new WeakSet();
+  refreshSubtitlePosition=()=>{
+    const position=subtitleStyle.position;
+    for(const track of subtitleTracks()){
+      if(!observedSubtitleTracks.has(track)){observedSubtitleTracks.add(track);track.addEventListener?.("cuechange",refreshSubtitlePosition);}
+      if(track.mode==="disabled")continue;
+      for(const cue of Array.from(track.cues||[])){
+        if(!("line" in cue)||cue.vertical)continue;
+        try{
+          if(position==="default"){
+            const old=originalCuePositions.get(cue);if(!old)continue;
+            cue.snapToLines=old.snap;cue.line=old.line;cue.lineAlign=old.align;originalCuePositions.delete(cue);continue;
+          }
+          if(!originalCuePositions.has(cue))originalCuePositions.set(cue,{snap:cue.snapToLines,line:cue.line,align:cue.lineAlign});
+          const line=position==="top"?8:position==="middle"?50:90,align=position==="top"?"start":position==="middle"?"center":"end";
+          if(cue.snapToLines)cue.snapToLines=false;
+          if(cue.line!==line)cue.line=line;
+          if(cue.lineAlign!==align)cue.lineAlign=align;
+        }catch(_){}
+      }
+    }
+  };
+  media.textTracks?.addEventListener?.("addtrack",refreshSubtitlePosition);
+  media.addEventListener("loadedmetadata",refreshSubtitlePosition);
   const applySubtitleStyle=()=>{
     const rules=[];
     const sizes={small:"3vh",medium:"4vh",large:"5vh",huge:"6.5vh"};
@@ -6626,11 +6653,12 @@
     const edges={outline:"-1px -1px 1px #000,1px -1px 1px #000,-1px 1px 1px #000,1px 1px 1px #000",shadow:"2px 2px 3px #000",none:"none"};
     for(const [key,css,values] of [["size","font-size",sizes],["font","font-family",fonts],["foreground","color",colors],["background","background-color",backgrounds],["edge","text-shadow",edges]])if(values[subtitleStyle[key]])rules.push(css+":"+values[subtitleStyle[key]]+" !important");
     cueStyle.textContent=rules.length?"#media::cue{"+rules.join(";")+"}":"";
+    refreshSubtitlePosition();
   };
   const subtitleSection=byId("subtitleTrackSelect").closest(".player-settings-section");
   const subtitleStyleBox=document.createElement("div");subtitleStyleBox.className="player-settings-section dk-subtitle-appearance";
   const styleTitle=document.createElement("strong");styleTitle.textContent="Subtitle appearance and encoding";subtitleStyleBox.append(styleTitle);
-  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",encoding:"External file encoding"};
+  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",position:"Vertical position",encoding:"External file encoding"};
   const styleInputs={};
   for(const [key,options] of Object.entries(subtitleStyleOptions)){
     const label=document.createElement("label"),input=document.createElement("select");input.id="dkSubtitleStyle-"+key;label.htmlFor=input.id;label.textContent=styleLabels[key];

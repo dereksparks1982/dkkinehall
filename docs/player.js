@@ -4842,7 +4842,8 @@
   // Audio-only delay for the decoded media-element path. Zero is a direct
   // connection. Recreate the delay on discontinuities so old samples cannot leak.
   const audioSyncKey="dk-kinehall.audio-delay.v1";
-  const audioDelayPrefs=read(audioSyncKey,{});
+  const rawAudioDelayPrefs=read(audioSyncKey,{});
+  const audioDelayPrefs=Object.assign(Object.create(null),rawAudioDelayPrefs&&typeof rawAudioDelayPrefs==="object"&&!Array.isArray(rawAudioDelayPrefs)?rawAudioDelayPrefs:{});
   const clampAudioDelay=value=>Math.max(0,Math.min(5000,Math.round(Number(value)||0)));
   const audioDelayFor=item=>item?.key&&audioDelayPrefs&&Object.hasOwn(audioDelayPrefs,item.key)?clampAudioDelay(audioDelayPrefs[item.key]):0;
   const routeAudioDelay=(graph,value,flush=false)=>{
@@ -4991,6 +4992,9 @@
     const desired=audioDelayAvailable()?audioDelayFor(current()):0;
     if(desired&&!media.paused&&!media.seeking&&!media.ended){
       if(!ensureVolumeBoost())return false;
+      // The graph may have been created by synchronization rather than volume.
+      media.volume=1;
+      if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted?0:volumePercent/100*voiceoverOriginalFactor();
       return routeAudioDelay(volumeAudioGraph,desired,flush);
     }
     return routeAudioDelay(volumeAudioGraph,0,flush);
@@ -5000,12 +5004,13 @@
     if(!separateAudio&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
       if(!ensureVolumeBoost()&&volumePercent>100)volumePercent=100;
     }
+    syncAudioDelay();
     const center=setVoiceCenter(separateAudio?null:voiceoverCenterFactor());
     const originalLevel=volumePercent/100*(center?1:voiceoverOriginalFactor());
     media.volume=volumeAudioGraph?1:Math.min(1,originalLevel);
     if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio||digitalLink?0:originalLevel;
     media.muted=separateAudio||userMuted||!!digitalLink;
-    syncAudioDelay();refreshAudioDelayUI();
+    refreshAudioDelayUI();
     resumeBoost();
     if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink?0:originalLevel);
     updateVoiceoverGain();

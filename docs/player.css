@@ -1895,11 +1895,11 @@ html.dk-standalone .dk-branded-footer .dk-footer-left{display:inline-flex;align-
 /* Player header and sidebar use the same measured two-column button grid. */
 html.dk-standalone body:has(#media) .shell>.topbar{padding-right:14px;}
 html.dk-standalone body:has(#media) .shell>.topbar>.header-tools{
-  display:grid;grid-template-columns:repeat(2,minmax(0,var(--dk-folder-action-width,133px)));
+  display:grid;grid-template-columns:minmax(0,var(--dk-folder-action-width,133px));
   gap:8px;flex:0 0 auto;width:calc(2 * var(--dk-folder-action-width,133px) + 8px);
   max-width:100%;margin-left:auto;align-items:center;justify-content:end;
 }
-html.dk-standalone body:has(#media) .shell>.topbar>.header-tools>:is(#returnToLibrary,#languageSelect){
+html.dk-standalone body:has(#media) .shell>.topbar>.header-tools>#returnToLibrary{
   box-sizing:border-box;width:100%;min-width:0;max-width:100%;
   height:var(--dk-folder-action-height,46px);min-height:var(--dk-folder-action-height,46px);
 }

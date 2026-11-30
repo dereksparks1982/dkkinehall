@@ -1,3 +1,7 @@
+# DK Kinehall 1.17.0 development build
+
+English-only Player, Library and web UI; Russian sources retained inactive. Initial audio synchronization (0–5000 ms, 50 ms steps, per-video preference, reset and seek-buffer recreation) for decoded local video through the media element. Negative offsets and independent audio/passthrough paths not implemented. JavaScript syntax and five simulated audio-delay graph checks passed; no installed playback or production release acceptance. No tag published via the available connector.
+
 # DK Kinehall 1.16.0 development build
 
 Audit clarification (2026-11-30): selectable subtitle synchronization increments enhance the existing 250 ms subtitle-delay feature; they do not add a new VLC capability. Outside-click dismissal already existed in 1.13.0 and the duplicate implementation needs consolidation. See [project audit](docs/PROJECT_AUDIT_2026-11-30.md). No application version change.

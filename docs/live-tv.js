@@ -142,7 +142,7 @@ async function play(row){
   const localArt=logo(row),logoURL=validURL(row.logo||"");
   const art=localArt?"./assets/channel_logos/builtin/"+encodeURIComponent(localArt):logoCache.get(logoURL)||"";
   const alternates=row.kind==="url"&&row.guideId?[...new Set([...builtinRows.us,...builtinRows.state,...builtinRows.free,...imported,...directory].filter(x=>x.guideId===row.guideId&&x.url!==row.url&&validURL(x.url)).map(x=>x.url))].slice(0,2):[];
-  await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":"url",row.kind==="url"?row.url:id,row.name,art,alternates);
+  await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":"url",row.kind==="url"?row.url:id,row.name,art,alternates,row.httpHeaders||null);
   recent=[{...row,id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
   report("Channel sent to Player.","Канал открыт в проигрывателе.");
  }catch(error){if(epoch(rev)){
@@ -429,8 +429,12 @@ function parseM3U(text,base=null){
    const a={};for(const m of line.matchAll(/([\w-]+)="([^"]*)"/g))a[m[1].toLowerCase()]=m[2];
    let q=false,comma=-1;for(let i=0;i<line.length;i++){if(line[i]==='"')q=!q;else if(line[i]===","&&!q){comma=i;break;}}
    pending={name:(comma>=0?line.slice(comma+1):a["tvg-name"]||"").trim().slice(0,250),guideId:(a["tvg-id"]||"").slice(0,250),country:(a["tvg-country"]||/\.([a-z]{2})(?:@[^\s]+)?$/i.exec(a["tvg-id"]||"")?.[1]||"").split(/[;,]/)[0].trim().toUpperCase(),number:(a["tvg-chno"]||"").slice(0,20),logo:validURL(a["tvg-logo"]||"")||"",group:(a["group-title"]||"").slice(0,100)};
+  }else if(/^#EXTVLCOPT:http-user-agent=/i.test(line)&&pending){
+   pending.httpHeaders??={};pending.httpHeaders.userAgent=line.slice(line.indexOf("=")+1).trim().slice(0,220);
+  }else if(/^#EXTVLCOPT:http-referrer=/i.test(line)&&pending){
+   pending.httpHeaders??={};pending.httpHeaders.referer=line.slice(line.indexOf("=")+1).trim().slice(0,2048);
   }else if(!line.startsWith("#")){
-   let address=line;try{if(base)address=new URL(line,base).href;}catch(_){}const url=validURL(address);if(url&&!seen.has(url)){seen.add(url);const m=pending||{};rows.push({kind:"url",url,name:m.name||new URL(url).hostname,guideId:m.guideId||"",country:/^[A-Z]{2}$/.test(m.country||"")?m.country:"",number:m.number||"",logo:m.logo||"",group:m.group||""});if(rows.length>=12000)break;}
+   let address=line;try{if(base)address=new URL(line,base).href;}catch(_){}const url=validURL(address);if(url&&!seen.has(url)){seen.add(url);const m=pending||{};rows.push({kind:"url",url,name:m.name||new URL(url).hostname,guideId:m.guideId||"",country:/^[A-Z]{2}$/.test(m.country||"")?m.country:"",number:m.number||"",logo:m.logo||"",group:m.group||"",httpHeaders:m.httpHeaders||null});if(rows.length>=12000)break;}
    pending=null;
   }
  }

@@ -592,10 +592,22 @@ async function streamTarget(value,lan=null){
   const ip=ips[0].address;
   return {url,lookup:(_host,opts,cb)=>{if(typeof opts==="function"){cb=opts;opts={};}if(opts?.all)cb(null,[{address:ip,family:4}]);else cb(null,ip,4);}};
 }
-function openStream(target,{method="GET",range,timeout=20000,track=()=>{},signal}={}){
+function sanitizeTVHeaders(input){
+ const out={};
+ if(input&&typeof input==="object"){
+  const ua=typeof input.userAgent==="string"?input.userAgent:"";
+  if(ua&&ua.length<=220&&!/[\x00-\x1f\x7f]/.test(ua))out.userAgent=ua;
+  const ref=typeof input.referer==="string"?input.referer:"";
+  if(ref&&ref.length<=2048&&!/[\x00-\x1f\x7f]/.test(ref)){
+   try{const url=new URL(ref);if(["http:","https:"].includes(url.protocol)&&!url.username&&!url.password)out.referer=url.href;}catch(_){}
+  }
+ }
+ return out;
+}
+function openStream(target,{method="GET",range,timeout=20000,track=()=>{},signal,headers={}}={}){
   return new Promise((resolve,reject)=>{
     const lib=target.url.protocol==="https:"?netHTTPS:netHTTP;
-    const req=lib.request(target.url,{method,agent:false,signal,headers:{"User-Agent":"DK Kinehall","Accept":"*/*","Accept-Encoding":"identity",...(range?{Range:range}:{})},...(target.lookup?{lookup:target.lookup,family:4}:{})},resolve);
+    const req=lib.request(target.url,{method,agent:false,signal,headers:{"User-Agent":headers.userAgent||"DK Kinehall","Accept":"*/*","Accept-Encoding":"identity",...(headers.referer?{Referer:headers.referer}:{}),...(range?{Range:range}:{})},...(target.lookup?{lookup:target.lookup,family:4}:{})},resolve);
     track(req);req.setTimeout(timeout,()=>req.destroy(Error("Stream timed out")));req.on("error",reject);req.end();
   });
 }
@@ -750,7 +762,7 @@ async function openTVResource(entry,resource,options){
   if(options.signal?.aborted)throw Error("Stream aborted");
   let result;
   try{
-   result=await followStream(url,entry.lan||null,{...options,timeout:retryable?Math.min(7000,Math.max(1000,deadline-Date.now())):25000});
+   result=await followStream(url,entry.lan||null,{...options,headers:entry.httpHeaders,timeout:retryable?Math.min(7000,Math.max(1000,deadline-Date.now())):25000});
   }catch(error){
    if(!retryable||attempt||options.signal?.aborted||Date.now()+1000>=deadline||!/timed out|ECONNRESET|EPIPE|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(String(error?.message||"")+" "+String(error?.code||"")))throw error;
   }
@@ -761,7 +773,7 @@ async function openTVResource(entry,resource,options){
  throw Error("Stream connection failed");
 }
 async function fetchAdaptivePlaylist(entry,variant,opts){
- const {reply,url}=await followStream(variant.absolute,entry.lan||null,{...opts,method:"GET",timeout:6000});
+ const {reply,url}=await followStream(variant.absolute,entry.lan||null,{...opts,headers:entry.httpHeaders,method:"GET",timeout:6000});
  if(reply.statusCode!==200){reply.destroy();throw Error("HLS variant unavailable");}
  const raw=(await boundedBody(reply,256*1024)).toString("utf8");
  return {raw,base:url,parsed:parseAlignedLive(raw,url)};
@@ -1142,14 +1154,14 @@ async function grantNetwork(id,value){
   return {token,src:"http://127.0.0.1:"+port+"/media/"+token};
 }
 // Public stream grants are session-scoped; redirects and HLS resources are validated individually.
-async function grantExplicitLiveStream(value){
+async function grantExplicitLiveStream(value,headers=null){
  const u=new URL(value);
  if(privateIPv4(u.hostname))return grantNetwork(null,u.href);
  await streamTarget(u.href);
  if(networkGrants.size>=256)throw Error("Network media queue is full");
  const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
  if(networkGrants.size>=256)throw Error("Network media queue is full");
- networkGrants.set(token,{url:u,clients:new Set()});
+ networkGrants.set(token,{url:u,clients:new Set(),httpHeaders:sanitizeTVHeaders(headers)});
  return {token,src:"http://127.0.0.1:"+port+"/media/"+token};
 }
 let liveResourceBusy=0;
@@ -5777,7 +5789,7 @@ function install(originalWindow,originalPlayer){
     catch(error){dropTVGrant(grant.token);throw error;}
     return {number:selected.number,name:selected.name};
   });
-  ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[])=>{
+  ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[],httpHeaders=null)=>{
     if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc"].includes(kind)||
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");
     let grant=null;
@@ -5788,7 +5800,7 @@ function install(originalWindow,originalPlayer){
         if(typeof candidates[i]!=="string"||candidates[i].length>4096)continue;
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
-          grant=kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i]);selected=i;break;
+          grant=kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders);selected=i;break;
         }catch(error){if(kind==="atsc")throw error;}
       }
       if(!grant)throw Error("No compatible stream address");

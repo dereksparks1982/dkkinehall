@@ -35,6 +35,7 @@ const nativeLibrary=Object.freeze({
   liveTvLineup:host=>libIpc.invoke("dk-live-tv:lineup",String(host)),
   liveTvGrant:id=>libIpc.invoke("dk-live-tv:grant",String(id)),
   liveTvPlay:(kind,value,name,artwork="",alternates=[])=>libIpc.invoke("dk-live-tv:play",String(kind),String(value),String(name),String(artwork),Array.isArray(alternates)?alternates.slice(0,2).map(String):[]),
+  liveTvChannelStep:(token,direction)=>libIpc.invoke("dk-live-tv:channel-step",String(token),direction<0?-1:1),
   liveTvAlternate:token=>libIpc.invoke("dk-live-tv:alternate",String(token)),
   onLiveTvPlay:callback=>subscribe("dk-live-tv:play-channel",callback),
   networkDiagnostics:action=>libIpc.invoke("dk-network:diagnostics",String(action)),

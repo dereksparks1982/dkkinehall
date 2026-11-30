@@ -5705,6 +5705,36 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library")throw Error("TV resource request rejected");
     if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind);
   });
+  ipcMain.handle("dk-live-tv:channel-step",async(event,token,direction)=>{
+    if(!onlyPlayer(event)||typeof token!=="string"||!/^[a-f0-9]{48}$/.test(token)||![1,-1].includes(direction))
+      throw Error("Antenna navigation rejected");
+    const current=networkGrants.get(token)?.atsc;
+    if(!current)throw Error("No active antenna channel");
+    const device=current.device,stored=await runAtsc("cached",device,event.sender);
+    const channels=stored.channels.filter(r=>r&&/^[0-9]{1,4}[.][0-9]{1,4}$/.test(r.number||"")&&
+      r.program>0&&/^[0-9]{7,10}$/.test(r.frequency||""));
+    if(channels.length<2)throw Error("Scan more antenna channels to use Previous and Next");
+    const value=r=>{const n=r.number.split(".").map(Number);return n[0]*10000+n[1];};
+    channels.sort((a,b)=>value(a)-value(b));
+    const index=channels.findIndex(r=>r.number===current.number);
+    if(index<0)throw Error("Current channel missing from antenna scan; rescan channels");
+    const selected=channels[(index+direction+channels.length)%channels.length];
+    const grant=await grantAtsc(device+"|"+selected.number,event.sender);
+    const named=String(selected.name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    const logos={ksnw:"nbc",ksnwdt:"nbc",tmundo:"telemundo",kpts:"pbs",kptshd:"pbs",explore:"pbs",kptskid:"pbs_kids",kake:"abc",kakedt:"abc",kwch:"cbs",kwchdt:"cbs",ksas:"fox",ksastv:"fox",kscw:"cw",kscwdt:"cw",ion:"ion",busted:"busted",create:"create"};
+    const isWichita=channels.some(r=>/^(?:KSNW|KPTS|KAKE|KWCH)/i.test(String(r.name||"")));
+    const regional={"3.1":"nbc","3.2":"telemundo","3.3":"ion","3.4":"busted",
+      "8.1":"pbs","8.2":"pbs","8.3":"create","8.4":"pbs_kids",
+      "10.1":"abc","10.2":"metv","10.3":"bounce","10.4":"ion_plus",
+      "12.1":"cbs","12.3":"heroes","12.4":"outlaw",
+      "24.1":"fox","24.2":"mynetworktv","24.3":"comet",
+      "33.1":"cw","33.2":"catchy","33.3":"365blk","33.4":"starttv"};
+    const artworkName=logos[named]||(isWichita?regional[selected.number]:null);
+    const artwork=artworkName?"./assets/channel_logos/builtin/"+artworkName+".bmp":"";
+    try{player.webContents.send("dk-live-tv:play-channel",{grant,name:selected.name,artwork,surf:true});}
+    catch(error){dropTVGrant(grant.token);throw error;}
+    return {number:selected.number,name:selected.name};
+  });
   ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[])=>{
     if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc"].includes(kind)||
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");

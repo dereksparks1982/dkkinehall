@@ -265,11 +265,11 @@ html.dk-standalone body .dk-cinema-collapsed .dk-cinema-nav-button{justify-conte
 .dk-cinema-collapsed .dk-cinema-brand-row{flex-direction:column}
 .dk-cinema .dk-jellyfin-controls{margin:0;padding:0 11px;flex-wrap:nowrap;gap:9px;min-height:34px;flex-direction:row}
 .dk-cinema .dk-server-light{order:-1;width:10px;height:10px}
-html.dk-standalone body .dk-cinema #jellyfinPower{flex:1;min-width:0;min-height:30px;padding:4px 0;text-align:left;background:transparent!important;color:#d9c9b6!important;border:0!important;font-size:0!important;box-shadow:none!important}
-.dk-cinema #jellyfinPower::after{content:attr(data-label);font-size:.84rem}
+html.dk-standalone body .dk-cinema #dkCinemaSidebar #jellyfinPower{flex:1;min-width:0;min-height:30px;padding:4px 0;text-align:left;background:transparent!important;color:#d9c9b6!important;border:0!important;font-size:0!important;box-shadow:none!important}
+.dk-cinema #dkCinemaSidebar #jellyfinPower::after{content:attr(data-label);font-size:.84rem}
 .dk-cinema #jellyfinScanStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .dk-cinema-collapsed .dk-jellyfin-controls{padding:0;justify-content:center;gap:4px}
-.dk-cinema-collapsed #jellyfinPower::after{content:"⏻";font-size:16px}
+.dk-cinema-collapsed #dkCinemaSidebar #jellyfinPower::after{content:"⏻";font-size:16px}
 html.dk-standalone .library-shell.dk-cinema>.topbar{grid-column:2;grid-row:1;padding:clamp(10px,1.6vh,20px) var(--dk-cinema-pad) 9px;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;container-type:normal}
 .dk-cinema-heading{font-size:clamp(1rem,1.6vw,1.4rem);color:#f5f7fb;margin:0;font-weight:750}
 html.dk-standalone .library-shell.dk-cinema>.topbar>.library-tools>select.language-select{background-color:#fff!important;color:#17243b!important;border-color:#647fa9!important;font-size:.83rem;height:30px;min-height:30px;padding-left:6px;max-width:110px;width:auto;background-size:10px 7px}
@@ -315,7 +315,7 @@ html.dk-standalone .dk-cinema .library-continue .library-poster img,html.dk-stan
 .dk-cinema .dk-collection-tools input[type=search],.dk-cinema .dk-collection-tools .dk-watchlist-filter,.dk-cinema #watchedFilter{display:none}
 html.dk-standalone .dk-cinema main.dk-live-active>:is(#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
 @media(max-width:900px){html.dk-standalone .library-shell.dk-cinema{--dk-sidebar-width:160px}.dk-cinema-home .dk-cinema-shelf{grid-auto-columns:calc((100% - 3 * 12px)/4)}.dk-cinema-hero h1{max-width:78%}.dk-hero-description{max-width:75%}}
-@media(max-width:620px){html.dk-standalone .library-shell.dk-cinema{--dk-sidebar-width:68px;--dk-cinema-pad:10px}.dk-cinema-sidebar{padding:12px 8px}.dk-cinema :is(.brandname,.dk-cinema-nav-label){display:none!important}.dk-cinema-brand-row{flex-direction:column}html.dk-standalone body .dk-cinema .dk-cinema-nav-button{justify-content:center;padding-inline:0}.dk-cinema .dk-jellyfin-controls{padding:0;gap:4px}.dk-cinema #jellyfinPower::after{content:"⏻";font-size:16px}.dk-cinema-hero h1,.dk-hero-description,.dk-hero-meta{max-width:100%}.dk-cinema-hero{padding-bottom:40px}html.dk-standalone .dk-cinema .library-continue{grid-auto-columns:calc((100% - 12px)/2)}.dk-cinema-home .dk-cinema-shelf{grid-auto-columns:calc((100% - 2 * 12px)/3)}}
+@media(max-width:620px){html.dk-standalone .library-shell.dk-cinema{--dk-sidebar-width:68px;--dk-cinema-pad:10px}.dk-cinema-sidebar{padding:12px 8px}.dk-cinema :is(.brandname,.dk-cinema-nav-label){display:none!important}.dk-cinema-brand-row{flex-direction:column}html.dk-standalone body .dk-cinema .dk-cinema-nav-button{justify-content:center;padding-inline:0}.dk-cinema .dk-jellyfin-controls{padding:0;gap:4px}.dk-cinema #dkCinemaSidebar #jellyfinPower::after{content:"⏻";font-size:16px}.dk-cinema-hero h1,.dk-hero-description,.dk-hero-meta{max-width:100%}.dk-cinema-hero{padding-bottom:40px}html.dk-standalone .dk-cinema .library-continue{grid-auto-columns:calc((100% - 12px)/2)}.dk-cinema-home .dk-cinema-shelf{grid-auto-columns:calc((100% - 2 * 12px)/3)}}
 
 /* Accepted shelf behavior and fixed sidebar geometry, including page-local zoom. */
 html.dk-standalone .library-shell.dk-cinema{--dk-poster-columns:5;--dk-history-columns:4}
@@ -730,3 +730,18 @@ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinem
 }
 html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}
 @media(max-width:620px){html.dk-standalone body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{border-image-source:var(--dk-faceted-white-square)!important;}}
+
+/* Server Settings uses the real Start/Stop Server text, not the former sidebar glyph. */
+html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinServerControls{
+ display:flex;align-items:center;flex-wrap:wrap;gap:calc(10px / var(--dk-library-zoom,1));padding:0;min-height:0;
+}
+html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower,
+html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower:is(:hover,:focus,:active,:focus-visible,:disabled){
+ box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:1 1 calc(160px / var(--dk-library-zoom,1));
+ min-width:calc(150px / var(--dk-library-zoom,1));height:auto!important;min-height:calc(42px / var(--dk-library-zoom,1))!important;max-height:none!important;
+ padding:calc(8px / var(--dk-library-zoom,1)) calc(16px / var(--dk-library-zoom,1))!important;font-size:calc(14px / var(--dk-library-zoom,1))!important;font-weight:700;line-height:1.2!important;text-align:center!important;white-space:normal!important;
+ color:#000!important;text-shadow:none!important;background:transparent var(--dk-faceted-white) center/100% 100% no-repeat!important;border:1px solid transparent!important;border-image:none!important;border-radius:999px!important;box-shadow:none!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower::after{content:none!important;display:none!important;}
+html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower:focus-visible{outline:2px solid #fff!important;outline-offset:2px;}
+html.dk-standalone body:has(.library-shell) .dk-server-settings #jellyfinPower:disabled{opacity:.6;}

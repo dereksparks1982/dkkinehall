@@ -3,18 +3,32 @@
  "use strict";
  if(!window.DKLibraryBridge?.internalPages)return;
  const pair=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
- const closeDialog=d=>{if(!d?.open)return false;if(!d.dispatchEvent(new Event("cancel",{cancelable:true})))return false;if(d.open)d.close();return true;};
+ const closeDialog=d=>{if(!d?.open)return false;if(typeof d.requestClose==="function"){d.requestClose();return !d.open;}if(!d.dispatchEvent(new Event("cancel",{cancelable:true})))return false;if(d.open)d.close();return true;};
  const isOutside=(rect,x,y)=>x<rect.left||x>rect.right||y<rect.top||y>rect.bottom;
  const topDialog=()=>{const dialogs=[...document.querySelectorAll("dialog[open]")];return dialogs.filter(d=>{try{return d.matches(":modal");}catch(_){return false;}}).at(-1)||dialogs.at(-1);};
- let pointerDialog=null;
+ let outside=null,pendingClick=null;
  document.addEventListener("pointerdown",event=>{
-  const d=topDialog();pointerDialog=d&&isOutside(d.getBoundingClientRect(),event.clientX,event.clientY)?d:null;
+  outside=null;pendingClick=null;
+  const d=topDialog();
+  if(d&&event.isPrimary&&event.button===0&&isOutside(d.getBoundingClientRect(),event.clientX,event.clientY))
+   outside={d,id:event.pointerId,x:event.clientX,y:event.clientY};
+ },true);
+ document.addEventListener("pointercancel",event=>{if(outside?.id===event.pointerId)outside=null;},true);
+ document.addEventListener("pointerup",event=>{
+  const start=outside;
+  if(!start||start.id!==event.pointerId)return;
+  outside=null;
+  if(start.d!==topDialog()||Math.hypot(event.clientX-start.x,event.clientY-start.y)>10||!isOutside(start.d.getBoundingClientRect(),event.clientX,event.clientY))return;
+  pendingClick=start;
+  setTimeout(()=>{if(pendingClick===start)pendingClick=null;},350);
+  setTimeout(()=>{if(start.d.open&&start.d===topDialog())closeDialog(start.d);},0);
  },true);
  document.addEventListener("click",event=>{
-  const d=pointerDialog;pointerDialog=null;
-  if(d?.open&&d===topDialog()&&isOutside(d.getBoundingClientRect(),event.clientX,event.clientY)){
-   event.preventDefault();event.stopImmediatePropagation();closeDialog(d);
-  }
+  const start=pendingClick;
+  if(!start||event.detail===0)return;
+  pendingClick=null;
+  if(Math.hypot(event.clientX-start.x,event.clientY-start.y)>10)return;
+  event.preventDefault();event.stopImmediatePropagation();
  },true);
  document.addEventListener("keydown",event=>{
   if(event.key!=="Escape"||event.defaultPrevented)return;const d=topDialog();
@@ -25,7 +39,7 @@
   const settings=document.querySelector(".player-bar-settings[open]"),panel=document.getElementById("playerSettingsPanel");
   if(settings&&!settings.contains(event.target)&&!panel?.contains(event.target)&&!event.target.closest?.('[data-menu="settings"]'))settings.open=false;
   const info=document.getElementById("mediaInfo");if(info&&!info.hidden&&!info.contains(event.target))info.hidden=true;
-  const chapters=document.getElementById("chapterPicker");if(chapters&&!chapters.hidden&&!chapters.contains(event.target)&&!event.target.closest?.("#chapterToggle"))chapters.hidden=true;
+  const chapters=document.getElementById("chapterPicker");if(chapters&&!chapters.hidden&&!chapters.contains(event.target)&&!event.target.closest?.("#chapters"))chapters.hidden=true;
  },true);
  const prepare=d=>{
   if(!d.open||d.querySelector(":scope > .dk-ui-close,:scope > .dk-movie-details-close,.dk-library-settings-heading .dk-ui-close"))return;

@@ -17,16 +17,18 @@ DK Kinehall is a free, offline-first media player from **DK Softworks**, with an
 - Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.
 - Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, 10-bit archival presets and professional MPEG-2 MXF, DV, ProRes and DNxHR exports, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
 - Inspect broadcast and archival recordings with local codec, timecode, colour and track diagnostics and export a JSON report; preserve or set verified starting SMPTE timecode in supported MOV/MXF exports and convert professional multichannel audio to 16/24-bit PCM at 48 kHz, including separate mono tracks.
-- Stream media to compatible devices on your home network; Server Settings is under Tools, with Library Management, Maintenance and the Diagnostic Centre grouped together; its white Start/Stop Server button includes the status lamp.
+- Stream media to compatible devices on your home network; Server Settings is accessible from the Studio menu, with Library Management, Maintenance and the Diagnostic Centre grouped together; its white Start/Stop Server button includes the status lamp.
 - English interface during active development. Other interface languages are deferred; existing translation sources are preserved. Media languages and subtitles are unaffected.
 
 No mandatory account, subscription or internet connection for local playback. Online metadata and internet TV are optional.
 
 ## Get DK Kinehall
 
-**Development version: 1.25.0**
+**Development version: 1.25.1**
 
 Continuous music playback now preloads the next compatible local audio file and hands off sound while the original player loads that track. It preserves the previous no-countdown behavior when preloading is unavailable. This is a gap-minimizing source improvement, not a verified sample-accurate gapless guarantee.
+
+The Player’s top-bar **Studio** menu replaces the old Tools label without changing the available commands or button styling.
 
 Optional global desktop media keys are now available under Player Hotkeys. When enabled, Play/Pause, Stop, Previous and Next continue to control Kinehall even while another application has focus; desktop registration failures are reported without taking over unrelated shortcuts.
 

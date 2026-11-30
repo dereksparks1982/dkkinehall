@@ -5608,7 +5608,10 @@
       if(!ok&&current()===item&&item.playbackEpoch===epoch){
         item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;
         await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);
-        status("Original subtitle rendering unavailable; restored playback without rendered subtitles.");
+        const track=index>=0?item.nativeSubtitleTracks?.[index]:null;
+        if(isStyledSubtitle(item,track)&&current()===item&&item.playbackEpoch===epoch){
+          await loadNativeSubtitle(item,track,index);
+        }else status("Original subtitle rendering unavailable; restored playback without rendered subtitles.");
       }
       return ok;
     }finally{item.dvdSubtitleBusy=false;if(current()===item)updateSubtitleStatus();}

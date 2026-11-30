@@ -8339,7 +8339,7 @@
         ["Toggle subtitles",()=>click("subtitleToggle"),()=>enabled("subtitleToggle")],
         ["Load subtitle file",()=>click("addSubtitles"),()=>enabled("addSubtitles")]
       ]],
-      ["Tools",[
+      ["Studio",[
         [streamSay("Server","Сервер"),()=>void window.DKLibraryBridge.showLibrary("server")],
         ["Network",()=>settings("network"),()=>categoryAvailable("network")],
         ["DVD & Disc",()=>settings("disc"),()=>categoryAvailable("disc")],

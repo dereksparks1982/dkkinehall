@@ -30,7 +30,7 @@ const nativeLibrary=Object.freeze({
   liveTvDVR:(action,value=null)=>libIpc.invoke("dk-live-tv:dvr",String(action),value),
   liveTvBuffer:(action,token)=>libIpc.invoke("dk-live-tv:buffer",String(action),String(token)),
   liveTvCatalog:rows=>libIpc.invoke("dk-live-tv:catalog",rows),
-  liveTvResource:(url,kind)=>libIpc.invoke("dk-live-tv:resource",String(url),String(kind)),
+  liveTvResource:(url,kind,names=[])=>libIpc.invoke("dk-live-tv:resource",String(url),String(kind),Array.isArray(names)?names.slice(0,300).map(String):[]),
   liveTvDiscover:()=>libIpc.invoke("dk-live-tv:discover"),
   liveTvLineup:host=>libIpc.invoke("dk-live-tv:lineup",String(host)),
   liveTvGrant:id=>libIpc.invoke("dk-live-tv:grant",String(id)),

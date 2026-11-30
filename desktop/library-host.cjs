@@ -1193,7 +1193,7 @@ async function checkTV(value,force=false){
   }catch(_){return controller.signal.aborted?previous||{state:"unknown",at:Date.now()}:rememberCheck(url,"unknown");}finally{clearTimeout(timer);tvBackground.delete(controller);}
  })().finally(()=>tvCheckPending.delete(k));tvCheckPending.set(k,work);return work;
 }
-async function liveResource(value,kind){
+async function liveResource(value,kind,guideNames=[]){
  if(typeof value!=="string"||value.length>4096||!["playlist","guide","logo","catalog"].includes(kind)||liveResourceBusy>=6)throw Error("TV resource unavailable");
  if(kind==="logo"){const hit=logoDiskGet(value);if(hit)return hit;}
  const limit=kind==="logo"?2*1024*1024:kind==="guide"?32*1024*1024:kind==="catalog"?32*1024*1024:8*1024*1024;
@@ -1203,6 +1203,15 @@ async function liveResource(value,kind){
   if(reply.statusCode!==200){reply.destroy();throw Error("TV resource unavailable");}
   const mime=String(reply.headers["content-type"]||"").split(";")[0].toLowerCase();
   if(kind==="logo"&&!/^image\/(?:png|jpeg|webp|gif|svg\+xml|avif)$/.test(mime)){reply.destroy();throw Error("Unsupported logo");}
+  // Incremental station-filtered XMLTV, instead of moving giant US feeds
+  // over Electron IPC or exhausting Surface Pro memory.
+  if(kind==="guide"&&Array.isArray(guideNames)&&guideNames.length){
+   const names=guideNames.filter(x=>typeof x==="string"&&x.length>=3&&x.length<=100).slice(0,300);
+   if(!names.length){reply.destroy();throw Error("No guide station names selected");}
+   const gzip=/\.gz$/i.test(url.pathname)||/gzip/i.test(String(reply.headers["content-encoding"]||""));
+   const picked=await require("./xmltv-guide-slice.cjs").extract(reply,{names,gzip});
+   return {text:picked.text,url:url.href,matchedChannels:picked.channels,matchedProgrammes:picked.programmes};
+  }
   let data=await boundedBody(reply,limit);
   if(kind==="logo"){
    if(mime==="image/svg+xml"){
@@ -5732,9 +5741,9 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library")throw Error("TV catalog request rejected");
     return matchTvCatalog(rows);
   });
-  ipcMain.handle("dk-live-tv:resource",(event,url,kind)=>{
+  ipcMain.handle("dk-live-tv:resource",(event,url,kind,guideNames=[])=>{
     if(!allowed(event)||activePage!=="library")throw Error("TV resource request rejected");
-    if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind);
+    if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind,kind==="guide"&&Array.isArray(guideNames)?guideNames:[]);
   });
   ipcMain.handle("dk-live-tv:channel-step",async(event,token,direction)=>{
     if(!onlyPlayer(event)||typeof token!=="string"||!/^[a-f0-9]{48}$/.test(token)||![1,-1].includes(direction))

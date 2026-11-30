@@ -3396,7 +3396,7 @@
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
     const section=document.createElement("section");section.id="dvdSettings";section.className="player-settings-section dk-picture-settings";
-    const title=document.createElement("strong");title.textContent="DVD playback";
+    const title=document.createElement("strong");title.textContent=window.DKLocale?.pair("DVD & Blu-ray playback","Воспроизведение DVD и Блю-рей")||"DVD & Blu-ray playback";
     const numberField=(id,text,max)=>{
       const label=document.createElement("label");label.htmlFor=id;label.textContent=text;
       const select=document.createElement("select");select.id=id;
@@ -3574,7 +3574,7 @@
         if(!result){status("");return;}
         if(result.unavailable){status("Blu-ray playback backend is unavailable in this installation.");return;}
         openDiscResult(result);
-      }catch(_){status("Cannot open this Blu-ray source or playlist.");}
+      }catch(_){status(window.DKLocale?.pair("Cannot open this Blu-ray playlist, chapter or angle.","Не удалось открыть список, главу или ракурс Блю-рей.")||"Blu-ray selection unavailable.");}
       finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
     };
     bdOpen.addEventListener("click",()=>void openBluray("bluray"));

@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.29.0
+
+Built-in U.S. and Free-TV directories, 50 states plus territories/DC selection, six Live TV start choices and bounded cache/refresh wired into original Live TV rather than a new subsystem. Existing Player, EPG, saved channels, DVR, World TV, tuner discovery and My Channels remain. Added docs/live-tv-sources.js, source contract tests and LIVE_TV_BUILTIN_US_ROADMAP.md. Source syntax and selected adapter checks pass; installed channel reception and local antenna live playback not verified.
+
 ## 2026-11-30 — 1.28.0
 
 Added DVD IFO menu-program navigation inside the existing Player disc dialog. Up/Down switches parsed authored menus, Left/Right changes their program, Enter previews using the original DVD decoder and return-to-title route; pointer controls and English/Russian text included. Menu preview coordinate retention, bounded helper, simulated regressions and responsive styling added. Original DVD hotspot/VM activation and Blu-ray HDMV/BD-J menus are still missing. Source only, not installed hardware acceptance.

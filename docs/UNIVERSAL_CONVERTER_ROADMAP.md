@@ -48,6 +48,12 @@ MOV and MXF re-encoding offer Preserve when present (default), Set new starting 
 
 Independent FFmpeg 7.1.5 fixtures confirmed MOV to DNxHR MXF labels at 25 fps (01:02:03:04) and 29.97 drop-frame (01:02:03;04), and 29.97 drop-frame MPEG-2 interlaced MXF. Pure helper regression assertions passed. This is starting-label preservation, not per-frame continuity, original timecode-track cloning, VFR or high-frame-rate timecode, LTC/VITC or broadcast certification. Installed GUI acceptance remains pending.
 
+## Increment 6: professional multichannel audio
+
+The existing Convert Video dialog offers professional audio for MOV/MXF and Matroska exports. Choose format default, preserve selected track/channel counts, or split selected channels into individual mono tracks in source track/channel order. Choose 16-bit or 24-bit PCM at 48 kHz. Batch professional mode includes all audio tracks; individual mode uses the selected track(s). Source layout, sample rate and reported bit depth appear in track selection. Full output video/audio decode and probe verification are performed before saving, checking PCM codec, track count, channel count and rate; available layout labels must match, while missing labels are explicitly unconfirmed. No channel role or station-specific delivery arrangement is invented. Output files are never published after a failed check.
+
+Independent FFmpeg 7.1.5 media tests encoded a 5.1 + mono MOV input into ProRes MOV and DNxHR MXF with either preserved track counts (6 + 1) or seven discrete mono tracks, all 24-bit PCM at 48 kHz; all four outputs decoded completely. MOV reported 5.1 on the preserved multichannel track; MXF omitted layout labels. These are backend experiments, not the installed graphical app. Pure planner and verifier checks are included. 16-bit mode, authentic station delivery samples, per-channel signal-identity tests, named channel routing, loudness and station compliance still require additional testing. No broadcast certification is claimed.
+
 ## Development stages
 
 | Stage | Scope |

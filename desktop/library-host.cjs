@@ -3614,6 +3614,52 @@ function verifyStartTimecode(probe,plan){
  if(actual.ambiguous||actual.rate!==plan.rate||actual.value!==plan.value)throw Error("Output starting timecode or frame rate did not match; file not saved");
  return actual.value;
 }
+// Professional PCM conversion: preserve track/channel count or explicitly split to mono.
+function professionalAudioPlan(probe,mode,selection,depth){
+ if(!["preserve","mono"].includes(mode)||![16,24].includes(depth))throw Error("Invalid professional audio configuration");
+ const all=(Array.isArray(probe?.streams)?probe.streams:[]).filter(s=>s.codec_type==="audio");
+ const tracks=selection===-3?all:selection===-2?[]:selection===-1?all.slice(0,1):all.filter(s=>s.index===selection);
+ if(selection>=0&&!tracks.length)throw Error("Selected audio track unavailable");
+ const expected=[],maps=[],filters=[];
+ const codec=depth===24?"pcm_s24le":"pcm_s16le";
+ for(const track of tracks){
+  const channels=Number(track.channels);
+  if(!Number.isInteger(track.index)||track.index<0||!Number.isInteger(channels)||channels<1||channels>64)throw Error("Audio channel count unavailable or unsupported");
+  const layout=typeof track.channel_layout==="string"&&!["unknown","unspecified"].includes(track.channel_layout)?track.channel_layout:null;
+  if(mode==="mono"){
+   for(let c=0;c<channels;c++){
+    maps.push("-map","0:"+track.index);filters.push("-filter:a:"+expected.length,"pan=mono|c0=c"+c);
+    expected.push({channels:1,layout:"mono",sourceIndex:track.index,sourceChannel:c});
+   }
+  }else{maps.push("-map","0:"+track.index);expected.push({channels,layout,sourceIndex:track.index});}
+ }
+ if(expected.length>128)throw Error("Too many output audio tracks");
+ return {codec,expected,maps,filters,sourceIndices:all.map(s=>s.index)};
+}
+function professionalAudioOptions(options,plan){
+ const args=[];
+ for(let i=0;i<options.length;i++){
+  const key=options[i],v=options[i+1];
+  if(key==="-map"&&(/^0:a(?::\d+)?\??$/.test(v)||plan.sourceIndices.some(n=>v==="0:"+n))){i++;continue;}
+  if(["-c:a","-b:a","-ar","-ac"].includes(key)){i++;continue;}
+  args.push(key);
+ }
+ return [...args,...plan.maps,...plan.filters,"-c:a",plan.codec,"-ar","48000"];
+}
+function verifyProfessionalAudio(probe,plan){
+ const tracks=(Array.isArray(probe?.streams)?probe.streams:[]).filter(s=>s.codec_type==="audio");
+ if(tracks.length!==plan.expected.length)throw Error("Output audio track count did not match");
+ let layoutVerified=tracks.length>0;
+ for(let i=0;i<tracks.length;i++){
+  const actual=tracks[i],expected=plan.expected[i];
+  if(actual.codec_name!==plan.codec||Number(actual.sample_rate)!==48000||Number(actual.channels)!==expected.channels)throw Error("Output PCM codec, sample rate or channel count did not match");
+  const layout=actual.channel_layout;
+  if(!expected.layout||!layout||["unknown","unspecified"].includes(layout))layoutVerified=false;
+  else if(layout!==expected.layout)throw Error("Output audio layout did not match");
+ }
+ return {tracks:tracks.length,channels:tracks.reduce((sum,s)=>sum+Number(s.channels),0),codec:plan.codec,sampleRate:48000,layoutVerified};
+}
+
 function conversionTimecodeProbe(file){
  return new Promise((resolve,reject)=>{
   audioExtractChild=require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist","mov,matroska,webm,avi,asf,mpeg,mpegts,flv,ogg,mxf,rm,dv,gxf,lxf,nut,wtv,flic,h264,hevc,vc1,mpegvideo,ivf,roq,ser,fits,apng,gif","-show_format","-show_streams","-of","json",file],{env:tvCodecEnv(),timeout:30000,maxBuffer:4*1024*1024},(err,out)=>{if(err)return reject(Error("Timecode inspection failed"));try{resolve(JSON.parse(out));}catch(e){reject(e);}});
@@ -3630,7 +3676,7 @@ async function pickConversionSource(event){
   if(!stat.isFile())throw Error("Invalid source");
   const info=await new Promise((resolve,reject)=>require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-show_streams","-show_format","-of","json",source],{env:tvCodecEnv(),timeout:30000,maxBuffer:4*1024*1024},(error,stdout)=>{if(error)return reject(Error("Unable to inspect media tracks"));try{resolve(JSON.parse(stdout));}catch(e){reject(e);}}));
   if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
-  const tracks=(info.streams||[]).filter(st=>Number.isInteger(st.index)&&["video","audio","subtitle"].includes(st.codec_type)&&!st.disposition?.attached_pic).map(st=>({index:st.index,type:st.codec_type,codec:String(st.codec_name||"").slice(0,40),language:String(st.tags?.language||"").slice(0,40),title:String(st.tags?.title||"").slice(0,160),width:Number(st.width)||0,height:Number(st.height)||0,channels:Number(st.channels)||0,default:Boolean(st.disposition?.default),forced:Boolean(st.disposition?.forced)}));
+  const tracks=(info.streams||[]).filter(st=>Number.isInteger(st.index)&&["video","audio","subtitle"].includes(st.codec_type)&&!st.disposition?.attached_pic).map(st=>({index:st.index,type:st.codec_type,codec:String(st.codec_name||"").slice(0,40),language:String(st.tags?.language||"").slice(0,40),title:String(st.tags?.title||"").slice(0,160),width:Number(st.width)||0,height:Number(st.height)||0,channels:Number(st.channels)||0,channelLayout:String(st.channel_layout||"").slice(0,120),sampleRate:Number(st.sample_rate)||0,bitDepth:Number(st.bits_per_raw_sample)||Number(st.bits_per_sample)||0,default:Boolean(st.disposition?.default),forced:Boolean(st.disposition?.forced)}));
   if(!tracks.length)throw Error("No media tracks");
   const timecodes=tracks.filter(t=>t.type==="video").map(t=>({index:t.index,...sourceTimecode(info,t.index)}));
   const token=randomBytes(24).toString("hex");conversionSource={token,owner:event.sender.id,source,size:stat.size,mtime:stat.mtimeMs,tracks};return {token,name:path.basename(source),tracks,timecodes};
@@ -4099,6 +4145,10 @@ async function extractAudio(event,format,profile={},id){
  const outputExt=historical?.ext||format;
  const video=flic||!!historical||Object.hasOwn(videoFormats,format);
  const timecodeSupported=!copy&&video&&["mov","mxf"].includes(historical?.muxer||(Object.hasOwn(videoFormats,format)?videoFormats[format][0]:null));
+ const professionalAudioMode=String(profile?.professionalAudioMode??"default"),professionalAudioDepth=Number(profile?.professionalAudioDepth??24);
+ const professionalAudioSupported=timecodeSupported||(!copy&&video&&(historical?.muxer==="matroska"||format==="mkv"));
+ if(!["default","preserve","mono"].includes(professionalAudioMode)||![16,24].includes(professionalAudioDepth)||(!professionalAudioSupported&&professionalAudioMode!=="default"))throw Error("Invalid professional audio configuration");
+ const professionalAudio=professionalAudioMode!=="default";
  const timecodeMode=String(profile?.timecodeMode??"skip"),customTimecode=String(profile?.customTimecode??"");
  if(!["preserve","set","skip"].includes(timecodeMode)||customTimecode.length>11||(!timecodeSupported&&timecodeMode!=="skip"))throw Error("Invalid timecode configuration");
  const fixedTimecodeRate=format==="xdcam60"?"30000/1001":format==="xdcam50"?"25/1":null;
@@ -4163,18 +4213,24 @@ async function extractAudio(event,format,profile={},id){
     folder=fs.mkdtempSync(path.join(path.dirname(dest),".dk-media-convert-"));
     const output=path.join(folder,"output."+outputExt);
     const duration=await conversionDuration(source);conversionCheck();conversionJob.duration=duration>0?duration:0;
-    let timecodePlan=null;
-    if(timecodeSupported&&timecodeMode!=="skip"){
+    let timecodePlan=null,audioPlan=null,jobOptions=options;
+    if(professionalAudio||(timecodeSupported&&timecodeMode!=="skip")){
      const info=await conversionTimecodeProbe(source);conversionCheck();
-     timecodePlan=planStartTimecode(info,selection?Number(profile.videoTrack??-1):-1,timecodeMode,customTimecode,fixedTimecodeRate);
+     if(timecodeSupported&&timecodeMode!=="skip")timecodePlan=planStartTimecode(info,selection?Number(profile.videoTrack??-1):-1,timecodeMode,customTimecode,fixedTimecodeRate);
+     if(professionalAudio){
+      audioPlan=professionalAudioPlan(info,professionalAudioMode,selection?Number(profile.audioTrack??-1):-3,professionalAudioDepth);
+      jobOptions=professionalAudioOptions(options,audioPlan);
+     }
     }
     if(flic)await convertFlic(format,source,output,flicTrack);
-    else await conversionRun(["-protocol_whitelist","file","-i",source,...options,...(timecodePlan?["-timecode",timecodePlan.value]:[]),output]);
+    else await conversionRun(["-protocol_whitelist","file","-i",source,...jobOptions,...(timecodePlan?["-timecode",timecodePlan.value]:[]),output]);
     conversionCheck();const bytes=fs.statSync(output).size;if(!bytes)throw Error("No media output");
     // Verify that a new historical export can actually decode before publishing it.
-    if(flic||historical){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0",...(flic||historical?.verifyAll?[]:["-frames:v","1"]),...(historical?.verifyAll?["-map","0:a?"]:["-an"]),"-f","null","-"]);conversionCheck();}
-    const verifiedTimecode=timecodePlan?verifyStartTimecode(await conversionTimecodeProbe(output),timecodePlan):null;conversionCheck();
-    fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true,timecode:verifiedTimecode});
+    if(flic||historical||audioPlan){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0",...(flic||historical?.verifyAll||audioPlan?[]:["-frames:v","1"]),...(historical?.verifyAll||audioPlan?["-map","0:a?"]:["-an"]),"-f","null","-"]);conversionCheck();}
+    const outputProbe=timecodePlan||audioPlan?await conversionTimecodeProbe(output):null;
+    const verifiedTimecode=timecodePlan?verifyStartTimecode(outputProbe,timecodePlan):null;
+    const verifiedAudio=audioPlan?verifyProfessionalAudio(outputProbe,audioPlan):null;conversionCheck();
+    fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true,timecode:verifiedTimecode,audio:verifiedAudio});
    }catch(error){if(conversionJob.cancelled)break;if(!batch)throw error;results.push({name:path.basename(job.source),ok:false,error:String(error?.message||error).slice(0,500)});}
    finally{audioExtractChild=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}folder=null;}
   }

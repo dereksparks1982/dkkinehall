@@ -1,3 +1,7 @@
+# DK Kinehall 1.25.0 development build
+
+Continuous-music audio handoff: preload the next compatible direct-play local audio track using a second browser audio decoder during the final 20 seconds. At the verified end of the current track, start the warmed audio immediately while the existing Kinehall player loads, seeks and takes over the next track. Keep the existing queue, resume, controls and decoder fallback. Skip the handoff when the format, codec, custom device, digital passthrough, effects or output configuration cannot be safely shared; preserve the existing no-countdown path. Cleanup covers Stop, manual queue changes, disabling continuous music, page exit, audio errors and completion. Source implementation; real media timing, audio hardware, effects, volume boost and exact sample-accurate gapless parity remain open. No alternate player, layout changes or new runtime. Git tag not published via current connector.
+
 # DK Kinehall 1.24.0 development build
 
 Optional global desktop media keys. Settings → Hotkeys can enable OS-wide Play/Pause, Stop, Previous and Next controls. Registration uses Electron's global shortcut facility and the existing bounded Kinehall playback-command bridge; unavailable or occupied desktop shortcuts fail individually and are reported in the UI. Disabled by default so Kinehall does not seize another media application's keys. Source implementation; installed X11/Wayland desktop acceptance remains pending. No alternate player.

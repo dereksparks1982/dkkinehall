@@ -3432,7 +3432,7 @@
       const files=entries.map(entry=>Object.freeze({nativeVirtual:true,dvdToken:entry.id,dvdTitle:entry.title,
         dvdChapter:entry.chapter,dvdAngle:entry.angle,bluray:entry.bluray===true,blurayIso:entry.blurayIso===true,blurayPlaylist:entry.playlist,blurayPlaylists:Array.isArray(entry.playlists)?entry.playlists:[],audioCD:entry.audioCD===true,cdMetadata:entry.discMetadata||null,cdTracks:Array.isArray(entry.cdTracks)?entry.cdTracks:[],legacyVideoCD:entry.legacyVideoCD||null,dvdMenu:entry.dvdMenu===true,dvdTitles:Array.isArray(entry.titles)?entry.titles:[],name:entry.name,
         size:0,lastModified:0,type:entry.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""}));
-      addFiles(files,[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(result.cdTracks?.[index]?.number||index+1)})):[]});
+      addFiles(files,[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(result.cdTracks?.[index]?.number||index+1)})):result.bluray?(result.chapters||[]):[]});
       const index=state.queue.findIndex(item=>item.key===entries[0].id);
       if(index>=0&&index!==state.current)load(index,true);
       settingsDetails.open=false;if(dvdDialog.open)dvdDialog.close();
@@ -3535,26 +3535,41 @@
     const cdNote=document.createElement("p");cdNote.className="helper";cdNote.textContent="Audio CD tracks use chapter controls. CD-Text album, artist and track names are read directly from the disc when available. Unnamed tracks retain numbered labels.";section.append(cdNote);
     const bdLabel=document.createElement("label");bdLabel.htmlFor="dkBlurayPlaylist";bdLabel.textContent="Blu-ray playlist (blank = automatic)";
     const bdPlaylist=document.createElement("input");bdPlaylist.id="dkBlurayPlaylist";bdPlaylist.type="number";bdPlaylist.min="0";bdPlaylist.max="99999";bdPlaylist.step="1";
+    const bdChapterLabel=document.createElement("label");bdChapterLabel.htmlFor="dkBlurayChapter";bdChapterLabel.textContent="Blu-ray start chapter";
+    const bdChapter=document.createElement("input");bdChapter.id="dkBlurayChapter";bdChapter.type="number";bdChapter.min="1";bdChapter.max="999";bdChapter.step="1";bdChapter.value="1";
+    const bdAngleLabel=document.createElement("label");bdAngleLabel.htmlFor="dkBlurayAngle";bdAngleLabel.textContent="Blu-ray camera angle";
+    const bdAngle=document.createElement("input");bdAngle.id="dkBlurayAngle";bdAngle.type="number";bdAngle.min="1";bdAngle.max="9";bdAngle.step="1";bdAngle.value="1";
     const bdOpen=document.createElement("button");bdOpen.type="button";bdOpen.className="btn small";bdOpen.textContent="Open Blu-ray folder…";buttons.push(bdOpen);
     const bdIso=document.createElement("button");bdIso.type="button";bdIso.className="btn small";bdIso.textContent="Open Blu-ray image…";buttons.push(bdIso);
-    const bdChange=document.createElement("button");bdChange.type="button";bdChange.className="btn small";bdChange.textContent="Play selected Blu-ray playlist";bdChange.hidden=true;buttons.push(bdChange);
+    const bdChange=document.createElement("button");bdChange.type="button";bdChange.className="btn small";bdChange.textContent="Play selected Blu-ray playlist / chapter / angle";bdChange.hidden=true;buttons.push(bdChange);
     const bdSummary=document.createElement("p");bdSummary.className="helper";bdSummary.hidden=true;
     let bdDirectoryRows=[];
     const bdClock=value=>{const n=Math.floor(value);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":");};
-    const showBDInfo=()=>{const ru=window.DKLocale?.get()==="ru",row=bdDirectoryRows.find(x=>String(x.playlist)===bdPlaylist.value);bdSummary.hidden=!row;bdSummary.textContent=row?(ru?"Длительность: ":"Duration: ")+bdClock(row.duration)+" · "+(ru?"Главы: ":"Chapters: ")+row.chapters.length+" · "+(ru?"Фрагменты: ":"Clips: ")+row.clips+" · "+(ru?"Ракурсы: ":"Angles: ")+row.angles:"";};
+    const showBDInfo=()=>{
+      const ru=window.DKLocale?.get()==="ru",row=bdDirectoryRows.find(x=>String(x.playlist)===bdPlaylist.value);
+      const authoredAngles=Number(row?.angles)||9;
+      bdAngle.max=String(Math.max(1,Math.min(9,authoredAngles)));
+      bdSummary.hidden=!row;
+      bdSummary.textContent=row?(ru?"Длительность: ":"Duration: ")+bdClock(row.duration)+" · "+(ru?"Отметки глав: ":"Chapter marks: ")+row.chapters.length+" · "+(ru?"Фрагменты: ":"Clips: ")+row.clips+" · "+(ru?"Ракурсы: ":"Angles: ")+row.angles:"";
+    };
     const bdKnown=document.createElement("select");bdKnown.hidden=true;bdKnown.setAttribute("aria-label","Available Blu-ray playlists");
-    bdKnown.addEventListener("change",()=>{bdPlaylist.value=bdKnown.value;showBDInfo();});
-    bdPlaylist.addEventListener("input",()=>{bdKnown.value=bdPlaylist.value;showBDInfo();});
-    section.append(bdLabel,bdPlaylist,bdKnown,bdSummary,bdOpen,bdIso,bdChange);
+    bdKnown.addEventListener("change",()=>{bdPlaylist.value=bdKnown.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();});
+    bdPlaylist.addEventListener("input",()=>{bdKnown.value=bdPlaylist.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();});
+    bdChapter.addEventListener("change",showBDInfo);bdAngle.addEventListener("change",showBDInfo);
+    section.append(bdLabel,bdPlaylist,bdKnown,bdChapterLabel,bdChapter,bdAngleLabel,bdAngle,bdSummary,bdOpen,bdIso,bdChange);
     const openBluray=async(kind)=>{
       if(choosing)return;
       const value=bdPlaylist.value.trim(),playlist=value===""?-1:Number(value);
-      if(!Number.isInteger(playlist)||playlist< -1||playlist>99999||!bdPlaylist.checkValidity()){status("Invalid Blu-ray playlist number.");return;}
+      const chapter=Number(bdChapter.value),angle=Number(bdAngle.value);
+      if(!Number.isInteger(playlist)||playlist< -1||playlist>99999||!bdPlaylist.checkValidity()||
+         !Number.isInteger(chapter)||!Number.isInteger(angle)||!bdChapter.checkValidity()||!bdAngle.checkValidity()){
+        status(window.DKLocale?.pair("Choose a valid Blu-ray playlist, chapter and angle.","Выберите правильный список воспроизведения, главу и ракурс.")||"Invalid Blu-ray selection.");return;
+      }
       choosing=true;buttons.forEach(b=>b.disabled=true);
       try{
-        status("Checking Blu-ray support and playlist…");
+        status(window.DKLocale?.pair("Checking Blu-ray playlist, chapter and angle…","Проверка списка воспроизведения, главы и ракурса Блю-рей…")||"Checking Blu-ray playback…");
         const item=current();
-        const result=kind==="change"?await window.DKCodecBridge.changeBluray(item?.file?.dvdToken,playlist):await window.DKCodecBridge.selectDVD(kind,playlist,1,1,window.DKLocale?.get()==="ru"?"ru":"en");
+        const result=kind==="change"?await window.DKCodecBridge.changeBluray(item?.file?.dvdToken,playlist,chapter,angle):await window.DKCodecBridge.selectDVD(kind,playlist,chapter,angle,window.DKLocale?.get()==="ru"?"ru":"en");
         if(kind==="change"&&current()!==item)return;
         if(!result){status("");return;}
         if(result.unavailable){status("Blu-ray playback backend is unavailable in this installation.");return;}
@@ -3565,7 +3580,7 @@
     bdOpen.addEventListener("click",()=>void openBluray("bluray"));
     bdIso.addEventListener("click",()=>void openBluray("blurayIso"));
     bdChange.addEventListener("click",()=>{if(current()?.file?.bluray&&window.DKCodecBridge.changeBluray)void openBluray("change");});
-    const bdNote=document.createElement("p");bdNote.className="helper";bdNote.textContent="Blu-ray requires a compatible bundled decoder. Open an accessible folder or ISO image; original menus are not supported.";section.append(bdNote);
+    const bdNote=document.createElement("p");bdNote.className="helper";bdNote.textContent=window.DKLocale?.pair("Blu-ray playlist, chapter and angle selection uses the bundled decoder. Authored interactive Blu-ray menus remain a separate parity task.","Выбор списка воспроизведения, главы и ракурса Блю-рей использует встроенный декодер. Интерактивные меню диска пока не поддерживаются.")||"Blu-ray uses the bundled decoder.";section.append(bdNote);
     const note=document.createElement("p");note.className="helper";
     note.textContent="DVD titles use automatic native decoding. A compatible decoder is required. Bitmap subtitles are experimental. Original interactive menus are not supported yet. Disc selections are session-only.";
     section.append(note);byId("playerSettingsPanel").append(section);
@@ -3589,6 +3604,8 @@
       discExport.hidden=!file?.dvdToken||file.audioCD||file.dvdMenu||!window.DKCodecBridge.exportDisc;
       bdChange.hidden=!file?.bluray||!window.DKCodecBridge.changeBluray;
       bdPlaylist.value=file?.bluray&&Number.isInteger(file.blurayPlaylist)&&file.blurayPlaylist>=0?String(file.blurayPlaylist):"";
+      bdChapter.value=file?.bluray?String(file.dvdChapter||1):"1";
+      bdAngle.value=file?.bluray?String(file.dvdAngle||1):"1";
       const available=file?.blurayPlaylists||[];bdKnown.hidden=!file?.bluray||!available.length;bdKnown.replaceChildren();
       const automatic=document.createElement("option");automatic.value="";automatic.textContent=window.DKLocale?.get()==="ru"?"Автоматически":"Automatic";bdKnown.append(automatic);
       for(const number of available){const option=document.createElement("option");option.value=String(number);option.textContent=String(number).padStart(5,"0");bdKnown.append(option);}

@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.25.1
+
+Renamed the Player top-bar Tools dropdown to Studio, including its style selector and retained localization. Existing commands, menu behavior and settings hierarchy unchanged. Source correction; visual acceptance pending.
+
 ## 2026-11-30 — 1.25.0
 
 Existing continuous music playback now optionally preloads a compatible next direct-play audio track and bridges the audio while the original Kinehall media element opens and synchronizes that track. Incompatible formats or audio output settings safely retain the no-countdown transition. Preserves the original player; source and syntax verification only. Hardware timing and sample-accurate gapless parity remain open.

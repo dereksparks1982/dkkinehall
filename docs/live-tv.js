@@ -388,7 +388,7 @@ function scanTuners(){
   for(const d of local.status==="fulfilled"?local.value:[]){
    const group=el("div","dk-live-devices"),device="adapter"+d.adapter+"/frontend"+d.frontend;
    group.append(el("p","dk-live-muted",(d.name||tr("TV tuner","ТВ-тюнер"))+" "+d.adapter+":"+d.frontend+" · "+tr(!d.accessible?"Device permission required.":ready?"ATSC 1.0":"ATSC helper unavailable.",!d.accessible?"Требуется доступ к устройству.":ready?"ATSC 1.0":"Модуль ATSC недоступен.")));
-   if(ready&&d.accessible)group.append(button("Scan Antenna","Поиск эфирных каналов",()=>void atscAction("scan",device)),button("Load Saved Antenna Channels","Загрузить эфирные каналы",()=>void atscAction("cached",device)),button("Refresh Broadcast Guide","Обновить эфирную телепрограмму",()=>void atscAction("guide",device)));
+   if(ready&&d.accessible)group.append(button("Scan Antenna","Поиск эфирных каналов",()=>void atscAction("scan",device)),button("Load Saved Antenna Channels","Загрузить эфирные каналы",()=>void atscAction("cached",device)),button("Refresh Broadcast Guide","Обновить эфирную телепрограмму",()=>void atscAction("guide",device)),button("Refresh Online Local Guide","Обновить местную телепрограмму",()=>void autoGuide(true)));
    devices.append(group);
   }
   if(ready)devices.append(button("Cancel Antenna Operation","Отменить операцию",()=>{atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}));
@@ -536,7 +536,7 @@ function readGuideHeader(text){
 }
 const localBroadcastGuide="https://epgshare01.online/epgshare01/epg_ripper_US_LOCALS1.xml.gz";
 const regionalGuides=Object.fromEntries(Object.entries({US:"US2",GB:"UK1",DE:"DE1",FR:"FR1",LT:"LT1",LV:"LV1",LU:"LU1",MX:"MX1",MY:"MY1",NG:"NG1",NL:"NL1",NO:"NO1",NZ:"NZ1",PA:"PA1",PE:"PE1",PH:"PH2",PL:"PL1",MT:"MT1",KZ:"KZ1",MN:"MN1"}).map(([country,tag])=>[country,"https://epgshare01.online/epgshare01/epg_ripper_"+tag+".xml.gz"]));
-let guideLoading=false;
+let guideLoading=false,guideFollowup=false;
 async function fetchGuide(value,manual=false){
  const url=validURL(value);if(!url||guideLoading||!active)return;
  if(!manual&&Date.now()-(guideLast.get(url)||0)<6*3600*1000)return;
@@ -550,10 +550,11 @@ async function fetchGuide(value,manual=false){
    const reason=String(error?.message||"Guide unavailable").replace(/[\x00-\x1f\x7f]/g," ").slice(0,160);
    report("Programme guide: "+reason,"Не удалось загрузить телепрограмму.");
   }}
- finally{guideLoading=false;}
+ finally{guideLoading=false;if(guideFollowup){guideFollowup=false;if(active)void autoGuide(true);}}
 }
 async function autoGuide(force=false){
- if(!active||guideLoading)return;
+ if(!active)return;
+ if(guideLoading){guideFollowup=true;return;}
  const counts=new Map();for(const raw of [...imported,...directory,...saved,...localChannels]){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
  const chosen=country||directoryCountry;
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);

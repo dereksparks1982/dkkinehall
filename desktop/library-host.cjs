@@ -1277,7 +1277,7 @@ async function liveResource(value,kind,guideNames=[]){
  if(typeof value!=="string"||value.length>4096||!["playlist","guide","logo","catalog"].includes(kind)||liveResourceBusy>=6)throw Error("TV resource unavailable");
  if(kind==="logo"){const hit=logoDiskGet(value);if(hit)return hit;}
  const limit=kind==="logo"?2*1024*1024:kind==="guide"?32*1024*1024:kind==="catalog"?32*1024*1024:8*1024*1024;
- liveResourceBusy++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);if(kind==="logo")tvBackground.add(controller);
+ liveResourceBusy++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),kind==="guide"&&Array.isArray(guideNames)&&guideNames.length?180000:45000);if(kind==="logo")tvBackground.add(controller);
  try{
   const {reply,url}=await followStream(value,null,{signal:controller.signal,timeout:15000});
   if(reply.statusCode!==200){reply.destroy();throw Error("TV resource unavailable");}
@@ -1643,7 +1643,7 @@ function tvCodecEnv(){const base=app.getAppPath();return {...process.env,LD_LIBR
 function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
 function dropTVGrant(token){endAtscRecording(token,"Channel changed or stopped");clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);if(e?.atsc)stopAtscLiveGuide(e.atsc.device);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
-function stopTVJobs(){dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
+function stopTVJobs(){endAtscRecording(null,"Kinehall closing");dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
 function newDVRJob(row){
  const s=getDVR(),url=tvURL(row?.url),start=Number(row?.start),end=Number(row?.end),now=Date.now()/1000;
  if(!s.folder||!url||!Number.isFinite(start)||!Number.isFinite(end)||end<=Math.max(now,start)||end-start>8*3600||start>now+30*86400)throw Error("Invalid recording schedule or no destination");

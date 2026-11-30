@@ -6246,11 +6246,27 @@
     const widthField=field(widthInput),heightField=field(heightInput),qualityField=field(qualityInput),videoRateField=field(videoRate),audioRateField=field(audioRate),customRate=numberField(1,120,24),customRateField=field(customRate);customRate.step="0.001";
     dialog.append(title,hint,destination,sourceLabel,cameraLabel,rateLabel,customRateField.label,sizeLabel,widthField.label,heightField.label,formatLabel,videoCodecLabel,audioCodecLabel,qualityField.label,videoRateField.label,audioRateField.label,micLabel,audioLabel,systemLabel,message,controls);document.body.append(dialog);
     let recording=null,opening=false,refreshing=false,notice="";
+    const quickRecord=byId("recordVideo"),quickTime=byId("recordVideoTime");
+    const refreshQuick=()=>{
+      if(!quickRecord)return;
+      const active=!!recording;
+      quickRecord.disabled=!active&&(opening||!current()||state.stopped||media.readyState<2);
+      quickRecord.setAttribute("aria-pressed",String(active));
+      quickRecord.title=active?t("Stop and save recording","Остановить и сохранить запись"):t("Record only playing video and audio","Записать только видео и звук");
+      quickRecord.setAttribute("aria-label",quickRecord.title);
+      if(quickTime){quickTime.hidden=!active;quickTime.textContent=active?elapsed(recording):"0:00";}
+    };
+    for(const ev of ["playing","loadeddata","emptied","ended"])media.addEventListener(ev,refreshQuick);
+    quickRecord?.addEventListener("click",()=>{
+      if(recording){stopNow(recording);return;}
+      if(opening||!current()||state.stopped||media.readyState<2)return;
+      source.value="dk-player-video";format.value="webm";labels();void begin();
+    });
     const indicator=button();indicator.className="dk-recording-indicator";indicator.hidden=true;screen.append(indicator);
     indicator.onclick=()=>{if(recording&&!dialog.open){dialog.show();labels();}};
-    const setIndicator=()=>{indicator.hidden=!recording;indicator.textContent=recording?(recording.stopping?t("Saving…","Сохранение…"):(recording.recorder.state==="paused"?t("Paused","Пауза"):"● REC")+" "+elapsed(recording)):"";indicator.title=t("Open recording controls","Открыть управление записью");indicator.setAttribute("aria-label",indicator.title+" "+indicator.textContent);};
+    const setIndicator=()=>{refreshQuick();indicator.hidden=!recording;indicator.textContent=recording?(recording.stopping?t("Saving…","Сохранение…"):(recording.recorder.state==="paused"?t("Paused","Пауза"):"● REC")+" "+elapsed(recording)):"";indicator.title=t("Open recording controls","Открыть управление записью");indicator.setAttribute("aria-label",indicator.title+" "+indicator.textContent);};
     function labels(){
-      title.textContent=t("Media Recording","Запись медиа");hint.textContent=t("Choose a capture source and output format. MP4 is encoded after recording stops.","Выберите источник и формат записи. Кодирование MP4 выполняется после остановки записи.");
+      refreshQuick();title.textContent=t("Media Recording","Запись медиа");hint.textContent=t("Choose a capture source and output format. MP4 is encoded after recording stops.","Выберите источник и формат записи. Кодирование MP4 выполняется после остановки записи.");
       micText.textContent=t("Include microphone","Записывать микрофон");cameraText.textContent=t("Camera device","Видеокамера");audioText.textContent=t("Microphone device","Микрофон");
       videoCodecText.textContent=t("Video codec","Видеокодек");audioCodecText.textContent=t("Audio codec","Аудиокодек");
       formatText.textContent=t("Output format","Формат файла");format.options[1].disabled=source.value==="dk-microphone";if(format.options[1].disabled)format.value="webm";
@@ -6268,7 +6284,7 @@
       rate.options[0].textContent=t("Automatic","Автоматически");rate.options[rate.options.length-1].textContent=t("Custom","Своя частота");customRateField.text.textContent=t("Custom frame rate (1–120 FPS)","Своя частота кадров (1–120 кадр/с)");customRateField.label.hidden=audioOnly||rate.value!=="custom";customRate.disabled=controlsLocked||audioOnly;
       sourceText.textContent=t("Capture source","Источник записи");rateText.textContent=t("Frame rate","Частота кадров");sizeText.textContent=t("Maximum resolution","Максимальное разрешение");
       refresh.textContent=t("Refresh sources","Обновить источники");start.textContent=t("Start recording","Начать запись");stop.textContent=t("Stop and save","Остановить и сохранить");discard.textContent=t("Discard recording","Удалить запись");close.textContent="×";close.dataset.dkDialogClose="true";close.setAttribute("aria-label",recording?t("Hide controls","Скрыть управление"):t("Close","Закрыть"));close.title=close.getAttribute("aria-label");
-      const locked=!!recording||opening;source.disabled=refresh.disabled=cameraDevice.disabled=audioDevice.disabled=systemDevice.disabled=format.disabled=videoCodec.disabled=audioCodec.disabled=locked||refreshing;rate.disabled=resolution.disabled=mic.disabled=locked||refreshing||source.value==="dk-microphone";start.disabled=locked||refreshing||!source.value;stop.disabled=!recording||recording.stopping;pause.disabled=stop.disabled;pause.textContent=recording?.recorder.state==="paused"?t("Resume recording","Продолжить запись"):t("Pause recording","Приостановить запись");discard.disabled=stop.disabled;close.disabled=opening;setIndicator();
+      const locked=!!recording||opening;refreshQuick();source.disabled=refresh.disabled=cameraDevice.disabled=audioDevice.disabled=systemDevice.disabled=format.disabled=videoCodec.disabled=audioCodec.disabled=locked||refreshing;rate.disabled=resolution.disabled=mic.disabled=locked||refreshing||source.value==="dk-microphone";start.disabled=locked||refreshing||!source.value;stop.disabled=!recording||recording.stopping;pause.disabled=stop.disabled;pause.textContent=recording?.recorder.state==="paused"?t("Resume recording","Продолжить запись"):t("Pause recording","Приостановить запись");discard.disabled=stop.disabled;close.disabled=opening;setIndicator();
     }
     async function refreshDevices(){
       let devices=[];try{devices=await navigator.mediaDevices.enumerateDevices();}catch(_){}
@@ -6279,11 +6295,13 @@
     }
     async function sources(){
       if(recording||opening||refreshing)return;refreshing=true;labels();message.textContent=t("Finding screens and windows…","Поиск экранов и окон…");
-      const old=source.value;source.replaceChildren();const camera=node("option",t("Default camera","Камера по умолчанию"));camera.value="dk-camera";const microphone=node("option",t("Microphone only","Только микрофон"));microphone.value="dk-microphone";source.append(camera,microphone);
+      const old=source.value;source.replaceChildren();
+      const playerOption=node("option",t("Player Video (no desktop or controls)","Видео плеера без рабочего стола и кнопок"));playerOption.value="dk-player-video";source.append(playerOption);
+      const camera=node("option",t("Default camera","Камера по умолчанию"));camera.value="dk-camera";const microphone=node("option",t("Microphone only","Только микрофон"));microphone.value="dk-microphone";source.append(camera,microphone);
       try{
         if(bridge.recordingsFolder)destination.textContent=t("Recordings folder: ","Папка записей: ")+await bridge.recordingsFolder();
         const rows=await bridge.screenRecordSources();
-        for(const row of rows){const o=node("option",row.name||row.id);o.value=row.id;source.append(o);}if(old==="dk-camera"||old==="dk-microphone"||rows.some(r=>r.id===old))source.value=old;else if(rows.length)source.value=rows[0].id;
+        for(const row of rows){const o=node("option",row.name||row.id);o.value=row.id;source.append(o);}if(old==="dk-player-video"||old==="dk-camera"||old==="dk-microphone"||rows.some(r=>r.id===old))source.value=old;else source.value="dk-player-video";
         message.textContent=rows.length?"":t("No screen or window sources found. Camera recording may still work.","Экраны и окна не найдены. Запись камеры может быть доступна.");
       }catch(_){message.textContent=t("Could not list capture sources.","Не удалось получить список источников.");}
       finally{await refreshDevices();refreshing=false;labels();}
@@ -6313,18 +6331,30 @@
       if(opening||recording||!source.value)return;opening=true;labels();
       let grant=null,stream=null,mix=null,tap=null,audioInputs=[];
       try{
-        const audioOnly=source.value==="dk-microphone",noAudio=format.value==="mp4"&&audioCodec.value==="none",systemId=audioOnly||noAudio?"":systemDevice.value;
-        const wantMic=!audioOnly&&!noAudio&&mic.checked,expectAudio=audioOnly||wantMic||!!systemId;
+        const audioOnly=source.value==="dk-microphone",playerCapture=source.value==="dk-player-video",noAudio=format.value==="mp4"&&audioCodec.value==="none",systemId=audioOnly||noAudio||playerCapture?"":systemDevice.value;
+        const wantMic=!audioOnly&&!noAudio&&!playerCapture&&mic.checked,expectAudio=audioOnly||wantMic||!!systemId||playerCapture;
         const explicitWebm=format.value==="webm"&&!audioOnly&&["vp8","vp9"].includes(videoCodec.value);
         let audioLabel="";
         const custom=resolution.value==="custom",height=custom?Number(heightInput.value):Number(resolution.value),width=custom?Number(widthInput.value):Math.round(height*16/9),fps=rate.value==="auto"?null:rate.value==="custom"?Number(customRate.value):Number(rate.value);
         if(!audioOnly&&fps!==null&&(!Number.isFinite(fps)||fps<1||fps>120)){message.textContent=t("Choose a frame rate from 1 to 120 FPS.","Выберите частоту от 1 до 120 кадр/с.");return;}
         const videoKbps=audioOnly?0:Number(videoRate.value),audioKbps=Number(audioRate.value),quality=format.value==="mp4"?Number(qualityInput.value):0;
         if((!audioOnly&&(!Number.isInteger(width)||width<160||width>7680||!Number.isInteger(height)||height<120||height>4320))||!Number.isInteger(videoKbps)||(videoKbps!==0&&(videoKbps<250||videoKbps>100000))||!Number.isInteger(audioKbps)||(audioKbps!==0&&(audioKbps<32||audioKbps>320))||!Number.isInteger(quality)||quality<0||quality>100){message.textContent=t("Check resolution and bitrate values: video 250–100000 kbps, audio 32–320 kbps, or 0 for automatic.","Проверьте разрешение и битрейт: видео 250–100000 кбит/с, звук 32–320 кбит/с или 0 для автоматического выбора.");return;}
-        grant=await bridge.screenRecordBegin(source.value,format.value,videoCodec.value,audioCodec.value,{quality,videoKbps,audioKbps,expectAudio});if(!grant)return;
+        grant=await bridge.screenRecordBegin(source.value,format.value,videoCodec.value,audioCodec.value,{quality,videoKbps,audioKbps,expectAudio,title:current()?.name||"Video"});if(!grant)return;
         destination.textContent=t("Recordings folder: ","Папка записей: ")+grant.folder;
         const audioConstraint=audioDevice.value?{deviceId:{exact:audioDevice.value}}:true;
-        stream=audioOnly?await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}):await navigator.mediaDevices.getUserMedia({audio:false,video:grant.sourceId==="dk-camera"?{...(cameraDevice.value?{deviceId:{exact:cameraDevice.value}}:{}),width:{ideal:width,max:width},height:{ideal:height,max:height},...(fps===null?{}:{frameRate:{ideal:fps,max:fps}})}:{mandatory:{chromeMediaSource:"desktop",chromeMediaSourceId:grant.sourceId,maxWidth:width,maxHeight:height,...(fps===null?{}:{maxFrameRate:fps})}}});
+        stream=playerCapture?(media.captureStream?.()||media.mozCaptureStream?.()):audioOnly?await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}):await navigator.mediaDevices.getUserMedia({audio:false,video:grant.sourceId==="dk-camera"?{...(cameraDevice.value?{deviceId:{exact:cameraDevice.value}}:{}),width:{ideal:width,max:width},height:{ideal:height,max:height},...(fps===null?{}:{frameRate:{ideal:fps,max:fps}})}:{mandatory:{chromeMediaSource:"desktop",chromeMediaSourceId:grant.sourceId,maxWidth:width,maxHeight:height,...(fps===null?{}:{maxFrameRate:fps})}}});
+        if(playerCapture){
+          if(!stream||!stream.getVideoTracks().some(track=>track.readyState==="live"))
+            throw Error(t("Video capture unavailable for this media.","Невозможно записать видео."));
+          // HTMLMediaElement.captureStream() captures the decoded picture only.
+          // No window, mouse, seek bar or controls ever enter this stream.
+          if(!stream.getAudioTracks().length&&ensureVolumeBoost()){
+            const graph=volumeAudioGraph;await graph.context.resume();
+            const audioDest=graph.context.createMediaStreamDestination();
+            graph.gain.connect(audioDest);tap={disconnect:()=>graph.gain.disconnect(audioDest)};
+            audioInputs.push(audioDest.stream);
+          }
+        }
         if(wantMic)audioInputs.push(await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}));
         if(systemId){
           const monitor=async id=>navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
@@ -6408,6 +6438,7 @@
       settingsDetails.open=false;labels();if(!dialog.open)dialog.show();if(!recording)void sources();
     };
     bridge.onOpenMediaTool?.(kind=>{if(kind==="screen-recording")openScreenRecorder();});
+    refreshQuick();
   }
   const canJumpToTime=()=>{
     const item=current(),length=playbackDuration();

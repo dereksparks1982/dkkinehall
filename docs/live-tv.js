@@ -96,10 +96,9 @@ function programBlock(label,translated,p){
  return d;
 }
 async function play(row){
- if(row.kind==="atsc"){report("Local tuner playback is not wired yet.","Воспроизведение с местного тюнера ещё не подключено.");return;}
  if(busy)return;const rev=serial;setBusy(true);report("Opening channel…","Открытие канала…");
  try{
-  let id=row.id;
+  let id=row.kind==="atsc"?row.device+"|"+row.number:row.id;
   if(row.kind==="tuner"&&!id){
    const rows=await bridge.liveTvLineup(row.host);id=rows.find(x=>x.number===row.number)?.id;
    if(!id)throw Error("Unavailable");
@@ -108,7 +107,7 @@ async function play(row){
   const localArt=logo(row),logoURL=validURL(row.logo||"");
   const art=localArt?"./assets/channel_logos/builtin/"+encodeURIComponent(localArt):logoCache.get(logoURL)||"";
   const alternates=row.kind==="url"&&row.guideId?[...new Set([...builtinRows.us,...builtinRows.state,...builtinRows.free,...imported,...directory].filter(x=>x.guideId===row.guideId&&x.url!==row.url&&validURL(x.url)).map(x=>x.url))].slice(0,2):[];
-  await bridge.liveTvPlay(row.kind==="tuner"?"tuner":"url",row.kind==="tuner"?id:row.url,row.name,art,alternates);
+  await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":"url",row.kind==="url"?row.url:id,row.name,art,alternates);
   recent=[{...row,id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
   report("Channel sent to Player.","Канал открыт в проигрывателе.");
  }catch(_){if(epoch(rev))report("Cannot open channel or unsupported stream.","Не удалось открыть канал или поток не поддерживается.");}
@@ -148,7 +147,6 @@ function render(){
   const {current,next}=guideInfo(row);
   const info=el("div","dk-live-programs");info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
   const watch=button("Watch Live","Смотреть",()=>void play(row),"dk-live-small dk-live-watch");
-  if(row.kind==="atsc"){watch.disabled=true;watch.textContent=tr("Playback pending","Воспроизведение пока недоступно");}
   const actions=el("div","dk-live-card-actions");actions.append(watch,button("Schedule","Расписание",()=>showSchedule(row)));
   const record=button("Record","Запись",()=>showRecord(row));record.disabled=row.kind!=="url";actions.append(record);
   card.append(identity,info,actions);frag.append(card);

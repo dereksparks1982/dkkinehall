@@ -3477,9 +3477,74 @@
     for(const [key,label,min,max,initial] of [["vts","Title set (0 = root menu)",0,99,0],["lu","Menu language unit",1,99,1],["pgc","Program chain",1,65535,1],["pg","Program",1,255,1]]){
       const text=document.createElement("label");text.textContent=label;const field=document.createElement("input");field.type="number";field.min=String(min);field.max=String(max);field.step="1";field.value=String(initial);field.required=true;text.append(field);menuPanel.append(text);menuFields[key]=field;
     }
+    const menuNavigator=window.DKDVDMenuNavigation;
     const menuKnown=document.createElement("select");menuKnown.hidden=true;menuKnown.setAttribute("aria-label","Disc menus");let menuEntries=[];
-    menuKnown.addEventListener("change",()=>{const entry=menuEntries[Number(menuKnown.value)];if(!entry)return;for(const key of ["vts","lu","pgc","pg"])menuFields[key].value=String(entry[key]);menuFields.pg.max=String(entry.programs);});
+    menuKnown.addEventListener("change",()=>{
+      const entry=menuEntries[Number(menuKnown.value)];if(!entry)return;
+      for(const key of ["vts","lu","pgc"])menuFields[key].value=String(entry[key]);
+      menuFields.pg.max=String(entry.programs);menuFields.pg.value="1";
+      updateMenuBrowser();
+    });
     menuPanel.prepend(menuKnown);
+    const menuBrowser=document.createElement("div");menuBrowser.className="dk-dvd-menu-browser";
+    menuBrowser.tabIndex=0;menuBrowser.hidden=true;menuBrowser.setAttribute("role","group");
+    const browserHelp=document.createElement("p");browserHelp.className="helper";
+    const browserState=document.createElement("p");browserState.className="helper";
+    browserState.setAttribute("role","status");browserState.setAttribute("aria-live","polite");
+    const menuNavActions=document.createElement("div");menuNavActions.className="dk-disc-menu-actions";
+    const makeMenuNavigationButton=(en,ru,handler)=>{
+      const button=document.createElement("button");button.type="button";button.className="btn small";
+      button.textContent=window.DKLocale?.get()==="ru"?ru:en;
+      button.dataset.en=en;button.dataset.ru=ru;
+      button.addEventListener("click",handler);
+      menuNavActions.append(button);return button;
+    };
+    const selectMenuDelta=delta=>{
+      if(choosing||!menuEntries.length||!menuNavigator)return;
+      const next=menuNavigator.nextIndex(Number(menuKnown.value),menuEntries.length,delta);
+      if(next<0)return;menuKnown.value=String(next);menuKnown.dispatchEvent(new Event("change"));
+    };
+    const selectProgramDelta=delta=>{
+      const entry=menuEntries[Number(menuKnown.value)];
+      if(choosing||!entry||!menuNavigator)return;
+      menuFields.pg.value=String(menuNavigator.nextProgram(Number(menuFields.pg.value),entry.programs,delta));
+      updateMenuBrowser();
+    };
+    const previousMenu=makeMenuNavigationButton("Previous menu","Предыдущее меню",()=>selectMenuDelta(-1));
+    const nextMenu=makeMenuNavigationButton("Next menu","Следующее меню",()=>selectMenuDelta(1));
+    const previousProgram=makeMenuNavigationButton("Previous program","Предыдущая программа",()=>selectProgramDelta(-1));
+    const nextProgram=makeMenuNavigationButton("Next program","Следующая программа",()=>selectProgramDelta(1));
+    const updateMenuBrowser=()=>{
+      const entry=menuEntries[Number(menuKnown.value)],ru=window.DKLocale?.get()==="ru";
+      menuBrowser.hidden=!entry;
+      if(!entry)return;
+      const program=Math.max(1,Math.min(entry.programs,Number(menuFields.pg.value)||1));
+      menuFields.pg.max=String(entry.programs);menuFields.pg.value=String(program);
+      browserState.textContent=menuNavigator.caption(entry,ru)+" · "+
+        (ru?"Программа ":"Program ")+program+" / "+entry.programs;
+      browserHelp.textContent=ru?
+        "↑ ↓: другое меню. ← →: программа. Ввод: просмотр. Esc: закрыть окно.":
+        "↑ ↓: menu. ← →: program. Enter: preview. Esc: close.";
+      menuBrowser.setAttribute("aria-label",ru?"Навигатор меню диска":"DVD authored-menu navigator");
+      for(const button of menuNavActions.querySelectorAll("button")){
+        button.disabled=choosing;
+        button.textContent=ru?button.dataset.ru:button.dataset.en;
+      }
+    };
+    menuFields.pg.addEventListener("input",updateMenuBrowser);
+    menuBrowser.addEventListener("keydown",event=>{
+      if(choosing||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||
+         event.target.closest("input,select,textarea"))return;
+      const actions={ArrowUp:()=>selectMenuDelta(-1),ArrowDown:()=>selectMenuDelta(1),
+        ArrowLeft:()=>selectProgramDelta(-1),ArrowRight:()=>selectProgramDelta(1)};
+      if(actions[event.key]){event.preventDefault();event.stopPropagation();actions[event.key]();}
+      else if(event.key==="Enter"&&event.target===menuBrowser){
+        event.preventDefault();event.stopPropagation();menuPreview.click();
+      }
+    });
+    menuBrowser.append(browserHelp,browserState,menuNavActions);
+    menuPanel.append(menuBrowser);
+    byId("languageSelect").addEventListener("change",updateMenuBrowser);
     let returnDiscItem=null;
     const menuQuick=document.createElement("div");menuQuick.className="dk-disc-menu-actions";menuPanel.append(menuQuick);
     const returnDisc=document.createElement("button");returnDisc.type="button";returnDisc.className="btn small";returnDisc.hidden=true;buttons.push(returnDisc);menuPanel.append(returnDisc);
@@ -3610,9 +3675,45 @@
       const file=current()?.file;
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
       menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
-      menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";menuQuick.replaceChildren();
+      menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";menuQuick.replaceChildren();menuBrowser.hidden=true;
       returnDisc.textContent=window.DKLocale?.get()==="ru"?"Вернуться к фильму":"Return to disc title";returnDisc.hidden=!file?.dvdMenu||!returnDiscItem||!state.queue.includes(returnDiscItem);
-      if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){const token=file.dvdToken;void window.DKCodecBridge.dvdMenuList(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;menuEntries=Array.isArray(rows)?rows:[];if(!menuEntries.length)return;const ru=window.DKLocale?.get()==="ru",labels={2:ru?"Главное меню":"Title menu",3:ru?"Корневое меню":"Root menu",4:ru?"Субтитры":"Subtitle menu",5:ru?"Звук":"Audio menu",6:ru?"Ракурс":"Angle menu",7:ru?"Главы":"Chapter menu"};menuKnown.setAttribute("aria-label",ru?"Меню диска":"Disc menus");const empty=document.createElement("option");empty.value="-1";empty.textContent=ru?"Выберите меню диска":"Choose disc menu";menuKnown.append(empty);menuEntries.forEach((entry,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(labels[entry.type]||(ru?"Меню":"Menu"))+" · "+(entry.language||"")+" · "+(ru?"Раздел ":"Title set ")+entry.vts+" / "+entry.pgc;menuKnown.append(o);});menuKnown.hidden=false;for(const type of [2,3,4,5,6,7]){const matches=menuEntries.filter(x=>x.type===type);const entry=matches.find(x=>x.language===(ru?"ru":"en")&&x.vts===0)||matches.find(x=>x.language===(ru?"ru":"en"))||matches[0];if(!entry)continue;const button=document.createElement("button");button.type="button";button.className="btn small";button.textContent=labels[type];button.addEventListener("click",()=>{if(choosing)return;menuKnown.value=String(menuEntries.indexOf(entry));menuKnown.dispatchEvent(new Event("change"));menuPreview.click();});menuQuick.append(button);}}).catch(()=>{});}
+      if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){
+        const token=file.dvdToken;
+        void window.DKCodecBridge.dvdMenuList(token).then(rows=>{
+          if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;
+          menuEntries=menuNavigator?.normalize(rows)||[];
+          if(!menuEntries.length)return;
+          const ru=window.DKLocale?.get()==="ru";
+          const empty=document.createElement("option");
+          empty.value="-1";empty.textContent=ru?"Выберите меню диска":"Choose disc menu";
+          menuKnown.append(empty);
+          menuEntries.forEach((entry,index)=>{
+            const option=document.createElement("option");option.value=String(index);
+            option.textContent=menuNavigator.caption(entry,ru);
+            menuKnown.append(option);
+          });
+          menuKnown.hidden=false;
+          menuQuick.replaceChildren();
+          for(const type of [2,3,4,5,6,7]){
+            const matching=menuEntries.filter(entry=>entry.type===type);
+            const choice=matching.find(entry=>entry.language===(ru?"ru":"en")&&entry.vts===0)||
+              matching.find(entry=>entry.language===(ru?"ru":"en"))||matching[0];
+            if(!choice)continue;
+            const button=document.createElement("button");button.type="button";button.className="btn small";
+            button.textContent=menuNavigator.caption(choice,ru).split(" · ")[0];
+            button.addEventListener("click",()=>{
+              if(choosing)return;
+              menuKnown.value=String(menuEntries.indexOf(choice));
+              menuKnown.dispatchEvent(new Event("change"));
+              menuPreview.click();
+            });
+            menuQuick.append(button);
+          }
+          menuKnown.value="0";
+          menuKnown.dispatchEvent(new Event("change"));
+          updateMenuBrowser();
+        }).catch(()=>{menuEntries=[];menuBrowser.hidden=true;});
+      }
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
       if(file?.audioCD){const m=file.cdMetadata||{};cdNote.textContent=[m.title,m.artist,m.genre].filter(Boolean).join(" · ")||"No CD-Text album information. Numbered track labels remain available.";}else cdNote.textContent="Audio CD tracks use chapter controls. CD-Text is read directly from the disc when available.";
       discExport.hidden=!file?.dvdToken||file.audioCD||file.dvdMenu||!window.DKCodecBridge.exportDisc;

@@ -50,7 +50,7 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         if(token!==generation||current()!==item)return false;
         onStatus("Preparing video with included codecs…");
         const result=await bridge.start(source,Math.max(0,Number(offset)||0),
-          format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly),item.hdrMode||"off",item.restorationMode||"off",item.spatialOptions||null,item.audioAdvanceMs||0);
+          format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly),item.hdrMode||"off",item.restorationMode||"off",item.spatialOptions||null,item.audioAdvanceMs||0,item.styledSubtitleOptions||null);
         if(token!==generation||current()!==item||!result?.url)return false;
         item.historyReady=false;
         active={item,url:result.url,offset:Number(result.position)||0,

@@ -1,3 +1,7 @@
+# DK Kinehall 1.22.0 development build
+
+Owner-directed rollback of 1.20.0/1.21.0 alternate VLC player. Preserve original 1.19.0 player and add authored local ASS/SSA rendering through the existing included FFmpeg/libass filter, CC selection and playback clock. No alternate engine or UI. Capability depends on installed decoder. No tag published via connector.
+
 # DK Kinehall 1.19.0 development build
 
 Four VLC implementation slices: legacy text subtitle import (MicroDVD, SubViewer, SAMI, MPL2); subtitle rate correction; expanded customizable Player hotkeys; customizable Library hotkeys. Source implementation. No global shortcuts or full ASS typesetting claim. No tag published via connector.

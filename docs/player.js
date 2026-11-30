@@ -715,8 +715,10 @@
     for (const track of subtitleTracks()) sync.shiftTextTrack(track,delay,subtitleRateForCurrent(),state.nativeSubtitle?.item===current()&&codecPlayback?.isActive(current())?Math.max(0,playbackSeconds()-media.currentTime):0);
     refreshSubtitlePosition();
   };
-  const dvdSubOn=item=>!!item&&Number.isInteger(item.dvdSubtitleIndex)&&item.dvdSubtitleIndex>=0;
-  const isDVDSubtitle=(item,track)=>!!item&&(track?.codec==="dvb_subtitle"||!!item.file?.dvdToken&&track?.codec==="dvd_subtitle");
+  const dvdSubOn=item=>!!item&&Number.isInteger(item.dvdSubtitleIndex)&&item.dvdSubtitleIndex!==-1;
+  const isStyledSubtitle=(item,track)=>!!item?.file&&!item.file.dvdToken&&item.kind==="file"&&/^(ass|ssa)$/i.test(String(track?.codec||""));
+  const authoredOn=item=>dvdSubOn(item)&&(item.dvdSubtitleIndex===-2||isStyledSubtitle(item,item.nativeSubtitleTracks?.[item.dvdSubtitleIndex]));
+  const isDVDSubtitle=(item,track)=>!!item&&(track?.codec==="dvb_subtitle"||!!item.file?.dvdToken&&track?.codec==="dvd_subtitle"||isStyledSubtitle(item,track));
   const nativeSubtitleAvailable=item=>!!item&&(codecPlayback?.isActive(item)||item.kind!=="network"&&item.file&&item.requestedFormat!=="original"&&!!item.nativeSubtitleTracks?.length);
   const broadcastTextAllowed=(item,track)=>track?.codec!=="dvb_teletext"||!!item?.file&&!item.file.dvdToken&&item.kind!=="network";
   const subtitleIsOn = () => dvdSubOn(current()) || !!state.activePgsTrack ||
@@ -759,7 +761,7 @@
     const item = current();
     const detected = item && item.embeddedSubtitles ? item.embeddedSubtitles.length : 0;
     byId("subtitleLabel").textContent = state.mkvSubtitlePending ?
-      "Reading embedded MKV subtitles…" : dvdSubOn(item) ? "Bitmap subtitles on" : state.activePgsTrack ?
+      "Reading embedded MKV subtitles…" : dvdSubOn(item) ? (authoredOn(item)?"Original ASS/SSA styling on":"Bitmap subtitles on") : state.activePgsTrack ?
       "Subtitles: " + state.activePgsTrack.label + " · " +
         (state.activePgsTrack.codec || "PGS") : showing ?
       "Subtitles: " + (showing.label || showing.language || "On") :
@@ -1798,7 +1800,7 @@
     item.playbackEpoch = (item.playbackEpoch || 0) + 1;
     item.compatAttempted = false;
     item.codecAttempted = false;
-    item.dvdSubtitleIndex=-1;
+    item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;item.externalStyledFile=null;
     item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
     item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
@@ -4583,7 +4585,7 @@
     if(item.kind==="network"){
       if(item.networkStarting||networkRetryTimer!==null)return;
       if(dvdSubOn(item)){
-        item.dvdSubtitleIndex=-1;updateSubtitleStatus();
+        item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;updateSubtitleStatus();
         void codecPlayback.start(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0),Boolean(item.autoplayRequested),item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{if(current()===item&&!ok&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});
         return;
       }
@@ -4602,7 +4604,7 @@
     if(codecPlayback?.isActive(item)){
       if(dvdSubOn(item)){
         const at=playbackSeconds();
-        item.dvdSubtitleIndex=-1;
+        item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;
         void codecPlayback.start(item,at,Boolean(item.autoplayRequested),item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{
           if(current()===item){updateSubtitleStatus();status(ok?"Bitmap subtitles unavailable; restored playback without subtitles.":"Included decoder output could not be played.");}
         });
@@ -5588,29 +5590,32 @@
       selectAudioTrack(target,false);
   };
   const changeDVDSubtitle=async(item,index)=>{
-    if(!nativeSubtitleAvailable(item)||!codecPlayback||item.dvdSubtitleBusy||state.stopped||item.requestedFormat==="original")return;
-    if(index!==-1&&!isDVDSubtitle(item,item.nativeSubtitleTracks?.[index]))return;
+    if(!item||!codecPlayback||item.dvdSubtitleBusy||state.stopped||item.requestedFormat==="original")return false;
+    if(index===-2&&(!item.externalStyledFile||item.kind!=="file"||item.file?.dvdToken))return false;
+    if(index!==-1&&index!==-2&&(!nativeSubtitleAvailable(item)||!isDVDSubtitle(item,item.nativeSubtitleTracks?.[index])))return false;
     const at=item.liveChannel?0:playbackSeconds(),playing=!media.paused,epoch=item.playbackEpoch;
     item.dvdSubtitleBusy=true;
     try{
-      if(index>=0){
+      if(index!==-1){
         clearSubtitles();
         for(const track of subtitleTracks())track.mode="disabled";
-        item.lastSubtitleChoice="native:"+index;
+        item.lastSubtitleChoice=index===-2?"styled-external:0":"native:"+index;
       }
       item.dvdSubtitleIndex=index;
+      item.styledSubtitleOptions=authoredOn(item)?{external:index===-2?item.externalStyledFile:null,delay:subtitleDelayForCurrent(),rate:subtitleRateForCurrent()}:null;
       item.codecAttempted=true;
       const ok=await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);
       if(!ok&&current()===item&&item.playbackEpoch===epoch){
-        item.dvdSubtitleIndex=-1;
+        item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;
         await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);
-        status("Bitmap subtitles unavailable; restored playback without subtitles.");
+        status("Original subtitle rendering unavailable; restored playback without rendered subtitles.");
       }
+      return ok;
     }finally{item.dvdSubtitleBusy=false;if(current()===item)updateSubtitleStatus();}
   };
-  const switchSubtitles = index => {
+  const switchSubtitles = async index => {
     const item = current();
-    if(dvdSubOn(item)){void changeDVDSubtitle(item,-1);if(index<0)return;}
+    if(dvdSubOn(item)){await changeDVDSubtitle(item,-1);if(current()!==item||dvdSubOn(item)||index<0)return;}
     if(index<0&&item&&subtitleIsOn()){
       const choice=byId("subtitleTrackSelect").value;
       if(choice&&choice!=="off")item.lastSubtitleChoice=choice;
@@ -5638,6 +5643,7 @@
     const item=current();
     const visible=subtitleTracks();
     const options=[{value:"off",label:tr("Subtitles off"),disabled:false}];
+    if(item?.externalStyledFile)options.push({value:"styled-external:0",label:item.externalStyledFile.name+" · original styling",disabled:false});
     visible.forEach((track,index)=>options.push({
       value:"browser:"+index,
       label:track.label||track.language||tr("Subtitle track")+" "+(index+1),
@@ -5650,7 +5656,7 @@
         options.push({
           value:"native:"+index,
           label:(track.title||track.language||tr("Subtitle track")+" "+(index+1))+
-            (track.codec?" · "+track.codec:""),
+            (track.codec?" · "+track.codec:"")+(isStyledSubtitle(item,track)?" · original styling":""),
           disabled:!supported
         });
       });
@@ -5688,7 +5694,7 @@
     subtitleTrackSelect.disabled=!item;
     let choice="off";
     const activeNative=state.nativeSubtitle;
-    if(dvdSubOn(item))choice="native:"+item.dvdSubtitleIndex;
+    if(dvdSubOn(item))choice=item.dvdSubtitleIndex===-2?"styled-external:0":"native:"+item.dvdSubtitleIndex;
     else if(subtitleIsOn()&&activeNative?.item===item&&Number.isInteger(activeNative.index))
       choice="native:"+activeNative.index;
     else if(state.activePgsTrack)
@@ -5730,7 +5736,8 @@
     const [kind,index]=value.split(":");
     const number=Number(index);
     if(!Number.isSafeInteger(number)||number<0)return;
-    if(kind==="browser"){switchSubtitles(number);return;}
+    if(kind==="styled-external"){void changeDVDSubtitle(item,-2);return;}
+    if(kind==="browser"){void switchSubtitles(number);return;}
     if(kind==="native"){
       const track=item.nativeSubtitleTracks?.[number];
       if(isDVDSubtitle(item,track))void changeDVDSubtitle(item,number);
@@ -5741,6 +5748,7 @@
     if(kind==="mkv"){
       const track=(item.embeddedSubtitles||[]).find(x=>x.number===number);
       if(!track)return;
+      if(dvdSubOn(item)){void changeDVDSubtitle(item,-1).then(()=>{if(current()===item&&!dvdSubOn(item)){subtitleTrackSelect.value=value;subtitleTrackSelect.dispatchEvent(new Event("change",{bubbles:true}));}});return;}
       if(window.DKPGS?.canRender(track.codec))void loadPgsTrack(track);
       else if(window.DKVobSub?.canRender(track.codec))
         void loadVobSubTrack(track);
@@ -6558,8 +6566,9 @@
     state.pgsLastFrame = null;
     syncPgsOverlay();
     updateSubtitleDelayControls();
+    if(authoredOn(item))void changeDVDSubtitle(item,item.dvdSubtitleIndex);
   };
-  const rateControl=byId("dkSubtitleRate");if(rateControl)rateControl.addEventListener("change",()=>{const item=current();if(!item||!sync)return;const n=sync.clampRate(rateControl.value);if(n===1)delete subtitleRates[item.key];else subtitleRates[item.key]=n;const keys=Object.keys(subtitleRates);for(const key of keys.slice(0,Math.max(0,keys.length-160)))delete subtitleRates[key];write(subtitleRateKey,subtitleRates);applySubtitleDelayToText();state.pgsLastFrame=null;syncPgsOverlay();updateSubtitleDelayControls();});
+  const rateControl=byId("dkSubtitleRate");if(rateControl)rateControl.addEventListener("change",()=>{const item=current();if(!item||!sync)return;const n=sync.clampRate(rateControl.value);if(n===1)delete subtitleRates[item.key];else subtitleRates[item.key]=n;const keys=Object.keys(subtitleRates);for(const key of keys.slice(0,Math.max(0,keys.length-160)))delete subtitleRates[key];write(subtitleRateKey,subtitleRates);applySubtitleDelayToText();state.pgsLastFrame=null;syncPgsOverlay();updateSubtitleDelayControls();if(authoredOn(item))void changeDVDSubtitle(item,item.dvdSubtitleIndex);});
   const subtitleStep=()=>{const n=Number(byId("subtitleDelayStep")?.value);return [.05,.25,1].includes(n)?n:.25;};
   const delayStep=byId("subtitleDelayStep");if(delayStep){const saved=read("dk-kinehall.subtitle-step.v1","0.25");if(["0.05","0.25","1"].includes(saved))delayStep.value=saved;delayStep.addEventListener("change",()=>{write("dk-kinehall.subtitle-step.v1",String(subtitleStep()));updateSubtitleDelayControls();});}
   byId("subtitleDelayEarlier").addEventListener("click",
@@ -6675,7 +6684,7 @@
     subtitleStyleBox.append(label,input);
   }
   const styleReset=document.createElement("button");styleReset.type="button";styleReset.className="btn small";styleReset.textContent="Reset subtitle appearance";styleReset.onclick=()=>{Object.assign(subtitleStyle,subtitleStyleDefaults);for(const [key,input] of Object.entries(styleInputs))input.value=subtitleStyle[key];write(subtitleStyleKey,subtitleStyle);applySubtitleStyle();};
-  const styleHelp=document.createElement("p");styleHelp.className="helper";styleHelp.textContent="Text subtitles only. ASS/SSA files use plain dialogue; original animation and typesetting are not reproduced. Reopen an external file after changing its encoding.";
+  const styleHelp=document.createElement("p");styleHelp.className="helper";styleHelp.textContent="Text appearance overrides apply to ordinary text cues. Original ASS/SSA styling uses the included libass filter when available, with plain dialogue as fallback. Reopen an external file after changing its encoding.";
   subtitleStyleBox.append(styleReset,styleHelp);subtitleSection.append(subtitleStyleBox);applySubtitleStyle();
   byId("subtitlePicker").addEventListener("change", async event => {
     const file = event.target.files && event.target.files[0];
@@ -6684,6 +6693,12 @@
     if (!file || !selectedItem) return;
     if (!/\.(srt|vtt|ass|ssa|sub|smi|sami|mpl|mpl2)$/i.test(file.name)) { status("Choose a supported text subtitle file."); return; }
     try {
+      if(/\.(ass|ssa)$/i.test(file.name)&&codecPlayback&&selectedItem.kind==="file"&&!selectedItem.file?.dvdToken&&selectedItem.requestedFormat!=="original"){
+        selectedItem.externalStyledFile=file;
+        const ok=await changeDVDSubtitle(selectedItem,-2);
+        if(current()!==selectedItem)return;
+        if(ok){status("Original ASS/SSA subtitle styling enabled.",true);return;}
+      }else if(dvdSubOn(selectedItem)){await changeDVDSubtitle(selectedItem,-1);if(current()!==selectedItem||dvdSubOn(selectedItem))return;}
       if (!window.DKSubtitleText) throw new Error("Subtitle conversion unavailable");
       const body = window.DKSubtitleText.toWebVTT(window.DKSubtitleText.decodeBytes(await file.arrayBuffer(),subtitleStyle.encoding), file.name,{fps:Number(subtitleStyle.sourceFps)});
       if (current() !== selectedItem) return; // Media changed while reading.

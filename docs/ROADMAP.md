@@ -5,11 +5,15 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.19.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.22.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## Owner-directed implementation priority (2026-11-30)
 
 Implement remaining VLC features without blocking development on installed or hardware acceptance. Preserve unresolved bugs and runtime requirements; owner will report problems during ordinary use.
+
+## 1.22.0 original player restored; targeted component reuse only
+
+Owner explicitly rejected replacing or duplicating Kinehall's player with a native VLC panel. Reverted all changes introduced in 1.20.0 and 1.21.0, preserving 1.19.0 features. Reuse specialist libraries through existing Kinehall workflows only. Added authored ASS/SSA rendering via FFmpeg's existing libass filter: local embedded and external tracks, original typesetting/fonts and timing, using existing CC and decoder controls. Plain text remains available. Capability depends on installed FFmpeg filters; no separate VLC engine or runtime. Remaining gap areas: native HDR output, gapless, interactive disc navigation, native casting, dedicated CD metadata, full Lua APIs and global shortcuts. No claim of full parity.
 
 ## 1.19.0 four VLC implementation slices
 

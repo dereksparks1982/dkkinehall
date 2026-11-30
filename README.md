@@ -24,7 +24,9 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.19.0**
+**Development version: 1.22.0**
+
+Original Kinehall playback restored. ASS/SSA authored styling is now available through the existing subtitle controls when the included FFmpeg build supplies libass; existing plain-text subtitle import remains available.
 
 Added legacy MicroDVD, SubViewer, SAMI and MPL2 text subtitle import; subtitle timing-speed correction; more assignable Player shortcuts; and customizable Library shortcuts.
 

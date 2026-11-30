@@ -1,3 +1,7 @@
+# DK Kinehall 1.25.1 development correction
+
+Player top-bar Tools menu renamed Studio. Existing Server, Network, DVD & Disc, add-on, media conversion, recording and diagnostic commands remain in place. Existing menu behavior and styling preserved. Settings hierarchy and underlying action identifiers unchanged. Source/UI correction, not a new VLC capability; installed visual verification pending.
+
 # DK Kinehall 1.25.0 development build
 
 Continuous-music audio handoff: preload the next compatible direct-play local audio track using a second browser audio decoder during the final 20 seconds. At the verified end of the current track, start the warmed audio immediately while the existing Kinehall player loads, seeks and takes over the next track. Keep the existing queue, resume, controls and decoder fallback. Skip the handoff when the format, codec, custom device, digital passthrough, effects or output configuration cannot be safely shared; preserve the existing no-countdown path. Cleanup covers Stop, manual queue changes, disabling continuous music, page exit, audio errors and completion. Source implementation; real media timing, audio hardware, effects, volume boost and exact sample-accurate gapless parity remain open. No alternate player, layout changes or new runtime. Git tag not published via current connector.

@@ -36,7 +36,7 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
   dvdMenuList:id=>ipcRenderer.invoke("dk-codec:dvd-menu-list",String(id)),
   previewDVDMenu:(id,menu,language)=>ipcRenderer.invoke("dk-codec:dvd-menu-preview",String(id),{lu:Number(menu.lu),vts:Number(menu.vts),pgc:Number(menu.pgc),pg:Number(menu.pg)},language==="ru"?"ru":"en"),
   blurayDirectory:id=>ipcRenderer.invoke("dk-codec:bluray-directory",String(id)),
-  changeBluray:(id,playlist)=>ipcRenderer.invoke("dk-codec:bluray-change",String(id),Number(playlist)),
+  changeBluray:(id,playlist,chapter=1,angle=1)=>ipcRenderer.invoke("dk-codec:bluray-change",String(id),Number(playlist),Number(chapter),Number(angle)),
   changeDVD:(id,title,chapter,angle)=>ipcRenderer.invoke("dk-codec:dvd-change",String(id),Number(title),Number(chapter),Number(angle)),
   exportVideo:language=>ipcRenderer.invoke("dk-codec:export",language==="ru"?"ru":"en"),
   commercialCandidates:file=>{const name=localPath(file);if(!name)return Promise.reject(Error("Select a local video"));return ipcRenderer.invoke("dk-codec:commercial-candidates",name);},

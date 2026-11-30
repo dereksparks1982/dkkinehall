@@ -2183,7 +2183,7 @@ function openStudio(workspace="video"){
  // Commands go through the existing native media-tool bridge and Player UI.
  const tools={
  video:[["Trim video","Обрезка видео","trim-video"],["Join videos","Объединение видео","join-videos"],["Convert / export video","Преобразовать и экспортировать видео","video-conversion"],["Record video","Записать видео","screen-recording"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"]],
- audio:[["Extract audio","Извлечение звука","audio-extraction"],["Record audio","Записать звук","screen-recording"],["Media conversion","Преобразование медиа","video-conversion"]],
+ audio:[["Extract / convert audio","Извлечь или преобразовать звук","audio-extraction"],["Record audio","Записать звук","screen-recording"]],
  disc:[["Open optical disc / rip CD","Открыть диск / копировать CD","disc"],["Convert disc footage","Преобразовать видео с диска","video-conversion"]],
  cover:[],
  restore:[["Convert / export footage","Преобразование и экспорт видео","video-conversion"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"],["Extract audio for repair","Извлечь звук для обработки","audio-extraction"]]
@@ -2223,6 +2223,7 @@ function openStudio(workspace="video"){
   const quick=create("div","dk-studio-actions");
   for(const [en,ru,tool] of tools[kind])b(quick,en,ru,()=>void launchLibraryTool(tool,dlg));
   if(kind==="restore")b(quick,"Picture settings","Настройки изображения",()=>{dlg.close();void openCinemaSettings?.("picture");});
+  if(kind==="restore")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
   if(kind==="audio")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
   body.append(quick);
   const p=active();

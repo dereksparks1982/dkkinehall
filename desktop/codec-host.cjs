@@ -279,7 +279,7 @@ function dvdFolderTitles(source){
 }
 async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
-  if(kind==="bluray"||kind==="blurayIso")return selectBluray(win,title,language,kind==="blurayIso");
+  if(kind==="bluray"||kind==="blurayIso")return selectBluray(win,title,language,kind==="blurayIso",chapter,angle);
   if(kind==="audioCD")return selectAudioCD(win,language);
   if(kind==="vcd"||kind==="svcd")return selectVideoCD(win,kind,language);
   if(!["drive","iso","folder"].includes(kind)||!Number.isInteger(title)||title<1||title>99||
@@ -422,8 +422,8 @@ async function selectVideoCD(win,kind,language){
  }finally{dvdPicking=false;}
 }
 function validBlurayPlaylist(playlist){try{validateBluraySelection(playlist);return true;}catch(_){return false;}}
-async function selectBluray(win,playlist,language,iso=false){
- if(!validBlurayPlaylist(playlist))throw Error("Invalid Blu-ray playlist");
+async function selectBluray(win,playlist,language,iso=false,chapter=1,angle=1){
+ validateBluraySelection(playlist,chapter,angle);
  if(!await blurayAvailable())return {unavailable:true};
  if(dvdPicking)throw Error("Disc selection already open");
  dvdPicking=true;
@@ -434,8 +434,10 @@ async function selectBluray(win,playlist,language,iso=false){
   let target=fs.realpathSync(pick.filePaths[0]);
   if(!iso&&path.basename(target).toUpperCase()==="BDMV")target=fs.realpathSync(path.dirname(target));
   const stat=fs.statSync(target),id="dvd:"+crypto.randomBytes(24).toString("hex");
-  const source={kind:"dvd",bluray:true,iso,id,path:target,folder:!iso,playlist,device:stat.dev,inode:stat.ino,size:stat.size,modified:stat.mtimeMs,title:1,chapter:1,angle:1};
+  const source={kind:"dvd",bluray:true,iso,id,path:target,folder:!iso,playlist,device:stat.dev,inode:stat.ino,size:stat.size,modified:stat.mtimeMs,title:1,chapter,angle};
   verifyDVD(source);
+  const authored=await readSelectedMPLS(source);
+  validateBluraySelection(playlist,chapter,angle,authored);
   const info=await probe(source);
   if(!info.hasVideo)throw Error("Blu-ray playlist has no video");
   verifyDVD(source);

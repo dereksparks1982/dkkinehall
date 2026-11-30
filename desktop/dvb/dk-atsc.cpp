@@ -41,10 +41,11 @@ static void output(const std::vector<LiveTvChannel>& channels,const std::vector<
     std::cout << "]}\n";
 }
 int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--capabilities"){std::cout<<"{\"scan\":true,\"stream\":true}\n";return 0;}
     if(argc!=4&&argc!=5)return 2;
     const std::string action=argv[1],device=argv[2],cache=argv[3];
     if((action!="scan"&&action!="guide"&&action!="cached"&&action!="stream")||
-        (action=="stream"?! (argc==5):argc!=4)||
+        (action=="stream"?argc!=5:argc!=4)||
         !std::regex_match(device,std::regex("adapter[0-9]{1,4}/frontend[0-9]{1,4}"))||cache.empty()||cache[0]!='/')return 2;
     if(setenv("XDG_CONFIG_HOME",cache.c_str(),1)!=0)return 2;
     try{
@@ -56,13 +57,13 @@ int main(int argc,char** argv){
             const auto found=std::find_if(stored.begin(),stored.end(),[&](const LiveTvChannel& c){
                 return c.id==selected && c.program_number>0 && !c.frequency.empty();
             });
-            if(found==stored.end()){std::cerr<<"Selected channel not in scanned ATSC lineup; rescan channels\\n";return 3;}
+            if(found==stored.end()){std::cerr<<"Selected channel not in scanned ATSC lineup; rescan channels\n";return 3;}
             std::string status;
             const auto tuners=backend.detect(status);
             const auto selectedTuner=std::find_if(tuners.begin(),tuners.end(),[&](const TunerDevice& t){
                 return t.id==device&&t.backend=="Linux DVB"&&t.readable;
             });
-            if(selectedTuner==tuners.end()){std::cerr<<"Local tuner unavailable or permission denied\\n";return 3;}
+            if(selectedTuner==tuners.end()){std::cerr<<"Local tuner unavailable or permission denied\n";return 3;}
             return dk_atsc::stream(*selectedTuner,*found);
         }
         auto channels=backend.load_channels();auto programs=backend.load_guide();

@@ -26,9 +26,11 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.27.0**
+**Development version: 1.28.0**
 
 Continuous music playback now preloads the next compatible local audio file and hands off sound while the original player loads that track. It preserves the previous no-countdown behavior when preloading is unavailable. This is a gap-minimizing source improvement, not a verified sample-accurate gapless guarantee.
+
+For accessible VIDEO_TS DVD folders, the original disc dialog now has a **keyboard and mouse menu-program browser**: browse authored menu groups with Up/Down, their programs with Left/Right, and preview the selection with Enter. It preserves the original title return route and the existing decoder. Original on-screen DVD button activation and Blu-ray HDMV/BD-J menus are still unfinished.
 
 Blu-ray discs and accessible disc images now offer native **playlist, starting chapter and camera angle** selection through the existing bundled FFmpeg/libbluray playback path. Original interactive disc menus remain unfinished and are not claimed as complete.
 

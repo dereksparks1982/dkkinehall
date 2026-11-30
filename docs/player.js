@@ -3580,7 +3580,21 @@
     bdOpen.addEventListener("click",()=>void openBluray("bluray"));
     bdIso.addEventListener("click",()=>void openBluray("blurayIso"));
     bdChange.addEventListener("click",()=>{if(current()?.file?.bluray&&window.DKCodecBridge.changeBluray)void openBluray("change");});
-    const bdNote=document.createElement("p");bdNote.className="helper";bdNote.textContent=window.DKLocale?.pair("Blu-ray playlist, chapter and angle selection uses the bundled decoder. Authored interactive Blu-ray menus remain a separate parity task.","Выбор списка воспроизведения, главы и ракурса Блю-рей использует встроенный декодер. Интерактивные меню диска пока не поддерживаются.")||"Blu-ray uses the bundled decoder.";section.append(bdNote);
+    const bdNote=document.createElement("p");bdNote.className="helper";section.append(bdNote);
+    const translateBD=()=>{
+      const say=(en,ru)=>window.DKLocale?.pair(en,ru)||(window.DKLocale?.get()==="ru"?ru:en);
+      bdLabel.textContent=say("Blu-ray playlist (blank = automatic)","Список Блю-рей (пусто = автоматически)");
+      bdChapterLabel.textContent=say("Blu-ray start chapter","Начальная глава Блю-рей");
+      bdAngleLabel.textContent=say("Blu-ray camera angle","Ракурс камеры Блю-рей");
+      bdOpen.textContent=say("Open Blu-ray folder…","Открыть папку Блю-рей…");
+      bdIso.textContent=say("Open Blu-ray image…","Открыть образ Блю-рей…");
+      bdChange.textContent=say("Play selected Blu-ray playlist / chapter / angle","Воспроизвести список Блю-рей / главу / ракурс");
+      bdKnown.setAttribute("aria-label",say("Available Blu-ray playlists","Доступные списки Блю-рей"));
+      bdNote.textContent=say("Blu-ray playlist, chapter and angle selection uses the bundled decoder. Authored interactive Blu-ray menus remain a separate parity task.","Выбор списка воспроизведения, главы и ракурса Блю-рей использует встроенный декодер. Интерактивные меню диска пока не поддерживаются.");
+      showBDInfo();
+    };
+    byId("languageSelect").addEventListener("change",translateBD);
+    translateBD();
     const note=document.createElement("p");note.className="helper";
     note.textContent="DVD titles use automatic native decoding. A compatible decoder is required. Bitmap subtitles are experimental. Original interactive menus are not supported yet. Disc selections are session-only.";
     section.append(note);byId("playerSettingsPanel").append(section);

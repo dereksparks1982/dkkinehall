@@ -2675,6 +2675,33 @@ function connect(){
     const notice=create("p","helper");notice.setAttribute("role","status");
     reportActions.append(refreshReport,exportReport,exportText,copyReport,viewText);
     diagnosticPanel.append(diagnosticsTitle,diagnosticNote,reportActions,history,totals,facts,checks,notice,diagnostics);
+    if(nativeBridge.artexDiagnostics){
+      const artexPanel=create("section","dk-server-settings dk-diagnostic-center");
+      const artexTitle=create("h3",null,say("ARTEX Security Diagnostics","Диагностика безопасности ARTEX"));
+      const artexInfo=create("p","helper",say("Optional local security assessment backend. Only test systems you own or are authorized to assess. ARTEX is installed and operated separately.","Дополнительная локальная система оценки безопасности. Проверяйте только собственные системы или системы с разрешением на проверку. ARTEX устанавливается и работает отдельно."));
+      const artexState=create("p","helper",say("Not checked. No security assessment has been run.","Не проверено. Оценка безопасности не выполнялась."));artexState.setAttribute("role","status");
+      const artexActions=create("div","dk-server-report-actions");let artexBusy=false,artexReady=false;
+      const artexCheck=cinemaButton("Check local ARTEX","Проверить локальный ARTEX",()=>void artexRun("status"));
+      const artexOpen=cinemaButton("Open ARTEX dashboard","Открыть панель ARTEX",()=>void artexRun("open"));artexOpen.disabled=true;
+      const artexDocs=cinemaButton("Installation guide","Руководство по установке",()=>void artexRun("docs"));
+      async function artexRun(action){
+       if(artexBusy)return;artexBusy=true;artexCheck.disabled=artexOpen.disabled=artexDocs.disabled=true;
+       try{
+        if(action==="status"){
+         artexState.textContent=say("Checking local health endpoint…","Проверка локального состояния…");
+         const r=await nativeBridge.artexDiagnostics("status");artexReady=r?.state==="responding";
+         const labels={responding:["Local health endpoint responds. Identity and audit results are not verified.","Локальная служба отвечает. Подлинность службы и результаты аудита не подтверждены."],unavailable:["Local ARTEX endpoint unavailable; it may be stopped or not installed.","Локальная служба ARTEX недоступна; возможно, она остановлена или не установлена."],timeout:["Local health check timed out.","Истекло время локальной проверки."],unexpected:["Unexpected response from the local port. ARTEX is not confirmed.","Неожиданный ответ локального порта. Наличие ARTEX не подтверждено."]};
+         artexState.textContent=say(...(labels[r?.state]||labels.unavailable));
+        }else if(action==="open"){
+         if(!await nativeBridge.artexDiagnostics("open")){artexReady=false;artexState.textContent=say("Local endpoint unavailable. Check again.","Локальная служба недоступна. Повторите проверку.");}
+        }else await nativeBridge.artexDiagnostics("docs");
+       }catch(_){artexReady=false;artexState.textContent=say("ARTEX diagnostics unavailable.","Диагностика ARTEX недоступна.");}
+       finally{artexBusy=false;artexCheck.disabled=artexDocs.disabled=false;artexOpen.disabled=!artexReady;}
+      }
+      artexActions.append(artexCheck,artexOpen,artexDocs);
+      artexPanel.append(artexTitle,artexInfo,artexState,artexActions);diagnosticPanel.append(artexPanel);
+    }
+
     let report=null,reportEpoch=0,reports=[];
     const historyKey="dk-kinehall.server.diagnostics.history.v1";
     try{const data=JSON.parse(localStorage.getItem(historyKey)||"[]");if(Array.isArray(data))reports=data.filter(x=>x?.schema===1&&Array.isArray(x.checks)&&x.facts&&x.totals).slice(0,10);}catch(_){}
@@ -2799,6 +2826,7 @@ function connect(){
         extra.append(create("p","helper",id==="network"?"Discover DLNA servers and open compatible local network streams.":"Open DVD drives, ISO images and DVD folders with a compatible decoder."));
       }
       if(id==="tools"&&nativeBridge.editMedia)for(const [en,ru,kind] of [["Trim Video","Обрезка видео","trim-video"],["Join Videos","Объединение видео","join-videos"]])toolButton(say(en,ru),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool(kind);dlg.close();}catch(_){setFeedback(say("Could not open video editing.","Не удалось открыть обработку видео."));}finally{busy=false;}});
+      if(id==="tools"&&nativeBridge.artexDiagnostics)toolButton(say("ARTEX Security Diagnostics","Диагностика безопасности ARTEX"),()=>chooseCategory("diagnostics"));
       if(id==="tools"&&nativeBridge.broadcastInspect)toolButton(say("Broadcast Diagnostics","Диагностика вещания"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("broadcast-diagnostics");dlg.close();}catch(_){setFeedback(say("Could not open diagnostics.","Не удалось открыть диагностику."));}finally{busy=false;}});
       if(id==="tools"&&nativeBridge.extractAudio)toolButton(say("Convert Video","Преобразование видео"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("video-conversion");dlg.close();}catch(_){setFeedback(say("Could not open video conversion.","Не удалось открыть преобразование видео."));}finally{busy=false;}});
       if(id==="tools"&&nativeBridge.extractAudio)toolButton(say("Extract Audio","Извлечение звука"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("audio-extraction");dlg.close();}catch(_){setFeedback(say("Could not open audio extraction.","Не удалось открыть извлечение звука."));}finally{busy=false;}});

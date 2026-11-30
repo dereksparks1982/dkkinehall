@@ -65,6 +65,37 @@ function networkRequest(url,options={},body=null,limit=2*1024*1024){
     req.end(body||undefined);
   });
 }
+// Optional ARTEX diagnostics: only the documented unauthenticated loopback health route.
+// A generic {"ok":true} response cannot authenticate the service.
+const ARTEX_DASHBOARD="http://127.0.0.1:8787/";
+const ARTEX_HEALTH=ARTEX_DASHBOARD+"api/health";
+function artexHealthResult(status,type,body){
+ if(status!==200||!/^application\/json(?:\s*;|$)/i.test(String(type||"")))return {state:"unexpected",identityVerified:false};
+ try{
+  const data=JSON.parse(body);
+  if(data&&typeof data==="object"&&!Array.isArray(data)&&data.ok===true)return {state:"responding",identityVerified:false};
+ }catch(_){}
+ return {state:"unexpected",identityVerified:false};
+}
+function checkArtexHealth(http=netHTTP){
+ return new Promise(resolve=>{
+  let settled=false,req,timer;
+  const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);resolve(result);};
+  const failure=state=>finish({state,identityVerified:false});
+  try{
+   req=http.get(ARTEX_HEALTH,{agent:false,headers:{Accept:"application/json"}},res=>{
+    if(res.statusCode!==200){failure("unexpected");res.destroy();return;}
+    let bytes=0;const chunks=[];
+    res.on("data",chunk=>{if(settled)return;bytes+=chunk.length;if(bytes>8192){failure("unexpected");res.destroy();req.destroy();}else chunks.push(chunk);});
+    res.on("end",()=>finish(artexHealthResult(res.statusCode,res.headers["content-type"],Buffer.concat(chunks).toString("utf8"))));
+    res.on("error",()=>failure("unavailable"));res.on("aborted",()=>failure("unavailable"));
+   });
+   req.on("error",()=>failure("unavailable"));
+   timer=setTimeout(()=>{failure("timeout");req.destroy();},2500);
+  }catch(_){failure("unavailable");}
+ });
+}
+
 // Adapted from the HDHomeRun lineup workflow in DK Media Plus.
 // Keep the actual channel URLs in the main process; no arbitrary renderer URLs.
 let liveLineup=new Map(),liveLineupBusy=false;
@@ -5538,6 +5569,15 @@ function install(originalWindow,originalPlayer){
       grant=null;
       return true;
     }finally{if(grant){const entry=networkGrants.get(grant.token);networkGrants.delete(grant.token);for(const client of entry?.clients||[])client.destroy();}}
+  });
+  ipcMain.handle("dk-library:artex-diagnostics",async(event,action)=>{
+    if(!allowed(event)||activePage!=="library"||!["status","open","docs"].includes(action))throw Error("ARTEX diagnostics request rejected");
+    if(action==="status")return checkArtexHealth();
+    if(action==="docs"){await shell.openExternal("https://github.com/BaaRai/ARTEX/blob/main/INSTALL.md");return true;}
+    // Recheck availability at launch; do not embed the dashboard in the trusted renderer.
+    const state=await checkArtexHealth();
+    if(!allowed(event)||activePage!=="library"||state.state!=="responding")return false;
+    await shell.openExternal(ARTEX_DASHBOARD);return true;
   });
   ipcMain.handle("dk-network:diagnostics",(event,action)=>{
     if(!allowed(event)||activePage!=="library"||!["status","sample"].includes(action))throw Error("Network diagnostics request rejected");

@@ -16,6 +16,7 @@ DK Kinehall (ДК Кинехолл) is a free, offline-first media player from *
 - Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.
 - Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, 10-bit archival presets and professional MPEG-2 MXF, DV, ProRes and DNxHR exports, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
 - Inspect broadcast and archival recordings with local codec, timecode, colour and track diagnostics and export a JSON report; preserve or set verified starting SMPTE timecode in supported MOV/MXF exports.
+- Optional ARTEX security diagnostics in the standalone Diagnostic Centre: local backend availability and dashboard hand-off for authorized assessments. ARTEX is separately installed and not required for playback.
 - Stream media to compatible devices on your home network.
 - Choose an English or Russian interface.
 
@@ -35,6 +36,7 @@ The standalone edition is under active development. Some advanced features depen
 - [Roadmap and development status](docs/ROADMAP.md)
 - [Universal video format roadmap](docs/UNIVERSAL_FORMAT_ROADMAP.md)
 - [Universal media converter roadmap](docs/UNIVERSAL_CONVERTER_ROADMAP.md)
+- [ARTEX security diagnostics integration](docs/ARTEX_DIAGNOSTICS.md)
 - [Development history](docs/DEVELOPMENT_HISTORY.md)
 - [Contact DK Softworks](CONTACT.md)
 - [Third-party credits](THIRD_PARTY_NOTICES.md)

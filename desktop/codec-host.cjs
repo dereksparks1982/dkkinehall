@@ -27,6 +27,7 @@ const {app,ipcMain,dialog,BrowserWindow}=workerMode?{app:{
 const {capabilityFromEncoders,chooseOutput}=require("./codec-policy.cjs");
 const {resolveSource}=require("./codec-source.cjs");
 const {sequencePlan,sequenceInput}=require("./sequence-source.cjs");
+const {validate:validateBluraySelection,inputArgs:blurayInputArgs}=require("./bluray-navigation.cjs");
 const checkVideo=(id,filePath)=>require("./library-host.cjs").checkPlayableSource(id,filePath);
 
 const BIND_ADDRESS="127.0.0.1";
@@ -131,7 +132,7 @@ function dvdArgs(source){
   if(source.legacyVideoCD)return ["-protocol_whitelist","file","-f","mpeg"];
   if(source.dvdMenu){const m=source.dvdMenu;return ["-f","dvdvideo","-menu","1","-menu_lu",String(m.lu),"-menu_vts",String(m.vts),"-pgc",String(m.pgc),"-pg",String(m.pg)];}
   if(source.audioCD)return ["-f","libcdio","-paranoia_mode","verify"];
-  if(source.bluray)return ["-protocol_whitelist","bluray,file",...(source.playlist>=0?["-playlist",String(source.playlist)]:[]),"-f","mpegts"];
+  if(source.bluray)return blurayInputArgs(source);
   return ["-f","dvdvideo","-title",String(source.title),"-chapter_start",String(source.chapter),
     "-angle",String(source.angle),"-preindex",source.drive?"0":"1"];
 }
@@ -420,7 +421,7 @@ async function selectVideoCD(win,kind,language){
   return {items};
  }finally{dvdPicking=false;}
 }
-function validBlurayPlaylist(playlist){return Number.isInteger(playlist)&&playlist>=-1&&playlist<=99999;}
+function validBlurayPlaylist(playlist){try{validateBluraySelection(playlist);return true;}catch(_){return false;}}
 async function selectBluray(win,playlist,language,iso=false){
  if(!validBlurayPlaylist(playlist))throw Error("Invalid Blu-ray playlist");
  if(!await blurayAvailable())return {unavailable:true};
@@ -446,17 +447,20 @@ async function selectBluray(win,playlist,language,iso=false){
 }
 function blurayResult(source,info){
  const playlists=source.iso?[]:blurayPlaylists(source.path);
- return {id:source.id,name:path.basename(source.path)+(source.playlist>=0?" · "+String(source.playlist).padStart(5,"0"):""),bluray:true,blurayIso:source.iso===true,playlist:source.playlist,playlists:playlists.slice(0,2000),title:1,chapter:1,angle:1,titles:[],chapters:info.chapters||[]};
+ return {id:source.id,name:path.basename(source.path)+(source.playlist>=0?" · "+String(source.playlist).padStart(5,"0"):""),bluray:true,blurayIso:source.iso===true,playlist:source.playlist,playlists:playlists.slice(0,2000),title:1,chapter:source.chapter,angle:source.angle,titles:[],chapters:info.chapters||[]};
 }
-async function changeBluray(win,id,playlist){
- if(!validBlurayPlaylist(playlist)||dvdPicking)throw Error("Invalid Blu-ray selection");
+async function changeBluray(win,id,playlist,chapter=1,angle=1){
+ validateBluraySelection(playlist,chapter,angle);
+ if(dvdPicking)throw Error("Disc selection already open");
  const previous=await resolvePlaybackSource({kind:"dvd",id});
  if(!previous.bluray)throw Error("Open a Blu-ray disc first");
  if(dvdPicking)throw Error("Disc selection already open");
  dvdPicking=true;
  try{
-  const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),playlist};
+  const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),playlist,chapter,angle};
   verifyDVD(source);
+  const authored=await readSelectedMPLS(source);
+  validateBluraySelection(playlist,chapter,angle,authored);
   const info=await probe(source);if(!info.hasVideo)throw Error("Blu-ray playlist has no video");
   verifyDVD(source);if(win.isDestroyed())return null;
   dvdGrants.set(source.id,source);while(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
@@ -2314,9 +2318,9 @@ function install(win,contents=win?.webContents) {
     return previewDVDMenu(windowRef,String(id),menu,language==="ru"?"ru":"en");
   });
   ipcMain.handle("dk-codec:bluray-directory",async(event,id)=>{if(!onlyWindow(event))throw Error("Rejected Blu-ray request");return blurayDirectory(String(id));});
-  ipcMain.handle("dk-codec:bluray-change",async(event,id,playlist)=>{
+  ipcMain.handle("dk-codec:bluray-change",async(event,id,playlist,chapter=1,angle=1)=>{
     if(!onlyWindow(event))throw Error("Rejected Blu-ray request");
-    return changeBluray(windowRef,String(id),playlist);
+    return changeBluray(windowRef,String(id),playlist,chapter,angle);
   });
   ipcMain.handle("dk-codec:dvd-change",async(event,id,title,chapter,angle)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");

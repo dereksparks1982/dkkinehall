@@ -136,7 +136,7 @@ const nativeLibrary=Object.freeze({
   broadcastInspect:()=>libIpc.invoke("dk-library:broadcast-inspect"),
   broadcastReportSave:()=>libIpc.invoke("dk-library:broadcast-report-save"),
   conversionFormats:()=>libIpc.invoke("dk-library:conversion-formats"),
-  extractAudio:(format,profile={},id)=>libIpc.invoke("dk-library:extract-audio",String(format),{height:Number(profile.height??0),quality:String(profile.quality??"standard"),bitrate:Number(profile.bitrate??0),batch:profile.batch===true,copy:profile.copy===true,sourceToken:String(profile.sourceToken||""),videoTrack:Number(profile.videoTrack??-1),audioTrack:Number(profile.audioTrack??-1),subtitleTrack:Number(profile.subtitleTrack??-2)},String(id)),
+  extractAudio:(format,profile={},id)=>libIpc.invoke("dk-library:extract-audio",String(format),{height:Number(profile.height??0),quality:String(profile.quality??"standard"),bitrate:Number(profile.bitrate??0),batch:profile.batch===true,copy:profile.copy===true,sourceToken:String(profile.sourceToken||""),videoTrack:Number(profile.videoTrack??-1),audioTrack:Number(profile.audioTrack??-1),subtitleTrack:Number(profile.subtitleTrack??-2),timecodeMode:String(profile.timecodeMode??"skip"),customTimecode:String(profile.customTimecode??"")},String(id)),
   pickConversionSource:()=>libIpc.invoke("dk-library:conversion-pick"),
   pickEditFiles:mode=>libIpc.invoke("dk-library:edit-pick",String(mode)),
   editMedia:(token,order,opts,id)=>libIpc.invoke("dk-library:edit-media",String(token),order.map(Number),{copy:opts.copy===true,start:Number(opts.start),end:Number(opts.end),height:Number(opts.height),fps:Number(opts.fps)},String(id)),

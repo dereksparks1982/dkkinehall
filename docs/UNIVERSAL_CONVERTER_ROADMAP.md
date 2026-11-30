@@ -42,6 +42,12 @@ Available from Player Tools, Library Tools and Video Studio. Select a local reco
 
 The probe is bounded and supports an explicit list of ordinary media demuxers; other inputs may not be inspected by this initial tool. It does not scan all frames, measure loudness, verify timecode continuity, inspect caption contents, or certify compliance with PBS or another broadcaster. No station-specific thresholds have been assumed. Next: real media regressions, full decode/quality checks, SMPTE timecode continuity and preservation, EBU R128/ATSC A/85 loudness analysis, then published delivery profiles and report comparisons.
 
+## Increment 5: SMPTE starting timecode
+
+MOV and MXF re-encoding offer Preserve when present (default), Set new starting timecode and Do not preserve. Selected video track metadata takes precedence; container and tmcd tags are fallback sources for single-video files. Ambiguous fallback labels fail with an explanation. Initial rates: 23.976, 24, 25, 29.97 and 30 fps, including 29.97 drop-frame validation. Output rate and starting label are re-probed before publishing. Rate-changing fixed broadcast presets require an explicit new label or skipping preservation if a source label exists. Batch results report verified labels. Missing source metadata is not treated as zero; some muxers generate their own default label. Stream-copy and other containers retain their existing behavior.
+
+Independent FFmpeg 7.1.5 fixtures confirmed MOV to DNxHR MXF labels at 25 fps (01:02:03:04) and 29.97 drop-frame (01:02:03;04), and 29.97 drop-frame MPEG-2 interlaced MXF. Pure helper regression assertions passed. This is starting-label preservation, not per-frame continuity, original timecode-track cloning, VFR or high-frame-rate timecode, LTC/VITC or broadcast certification. Installed GUI acceptance remains pending.
+
 ## Development stages
 
 | Stage | Scope |

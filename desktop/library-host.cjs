@@ -3571,6 +3571,55 @@ async function saveBroadcastInspection(event){
  }finally{broadcastInspectionBusy=false;}
 }
 
+// Starting SMPTE timecode: preserve the label and exact supported frame rate.
+function timecodeRate(value){
+ const m=/^(\d+)\/(\d+)$/.exec(String(value||""));if(!m)return null;
+ const a=Number(m[1]),b=Number(m[2]);if(!Number.isSafeInteger(a)||!Number.isSafeInteger(b)||a<1||b<1)return null;
+ for(const [n,d] of [[24,1],[25,1],[30,1],[24000,1001],[30000,1001]])if(a*d===b*n)return {rate:n+"/"+d,nominal:Math.round(n/d),drop:n===30000&&d===1001};
+ return null;
+}
+function validateStartTimecode(value,rate){
+ const r=timecodeRate(rate),m=/^(\d{2}):(\d{2}):(\d{2})([:;])(\d{2})$/.exec(String(value||""));
+ if(!r||!m)throw Error("Unsupported SMPTE timecode or frame rate");
+ const hh=Number(m[1]),mm=Number(m[2]),ss=Number(m[3]),ff=Number(m[5]),drop=m[4]===";";
+ if(hh>23||mm>59||ss>59||ff>=r.nominal||drop&&!r.drop||drop&&mm%10!==0&&ss===0&&ff<2)throw Error("Invalid SMPTE frame label");
+ return {value:m[0],rate:r.rate,drop};
+}
+function sourceTimecode(probe,index=-1){
+ const streams=Array.isArray(probe?.streams)?probe.streams:[],videos=streams.filter(s=>s.codec_type==="video"&&!s.disposition?.attached_pic);
+ const selected=index===-1?videos[0]:videos.find(s=>s.index===index);
+ if(!selected)throw Error("No selected video track for timecode");
+ const tag=s=>{const tags=s?.tags||{},key=Object.keys(tags).find(k=>k.toLowerCase()==="timecode"),v=key?tags[key]:null;return typeof v==="string"&&v.trim()?v.trim():null;};
+ const own=tag(selected),container=tag(probe.format),data=streams.filter(s=>s.codec_type==="data"&&String(s.codec_tag_string).toLowerCase()==="tmcd").map(tag).filter(Boolean);
+ const distinct=[...new Set(own?[own]:videos.length===1?[container,...data].filter(Boolean):[])];
+ const ambiguous=distinct.length>1||(!own&&videos.length>1&&Boolean(container||data.length));
+ const r=timecodeRate(selected.avg_frame_rate),n=timecodeRate(selected.r_frame_rate);
+ return {value:distinct.length===1?distinct[0]:null,ambiguous,rate:r&&n&&r.rate===n.rate?r.rate:null,reportedRate:selected.avg_frame_rate||null};
+}
+function planStartTimecode(probe,index,mode,custom,fixedRate=null){
+ if(!["preserve","set","skip"].includes(mode))throw Error("Invalid timecode mode");
+ if(mode==="skip")return null;
+ const source=sourceTimecode(probe,index);
+ if(mode==="preserve"){
+  if(source.ambiguous)throw Error("Ambiguous source timecode; set a new starting label or skip preservation");
+  if(!source.value)return null;
+  const result=validateStartTimecode(source.value,source.rate);
+  if(fixedRate&&timecodeRate(fixedRate)?.rate!==result.rate)throw Error("Frame-rate change prevents exact timecode preservation; set a new label or skip preservation");
+  return result;
+ }
+ return validateStartTimecode(custom,fixedRate||source.rate);
+}
+function verifyStartTimecode(probe,plan){
+ const actual=sourceTimecode(probe,-1);
+ if(actual.ambiguous||actual.rate!==plan.rate||actual.value!==plan.value)throw Error("Output starting timecode or frame rate did not match; file not saved");
+ return actual.value;
+}
+function conversionTimecodeProbe(file){
+ return new Promise((resolve,reject)=>{
+  audioExtractChild=require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist","mov,matroska,webm,avi,asf,mpeg,mpegts,flv,ogg,mxf,rm,dv,gxf,lxf,nut,wtv,flic,h264,hevc,vc1,mpegvideo,ivf,roq,ser,fits,apng,gif","-show_format","-show_streams","-of","json",file],{env:tvCodecEnv(),timeout:30000,maxBuffer:4*1024*1024},(err,out)=>{if(err)return reject(Error("Timecode inspection failed"));try{resolve(JSON.parse(out));}catch(e){reject(e);}});
+ });
+}
+
 let conversionSource=null,conversionPicking=false;
 async function pickConversionSource(event){
  if(audioExtractBusy||conversionPicking||jfClosing)throw Error("Conversion unavailable");
@@ -3583,7 +3632,8 @@ async function pickConversionSource(event){
   if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
   const tracks=(info.streams||[]).filter(st=>Number.isInteger(st.index)&&["video","audio","subtitle"].includes(st.codec_type)&&!st.disposition?.attached_pic).map(st=>({index:st.index,type:st.codec_type,codec:String(st.codec_name||"").slice(0,40),language:String(st.tags?.language||"").slice(0,40),title:String(st.tags?.title||"").slice(0,160),width:Number(st.width)||0,height:Number(st.height)||0,channels:Number(st.channels)||0,default:Boolean(st.disposition?.default),forced:Boolean(st.disposition?.forced)}));
   if(!tracks.length)throw Error("No media tracks");
-  const token=randomBytes(24).toString("hex");conversionSource={token,owner:event.sender.id,source,size:stat.size,mtime:stat.mtimeMs,tracks};return {token,name:path.basename(source),tracks};
+  const timecodes=tracks.filter(t=>t.type==="video").map(t=>({index:t.index,...sourceTimecode(info,t.index)}));
+  const token=randomBytes(24).toString("hex");conversionSource={token,owner:event.sender.id,source,size:stat.size,mtime:stat.mtimeMs,tracks};return {token,name:path.basename(source),tracks,timecodes};
  }finally{conversionPicking=false;}
 }
 const conversionTextSubs=new Set(["subrip","srt","ass","ssa","webvtt","mov_text","text","microdvd","sami","subviewer","subviewer1"]);
@@ -4048,6 +4098,10 @@ async function extractAudio(event,format,profile={},id){
  const historical=Object.hasOwn(historicalConversionProfiles,format)?historicalConversionProfiles[format]:null;
  const outputExt=historical?.ext||format;
  const video=flic||!!historical||Object.hasOwn(videoFormats,format);
+ const timecodeSupported=!copy&&video&&["mov","mxf"].includes(historical?.muxer||(Object.hasOwn(videoFormats,format)?videoFormats[format][0]:null));
+ const timecodeMode=String(profile?.timecodeMode??"skip"),customTimecode=String(profile?.customTimecode??"");
+ if(!["preserve","set","skip"].includes(timecodeMode)||customTimecode.length>11||(!timecodeSupported&&timecodeMode!=="skip"))throw Error("Invalid timecode configuration");
+ const fixedTimecodeRate=format==="xdcam60"?"30000/1001":format==="xdcam50"?"25/1":null;
  if((flic||historical)&&copy)throw Error("Historical presets require re-encoding");
  if(copy&&!video)throw Error("Stream copy is available in video conversion");
  const height=Number(profile?.height??0),quality=String(profile?.quality??"standard"),bitrate=Number(profile?.bitrate??0);
@@ -4109,12 +4163,18 @@ async function extractAudio(event,format,profile={},id){
     folder=fs.mkdtempSync(path.join(path.dirname(dest),".dk-media-convert-"));
     const output=path.join(folder,"output."+outputExt);
     const duration=await conversionDuration(source);conversionCheck();conversionJob.duration=duration>0?duration:0;
+    let timecodePlan=null;
+    if(timecodeSupported&&timecodeMode!=="skip"){
+     const info=await conversionTimecodeProbe(source);conversionCheck();
+     timecodePlan=planStartTimecode(info,selection?Number(profile.videoTrack??-1):-1,timecodeMode,customTimecode,fixedTimecodeRate);
+    }
     if(flic)await convertFlic(format,source,output,flicTrack);
-    else await conversionRun(["-protocol_whitelist","file","-i",source,...options,output]);
+    else await conversionRun(["-protocol_whitelist","file","-i",source,...options,...(timecodePlan?["-timecode",timecodePlan.value]:[]),output]);
     conversionCheck();const bytes=fs.statSync(output).size;if(!bytes)throw Error("No media output");
     // Verify that a new historical export can actually decode before publishing it.
     if(flic||historical){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0",...(flic||historical?.verifyAll?[]:["-frames:v","1"]),...(historical?.verifyAll?["-map","0:a?"]:["-an"]),"-f","null","-"]);conversionCheck();}
-    fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true});
+    const verifiedTimecode=timecodePlan?verifyStartTimecode(await conversionTimecodeProbe(output),timecodePlan):null;conversionCheck();
+    fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true,timecode:verifiedTimecode});
    }catch(error){if(conversionJob.cancelled)break;if(!batch)throw error;results.push({name:path.basename(job.source),ok:false,error:String(error?.message||error).slice(0,500)});}
    finally{audioExtractChild=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}folder=null;}
   }

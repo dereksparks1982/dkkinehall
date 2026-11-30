@@ -1028,6 +1028,42 @@ function collectAtscLiveGuide(source,stream,token,cache){
     if(code!==0&&detail)console.warn("DK Kinehall live ATSC guide:",detail.trim().slice(-240));
   });
 }
+// Save the selected MPEG transport stream as received from the tuner.
+ // No screen, mouse, player controls or second tuner process is captured.
+let atscRecording=null;
+function endAtscRecording(token=null,reason=""){
+ const r=atscRecording;
+ if(!r||(token&&r.token!==token))return null;
+ atscRecording=null;
+ let error="";
+ try{fs.fsyncSync(r.fd);}catch(e){error=String(e.message||e);}
+ try{fs.closeSync(r.fd);}catch(e){error=String(e.message||e);}
+ let name="",bytes=r.bytes;
+ if(!bytes){
+  try{fs.unlinkSync(r.temp);}catch(_){}
+ }else if(!error){
+  try{fs.linkSync(r.temp,r.dest);fs.unlinkSync(r.temp);name=path.basename(r.dest);}
+  catch(e){error=String(e.message||e);}
+ }
+ const result={name,bytes,reason:reason||error,partial:!!error};
+ if(installedWindow()&&activePage==="player"){
+  try{player.webContents.send("dk-live-tv:atsc-recording-end",{token:r.token,...result});}catch(_){}
+ }
+ return result;
+}
+function saveAtscPacket(token,stream,chunk){
+ const r=atscRecording;
+ if(!r||r.token!==token||r.process!==stream)return;
+ try{
+  let offset=0;
+  while(offset<chunk.length){
+   const count=fs.writeSync(r.fd,chunk,offset,chunk.length-offset,null);
+   if(count<=0)throw Error("Antenna recording write stopped");
+   offset+=count;
+  }
+  r.bytes+=chunk.length;
+ }catch(e){endAtscRecording(token,"Recording interrupted: "+String(e.message||e).slice(0,130));}
+}
 function serveAtsc(req,res,entry,token){
   const source=entry.atsc;
   if(!source||!atscStreamReady()||atscJob||!networkGrants.has(token)){
@@ -1059,13 +1095,14 @@ function serveAtsc(req,res,entry,token){
   const startup=setTimeout(()=>{if(!bytes){entry.failure="ATSC tune timed out or no signal";child.kill("SIGTERM");fail();}},18000);
   const cleanup=()=>{
     if(ended)return;ended=true;clearTimeout(startup);clearTimeout(guideTimer);
-    if(source.process===child)stopAtscLiveGuide(source.device);
+    if(source.process===child){stopAtscLiveGuide(source.device);endAtscRecording(token,"Antenna stream ended");}
     entry.clients.delete(res);networkClients.delete(res);
     if(source.process===child){source.process=null;source.response=null;}
     if(child.exitCode===null&&!child.killed)child.kill("SIGTERM");
   };
   child.stdout.on("data",chunk=>{
     if(res.destroyed)return;
+    saveAtscPacket(token,child,chunk);
     bytes+=chunk.length;
     if(!guideScheduled){
       guideScheduled=true;
@@ -1605,7 +1642,7 @@ function cleanTVTitle(v){return String(v||"TV").replace(/[\\/:*?"<>|\x00-\x1f]/g
 function tvCodecEnv(){const base=app.getAppPath();return {...process.env,LD_LIBRARY_PATH:path.join(base,"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")};}
 function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
-function dropTVGrant(token){clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);if(e?.atsc)stopAtscLiveGuide(e.atsc.device);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
+function dropTVGrant(token){endAtscRecording(token,"Channel changed or stopped");clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);if(e?.atsc)stopAtscLiveGuide(e.atsc.device);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
 function stopTVJobs(){dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
 function newDVRJob(row){
  const s=getDVR(),url=tvURL(row?.url),start=Number(row?.start),end=Number(row?.end),now=Date.now()/1000;
@@ -5789,6 +5826,28 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:resource",(event,url,kind,guideNames=[])=>{
     if(!allowed(event)||activePage!=="library")throw Error("TV resource request rejected");
     if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind,kind==="guide"&&Array.isArray(guideNames)?guideNames:[]);
+  });
+  ipcMain.handle("dk-live-tv:record-atsc",(event,action,token,title="")=>{
+    if(!onlyPlayer(event)||activePage!=="player"||typeof token!=="string"||!/^[a-f0-9]{48}$/.test(token))
+      throw Error("Antenna recording request rejected");
+    if(action==="stop"){
+      if(atscRecording?.owner!==event.sender.id||atscRecording?.token!==token)throw Error("Recording not active");
+      return endAtscRecording(token);
+    }
+    if(action!=="start")throw Error("Unknown recording action");
+    if(atscRecording)throw Error("An antenna recording is already running");
+    const source=networkGrants.get(token)?.atsc;
+    if(!source?.process||source.process.killed||!source.response||source.response.destroyed)
+      throw Error("Antenna channel must be playing before recording");
+    const folder=recordingsFolder(),stamp=new Date().toISOString().replace(/[:.]/g,"-");
+    const name=String(title||"Antenna").replace(/[^a-zA-Z0-9 _-]/g,"").trim().slice(0,70)||"Antenna";
+    const base=name+"-"+stamp;
+    let destination=path.join(folder,base+".ts"),suffix=2;
+    while(fs.existsSync(destination))destination=path.join(folder,base+"-"+suffix++ +".ts");
+    const temp=destination+".partial-"+randomBytes(8).toString("hex");
+    const fd=fs.openSync(temp,"wx",0o600);
+    atscRecording={token,fd,temp,dest:destination,process:source.process,owner:event.sender.id,bytes:0};
+    return {name:path.basename(destination),folder,started:Date.now(),format:"mpegts"};
   });
   ipcMain.handle("dk-live-tv:channel-step",async(event,token,direction)=>{
     if(!onlyPlayer(event)||typeof token!=="string"||!/^[a-f0-9]{48}$/.test(token)||![1,-1].includes(direction))

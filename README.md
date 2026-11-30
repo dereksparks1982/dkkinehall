@@ -24,7 +24,9 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.24.0**
+**Development version: 1.25.0**
+
+Continuous music playback now preloads the next compatible local audio file and hands off sound while the original player loads that track. It preserves the previous no-countdown behavior when preloading is unavailable. This is a gap-minimizing source improvement, not a verified sample-accurate gapless guarantee.
 
 Optional global desktop media keys are now available under Player Hotkeys. When enabled, Play/Pause, Stop, Previous and Next continue to control Kinehall even while another application has focus; desktop registration failures are reported without taking over unrelated shortcuts.
 

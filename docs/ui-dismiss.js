@@ -1,0 +1,49 @@
+/* Shared standalone dialog dismissal and settings-only scroll navigation. */
+(()=>{
+ "use strict";
+ if(!window.DKLibraryBridge?.internalPages)return;
+ const pair=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
+ const closeDialog=d=>{if(!d?.open)return false;if(!d.dispatchEvent(new Event("cancel",{cancelable:true})))return false;if(d.open)d.close();return true;};
+ const isOutside=(rect,x,y)=>x<rect.left||x>rect.right||y<rect.top||y>rect.bottom;
+ const topDialog=()=>{const dialogs=[...document.querySelectorAll("dialog[open]")];return dialogs.filter(d=>{try{return d.matches(":modal");}catch(_){return false;}}).at(-1)||dialogs.at(-1);};
+ let pointerDialog=null;
+ document.addEventListener("pointerdown",event=>{
+  const d=topDialog();pointerDialog=d&&isOutside(d.getBoundingClientRect(),event.clientX,event.clientY)?d:null;
+ },true);
+ document.addEventListener("click",event=>{
+  const d=pointerDialog;pointerDialog=null;
+  if(d?.open&&d===topDialog()&&isOutside(d.getBoundingClientRect(),event.clientX,event.clientY)){
+   event.preventDefault();event.stopImmediatePropagation();closeDialog(d);
+  }
+ },true);
+ document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape"||event.defaultPrevented)return;const d=topDialog();
+  if(d){event.preventDefault();event.stopImmediatePropagation();closeDialog(d);}
+ },true);
+ document.addEventListener("pointerdown",event=>{
+  if(topDialog())return;
+  const settings=document.querySelector(".player-bar-settings[open]"),panel=document.getElementById("playerSettingsPanel");
+  if(settings&&!settings.contains(event.target)&&!panel?.contains(event.target)&&!event.target.closest?.('[data-menu="settings"]'))settings.open=false;
+  const info=document.getElementById("mediaInfo");if(info&&!info.hidden&&!info.contains(event.target))info.hidden=true;
+  const chapters=document.getElementById("chapterPicker");if(chapters&&!chapters.hidden&&!chapters.contains(event.target)&&!event.target.closest?.("#chapterToggle"))chapters.hidden=true;
+ },true);
+ const prepare=d=>{
+  if(!d.open||d.querySelector(":scope > .dk-ui-close,:scope > .dk-movie-details-close,.dk-library-settings-heading .dk-ui-close"))return;
+  const x=document.createElement("button");x.className="btn dk-ui-close";x.type="button";x.textContent="×";x.setAttribute("aria-label",pair("Close","Закрыть"));x.title=x.getAttribute("aria-label");x.onclick=()=>closeDialog(d);d.prepend(x);
+ };
+ let scheduled=false;
+ function refresh(){
+  scheduled=false;for(const d of document.querySelectorAll("dialog[open]"))prepare(d);
+  for(const panel of [document.getElementById("dkInlineLibrarySettings"),document.getElementById("playerSettingsPanel")]){
+   if(!panel||!panel.getClientRects().length)continue;
+   let b=panel.querySelector(":scope > .dk-settings-back-top");
+   if(!b){b=document.createElement("button");b.type="button";b.className="btn dk-settings-back-top";b.hidden=true;b.onclick=()=>panel.scrollTo({top:0,behavior:"smooth"});panel.append(b);}
+   const label=pair("Back to Top","Наверх");if(b.textContent!==label)b.textContent=label;
+   const extra=b.hidden?0:b.offsetHeight+12;const needed=panel.scrollHeight-extra>panel.clientHeight+8;
+   if(b.hidden===needed)b.hidden=!needed;
+  }
+ }
+ const schedule=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(refresh);}};
+ new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["open","hidden"]});
+ window.addEventListener("resize",schedule);document.addEventListener("dk-settings-layout",schedule,true);schedule();
+})();

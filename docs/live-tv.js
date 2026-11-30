@@ -508,7 +508,7 @@ async function loadBuiltin(id,force=false){
   if(active){render();void enrichCatalog();}
  }catch(_){
   if(active&&!builtinRows[id].length&&(mode==="us"||mode==="free"))report("Public "+source.name+" directory unavailable; saved channels still work.","Список "+source.name+" недоступен; избранные каналы сохранены.");
- }finally{builtinLoading.delete(id);}
+ }finally{builtinLoading.delete(id);if(id==="state"&&selectedState&&stateAtStart!==selectedState&&active)void loadBuiltin("state");}
 }
 function ensureBuiltins(){void loadBuiltin("us");void loadBuiltin("free");if(selectedState)void loadBuiltin("state");}
 function showUS(){

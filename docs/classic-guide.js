@@ -1,0 +1,81 @@
+/* DK Classic Guide: DK Softworks original programme-grid component. */
+(function(root,factory){"use strict";
+ const api=factory();
+ if(typeof module==="object"&&module.exports)module.exports=api;
+ else root.DKClassicGuide=api;
+})(typeof window!=="undefined"?window:globalThis,function(){
+ "use strict";
+ const element=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+ function segments(programmes,start,end){
+  const events=(Array.isArray(programmes)?programmes:[]).filter(p=>Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>start&&p.start<end).sort((a,b)=>a.start-b.start||a.end-b.end);
+  const out=[];let cursor=start;
+  for(const p of events){
+   const begin=Math.max(cursor,p.start,start),finish=Math.min(end,p.end);
+   if(begin>cursor)out.push({start:cursor,end:begin,event:null});
+   if(finish>begin)out.push({start:begin,end:finish,event:p});
+   cursor=Math.max(cursor,finish);if(cursor>=end)break;
+  }
+  if(cursor<end)out.push({start:cursor,end,event:null});
+  return out;
+ }
+ function number(row){
+  const m=/^(\d+)(?:\.(\d+))?$/.exec(String(row.number||""));
+  return m?Number(m[1])*10000+Number(m[2]||0):Infinity;
+ }
+ function render(o){
+  const {grid,rows,programmes,attachLogo,play,schedule,save,isSaved,key,onShift,onSelect,selection,offset=0,translate}=o;
+  const t=(en,ru)=>translate?translate(en,ru):en;
+  const time=seconds=>new Date(seconds*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+  const from=Math.floor(Date.now()/1800000)*1800+offset*3600,to=from+7200;
+  const btn=(label,fn,cls="dk-classic-button")=>{const b=element("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;};
+  const root=element("section","dk-classic-guide"),head=element("header","dk-classic-top"),details=element("div","dk-classic-details"),nav=element("div","dk-classic-nav"),slots=element("div","dk-classic-times"),list=element("div","dk-classic-rows");
+  root.setAttribute("aria-label",t("Programme grid guide","Таблица телепрограммы"));
+  nav.append(btn(t("◀ Earlier","◀ Раньше"),()=>onShift(-2)),btn(t("Now","Сейчас"),()=>onShift(0)),btn(t("Later ▶","Позже ▶"),()=>onShift(2)));
+  head.append(details,nav);
+  slots.append(element("strong","dk-classic-date",new Date(from*1000).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})));
+  for(let i=0;i<4;i++)slots.append(element("strong","dk-classic-hour",time(from+i*1800)));
+  let focused=null;
+  function choose(row,event,cell){
+   details.replaceChildren();
+   const description=element("div","dk-classic-copy"),controls=element("div","dk-classic-actions");
+   description.append(element("small","dk-classic-channel-label",[row.number,row.name].filter(Boolean).join(" · ")),
+    element("strong","dk-classic-programme-title",event?.title||row.name),
+    element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
+   if(event?.desc)description.append(element("p","dk-classic-description",event.desc));
+   controls.append(btn(t("Watch Live","Смотреть"),()=>play(row)),btn(t("Schedule","Расписание"),()=>schedule(row)));
+   const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
+    save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
+   });
+   controls.append(favorite);details.append(description,controls);
+   focused?.classList.remove("dk-classic-focused");focused=cell;focused?.classList.add("dk-classic-focused");
+   onSelect({key:key(row),start:event?.start??null});
+  }
+  const sorted=[...rows].sort((a,b)=>number(a)-number(b)||String(a.name||"").localeCompare(String(b.name||""),undefined,{numeric:true})).slice(0,250);
+  let initialRow=null,initialEvent=null,initialCell=null;
+  for(const row of sorted){
+   const rowKey=key(row),line=element("div","dk-classic-row");
+   const station=btn("",()=>choose(row,null,station),"dk-classic-station");
+   const logo=element("span","dk-classic-logo");attachLogo(logo,row);
+   station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",row.name));
+   station.title=[row.number,row.name].filter(Boolean).join(" · ");
+   const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
+   for(const part of segments(events,from,to)){
+    const event=part.event,cell=btn(event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
+    cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";
+    cell.title=event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
+    strip.append(cell);
+    if(selection?.key===rowKey&&selection?.start===(event?.start??null))initialCell=cell;
+   }
+   line.append(station,strip);list.append(line);
+   if(!initialRow||selection?.key===rowKey){
+    initialRow=row;
+    initialEvent=events.find(e=>e.start<=Date.now()/1000&&e.end>Date.now()/1000)||null;
+    if(selection?.key===rowKey)initialEvent=events.find(e=>e.start===selection.start)||initialEvent;
+   }
+  }
+  root.append(head,slots,list);grid.append(root);
+  if(initialRow)choose(initialRow,initialEvent,initialCell);
+  if(rows.length>250)grid.append(element("p","dk-live-muted",t("Showing first 250 channels. Use search to narrow the guide.","Показаны первые 250 каналов. Уточните поиск.")));
+ }
+ return Object.freeze({segments,render});
+});

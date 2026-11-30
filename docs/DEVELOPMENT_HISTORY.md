@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.30.0
+
+Added Linux DVB transport streaming from an already scanned ATSC 1.0 station, using the original tuner backend and player instead of launching an alternate player. Helper validates saved channels, reads PAT/PMT, attaches selected-program DVB PID filters, and delivers MPEG-TS via stdout. Native host bridges that output to its existing session-scoped loopback proxy, handles tuner release, channel changes and scanner conflicts, and enables Watch Live on Antenna TV cards. Old helpers are detected by a capability check. Added a C++ synthetic PAT/PMT unit-test fixture and Node source regression assertions. Installed Hauppauge HVR-955Q reception and audio verification remain outstanding. No direct local DVB recording yet.
+
 ## 2026-11-30 — 1.29.0
 
 Built-in U.S. and Free-TV directories, 50 states plus territories/DC selection, six Live TV start choices and bounded cache/refresh wired into original Live TV rather than a new subsystem. Existing Player, EPG, saved channels, DVR, World TV, tuner discovery and My Channels remain. Added docs/live-tv-sources.js, source contract tests and LIVE_TV_BUILTIN_US_ROADMAP.md. Source syntax and selected adapter checks pass; installed channel reception and local antenna live playback not verified.

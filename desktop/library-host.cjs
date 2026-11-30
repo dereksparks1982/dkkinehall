@@ -1277,7 +1277,7 @@ async function liveResource(value,kind,guideNames=[]){
  if(typeof value!=="string"||value.length>4096||!["playlist","guide","logo","catalog"].includes(kind)||liveResourceBusy>=6)throw Error("TV resource unavailable");
  if(kind==="logo"){const hit=logoDiskGet(value);if(hit)return hit;}
  const limit=kind==="logo"?2*1024*1024:kind==="guide"?32*1024*1024:kind==="catalog"?32*1024*1024:8*1024*1024;
- liveResourceBusy++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),kind==="guide"&&Array.isArray(guideNames)&&guideNames.length?180000:45000);if(kind==="logo")tvBackground.add(controller);
+ liveResourceBusy++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),kind==="guide"&&Array.isArray(guideNames)&&guideNames.length?360000:45000);if(kind==="logo")tvBackground.add(controller);
  try{
   const {reply,url}=await followStream(value,null,{signal:controller.signal,timeout:15000});
   if(reply.statusCode!==200){reply.destroy();throw Error("TV resource unavailable");}

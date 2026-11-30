@@ -3329,6 +3329,8 @@
     if(typeof ResizeObserver==="function")new ResizeObserver(refreshLiveSpatial).observe(screen);
 
   }
+  const nativeVlcPanel=window.DKNativeVlcUI?.attach({bridge:rawCodecBridge,current,resolveFile:codecSource,pauseOriginal:()=>{media.pause();settingsDetails.open=false;},position:playbackSeconds,notice:status});
+  if(nativeVlcPanel){const nativeButton=document.createElement("button");nativeButton.type="button";nativeButton.className="btn ghost";nativeButton.id="dkOpenNativeVlc";nativeButton.textContent="Native playback…";nativeButton.onclick=()=>void nativeVlcPanel.open(false);byId("openEmpty").after(nativeButton);}
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
     const section=document.createElement("section");section.id="dvdSettings";section.className="player-settings-section dk-picture-settings";
     const title=document.createElement("strong");title.textContent="DVD playback";
@@ -3341,6 +3343,7 @@
       section.append(label,select);return select;
     };
     section.append(title);
+    if(nativeVlcPanel){const b=document.createElement("button");b.type="button";b.className="btn";b.textContent="Native DVD / Blu-ray / media playback…";b.onclick=()=>void nativeVlcPanel.open(true);section.append(b);}
     const titleNumber=numberField("dvdTitleNumber","DVD title",99);
     const chapterNumber=numberField("dvdChapterNumber","Start chapter",999);
     const angleNumber=numberField("dvdAngleNumber","DVD angle",9);
@@ -6248,6 +6251,7 @@
     const close=document.createElement("button");close.type="button";close.className="dk-menu-close";close.textContent="×";close.setAttribute("aria-label",streamSay("Close","Закрыть"));close.onclick=closeContextMenu;contextMenu.append(close);
     activeMenuSection = contextMenu;
     addMenuHeading("Playback");
+    if(nativeVlcPanel)addMenuItem("Play with native VLC engine",()=>void nativeVlcPanel.open(true));
     addMenuItem(media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
     addMenuItem("⏹  Stop", () => byId("stop").click());
     addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled: state.current <= 0});

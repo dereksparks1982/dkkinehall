@@ -2194,9 +2194,10 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Native playback request rejected");
     if(action==="status-runtime")return nativeVlc.status();
     if(action==="close"){nativeVlc.stop();return true;}
+    if(action==="start-runtime")return nativeVlc.start(windowRef);
     if(action==="open"){
       const source=await resolvePlaybackSource(value);
-      const media=isDVD(source)?{kind:source.audioCD?"cdda":source.bluray?"bluray":"dvd",source:source.path}:isNetwork(source)?{kind:"network",source:source.url}:{kind:"file",source:selectedFile(source)};
+      const media=isDVD(source)?{kind:source.audioCD?"cdda":source.bluray?"bluray":"dvd",source:source.folder&&!source.bluray?path.dirname(source.path):source.path}:isNetwork(source)?{kind:"network",source:source.url}:{kind:"file",source:selectedFile(source)};
       return nativeVlc.command(windowRef,"open",media);
     }
     if(action==="choose"){

@@ -1,3 +1,7 @@
+# DK Kinehall 1.20.0 development build
+
+Integrate libVLC 3 as an opt-in native engine within the existing Kinehall window. Direct native disc, track, subtitle, clock, teletext, video and 360 controls; private Ubuntu package staging by updater. Existing Chromium and FFmpeg paths preserved. No installed runtime claim or automatic selection yet. No tag published via connector.
+
 # DK Kinehall 1.19.0 development build
 
 Four VLC implementation slices: legacy text subtitle import (MicroDVD, SubViewer, SAMI, MPL2); subtitle rate correction; expanded customizable Player hotkeys; customizable Library hotkeys. Source implementation. No global shortcuts or full ASS typesetting claim. No tag published via connector.

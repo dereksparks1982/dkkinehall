@@ -5,11 +5,15 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.19.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.20.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## Owner-directed implementation priority (2026-11-30)
 
 Implement remaining VLC features without blocking development on installed or hardware acceptance. Preserve unresolved bugs and runtime requirements; owner will report problems during ordinary use.
+
+## 1.20.0 native VLC engine integration
+
+Owner-directed reuse of existing playback engines instead of recreating VLC internals. Source added: isolated libVLC 3 worker, X11 child video surface inside Kinehall, native source and disc selection, interactive menu commands, audio/video/subtitle tracks, ASS/SSA via native rendering, audio and subtitle offsets, playback speed, frame step, picture aspect/crop/deinterlace, teletext and 360 viewpoint. The normal Ubuntu updater attempts a private APT-extracted runtime and preserves existing playback if unavailable. Native panel is opt-in, not yet automatic or integrated with normal queue/history/controls. Runtime capability depends on upstream modules, host ABI and display system. Remaining: renderer discovery/casting, native HDR display path, gapless, full extension APIs, audio CD metadata, automatic engine handoff, distribution and owner runtime reports.
 
 ## 1.19.0 four VLC implementation slices
 

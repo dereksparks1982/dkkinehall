@@ -54,6 +54,7 @@ async function start(win){
  return s.readyPromise;
 }
 async function command(win,action,value){
+ if(!active)throw Error("Native VLC closed");
  await start(win);const s=active;if(!s||!s.ready)throw Error("Native VLC closed");
  if(s.pending.size>16)throw Error("Native VLC busy");
  return new Promise((resolve,reject)=>{

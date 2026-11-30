@@ -51,7 +51,7 @@ def main():
     unmap=x("XUnmapWindow",I,P,X)
     destroy=x("XDestroyWindow",I,P,X)
     close_display=x("XCloseDisplay",I,P)
-    options=[b"--ignore-config",b"--no-plugins-cache",b"--no-video-title-show",b"--no-osd",b"--no-media-library"]
+    options=[b"--ignore-config",b"--no-plugins-cache",b"--no-video-title-show",b"--no-osd"]
     args=(S*len(options))(*options)
     instance=fn("new",P,I,C.POINTER(S))(len(options),args)
     if not instance: raise RuntimeError("libVLC initialization failed")

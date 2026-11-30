@@ -4818,17 +4818,18 @@
     try{
       context=new AudioContextType();
       const gain=context.createGain();
-      const input=context.createGain();
+      const input=context.createGain(),processingInput=context.createGain();
+      input.connect(processingInput);
       const output=desktopVolume?createAudioOutput(context,gain):null;
       if(!output)gain.connect(context.destination);
       // Set up output before binding the media source (binding is one-time).
       let effects=null;
       if(desktopVolume){
-        try{effects=createAudioEffects(context,input,gain);}catch(_){input.disconnect();input.connect(gain);}
-      }else input.connect(gain);
+        try{effects=createAudioEffects(context,processingInput,gain);}catch(_){processingInput.disconnect();processingInput.connect(gain);}
+      }else processingInput.connect(gain);
       const source=context.createMediaElementSource(media);
       source.connect(input);
-      volumeAudioGraph={context,gain,effects,source,input,output,center:null};
+      volumeAudioGraph={context,gain,effects,source,input,processingInput,output,center:null,delayNode:null,delayMs:0};
       media.addEventListener("play",resumeBoost);
       resumeBoost();
       return true;
@@ -4838,6 +4839,32 @@
       return false;
     }
   };
+  // Audio-only delay for the decoded media-element path. Zero is a direct
+  // connection. Recreate the delay on discontinuities so old samples cannot leak.
+  const audioSyncKey="dk-kinehall.audio-delay.v1";
+  const audioDelayPrefs=read(audioSyncKey,{});
+  const clampAudioDelay=value=>Math.max(0,Math.min(5000,Math.round(Number(value)||0)));
+  const audioDelayFor=item=>item?.key&&audioDelayPrefs&&Object.hasOwn(audioDelayPrefs,item.key)?clampAudioDelay(audioDelayPrefs[item.key]):0;
+  const routeAudioDelay=(graph,value,flush=false)=>{
+    if(!graph)return value===0;
+    const ms=clampAudioDelay(value);
+    if(graph.delayMs===ms&&!flush)return true;
+    const {context,input,processingInput}=graph;
+    try{
+      input.disconnect();
+      if(graph.delayNode){graph.delayNode.disconnect();graph.delayNode=null;}
+      if(ms){
+        const delay=context.createDelay(5);
+        delay.delayTime.value=ms/1000;
+        input.connect(delay);delay.connect(processingInput);graph.delayNode=delay;
+      }else input.connect(processingInput);
+      graph.delayMs=ms;return true;
+    }catch(_){
+      try{input.disconnect();graph.delayNode?.disconnect();input.connect(processingInput);}catch(_){}
+      graph.delayNode=null;graph.delayMs=0;return false;
+    }
+  };
+  let refreshAudioDelayUI=()=>{};
   // Optional stereo mid/side matrix. Side signal is retained; mid gain
   // is reduced. This is NOT a learned dialogue/background separator.
   const setVoiceCenter=factor=>{
@@ -4959,6 +4986,15 @@
   for(const name of ["playing","seeked","canplay"])media.addEventListener(name,()=>{if(name==="seeked")++digitalSeekSerial;digitalWaiting=false;void digitalTick();});
   for(const name of ["pause","ratechange","ended","emptied","error"])media.addEventListener(name,()=>void digitalTick());
   window.addEventListener("pagehide",()=>{if(digitalLink)void rawCodecBridge.digitalStop(digitalLink.id).catch(()=>{});});
+  const audioDelayAvailable=()=>Boolean(desktopVolume&&supportsVolumeBoost&&typeof AudioContextType?.prototype?.createDelay==="function"&&current()?.kind==="file"&&!current()?.audio&&!state.stopped&&!digitalLink&&!digitalOpening&&!mkvAudio?.active());
+  const syncAudioDelay=(flush=false)=>{
+    const desired=audioDelayAvailable()?audioDelayFor(current()):0;
+    if(desired&&!media.paused&&!media.seeking&&!media.ended){
+      if(!ensureVolumeBoost())return false;
+      return routeAudioDelay(volumeAudioGraph,desired,flush);
+    }
+    return routeAudioDelay(volumeAudioGraph,0,flush);
+  };
   const applyVolume = () => {
     const separateAudio=Boolean(mkvAudio?.active());
     if(!separateAudio&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
@@ -4969,6 +5005,7 @@
     media.volume=volumeAudioGraph?1:Math.min(1,originalLevel);
     if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio||digitalLink?0:originalLevel;
     media.muted=separateAudio||userMuted||!!digitalLink;
+    syncAudioDelay();refreshAudioDelayUI();
     resumeBoost();
     if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink?0:originalLevel);
     updateVoiceoverGain();
@@ -5026,6 +5063,41 @@
     const outputNote=document.createElement("p");outputNote.className="helper";
     outputNote.textContent=local("Choose a mode manually. Headphones and stereo speakers use stereo downmixing. Other modes follow system routing. Volume is remembered for each mode. Peak protection reduces clipping inside the player, not hardware distortion.","Выберите режим вручную. Наушники и стереодинамики используют стереосведение. Другие режимы используют системный вывод. Громкость запоминается для каждого режима. Защита уменьшает перегрузку в проигрывателе, но не искажения оборудования.");
     section.append(modeLabel,modeSelect,protectLabel,outputNote);
+    const syncTitle=document.createElement("strong");syncTitle.textContent="Audio synchronization";
+    const syncRow=document.createElement("div");syncRow.className="inline-buttons";
+    const syncValue=document.createElement("output");syncValue.setAttribute("aria-live","polite");
+    const syncNote=document.createElement("p");syncNote.className="helper";
+    const syncButtons=[["Earlier (−50 ms)",-50],["Later (+50 ms)",50],["Reset",0]].map(([label,step])=>{
+      const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=label;
+      b.addEventListener("click",()=>{
+        const item=current();if(!audioDelayAvailable()||!item?.key)return;
+        const ms=step?clampAudioDelay(audioDelayFor(item)+step):0;
+        if(ms&&!ensureVolumeBoost()){status("Audio delay unavailable for this output.");return;}
+        const next=Object.assign(Object.create(null),audioDelayPrefs||{});
+        delete next[item.key];if(ms)next[item.key]=ms;
+        const keys=Object.keys(next);for(const key of keys.slice(0,Math.max(0,keys.length-120)))delete next[key];
+        if(audioDelayPrefs&&typeof audioDelayPrefs==="object"){
+          for(const key of Object.keys(audioDelayPrefs))delete audioDelayPrefs[key];
+          for(const key of Object.keys(next))Object.defineProperty(audioDelayPrefs,key,{value:next[key],writable:true,enumerable:true,configurable:true});
+          write(audioSyncKey,audioDelayPrefs);
+        }
+        const ok=syncAudioDelay(true);refreshAudioDelayUI();
+        status(ok?"Audio delay: "+ms+" ms":"Audio delay unavailable for this output.",ok);
+      });syncRow.append(b);return b;
+    });
+    syncRow.append(syncValue);
+    refreshAudioDelayUI=()=>{
+      const ms=audioDelayFor(current()),available=audioDelayAvailable();
+      syncValue.textContent=ms+" ms";
+      syncButtons[0].disabled=!available||ms===0;
+      syncButtons[1].disabled=!available||ms===5000;
+      syncButtons[2].disabled=!available||ms===0;
+      syncNote.textContent=available?"Delay decoded audio by up to 5 seconds; earlier reduces the delay. Saved per video. Negative offsets are not yet supported.":"Available for local video with decoded media-element audio; separate MKV and compressed digital output bypass this control.";
+    };
+    section.append(syncTitle,syncRow,syncNote);refreshAudioDelayUI();
+    for(const name of ["playing","pause","seeking","seeked","emptied","ended","loadedmetadata","error"]){
+      media.addEventListener(name,()=>{syncAudioDelay(["pause","seeking","emptied","ended","error"].includes(name));refreshAudioDelayUI();});
+    }
     const sinkLabel=document.createElement("label"),sinkSelect=document.createElement("select"),sinkRefresh=document.createElement("button"),sinkNote=document.createElement("p");
     sinkLabel.htmlFor="dkOutputDevice";sinkLabel.textContent=local("Playback device","Устройство воспроизведения");sinkSelect.id="dkOutputDevice";sinkRefresh.type="button";sinkRefresh.className="btn small";sinkRefresh.textContent=local("Refresh output devices","Обновить устройства вывода");sinkNote.className="helper";sinkNote.setAttribute("role","status");
     const refreshSinks=async()=>{let devices=[];try{devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput"&&d.deviceId&&d.deviceId!=="default"&&d.deviceId!=="communications");}catch(_){}const option=document.createElement("option");option.value="";option.textContent=local("System default","Системное устройство");sinkSelect.replaceChildren(option);let n=0;for(const d of devices){const o=document.createElement("option");o.value=d.deviceId;o.textContent=d.label||local("Audio output ","Звуковой выход ")+(++n);sinkSelect.append(o);}if(preferredSink&&!devices.some(d=>d.deviceId===preferredSink)){const ok=await setAudioSink("");sinkNote.textContent=ok?local("Saved device unavailable; using system default.","Сохранённое устройство недоступно; используется системное."):local("Saved output unavailable; check system routing.","Сохранённый выход недоступен; проверьте системные настройки.");}sinkSelect.value=preferredSink;sinkSelect.disabled=!devices.length||typeof AudioContextType?.prototype?.setSinkId!=="function";if(!devices.length)sinkNote.textContent=local("No selectable outputs exposed by the system. System routing remains available.","Система не предоставила выходы для выбора. Системный вывод доступен.");};

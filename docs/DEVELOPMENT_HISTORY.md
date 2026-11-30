@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.25.0
+
+Existing continuous music playback now optionally preloads a compatible next direct-play audio track and bridges the audio while the original Kinehall media element opens and synchronizes that track. Incompatible formats or audio output settings safely retain the no-countdown transition. Preserves the original player; source and syntax verification only. Hardware timing and sample-accurate gapless parity remain open.
+
 ## 2026-11-30 — 1.24.0
 
 Added optional OS-wide media keys under Player Hotkeys: Play/Pause, Stop, Previous and Next. The native host registers only those media accelerators, routes them through the existing playback command bridge, unregisters only Kinehall-owned keys, and exposes partial registration status to the UI. Disabled by default to avoid taking over another media application's controls. Source build; installed X11/Wayland acceptance outstanding.

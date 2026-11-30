@@ -13,7 +13,7 @@ NODE = r"""
 const fs=require("node:fs"), vm=require("node:vm");
 const source=fs.readFileSync(process.argv[1],"utf8");
 const start=source.indexOf("const historicalConversionProfiles=");
-const end=source.indexOf("async function historicalConversionAvailability()",start);
+const end=source.indexOf("// Original DK FLIC writer:",start);
 if(start<0||end<0)throw Error("Missing historical converter code");
 const rows=vm.runInNewContext(source.slice(start,end)+"\nObject.entries(historicalConversionProfiles).map(([id,p])=>({id,...p,args:historicalConversionOptions(p,0)}));");
 process.stdout.write(JSON.stringify(rows));
@@ -50,7 +50,7 @@ def main():
                     "-count_frames", "-show_entries",
                     "stream=codec_name,codec_type,nb_read_frames",
                     "-of", "json", dest))["streams"]
-                assert any(s["codec_name"] == p["codec"] and int(s["nb_read_frames"]) == 12
+                assert any(s["codec_name"] == p["codec"] and int(s["nb_read_frames"]) == p.get("fixtureFrames", 12)
                            for s in streams if s["codec_type"] == "video"), streams
                 assert any(int(s["nb_read_frames"]) > 0
                            for s in streams if s["codec_type"] == "audio"), streams

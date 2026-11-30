@@ -3703,10 +3703,219 @@ const historicalConversionProfiles={
    "-profile:v",
    "dnxhr_hq"
   ]
+ },
+ "xdcam60": {
+  "ext": "mxf",
+  "muxer": "mxf",
+  "encoder": "mpeg2video",
+  "codec": "mpeg2video",
+  "pixel": "yuv422p",
+  "audio": "pcm_s24le",
+  "extra": [
+   "-b:v",
+   "50M",
+   "-minrate",
+   "50M",
+   "-maxrate",
+   "50M",
+   "-bufsize",
+   "17825792",
+   "-g",
+   "15",
+   "-bf",
+   "2",
+   "-flags",
+   "+ildct+ilme",
+   "-top",
+   "1",
+   "-profile:v",
+   "0",
+   "-level:v",
+   "2",
+   "-r",
+   "30000/1001"
+  ],
+  "filter": "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=60000/1001,tinterlace=interleave_top",
+  "fixtureFrames": 14,
+  "verifyAll": true
+ },
+ "xdcam50": {
+  "ext": "mxf",
+  "muxer": "mxf",
+  "encoder": "mpeg2video",
+  "codec": "mpeg2video",
+  "pixel": "yuv422p",
+  "audio": "pcm_s24le",
+  "extra": [
+   "-b:v",
+   "50M",
+   "-minrate",
+   "50M",
+   "-maxrate",
+   "50M",
+   "-bufsize",
+   "17825792",
+   "-g",
+   "12",
+   "-bf",
+   "2",
+   "-flags",
+   "+ildct+ilme",
+   "-top",
+   "1",
+   "-profile:v",
+   "0",
+   "-level:v",
+   "2",
+   "-r",
+   "25"
+  ],
+  "filter": "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=50,tinterlace=interleave_top",
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "dvntsc": {
+  "ext": "dv",
+  "muxer": "dv",
+  "encoder": "dvvideo",
+  "codec": "dvvideo",
+  "pixel": "yuv411p",
+  "audio": "pcm_s16le",
+  "extra": [
+   "-r",
+   "30000/1001",
+   "-ac",
+   "2"
+  ],
+  "filter": "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=640:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=640:480:(ow-iw)/2:(oh-ih)/2,scale=720:480,setsar=8/9",
+  "fixtureFrames": 14,
+  "verifyAll": true
+ },
+ "dvpal": {
+  "ext": "dv",
+  "muxer": "dv",
+  "encoder": "dvvideo",
+  "codec": "dvvideo",
+  "pixel": "yuv420p",
+  "audio": "pcm_s16le",
+  "extra": [
+   "-r",
+   "25",
+   "-ac",
+   "2"
+  ],
+  "filter": "scale=trunc(iw*sar/2)*2:ih,setsar=1,scale=768:576:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=768:576:(ow-iw)/2:(oh-ih)/2,scale=720:576,setsar=16/15",
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "prores_hq": {
+  "ext": "mov",
+  "muxer": "mov",
+  "encoder": "prores",
+  "codec": "prores",
+  "pixel": "yuv422p10le",
+  "audio": "pcm_s24le",
+  "extra": [
+   "-profile:v",
+   "3"
+  ],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "prores_proxy": {
+  "ext": "mov",
+  "muxer": "mov",
+  "encoder": "prores",
+  "codec": "prores",
+  "pixel": "yuv422p10le",
+  "audio": "pcm_s16le",
+  "extra": [
+   "-profile:v",
+   "0"
+  ],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "dnxhr_hqx": {
+  "ext": "mxf",
+  "muxer": "mxf",
+  "encoder": "dnxhd",
+  "codec": "dnxhd",
+  "pixel": "yuv422p10le",
+  "audio": "pcm_s24le",
+  "extra": [
+   "-profile:v",
+   "dnxhr_hqx"
+  ],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "dnxhr_lb": {
+  "ext": "mxf",
+  "muxer": "mxf",
+  "encoder": "dnxhd",
+  "codec": "dnxhd",
+  "pixel": "yuv422p",
+  "audio": "pcm_s16le",
+  "extra": [
+   "-profile:v",
+   "dnxhr_lb"
+  ],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "archive10": {
+  "ext": "mkv",
+  "muxer": "matroska",
+  "encoder": "ffv1",
+  "codec": "ffv1",
+  "pixel": "yuv422p10le",
+  "audio": "pcm_s24le",
+  "extra": [
+   "-level",
+   "3",
+   "-slicecrc",
+   "1"
+  ],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "utvideo": {
+  "ext": "avi",
+  "muxer": "avi",
+  "encoder": "utvideo",
+  "codec": "utvideo",
+  "pixel": "yuv422p",
+  "audio": "pcm_s16le",
+  "extra": [],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "magicyuv": {
+  "ext": "avi",
+  "muxer": "avi",
+  "encoder": "magicyuv",
+  "codec": "magicyuv",
+  "pixel": "yuv422p",
+  "audio": "pcm_s16le",
+  "extra": [],
+  "fixtureFrames": 12,
+  "verifyAll": true
+ },
+ "zmbv": {
+  "ext": "avi",
+  "muxer": "avi",
+  "encoder": "zmbv",
+  "codec": "zmbv",
+  "pixel": "bgr24",
+  "audio": "pcm_s16le",
+  "extra": [],
+  "fixtureFrames": 12,
+  "verifyAll": true
  }
 };
 function historicalConversionOptions(p,height){
- const filter=(height?"scale=-2:min(ih\\,"+height+"),":"")+"pad=ceil(iw/4)*4:ceil(ih/4)*4";
+ const filter=p.filter||((height?"scale=-2:min(ih\\,"+height+"),":"")+"pad=ceil(iw/4)*4:ceil(ih/4)*4");
  return ["-map","0:V:0","-map","0:a:0?","-sn","-dn","-map_metadata","-1","-vf",filter,"-pix_fmt",p.pixel,"-c:v",p.encoder,"-c:a",p.audio,"-ar","48000",...p.extra,"-threads","1","-f",p.muxer];
 }
 // Original DK FLIC writer: fixed RGB332 palette and full indexed frames.
@@ -3837,7 +4046,7 @@ async function extractAudio(event,format,profile={},id){
   if(copy){const muxer=videoFormats[format][0];options=["-map","0:V:0","-map","0:a?","-map","0:s?","-c","copy","-map_metadata","0","-map_chapters","0",...(["mp4","mov"].includes(format)?["-movflags","+faststart"]:[]),"-f",muxer];}
   let flicTrack="0:V:0";
   if(flic&&selection){const index=Number(profile.videoTrack??-1),track=index===-1?selection.tracks.find(st=>st.type==="video"):selection.tracks.find(st=>st.type==="video"&&st.index===index);if(!track)throw Error("No selected video track");flicTrack="0:"+track.index;}
-  if(selection&&!flic)options=conversionTrackOptions(selection,profile,video,format,options,copy);
+  if(selection&&!flic){if(historical?.muxer==="dv"&&Number(profile.audioTrack)===-3)throw Error("DV preset accepts a single stereo audio track");options=conversionTrackOptions(selection,profile,video,format,options,copy);}
   const results=[];
   for(const [index,job] of jobs.entries()){
    if(jfClosing||conversionJob.cancelled)break;
@@ -3852,7 +4061,7 @@ async function extractAudio(event,format,profile={},id){
     else await conversionRun(["-protocol_whitelist","file","-i",source,...options,output]);
     conversionCheck();const bytes=fs.statSync(output).size;if(!bytes)throw Error("No media output");
     // Verify that a new historical export can actually decode before publishing it.
-    if(flic||historical){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0",...(flic?[]:["-frames:v","1"]),"-an","-f","null","-"]);conversionCheck();}
+    if(flic||historical){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0",...(flic||historical?.verifyAll?[]:["-frames:v","1"]),...(historical?.verifyAll?["-map","0:a?"]:["-an"]),"-f","null","-"]);conversionCheck();}
     fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true});
    }catch(error){if(conversionJob.cancelled)break;if(!batch)throw error;results.push({name:path.basename(job.source),ok:false,error:String(error?.message||error).slice(0,500)});}
    finally{audioExtractChild=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}folder=null;}

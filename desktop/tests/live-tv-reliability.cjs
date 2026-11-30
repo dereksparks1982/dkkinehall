@@ -26,6 +26,12 @@ const xml='<?xml version="1.0"?><tv>'
  await assert.rejects(()=>extract(Readable.from(parts),{names:["WILL-NOT-MATCH"],gzip:true}),/requested stations matched/);
  const host=read("desktop/library-host.cjs"),preload=read("desktop/library-preload.cjs");
  const ui=read("docs/live-tv.js"),player=read("docs/player.js"),html=read("docs/index.html");
+ const packaging=read("maintenance/library_bundle.py"),sync=read("maintenance/sync_original_runtime.py");
+ assert(packaging.includes('GUIDE_SLICE="resources/app/desktop/xmltv-guide-slice.cjs"'));
+ assert(sync.includes('archive.extractfile("./resources/app/desktop/xmltv-guide-slice.cjs")'));
+ assert(ui.includes("localBroadcastGuideSources=["));
+ assert(ui.includes("isWichitaAntenna=()"));
+ assert(ui.includes('Refresh Online Local Guide'));
  for(const needle of [
   'require("./xmltv-guide-slice.cjs").extract',
   'ipcMain.handle("dk-live-tv:record-atsc"',

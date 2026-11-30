@@ -1,12 +1,12 @@
 "use strict";
 /* One native window, persistent Library and Player views. */
-const {ipcMain,WebContentsView,app,dialog,shell,desktopCapturer}=require("electron");
+const {ipcMain,WebContentsView,app,dialog,shell,desktopCapturer,globalShortcut}=require("electron");
 const native=require("./library-indexer.cjs");
 const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.23.0";
+const VERSION="1.24.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -4414,6 +4414,46 @@ function remoteDispatch(command){
     catch(_){clearTimeout(timer);remoteControlPending.delete(id);resolve({ok:false,error:"player-not-ready"});}
   });
 }
+
+/* Optional OS-wide media-key control. These keys are deliberately opt-in:
+ * registering them globally can otherwise take Play/Next/Previous away from
+ * another media application. The callbacks reuse the same bounded playback
+ * command bridge as the local control socket. */
+const globalMediaKeyDefinitions=Object.freeze([
+  ["MediaPlayPause","toggle"],
+  ["MediaStop","stop"],
+  ["MediaPreviousTrack","previous"],
+  ["MediaNextTrack","next"]
+]);
+const globalMediaKeysFile=()=>path.join(app.getPath("userData"),"global-media-keys-v1.json");
+let globalMediaRegistered=new Set();
+function readGlobalMediaKeysEnabled(){
+  try{return JSON.parse(fs.readFileSync(globalMediaKeysFile(),"utf8"))?.enabled===true;}catch(_){return false;}
+}
+function writeGlobalMediaKeysEnabled(enabled){
+  const file=globalMediaKeysFile(),temp=file+".tmp";
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(temp,JSON.stringify({enabled:enabled===true}),{mode:0o600});
+  fs.renameSync(temp,file);
+}
+function stopGlobalMediaKeys(){
+  for(const accelerator of globalMediaRegistered){
+    try{globalShortcut.unregister(accelerator);}catch(_){}
+  }
+  globalMediaRegistered.clear();
+}
+function applyGlobalMediaKeys(enabled){
+  stopGlobalMediaKeys();
+  if(enabled===true&&app.isReady()){
+    for(const [accelerator,command] of globalMediaKeyDefinitions){
+      try{
+        if(globalShortcut.register(accelerator,()=>{void remoteDispatch({command}).catch(()=>{});}))
+          globalMediaRegistered.add(accelerator);
+      }catch(_){}
+    }
+  }
+  return {enabled:enabled===true,registered:Array.from(globalMediaRegistered)};
+}
 function startRemoteControl(){
   if(process.platform!=="linux"||remoteControlServer||!process.env.XDG_RUNTIME_DIR)return;
   try{
@@ -5440,6 +5480,18 @@ function install(originalWindow,originalPlayer){
   });
   if(!app.requestSingleInstanceLock()){app.quit();return;}
   startRemoteControl();
+  applyGlobalMediaKeys(readGlobalMediaKeysEnabled());
+  home.once("closed",stopGlobalMediaKeys);app.once("will-quit",stopGlobalMediaKeys);
+  ipcMain.handle("dk-library:global-media-keys",(event,action,value)=>{
+    if(!onlyPlayer(event))throw Error("Global hotkey request rejected");
+    if(action==="get")return {enabled:readGlobalMediaKeysEnabled(),registered:Array.from(globalMediaRegistered)};
+    if(action==="set"){
+      const enabled=value===true;
+      writeGlobalMediaKeysEnabled(enabled);
+      return applyGlobalMediaKeys(enabled);
+    }
+    throw Error("Unknown global hotkey action");
+  });
   const stopAllLua=()=>{for(const id of luaExtensions.keys())stopLuaExtension(id,true);};
   home.once("closed",stopAllLua);app.once("before-quit",stopAllLua);
   ipcMain.handle("dk-library:lua-player-event",(event,data)=>onlyPlayer(event)&&luaReceivePlayerSnapshot(data));

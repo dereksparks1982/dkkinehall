@@ -109,10 +109,12 @@ const antennaGuideAliases=Object.freeze({
  "10.1":["KAKE-DT","KAKE"],"12.1":["KWCH-DT","KWCH"],
  "24.1":["KSAS-DT","KSAS"],"33.1":["KSCW-DT","KSCW"]
 });
-const antennaGuideNames=()=>[...new Set(localChannels.flatMap(row=>[row.name,...(antennaGuideAliases[row.number]||[])]).filter(Boolean))].slice(0,300);
+const isWichitaAntenna=()=>localChannels.some(row=>/^(?:ksnw|kpts|kake|kwch)/i.test(String(row.name||"")));
+const antennaAliasesFor=row=>isWichitaAntenna()?antennaGuideAliases[row.number]||[]:[];
+const antennaGuideNames=()=>[...new Set(localChannels.flatMap(row=>[row.name,...antennaAliasesFor(row)]).filter(Boolean))].slice(0,300);
 function programRows(row){
  if(row.kind==="atsc"){const broadcast=broadcastPrograms.get(entryKey(row));if(broadcast?.length)return broadcast;}
- const ids=[row.guideId,row.guideId?.split("@")[0],row.catalogId,row.catalogName,row.name?.replace(/\s*\(\d+p\)\s*$/i,""),row.name,...(row.kind==="atsc"?antennaGuideAliases[row.number]||[]:[])].filter(Boolean);let id=ids.find(x=>programs.has(x));
+ const ids=[row.guideId,row.guideId?.split("@")[0],row.catalogId,row.catalogName,row.name?.replace(/\s*\(\d+p\)\s*$/i,""),row.name,...(row.kind==="atsc"?antennaAliasesFor(row):[])].filter(Boolean);let id=ids.find(x=>programs.has(x));
  if(!id&&row.country){id=ids.map(x=>xmlNames.get(row.country+":"+compact(x.replace(/\.(?:us_locals\d+|[a-z]{2}\d*)(?:@.*)?$/i,"")))).find(x=>x&&programs.has(x));}
  return programs.get(id)||[];
 }

@@ -5,6 +5,8 @@ Status: **1.30.0 public directory + ATSC 1.0 transport streaming source; install
 ## Connected Hauppauge WinTV-HVR-955Q
 The user's Ubuntu kernel recognized USB ID 2040:b123, cx231xx DVB driver, LGDT3306A VSB/QAM frontend and `/dev/dvb/adapter0/{frontend0,demux0,dvr0}`. An antenna is attached. The 1.30.0 helper can now tune a saved ATSC 1.0 channel by program ID and stream its MPEG transport to the original Kinehall Player. Actual received channel counts, signal lock, correct station selection, MPEG-2 video, AC-3 audio, tuner release and installed update all remain **untested on the user's machine**. The helper's capabilities are checked so stale scanner-only copies cannot be used for Live TV playback. Local ATSC DVR/timeshift is still planned. Integrates with the existing Kinehall Live TV, original Player, guide, favorites and DVR paths.
 
+**Next hardware-test slice (2026-11-30):** Automatically restore saved ATSC services in the Antenna TV screen, propagate helper scan and guide diagnostics, and show native stream startup faults in the original player. These are source changes awaiting testing on the connected Hauppauge. Use Scan Antenna if no cached stations appear, then Watch Live to check picture and AC-3 sound.
+
 ## First-use behavior
 Six Live TV choices: U.S. TV, Free TV, World TV, Antenna TV, Saved Channels, My Channels. U.S. TV reads the iptv-org national U.S. directory automatically. Users may select a U.S. state or territory to load a supplemental regional list. Free TV uses public Free-TV listings. World TV continues the existing country selector; custom playlist import and network streams move under My Channels, without being removed.
 

@@ -295,17 +295,26 @@ async function loadLineup(value){
  catch(_){if(epoch(rev))report("Cannot load tuner channels.","Не удалось загрузить каналы тюнера.");}
  finally{setBusy(false);}
 }
+function storeAtscData(device,data){
+  const channels=Array.isArray(data?.channels)?data.channels:[];
+  const guide=Array.isArray(data?.programs)?data.programs:[];
+  localChannels=[...localChannels.filter(x=>x.device!==device),...channels.map(x=>({...x,kind:"atsc",device,guideId:x.number}))];
+  for(const key of [...broadcastPrograms.keys()])if(key.startsWith("atsc:"+device+":"))broadcastPrograms.delete(key);
+  for(const p of guide){const key="atsc:"+device+":"+p.number;if(!broadcastPrograms.has(key))broadcastPrograms.set(key,[]);broadcastPrograms.get(key).push(p);}
+  for(const rows of broadcastPrograms.values())rows.sort((a,b)=>a.start-b.start);
+  return channels.length;
+}
 async function atscAction(action,device){
  if(busy||atscRunning)return;const rev=serial;atscCancelled=false;atscRunning=true;setBusy(true);
  report(action==="guide"?"Reading broadcast programme guide…":action==="scan"?"Scanning antenna channels…":"Loading saved antenna channels…",action==="guide"?"Чтение эфирной телепрограммы…":action==="scan"?"Поиск эфирных каналов…":"Загрузка сохранённых эфирных каналов…");
  try{
   const data=await bridge.liveTvAtscRun(action,device);if(!epoch(rev))return;
-  localChannels=[...localChannels.filter(x=>x.device!==device),...data.channels.map(x=>({...x,kind:"atsc",device,guideId:x.number}))];
-  for(const key of [...broadcastPrograms.keys()])if(key.startsWith("atsc:"+device+":"))broadcastPrograms.delete(key);
-  for(const p of data.programs){const key="atsc:"+device+":"+p.number;if(!broadcastPrograms.has(key))broadcastPrograms.set(key,[]);broadcastPrograms.get(key).push(p);}
-  for(const rows of broadcastPrograms.values())rows.sort((a,b)=>a.start-b.start);
+  storeAtscData(device,data);
   mode="antenna";render();report("Antenna data loaded.","Эфирные данные загружены.");
- }catch(_){if(epoch(rev))report(atscCancelled?"Antenna operation cancelled.":"Antenna operation failed. Check tuner permissions and signal.",atscCancelled?"Операция отменена.":"Ошибка. Проверьте доступ к тюнеру и сигнал.");}
+ }catch(error){if(epoch(rev)){
+  const cause=String(error?.message||"").replace(/[\x00-\x1f\x7f]/g," ").slice(0,220);
+  report(atscCancelled?"Antenna operation cancelled.":cause?"Antenna operation failed: "+cause:"Antenna operation failed. Check tuner permissions and signal.",atscCancelled?"Операция отменена.":"Ошибка. Проверьте доступ к тюнеру и сигнал.");
+ }}
  finally{atscRunning=false;setBusy(false);}
 }
 bridge.onLiveTvAtscProgress?.(p=>{
@@ -329,6 +338,19 @@ function scanTuners(){
    devices.append(group);
   }
   if(ready)devices.append(button("Cancel Antenna Operation","Отменить операцию",()=>{atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}));
+  // Restore scanned stations on opening Antenna TV; never retune until Watch Live.
+  if(ready&&local.status==="fulfilled"){
+   const savedTuner=local.value.find(d=>d.accessible&&!localChannels.some(c=>c.device==="adapter"+d.adapter+"/frontend"+d.frontend));
+   if(savedTuner){
+    const device="adapter"+savedTuner.adapter+"/frontend"+savedTuner.frontend;
+    try{
+     const cached=await bridge.liveTvAtscRun("cached",device);
+     if(!epoch(rev))return;
+     const savedCount=storeAtscData(device,cached);
+     if(savedCount){render();report(savedCount+" saved antenna channels ready. Select Watch Live.","Сохранённые эфирные каналы загружены. Выберите «Смотреть».");return;}
+    }catch(_){if(epoch(rev))report("Cannot load saved antenna channels. Select Scan Antenna.","Не удалось загрузить сохранённые каналы. Выполните поиск.");}
+   }
+  }
   const count=(network.status==="fulfilled"?network.value.length:0)+(local.status==="fulfilled"?local.value.length:0);
   report(count?"Select a tuner or enter its address.":"No tuners found. Enter an address manually.",count?"Выберите тюнер или введите адрес.":"Тюнеры не найдены. Введите адрес вручную.");
  }catch(_){if(epoch(rev))report("Tuner discovery failed.","Ошибка поиска тюнеров.");}finally{setBusy(false);}})();

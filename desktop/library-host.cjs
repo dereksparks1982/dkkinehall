@@ -181,19 +181,19 @@ async function runAtsc(action,device,web){
   return new Promise((resolve,reject)=>{
     const child=spawn(atscBinary(),[action,device,cache],{stdio:["ignore","pipe","pipe"],shell:false});
     const job={child,cancelled:false};atscJob=job;
-    let stdout="",stderr="",done=false,tooLarge=false;
+    let stdout="",stderr="",details=[],done=false,tooLarge=false;
     const timer=setTimeout(()=>{job.cancelled=true;child.kill("SIGKILL");},15*60*1000);
     const finish=(err,value)=>{if(done)return;done=true;clearTimeout(timer);if(atscJob===job)atscJob=null;err?reject(err):resolve(value);};
     child.stdout.on("data",chunk=>{stdout+=chunk.toString("utf8");if(stdout.length>8*1024*1024){tooLarge=true;child.kill("SIGKILL");}});
     child.stderr.on("data",chunk=>{
       stderr+=chunk.toString("utf8");
       const lines=stderr.split("\n");stderr=lines.pop().slice(-1024);
-      for(const line of lines){const m=/^PROGRESS (\d+) (\d+) (\d+)$/.exec(line);if(m&&!web.isDestroyed())web.send("dk-live-tv:atsc-progress",{action,completed:+m[1],total:+m[2],found:+m[3]});}
+      for(const line of lines){const m=/^PROGRESS (\d+) (\d+) (\d+)$/.exec(line);if(m&&!web.isDestroyed())web.send("dk-live-tv:atsc-progress",{action,completed:+m[1],total:+m[2],found:+m[3]});else if(!m&&line.trim()){details.push(line.trim().slice(0,240));if(details.length>8)details.shift();}}
     });
     child.on("error",error=>finish(error));
     child.on("close",code=>{
       if(job.cancelled)return finish(Error("ATSC operation cancelled"));
-      if(code!==0||tooLarge)return finish(Error("ATSC operation failed"));
+      if(code!==0||tooLarge)return finish(Error(tooLarge?"ATSC helper output exceeded safe limit":details.at(-1)||stderr.trim()||"ATSC operation failed"));
       try{const data=JSON.parse(stdout);if(!Array.isArray(data.channels)||!Array.isArray(data.programs)||data.channels.length>5000||data.programs.length>50000)throw Error("Invalid ATSC response");finish(null,data);}
       catch(error){finish(error);}
     });
@@ -983,7 +983,11 @@ function serveAtsc(req,res,entry,token){
   let bytes=0,ended=false,stderr="";
   const fail=()=>{
     if(res.destroyed||res.writableEnded)return;
-    entry.failure=stderr.trim().slice(-250)||"ATSC signal/tune/stream error";
+    const reason=(stderr.trim().split(/\r?\n/).filter(Boolean).at(-1)||"ATSC signal/tune/stream error").slice(0,250);
+    entry.failure=reason;
+    if(installedWindow()&&activePage==="player"){
+      try{player.webContents.send("dk-live-tv:atsc-error",{token,reason});}catch(_){}
+    }
     if(!res.headersSent)res.writeHead(502,{"Cache-Control":"no-store"});
     res.end();
   };

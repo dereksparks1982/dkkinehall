@@ -1,0 +1,67 @@
+# DK Studio: professional nonlinear editor blueprint
+
+**Status:** approved direction, future work following VLC playback parity. This is a design specification, **not** a claim that the current DK Studio planning modal is a functional nonlinear editor.
+
+## Product goal
+
+Evolve the existing DK Studio workspace into a real, free, offline-first, non-destructive video editor, while preserving DK Kinehall's original player, library, Live TV, server, assets and existing Studio projects. No second playback engine as a hidden replacement. DK Softworks retains ownership of new application code and the project data model.
+
+The editing target is broadly comparable to the established nonlinear-editor workflows of **DaVinci Resolve** and **Kdenlive**, with a **Unity-style rearrangeable docked workspace**. The owner's exact visual arrangement is not yet decided: save a configurable layout rather than freezing an imitation of someone else's interface.
+
+## Workspace system
+
+Start with a usable default **Edit** preset:
+- Project Bin / Media Pool: sources, folders, tags, proxies and sequences
+- Source Viewer and Program Viewer: source trims versus rendered timeline
+- Timeline: multiple independent video, audio and subtitle tracks, snapping, playhead, time ruler, clip thumbnails and waveforms
+- Inspector / Effects: selected clip properties, transforms, effects and keyframes
+- Audio meters and export/jobs status accessible without leaving the editing context
+
+Additional switchable presets: **Cut**, **Color**, **Audio**, **Effects/Compositing**, **Deliver** and **Custom**. These are future editor layouts, not replacements for existing DK Studio Video/Audio/Disc/Cover/Restoration pages.
+
+Dock behavior:
+1. Drag panels by their title bar to the left/right/top/bottom or into tab groups.
+2. Resize splitters; collapse/restore, maximize, float or re-dock panels.
+3. Save, name, export/import and reset layouts separately from project data.
+4. Preserve single-screen layouts and optional dual-screen arrangements when practical.
+5. Every panel provides one visible ×, consistent outside-click/ESC rules for transient dialogs, and a recoverable workspace reset.
+6. At small resolutions or high zoom, use tab stacks or scroll rather than forcing minimum sizes that hide critical controls. Respect touch and keyboard operation.
+7. Never lose a project, a playback queue or a recording merely because a panel is closed or undocked.
+
+## Editing engine and project ownership
+
+**Phase A: durable editing projects.** Create a versioned, self-contained project manifest with clip IDs, source identifiers, rational time bases, aspect ratio, audio sample rate, proxies, metadata and portable references. Provide relink/missing-media recovery. Current Studio JSON stores only file names and sizes; this is not sufficient for persistent editing.
+
+**Phase B: first actual timeline.** Multi-track video/audio clips; drag/drop; split, trim, slip, ripple delete, snapping, magnetic editing toggle, markers, track lock/mute/solo, keyboard shortcuts and comprehensive undo/redo. Deterministic project serialization and auto-save/recovery.
+
+**Phase C: editing preview.** Reuse Kinehall's packaged FFmpeg/codec support via a separate *editing-preview worker*, keeping playback state and UI responsive. Source/program preview, accurate source in/out, timeline clock, waveform caches, low-resolution proxies, lossless seeking where possible. Do not impersonate the current Player with a second permanent player.
+
+**Phase D: real deliver/export.** Convert timeline edits into a deterministic render graph with video overlays/transitions and mixed audio. Expose rendered output progress, cancellation, codec/output metadata and format validation. An exported file must really contain the edited clips and transitions, not only a project manifest.
+
+**Phase E: editing depth.** Color wheels/curves, scopes (histogram/waveform/vectorscope), keyframed effects, basic compositing, chroma key, audio bus/mixer, fades, title templates, captions and multi-camera editing. Later: motion tracking, nodes, advanced restoration, hardware decode/encode parity and collaboration. Separate capability availability and measured acceptance from UI mockups.
+
+**Phase F: hardening.** Media relinking, missing plugins, large projects, recovery after crashes, multi-hour exports, picture/audio synchronization, portable project archives and migration between versions.
+
+Minimum first editor acceptance: import two genuine video clips and an audio track, split/trim and rearrange them on the timeline, save/reopen the project, undo/redo, export a playable resulting video with audio, and verify the encoded duration and cuts using the bundled probe.
+
+## Reuse versus original code
+
+Prefer creating DK-owned project schema, editing commands, UI integration, playback glue, export planning and diagnostics. Reuse mature, well-maintained components when their alternative would take years, retaining their independent notices and licenses.
+
+Candidate *evaluations*, **not dependencies added by this plan**:
+- **Dockview core** (MIT) for draggable/persistable layouts in browser-based windows, including vanilla JavaScript support: https://dockview.dev/docs/overview/licence/ and https://dockview.dev/docs/overview/introduction/
+- **Golden Layout** (MIT) as another JavaScript docking alternative: https://github.com/golden-layout/golden-layout
+- **FFmpeg** functionality already used by Kinehall for decoding, encoding and filtering, subject to the actual shipped component inventory and individual notices
+- **MLT** as an optional professional timeline/rendering reference or separately integrated component only after checking its GPL/LGPL build variants: https://www.mltframework.org/features/
+
+**Kdenlive** demonstrates strong bin/timeline/preset workflows: https://docs.kdenlive.org/en/user_interface/workspace_layouts.html . **DaVinci Resolve** is a reference for specialist editing/color/audio/deliver workspaces, not a code dependency. **Shotcut** is useful as a workflow reference but its editor source is GPLv3, not an automatic drop-in for DK Softworks' existing licensing.
+
+Do not silently bundle third-party code, replace the original player, change DK Softworks' license, or introduce an account/subscription. Any proposed external component requires a specific feature gap, license/version record, source provenance, packaging check and reversible migration plan. Creative Commons permissions are usually for artwork/assets; software components need their applicable code licenses reviewed separately.
+
+## Long-term independence
+
+Target a **roughly ten-year** incremental migration toward DK-owned replacements where practical. Replacement is a maintenance strategy, not a prerequisite to shipping a useful editor now. Keep interfaces modular so one dependency can be replaced without rewriting media libraries, user projects, or the editor UI.
+
+## Near-term rule
+
+VLC parity remains the immediate development priority. Until the owner starts editor implementation, only maintain the Studio entry points, working tools, project safety, UI consistency and this specification. Do not present layout sketches, project planning and static previews as a finished editing engine.

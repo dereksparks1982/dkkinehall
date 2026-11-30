@@ -6808,6 +6808,27 @@
     const list=document.createElement("div"),buttons=document.createElement("div");buttons.className="inline-buttons";
     const btn=(en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=shortcutLabel(en,ru);return b;};
     let capture=null;
+    const globalMediaRow=document.createElement("label");globalMediaRow.className="dk-hotkey-global";
+    const globalMediaToggle=document.createElement("input");globalMediaToggle.type="checkbox";
+    const globalMediaTitle=document.createElement("span");globalMediaTitle.textContent="Global media keys (Play/Pause, Stop, Previous, Next)";
+    const globalMediaState=document.createElement("p");globalMediaState.className="helper";globalMediaState.setAttribute("role","status");
+    globalMediaRow.append(globalMediaToggle,globalMediaTitle);
+    const showGlobalMediaState=result=>{
+      globalMediaToggle.checked=result?.enabled===true;
+      const count=Array.isArray(result?.registered)?result.registered.length:0;
+      globalMediaState.textContent=!globalMediaToggle.checked?"Global media keys are off.":count===4?"Global media keys are active outside Kinehall.":count?"Global media keys are partly available ("+count+" of 4 registered).":"The desktop did not grant the global media keys.";
+    };
+    if(typeof window.DKLibraryBridge?.globalMediaKeys!=="function"){
+      globalMediaToggle.disabled=true;globalMediaState.textContent="Global media keys are unavailable in this runtime.";
+    }else{
+      void window.DKLibraryBridge.globalMediaKeys("get").then(showGlobalMediaState).catch(()=>{globalMediaToggle.disabled=true;globalMediaState.textContent="Global media keys are unavailable in this desktop session.";});
+      globalMediaToggle.addEventListener("change",async()=>{
+        globalMediaToggle.disabled=true;
+        try{showGlobalMediaState(await window.DKLibraryBridge.globalMediaKeys("set",globalMediaToggle.checked));}
+        catch(_){globalMediaToggle.checked=!globalMediaToggle.checked;globalMediaState.textContent="Could not change global media keys.";}
+        globalMediaToggle.disabled=false;
+      });
+    }
     const rows=new Map();
     const keyLabel=key=>{if(!key)return shortcutLabel("Unassigned","Не назначено");if(document.documentElement.lang!=="ru")return key;return key.replace("Ctrl","Ctrl").replace("Shift","Shift").replace("Space","Пробел").replace("ArrowLeft","←").replace("ArrowRight","→").replace("ArrowUp","↑").replace("ArrowDown","↓");};
     const update=()=>{for(const [id,row] of rows){row.value.textContent=keyLabel(hotkeyBindings[id]);row.assign.textContent=capture===id?shortcutLabel("Press keys…","Нажмите клавиши…"):shortcutLabel("Assign","Назначить");}};
@@ -6839,7 +6860,7 @@
     exporter.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:"dk-kinehall-player-hotkeys",version:1,bindings:hotkeyBindings},null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="DK-Kinehall-hotkeys.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);};
     importer.onclick=()=>{picker.value="";picker.click();};
     picker.addEventListener("change",async()=>{const file=picker.files?.[0];if(!file)return;try{if(file.size>16384)throw Error("Too large");const profile=JSON.parse(await file.text());if(profile.format!=="dk-kinehall-player-hotkeys"||profile.version!==1)throw Error("Version");storeBindings(profile.bindings);}catch(_){message.textContent=shortcutLabel("Invalid shortcut profile.","Недопустимый профиль сочетаний.");}});
-    buttons.append(resetAll,exporter,importer,picker);section.append(heading,help,search,message,list,buttons);update();return section;
+    buttons.append(resetAll,exporter,importer,picker);section.append(heading,help,globalMediaRow,globalMediaState,search,message,list,buttons);update();return section;
   }
   document.addEventListener("keydown", event => {
     if(applyHotkey(event))return;

@@ -699,6 +699,7 @@
     byId("subtitleDelayEarlier").disabled ||= seconds <= -30;
     byId("subtitleDelayLater").disabled ||= seconds >= 30;
     byId("subtitleDelayReset").disabled ||= seconds === 0;
+    const step=byId("subtitleDelayStep");if(step){step.disabled=!enabled;const ru=document.documentElement.lang==="ru";step.setAttribute("aria-label",ru?"Шаг задержки субтитров":"Subtitle delay step");for(const option of step.options)option.textContent=option.value==="1"?(ru?"1 с":"1 s"):(Number(option.value)*1000)+(ru?" мс":" ms");for(const id of ["subtitleDelayEarlier","subtitleDelayLater"]){const b=byId(id);b.title=(ru?"Изменить задержку субтитров":"Adjust subtitle delay")+" "+(id==="subtitleDelayEarlier"?"−":"+");b.setAttribute("aria-label",b.title);}}
     byId("subtitleDelayValue").textContent = sync ?
       sync.displayDelay(seconds, document.documentElement.lang) : "0.00 s";
   };
@@ -5715,14 +5716,14 @@
       fill(method.input,[["encode",t("Accurate re-encoding · MP4","Точное перекодирование · MP4")],["copy",t("Lossless stream copy · MKV","Копирование без потерь · MKV")]]);
       start.label.hidden=end.label.hidden=!trim;height.label.hidden=fps.label.hidden=trim||copy;
       pick.textContent=trim?t("Choose video","Выбрать видео"):t("Choose clips","Выбрать клипы");run.textContent=trim?t("Trim and save","Обрезать и сохранить"):t("Join and save","Объединить и сохранить");close.textContent=t("Close","Закрыть");
-      pick.disabled=close.disabled=busy;run.disabled=busy||!selection||(trim?rows.length!==1:rows.length<2);
+      pick.disabled=busy;close.disabled=false;run.disabled=busy||!selection||(trim?rows.length!==1:rows.length<2);
       for(const f of [start,end,method,height,fps])f.input.disabled=busy;
       list.replaceChildren();rows.forEach((row,i)=>{const li=el("li",row.name+" ");if(!trim){for(const [delta,caption] of [[-1,"↑"],[1,"↓"]]){const b=button();b.textContent=caption;b.setAttribute("aria-label",delta<0?t("Move up","Переместить вверх"):t("Move down","Переместить вниз"));b.disabled=busy||i+delta<0||i+delta>=rows.length;b.onclick=()=>{[rows[i],rows[i+delta]]=[rows[i+delta],rows[i]];draw();};li.append(b);}}list.append(li);});
     }
     method.input.onchange=draw;
     pick.onclick=async()=>{if(busy)return;busy=true;draw();try{const result=await bridge.pickEditFiles(mode);if(result){selection=result.token;rows=result.files;message.textContent="";}}catch(error){message.textContent=t("Could not select files: ","Не удалось выбрать файлы: ")+String(error?.message||error);}finally{busy=false;draw();}};
     run.onclick=async()=>{if(busy||!selection)return;const a=parse(start.input.value),b=parse(end.input.value);if(mode==="trim"&&(!Number.isFinite(a)||!Number.isFinite(b)||b<=a)){message.textContent=t("Enter valid start and end times, with end after start.","Введите верные начало и конец; конец должен быть позже начала.");return;}busy=true;draw();const job=progress.begin();message.textContent=t("Processing video…","Обработка видео…");try{const result=await bridge.editMedia(selection,rows.map(x=>x.id),{copy:method.input.value==="copy",start:a,end:b,height:Number(height.input.value),fps:Number(fps.input.value)},job);message.textContent=result.cancelled?t("Cancelled.","Отменено."):t("Saved: ","Сохранено: ")+result.name;}catch(error){message.textContent=t("Editing failed: ","Ошибка обработки: ")+String(error?.message||error);}finally{progress.end();busy=false;draw();}};
-    close.onclick=()=>{if(!busy)d.close();};d.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+    close.onclick=()=>d.close();
     function openEdit(next){settingsDetails.open=false;if(!busy&&mode!==next){mode=next;selection=null;rows=[];message.textContent="";}draw();if(!d.open)d.show();}
     openTrimVideo=()=>openEdit("trim");openJoinVideos=()=>openEdit("join");bridge.onOpenMediaTool?.(kind=>{if(kind==="trim-video")openTrimVideo();if(kind==="join-videos")openJoinVideos();});
   }
@@ -5847,10 +5848,10 @@
       if(flic()){height.l.hidden=true;hint.textContent=t("Original Kinehall FLIC encoder: fixed 256-colour palette, 10 fps, silent video (audio and subtitles omitted). FLI: 320×200; FLC: 320×240. Aspect ratio preserved with padding. Output is fully decoded before saving.","Собственный кодировщик FLIC: фиксированная палитра 256 цветов, 10 кадр/с, без звука и субтитров. FLI: 320×200; FLC: 320×240. Пропорции сохраняются с полями. Перед сохранением проверяется декодирование всего файла.");}
       professionalAudioMode.text.textContent=t("Professional audio","Профессиональный звук");professionalAudioDepth.text.textContent=t("PCM bit depth","Битность ИКМ");fill(professionalAudioMode.select,[["default",t("Format default","По умолчанию для формата")],["preserve",t("Preserve channel counts and tracks","Сохранить число каналов и дорожки")],["mono",t("Split channels into mono tracks","Разделить каналы на монофонические дорожки")]]);fill(professionalAudioDepth.select,[[24,t("24-bit","24 бита")],[16,t("16-bit","16 бит")]]);drawProfessionalAudio();
       timecodeMode.text.textContent=t("Starting SMPTE timecode","Начальный тайм-код SMPTE");timecodeText.textContent=t("New timecode (HH:MM:SS:FF or drop-frame HH:MM:SS;FF)","Новый тайм-код (ЧЧ:ММ:СС:КК или ЧЧ:ММ:СС;КК с пропуском номеров кадров)");fill(timecodeMode.select,[["preserve",t("Preserve when present","Сохранять при наличии")],["set",t("Set new starting timecode","Задать новый начальный тайм-код")],["skip",t("Do not preserve","Не сохранять")]]);
-      formatText.textContent=videoMode?t("Video format","Формат видео"):t("Audio format","Формат звука");start.textContent=copying()?t("Remux","Перепаковать"):videoMode?t("Convert","Преобразовать"):t("Extract audio","Извлечь звук");close.textContent=t("Close","Закрыть");format.disabled=close.disabled=busy;drawTracks();
+      formatText.textContent=videoMode?t("Video format","Формат видео"):t("Audio format","Формат звука");start.textContent=copying()?t("Remux","Перепаковать"):videoMode?t("Convert","Преобразовать"):t("Extract audio","Извлечь звук");close.textContent=t("Close","Закрыть");format.disabled=busy;close.disabled=false;drawTracks();
     }
     start.onclick=async()=>{if(busy)return;busy=true;draw();const job=progress.begin();message.textContent=videoMode?t("Selecting file or converting video…","Выбор файла или преобразование видео…"):t("Selecting file or extracting audio…","Выбор файла или извлечение звука…");try{const result=await bridge.extractAudio(format.value,{...profile(),batch:batch.checked,sourceToken:batch.checked?"":source?.token,videoTrack:videoMode?Number(videoTrack.select.value):-1,audioTrack:Number(audioTrack.select.value),subtitleTrack:videoMode?Number(subtitleTrack.select.value):-2,timecodeMode:canTimecode()?timecodeMode.select.value:"skip",customTimecode:canTimecode()&&timecodeMode.select.value==="set"?timecodeInput.value.trim():"",professionalAudioMode:professionalAudioActive()?professionalAudioMode.select.value:"default",professionalAudioDepth:Number(professionalAudioDepth.select.value||24)},job);if(result.cancelled&&!result.batch)message.textContent=t("Cancelled.","Отменено.");else if(result.batch){const ok=result.results.filter(x=>x.ok).length;message.textContent=(result.cancelled?t("Cancelled. ","Отменено. "):"")+t("Completed: ","Готово: ")+ok+"/"+result.total+" · "+t("Failed: ","Ошибок: ")+result.results.filter(x=>!x.ok).length;const list=document.createElement("ul");for(const row of result.results){const item=document.createElement("li");item.textContent=(row.ok?"✓ ":"✗ ")+row.name+(row.timecode?" · "+row.timecode:"")+audioResult(row.audio)+(row.error?" · "+row.error:"");list.append(item);}message.append(list);}else message.textContent=t("Saved: ","Сохранено: ")+result.name+(result.timecode?" · "+t("Verified timecode: ","Проверенный тайм-код: ")+result.timecode:"")+audioResult(result.audio);}catch(error){message.textContent=t("Media processing failed: ","Ошибка обработки медиа: ")+String(error?.message||error);}finally{progress.end();busy=false;draw();}};
-    close.onclick=()=>{if(!busy)d.close();};d.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+    close.onclick=()=>d.close();
     function openConverter(video){settingsDetails.open=false;if(!busy&&videoMode!==video){videoMode=video;source=null;method.select.value="encode";populate(video);preset.select.value="custom";height.select.value="0";quality.select.value="standard";bitrate.select.value="0";message.textContent="";}draw();if(!d.open)d.show();if(video&&bridge.conversionFormats&&!busy){bridge.conversionFormats().then(ids=>{if(!videoMode||busy)return;availableHistorical=new Set(Array.isArray(ids)?ids:[]);populate(true);draw();}).catch(()=>{if(!videoMode||busy)return;availableHistorical=new Set();populate(true);draw();});}}
     openAudioExtractor=()=>openConverter(false);openVideoConverter=()=>openConverter(true);
     bridge.onOpenMediaTool?.(kind=>{if(kind==="audio-extraction")openAudioExtractor();if(kind==="video-conversion")openVideoConverter();});
@@ -6141,6 +6142,7 @@
   };
   const buildContextMenu = () => {
     contextMenu.replaceChildren();
+    const close=document.createElement("button");close.type="button";close.className="dk-menu-close";close.textContent="×";close.setAttribute("aria-label",streamSay("Close","Закрыть"));close.onclick=closeContextMenu;contextMenu.append(close);
     activeMenuSection = contextMenu;
     addMenuHeading("Playback");
     addMenuItem(media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
@@ -6454,10 +6456,12 @@
     syncPgsOverlay();
     updateSubtitleDelayControls();
   };
+  const subtitleStep=()=>{const n=Number(byId("subtitleDelayStep")?.value);return [.05,.25,1].includes(n)?n:.25;};
+  const delayStep=byId("subtitleDelayStep");if(delayStep){const saved=read("dk-kinehall.subtitle-step.v1","0.25");if(["0.05","0.25","1"].includes(saved))delayStep.value=saved;delayStep.addEventListener("change",()=>{write("dk-kinehall.subtitle-step.v1",String(subtitleStep()));updateSubtitleDelayControls();});}
   byId("subtitleDelayEarlier").addEventListener("click",
-    () => setSubtitleDelay(subtitleDelayForCurrent() - 0.25));
+    () => setSubtitleDelay(subtitleDelayForCurrent() - subtitleStep()));
   byId("subtitleDelayLater").addEventListener("click",
-    () => setSubtitleDelay(subtitleDelayForCurrent() + 0.25));
+    () => setSubtitleDelay(subtitleDelayForCurrent() + subtitleStep()));
   byId("subtitleDelayReset").addEventListener("click",
     () => setSubtitleDelay(0));
 
@@ -6778,7 +6782,7 @@
       Math.abs(Number(key.slice(prefix.length))-Number(row.modified))<=1&&Number.isFinite(Number(value))&&Number(value)>0);
     return matches.length===1?Number(matches[0][1]):0;
   };
-  const openFromLibrary = async (selectionId=null) => {
+  const openFromLibrary = async (selectionId=null,queueOnly=false) => {
     const params=new URLSearchParams(window.location.search);
     const external=params.get("externalItem");
     if(!selectionId&&external&&window.DKLibraryBridge?.externalSelection){
@@ -6787,18 +6791,19 @@
     const id=selectionId||params.get("libraryItem");
     if(!id)return false;
     if(!window.DKLibraryStore){
+      if(queueOnly)throw Error("Local library unavailable");
       status("The local library is unavailable.");return true;
     }
     try{
       const active=current();
-      if(active?.libraryId===id||active?.file?.nativeId===id){
+      if(!queueOnly&&(active?.libraryId===id||active?.file?.nativeId===id)){
         if(!state.stopped)rememberPosition();
         await active.historyWrites?.catch(()=>{});
       }
       const row=await window.DKLibraryStore.item(id);
       if(!row||row.resetArchived||row.scopeExcluded)throw new Error("The library item was not found");
       if(row.source==="native"&&window.DKLibraryBridge?.playbackAvailability&&!await window.DKLibraryBridge.playbackAvailability(row.id,row.nativePath)){
-        await window.DKLibraryStore.setUnavailable(row.id,true);status(window.DKLocale?.pair("File moved or unavailable. Return to Library and choose Locate File.","Файл перемещён или недоступен. Вернитесь в медиатеку и найдите файл.")||"File moved or unavailable. Return to Library and choose Locate File.");return true;
+        await window.DKLibraryStore.setUnavailable(row.id,true);if(queueOnly)throw Error("File unavailable");status(window.DKLocale?.pair("File moved or unavailable. Return to Library and choose Locate File.","Файл перемещён или недоступен. Вернитесь в медиатеку и найдите файл.")||"File moved or unavailable. Return to Library and choose Locate File.");return true;
       }
       const savedPosition=libraryResumePosition(row,legacyLibraryResume(row));
       const metadataFilename=row.kind==="tv"&&
@@ -6810,6 +6815,7 @@
       if(window.DKLibraryBridge?.internalPages){
         const index=existingLibraryIndex(row);
         if(index>=0){
+          if(queueOnly)return {state:"already"};
           const item=state.queue[index];
           item.libraryId=id;
           item.historyDuration=Math.max(item.historyDuration||0,Number(row.duration)||0);
@@ -6831,17 +6837,19 @@
           window.DKLibraryBridge):
         await window.DKLibraryStore.openFile(row,{requestPermission:true});
 
-      addFiles([selected.file],[selected.handle],"open",{
+      addFiles([selected.file],[selected.handle],queueOnly?"queue":"open",{
         libraryId:id,libraryPosition:savedPosition,libraryDuration:row.duration||0,libraryHistoryReset:!!(row.completed||row.watchResetAt),
         episodeTitle:row.episodeTitle||"",metadataFilename,
         nativeSrc:selected.src||null
       });
+      if(queueOnly){if(existingLibraryIndex(row)<0)throw Error("Queue insertion failed");return {state:"added"};}
       if(window.DKLibraryBridge?.internalPages){
         const index=existingLibraryIndex(row);
         if(index>=0&&index!==state.current)load(index,true);
       }
       return true;
     }catch(error){
+      if(queueOnly)throw error;
       status("Cannot open this library video. Reconnect its folder or grant permission.");
       return true;
     }
@@ -8085,6 +8093,7 @@
       trigger.type="button";trigger.className="dk-app-menu-trigger";trigger.dataset.menu=label.toLowerCase();trigger.textContent=label;
       trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls","dk-app-menu-"+index);
       panel.id="dk-app-menu-"+index;panel.className="dk-app-menu-panel";panel.hidden=true;
+      const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="dk-menu-close";dismiss.textContent="×";dismiss.setAttribute("aria-label",streamSay("Close","Закрыть"));dismiss.onclick=()=>closeMenu(true);panel.append(dismiss);
       const items=actions.map(([text,action,available])=>{
         const item=document.createElement("button");item.type="button";item.textContent=text;
         item.addEventListener("click",()=>{if(item.disabled)return;closeMenu();action();});
@@ -8186,6 +8195,7 @@
   }
 
   let librarySelectionChain=Promise.resolve();
+  if(window.DKLibraryBridge?.internalPages)window.DKQueueLibraryItem=id=>{const work=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id,true));librarySelectionChain=work;return work;};
   window.DKLibraryBridge?.onLibrarySelection?.(id=>{
     deferStartup=false;
     librarySelectionChain=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id));

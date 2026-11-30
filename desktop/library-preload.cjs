@@ -125,6 +125,7 @@ const nativeLibrary=Object.freeze({
     return ()=>libIpc.removeListener("dk-library:external-ready",listener);
   },
   openPlayer:id=>libIpc.invoke("dk-library:open-player",String(id)),
+  queueLibraryItem:id=>libIpc.invoke("dk-library:queue-item",String(id)),
   showLibrary:category=>libIpc.invoke("dk-library:show-home",category==="server"?"server":null),
   onOpenHomeSettings:callback=>subscribe("dk-library:open-home-settings",callback),
   showPlayer:()=>libIpc.invoke("dk-library:show-player"),

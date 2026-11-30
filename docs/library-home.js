@@ -237,7 +237,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   if(nativeBridge){
     const open=create("button","dk-library-open-card");
     open.type="button";
-    const label=series?say("Open series","Открыть сериал"):say("Play video","Воспроизвести видео");
+    const label=series?say("Open series","Открыть сериал"):resume||next?say("Play video","Воспроизвести видео"):say("Open details","Открыть сведения");
     open.setAttribute("aria-label",label+": "+[title.textContent,detail.textContent].filter(Boolean).join(" · "));
     card.append(open);
   }
@@ -273,7 +273,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
       selectedSeason=null;
       visibleCount=72;
       void render().then(recordNavigation);
-    }else void openVideo(all.find(item=>item.id===row.id)||row);
+    }else {const latest=all.find(item=>item.id===row.id)||row;if(resume||next)void openVideo(latest);else void showMovieDetails(latest,false);}
   });
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
@@ -613,6 +613,7 @@ function showContextMenu(row,x,y,fromContinue=false,seriesOnly=false,fromNext=fa
   $("showInFolder").hidden=seriesOnly||!nativeBridge.showInFolder;
   $("showInFolder").disabled=!!(row.missing||row.unavailable);
   $("locateFile").hidden=seriesOnly||!nativeBridge.locateFile;
+  if(!menu.querySelector(".dk-menu-close")){const close=create("button","dk-menu-close","×");close.type="button";close.setAttribute("aria-label",say("Close","Закрыть"));close.onclick=hideContextMenu;menu.prepend(close);}
   menu.hidden=false;
   const scale=nativeBridge?.internalPages?libraryZoom/100:1;
   menu.style.left=Math.max(4,Math.min(x/scale,
@@ -783,10 +784,27 @@ function invalidateBackdrop(id){
  backdropAttempts.delete(id);
  for(const node of [$("movieDetailsDialog"),$("seriesDetail")])if(node&&backdropViews.get(node)?.id===id)clearBackdrop(node);
 }
+function mediaDetailActions(dialog,row){
+ const actions=create("div","dk-media-detail-actions"),message=create("p","helper");message.setAttribute("role","status");
+ const play=cinemaButton(row.kind==="tv"?"Play Episode":"Play Movie",row.kind==="tv"?"Воспроизвести серию":"Воспроизвести фильм",()=>{dialog.close();void openVideo(row);},"btn primary dk-detail-play");
+ const back=cinemaButton(row.kind==="tv"?"Back to Episodes":"Back to Movies",row.kind==="tv"?"Назад к сериям":"Назад к фильмам",()=>dialog.close());
+ play.disabled=!!(row.missing||row.unavailable);actions.append(play);
+ if(nativeBridge?.queueLibraryItem){const queue=cinemaButton("Add to Queue","Добавить в очередь",async()=>{
+   queue.disabled=true;try{const result=await nativeBridge.queueLibraryItem(row.id);if(!dialog.open)return;if(!["added","already"].includes(result?.state))throw Error("Queue unavailable");message.textContent=result.state==="already"?say("Already in queue.","Уже в очереди."):say("Added to queue.","Добавлено в очередь.");}
+   catch(_){if(dialog.open)message.textContent=say("Could not add to queue.","Не удалось добавить в очередь.");}finally{queue.disabled=!!(row.missing||row.unavailable);}
+ });queue.disabled=play.disabled;actions.append(queue);}
+ actions.append(back,message);return actions;
+}
 function displayMovieDetails(row){
   const d=$("movieDetailsDialog");
   const data=row.movieDetails||{};
+  const changed=detailMovieId!==row.id;
   detailMovieId=row.id;
+  if(changed||!d.querySelector(".dk-media-detail-actions")){
+   d.querySelector(".dk-media-detail-actions")?.remove();$("movieDetailsTitle").after(mediaDetailActions(d,row));
+   const poster=$("movieDetailsPoster");if(poster){poster.hidden=true;if(poster.dataset.url)URL.revokeObjectURL(poster.dataset.url);delete poster.dataset.url;poster.removeAttribute("src");
+   void store.artwork(artId(row)).then(art=>{if(!d.open||detailMovieId!==row.id||!art?.blob)return;const url=URL.createObjectURL(art.blob);poster.dataset.url=url;poster.src=url;poster.hidden=false;}).catch(()=>{});}
+  }
   $("movieDetailsTitle").textContent=localized(row,"title",row.title)+(row.year?" ("+row.year+")":"");
   $("movieDetailsDescription").textContent=localized(row,"description",data.description)||say("No description available.","Описание недоступно.");
   const list=$("movieDetailsFields");list.replaceChildren();
@@ -857,8 +875,8 @@ function showFileFields(row,info=null,loading=false){
   if(info?.probeStatus==="ok")add(say("Embedded subtitles","Встроенные субтитры"),subs.length?subs.map(x=>language(x.tags?.language)+" ("+codec(x.codec_name)+")").join(", "):say("None","Нет"));
   $("movieFileStatus").textContent=loading?say("Reading local file…","Чтение локального файла…"):info?.probeStatus==="ok"?"":say("Stream details unavailable; format and file size are based on the catalog or file extension.","Сведения о потоках недоступны; формат и размер указаны по каталогу или расширению файла.");
 }
-async function showMovieDetails(){
-  const row=contextRow,series=contextSeries;hideContextMenu();
+async function showMovieDetails(row=contextRow,series=contextSeries){
+  hideContextMenu();
   if(!row)return;
   if(row.kind==="tv"){await showTVDetails(row,series?"series":"item");return;}
   const latest=await store.item(row.id)||row;
@@ -1948,7 +1966,9 @@ async function showTVDetails(row,scope){
   dialog.addEventListener("close",()=>{if(url)URL.revokeObjectURL(url);});
   const heading=create("h3"),description=create("p"),fields=create("dl");
   message.textContent=say("Loading metadata…","Загрузка метаданных…");
-  dialog.append(image,heading,description,fields,message,close);dialog.showModal();
+  heading.textContent=scope==="item"?displaySeriesName(row)+" · "+formatCode(row)+" · "+localized(row,"title",row.episodeTitle||row.filename):displaySeriesName(row);
+  description.textContent=scope==="item"?localized(row,"description",row.episodeDetails?.description||row.episodeDescription||""):"";
+  dialog.append(image,heading);if(scope==="item")dialog.append(mediaDetailActions(dialog,row));dialog.append(description,fields,message,close);dialog.showModal();
   const cached=await store.artwork(scope==="item"?artId(row):hierarchyKey(row,scope));
   let blob=cached?.blob;
   if(!blob&&nativeBridge?.metadataRequest){
@@ -1956,7 +1976,7 @@ async function showTVDetails(row,scope){
   }
   if(!dialog.open)return;
   if(blob){url=URL.createObjectURL(blob);image.src=url;image.hidden=false;}
-  const data=localizedRecord(await tvRecord(row,scope,true));if(!dialog.open)return;
+  const data=localizedRecord(await tvRecord(row,scope,false));if(!dialog.open)return;
   heading.textContent=data.title+(data.year?" ("+data.year+")":"");
   description.textContent=data.details?.description||say("No description available.","Описание недоступно.");
   const add=(label,value)=>{if(value)fields.append(create("dt",null,label),create("dd",null,String(value)));};
@@ -1971,7 +1991,7 @@ async function showTVDetails(row,scope){
   add(say("Release date","Дата выпуска"),data.details?.releaseDate);
   add(say("Age rating","Возрастной рейтинг"),data.details?.officialRating);
 
-  if(scope==="item")add(say("Episode","Серия"),formatCode(row));
+  if(scope==="item"){add(say("Series","Сериал"),displaySeriesName(row));add(say("Episode","Серия"),formatCode(row));add(say("Format","Формат"),String(row.filename||"").split(".").pop()?.toUpperCase());add(say("Runtime","Продолжительность"),data.details?.runtime?data.details.runtime+say(" min"," мин"):null);if(nativeBridge?.fileInfo)void nativeBridge.fileInfo(row.id,row.nativePath).then(info=>{if(!dialog.open||info?.probeStatus!=="ok")return;const streams=Array.isArray(info.streams)?info.streams:[],v=streams.find(s=>s.codec_type==="video");if(v?.width&&v?.height)add(say("Resolution","Разрешение"),v.width+" × "+v.height);add(say("Audio tracks","Звуковые дорожки"),String(streams.filter(s=>s.codec_type==="audio").length));add(say("Subtitle tracks","Дорожки субтитров"),String(streams.filter(s=>s.codec_type==="subtitle").length));}).catch(()=>{}); }
   fields.after(personCreditsPanel(dialog,row,scope,data.details?.people));
   message.textContent="";
 }
@@ -2508,7 +2528,7 @@ function connect(){
   $("reclassifyMedia").addEventListener("click",()=>void reclassifyDialog());
   if(nativeBridge?.metadataRequest){$("jellyfinPower")?.addEventListener("click",()=>void toggleJellyfinPower());paintJellyfinState({state:"unknown",enabled:false,controllable:false});void pollJellyfin();setInterval(pollJellyfin,2000);}
   $("movieDetailsClose").addEventListener("click",()=>$("movieDetailsDialog").close());
-  $("movieDetailsDialog").addEventListener("close",()=>{detailMovieId=null;clearBackdrop($("movieDetailsDialog"));const p=$("movieDetailsDialog").querySelector(".dk-person-credits");p?.dispose?.();p?.remove();});
+  $("movieDetailsDialog").addEventListener("close",()=>{detailMovieId=null;const poster=$("movieDetailsPoster");if(poster?.dataset.url){URL.revokeObjectURL(poster.dataset.url);delete poster.dataset.url;poster.removeAttribute("src");poster.hidden=true;}clearBackdrop($("movieDetailsDialog"));const p=$("movieDetailsDialog").querySelector(".dk-person-credits");p?.dispose?.();p?.remove();});
   $("markWatched").addEventListener("click",()=>markContext(true));
   $("markUnwatched").addEventListener("click",()=>markContext(false));
   $("watchedFilter").addEventListener("change",event=>{watchedFilter=event.target.value;visibleCount=72;void render();});
@@ -2639,7 +2659,7 @@ function connect(){
     const dlg=create("dialog","dk-library-settings-dialog dk-inline-library-settings");dlg.setAttribute("aria-label","Settings");
     const header=create("div","dk-library-settings-heading");
     const title=create("strong",null,"Settings");
-    const close=create("button","btn","Close");close.type="button";
+    const close=create("button","btn dk-ui-close","×");close.type="button";close.setAttribute("aria-label",say("Close","Закрыть"));
     const feedback=create("p","helper");feedback.setAttribute("role","status");
     const body=create("div","playback-settings-panel dk-library-settings-content");
     header.append(title,close);dlg.append(header,feedback,body);document.querySelector(".library-shell > main").prepend(dlg);

@@ -13,7 +13,7 @@
   const clampDelay = value => {
     const number = Number(value);
     if (!Number.isFinite(number)) return 0;
-    return Math.max(-30, Math.min(30, Math.round(number * 4) / 4));
+    return Math.max(-30, Math.min(30, Math.round(number * 20) / 20));
   };
   const displayDelay = (value, language = "en") => {
     const delay = clampDelay(value);

@@ -5873,6 +5873,12 @@ function install(originalWindow,originalPlayer){
     return externalSelections.splice(0);
   });
   enqueueExternal(process.argv,process.cwd());
+  ipcMain.handle("dk-library:queue-item",async(event,id)=>{
+    if(!allowed(event)||activePage!=="library"||typeof id!=="string"||!id.length||id.length>500||id.includes("\0"))throw Error("Invalid library queue request");
+    await openPlayer(null,false,true);
+    if(!installedWindow()||activePage!=="library")throw Error("Player queue unavailable");
+    return player.webContents.executeJavaScript("window.DKQueueLibraryItem("+JSON.stringify(id)+")");
+  });
   ipcMain.handle("dk-library:open-player",(event,id)=>{
     if(!allowed(event))throw new Error("Library command rejected");
     return openPlayer(id);

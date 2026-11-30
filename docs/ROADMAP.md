@@ -5,7 +5,11 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.26.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.27.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+
+## 1.27.0 Blu-ray playlist / chapter / angle selection
+
+**Source added:** Native selectable playlist, chapter and camera angle for the existing FFmpeg/libbluray-backed Blu-ray folder and accessible image paths. The Player's DVD & Blu-ray selector exposes all three; authorization is inherited from the selected disc grant and the output remains in the original Kinehall playback element. The separate Blu-ray input helper is included in the bundled codec source map, installed-source refresh, and runtime staging assertions. Regression source checks added under `desktop/tests/bluray-navigation.cjs`. This increment does **not** implement authored HDMV or BD-J menu VM/navigation, DRM workarounds, interactive menu button activation, or finished VLC disc parity. Installed real disc/decoder/output acceptance remains pending.
 
 ## 1.26.0 Studio cross-page menu and dialog hygiene
 

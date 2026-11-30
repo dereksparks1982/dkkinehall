@@ -906,10 +906,7 @@
     const shown = translated === null ? text : text.replace(plain, translated);
     return cyrillicDisplay(shown);
   }
-  function readLanguage() {
-    try { return localStorage.getItem(key) === "ru" ? "ru" : "en"; }
-    catch (_) { return "en"; }
-  }
+  function readLanguage() { return "en"; }
   let language = typeof document === "undefined" ? "en" : readLanguage();
   const texts = new WeakMap();
   const attrs = new WeakMap();
@@ -1037,7 +1034,7 @@
   const nativeLanguage=Boolean(bridge?.internalPages&&bridge.getInterfaceLanguage&&bridge.setInterfaceLanguage);
   function applyLanguage(next,notify=false){
     const before=language;
-    language=next==="ru"?"ru":"en";
+    language="en";
     try{if(localStorage.getItem(key)!==language)localStorage.setItem(key,language);}catch(_){}
     apply();
     if(notify&&before!==language){
@@ -1052,7 +1049,7 @@
   }
   function setLanguage(next,notify=true){
     if(applyingRemote)return;
-    const value=next==="ru"?"ru":"en";
+    const value="en";
     applyLanguage(value,notify);
     if(nativeLanguage){
       const request=++localRequest;
@@ -1073,7 +1070,7 @@
   if(nativeLanguage){
     bridge.onInterfaceLanguage?.(acceptNative);
     const initial=localRequest;
-    void bridge.getInterfaceLanguage(readLanguage()).then(value=>{if(localRequest===initial)acceptNative(value);}).catch(()=>{});
+    void bridge.setInterfaceLanguage("en").then(value=>{if(localRequest===initial)acceptNative(value);}).catch(()=>{});
   }else window.addEventListener("storage",event=>{if(event.key===key)applyLanguage(event.newValue,true);});
   const observer = new MutationObserver(records => {
     for (const record of records) {

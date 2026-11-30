@@ -2,7 +2,7 @@
 
 **Every era. Every format. One player.**
 
-DK Kinehall (ДК Кинехолл) is a free, offline-first media player from **DK Softworks**, with an integrated personal cinema and television library.
+DK Kinehall is a free, offline-first media player from **DK Softworks**, with an integrated personal cinema and television library.
 
 ![DK Kinehall screenshot](assets/images/Screenshot%20From%202026-11-29%2009-40-54.png)
 
@@ -18,7 +18,7 @@ DK Kinehall (ДК Кинехолл) is a free, offline-first media player from *
 - Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, 10-bit archival presets and professional MPEG-2 MXF, DV, ProRes and DNxHR exports, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
 - Inspect broadcast and archival recordings with local codec, timecode, colour and track diagnostics and export a JSON report; preserve or set verified starting SMPTE timecode in supported MOV/MXF exports and convert professional multichannel audio to 16/24-bit PCM at 48 kHz, including separate mono tracks.
 - Stream media to compatible devices on your home network; Server Settings is under Tools, with Library Management, Maintenance and the Diagnostic Centre grouped together; its white Start/Stop Server button includes the status lamp.
-- Choose an English or Russian interface.
+- English interface during active development. Other interface languages are deferred; existing translation sources are preserved. Media languages and subtitles are unaffected.
 
 No mandatory account, subscription or internet connection for local playback. Online metadata and internet TV are optional.
 

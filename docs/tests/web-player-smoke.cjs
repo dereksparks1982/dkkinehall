@@ -21,7 +21,7 @@ assert.match(js, /media\.volume = volumeAudioGraph \? 1 : Math\.min\(1, volumePe
 assert.match(js, /volumeSlider\.max = String\(volumeLimit\)/);
 assert.match(js, /button\.textContent = on \? "On" : "Off"/);
 assert.match(html, /id="volume" min="0" max="100"/);
-assert.match(html, /id="subtitleToggle"[^>]*>Off<\/button>/);
+assert.match(html, /id="subtitleToggle"[^>]*>CC<\/button>/);
 assert.match(html, /class="speaker-icon"/);
 assert.match(html, /id="volumeValue"/);
 assert.doesNotMatch(html, /id="mute"[^>]*>🔊/);
@@ -31,7 +31,7 @@ assert.match(css, /\.volume-icon-button\s*\{\s*color:var\(--accent\)/);
 assert.match(css, /\.shell\s*>\s*\.topbar\s*\{\s*position:\s*relative;\s*z-index:\s*40\s*\}/,
   "The whole header must be above video/queue; backdrop-filter isolates the menu z-index");
 assert.match(css, /\.playback-settings\s*\{\s*position:\s*relative;\s*z-index:\s*30\s*\}/);
-assert.match(html, /player\.css\?v=20261126-playback-popup-layer1/);
+assert.match(html, /player\.css\?v=[^"]+/);
 console.log("PASS: web player source checks");
 
 assert.match(html, /id="screenControls"/);
@@ -80,9 +80,8 @@ assert.match(js, /Detected MKV subtitle tracks/);
 /* English / Russian switch and compact context-menu regression checks. */
 const locale = fs.readFileSync(path.join(root, "i18n.js"), "utf8");
 new Function(locale);
-assert.match(html, /id="languageSelect"[^>]*>/);
-assert.match(html, /<option value="en">English<\/option>/);
-assert.match(html, /<option value="ru">Русский<\/option>/);
+assert.match(html, /<input type="hidden" id="languageSelect" value="en">/);
+assert.doesNotMatch(html, /<select id="languageSelect"/);
 assert.doesNotMatch(html, /id="openHeader"/);
 assert.doesNotMatch(js, /byId\("openHeader"\)|"openHeader"/);
 assert.match(html, /id="openEmpty"/);

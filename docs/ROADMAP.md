@@ -7,6 +7,10 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 The current development version is **1.16.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
+## Interface language decision (2026-11-30)
+
+English is the sole active interface for Player, Library and hosted web edition. The Russian translation dictionary and manifest are retained inactive for future restoration; no separate Russian HTML entry point exists in this repository. Do not maintain or test a second active interface until the owner resumes localization. Media language, subtitles and voiceover remain independent.
+
 ## Current project audit — 2026-11-30
 
 See [whole-project source and acceptance audit](PROJECT_AUDIT_2026-11-30.md) for the current finding register, initial reconciled feature ledger, duplicate-work corrections and verification record. Subtitle delay existed before 1.16.0; selectable precision is an enhancement. Outside-click dismissal already existed at 1.13.0; duplicate handlers must be consolidated. Audit-only, no application version change. This record supplements, rather than removes, older roadmap commitments.

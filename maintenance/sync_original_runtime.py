@@ -37,8 +37,8 @@ def verify_player_settings(html):
     if b"playback-settings" in header or b"Playback settings" in header:
         raise RuntimeError(
             "Legacy Playback settings control in top header; release blocked")
-    if b'id="languageSelect"' not in header:
-        raise RuntimeError("Player header language selector is missing")
+    if b'<input type="hidden" id="languageSelect" value="en">' not in header or b'<select id="languageSelect"' in header:
+        raise RuntimeError("Player header must use the English-only compatibility field")
     if html.count(b'data-settings-location="player-bar"')!=1 or (
         html.count(b'class="playback-settings player-bar-settings"')!=1):
         raise RuntimeError("Expected exactly one video-bar playback settings gear")

@@ -3367,9 +3367,9 @@
       const entries=Array.isArray(result?.items)?result.items:[result];
       if(!entries.length||entries.some(entry=>!entry?.id||typeof entry.name!=="string"))return false;
       const files=entries.map(entry=>Object.freeze({nativeVirtual:true,dvdToken:entry.id,dvdTitle:entry.title,
-        dvdChapter:entry.chapter,dvdAngle:entry.angle,bluray:entry.bluray===true,blurayIso:entry.blurayIso===true,blurayPlaylist:entry.playlist,blurayPlaylists:Array.isArray(entry.playlists)?entry.playlists:[],audioCD:entry.audioCD===true,legacyVideoCD:entry.legacyVideoCD||null,dvdMenu:entry.dvdMenu===true,dvdTitles:Array.isArray(entry.titles)?entry.titles:[],name:entry.name,
+        dvdChapter:entry.chapter,dvdAngle:entry.angle,bluray:entry.bluray===true,blurayIso:entry.blurayIso===true,blurayPlaylist:entry.playlist,blurayPlaylists:Array.isArray(entry.playlists)?entry.playlists:[],audioCD:entry.audioCD===true,cdMetadata:entry.discMetadata||null,cdTracks:Array.isArray(entry.cdTracks)?entry.cdTracks:[],legacyVideoCD:entry.legacyVideoCD||null,dvdMenu:entry.dvdMenu===true,dvdTitles:Array.isArray(entry.titles)?entry.titles:[],name:entry.name,
         size:0,lastModified:0,type:entry.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""}));
-      addFiles(files,[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(index+1)})):[]});
+      addFiles(files,[],"open",{nativeSrc:"about:blank",cueChapters:result.audioCD?(result.chapters||[]).map((chapter,index)=>({...chapter,text:result.cdTracks?.[index]?.title||sayCDTrack(result.cdTracks?.[index]?.number||index+1)})):[]});
       const index=state.queue.findIndex(item=>item.key===entries[0].id);
       if(index>=0&&index!==state.current)load(index,true);
       settingsDetails.open=false;if(dvdDialog.open)dvdDialog.close();
@@ -3469,7 +3469,7 @@
       try{media.pause();await codecPlayback?.stop();await window.DKCodecBridge.ripAudioCD(item.file.dvdToken,window.DKLocale?.get()==="ru"?"ru":"en");}
       catch(_){status("Audio CD extraction failed");}finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
     });
-    const cdNote=document.createElement("p");cdNote.className="helper";cdNote.textContent="Audio CD tracks use chapter controls for navigation. A compatible bundled decoder is required.";section.append(cdNote);
+    const cdNote=document.createElement("p");cdNote.className="helper";cdNote.textContent="Audio CD tracks use chapter controls. CD-Text album, artist and track names are read directly from the disc when available. Unnamed tracks retain numbered labels.";section.append(cdNote);
     const bdLabel=document.createElement("label");bdLabel.htmlFor="dkBlurayPlaylist";bdLabel.textContent="Blu-ray playlist (blank = automatic)";
     const bdPlaylist=document.createElement("input");bdPlaylist.id="dkBlurayPlaylist";bdPlaylist.type="number";bdPlaylist.min="0";bdPlaylist.max="99999";bdPlaylist.step="1";
     const bdOpen=document.createElement("button");bdOpen.type="button";bdOpen.className="btn small";bdOpen.textContent="Open Blu-ray folder…";buttons.push(bdOpen);
@@ -3522,6 +3522,7 @@
       returnDisc.textContent=window.DKLocale?.get()==="ru"?"Вернуться к фильму":"Return to disc title";returnDisc.hidden=!file?.dvdMenu||!returnDiscItem||!state.queue.includes(returnDiscItem);
       if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){const token=file.dvdToken;void window.DKCodecBridge.dvdMenuList(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;menuEntries=Array.isArray(rows)?rows:[];if(!menuEntries.length)return;const ru=window.DKLocale?.get()==="ru",labels={2:ru?"Главное меню":"Title menu",3:ru?"Корневое меню":"Root menu",4:ru?"Субтитры":"Subtitle menu",5:ru?"Звук":"Audio menu",6:ru?"Ракурс":"Angle menu",7:ru?"Главы":"Chapter menu"};menuKnown.setAttribute("aria-label",ru?"Меню диска":"Disc menus");const empty=document.createElement("option");empty.value="-1";empty.textContent=ru?"Выберите меню диска":"Choose disc menu";menuKnown.append(empty);menuEntries.forEach((entry,i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=(labels[entry.type]||(ru?"Меню":"Menu"))+" · "+(entry.language||"")+" · "+(ru?"Раздел ":"Title set ")+entry.vts+" / "+entry.pgc;menuKnown.append(o);});menuKnown.hidden=false;for(const type of [2,3,4,5,6,7]){const matches=menuEntries.filter(x=>x.type===type);const entry=matches.find(x=>x.language===(ru?"ru":"en")&&x.vts===0)||matches.find(x=>x.language===(ru?"ru":"en"))||matches[0];if(!entry)continue;const button=document.createElement("button");button.type="button";button.className="btn small";button.textContent=labels[type];button.addEventListener("click",()=>{if(choosing)return;menuKnown.value=String(menuEntries.indexOf(entry));menuKnown.dispatchEvent(new Event("change"));menuPreview.click();});menuQuick.append(button);}}).catch(()=>{});}
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
+      if(file?.audioCD){const m=file.cdMetadata||{};cdNote.textContent=[m.title,m.artist,m.genre].filter(Boolean).join(" · ")||"No CD-Text album information. Numbered track labels remain available.";}else cdNote.textContent="Audio CD tracks use chapter controls. CD-Text is read directly from the disc when available.";
       discExport.hidden=!file?.dvdToken||file.audioCD||file.dvdMenu||!window.DKCodecBridge.exportDisc;
       bdChange.hidden=!file?.bluray||!window.DKCodecBridge.changeBluray;
       bdPlaylist.value=file?.bluray&&Number.isInteger(file.blurayPlaylist)&&file.blurayPlaylist>=0?String(file.blurayPlaylist):"";

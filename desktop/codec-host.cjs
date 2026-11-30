@@ -320,6 +320,40 @@ async function selectDVD(win,kind,title,chapter,angle,language){
     return {id,name:source.folder?path.basename(path.dirname(target)):path.basename(target),title,chapter,angle,titles};
   }finally{dvdPicking=false;}
 }
+// CD-Text and the real disc TOC come from libcdio, the same specialist
+// library used by the audio CD decoder. No network lookup or new player.
+const cdTextPython="import ctypes as C, ctypes.util, json, os, sys, hashlib\nfrom pathlib import Path\ndef main():\n    # Load the installed codec library first, or the host's compatible libcdio.\n    root=Path(sys.argv[2])\n    candidates=[str(p) for p in sorted(root.glob(\"libcdio.so*\")) if p.is_file()]\n    candidates += [ctypes.util.find_library(\"cdio\"), \"libcdio.so.19\", \"libcdio.so.20\"]\n    lib=None\n    for name in candidates:\n        if not name: continue\n        try:\n            lib=C.CDLL(name)\n            if hasattr(lib,\"cdtext_get_const\"): break\n            lib=None\n        except OSError: pass\n    if lib is None: return {}\n    def bind(name, result, *args):\n        f=getattr(lib,name); f.restype=result; f.argtypes=args; return f\n    P=C.c_void_p; T=C.c_uint8; S=C.c_char_p; I=C.c_int\n    cd=bind(\"cdio_open\",P,S,I)(os.fsencode(sys.argv[1]),0)\n    if not cd: return {}\n    try:\n        first=bind(\"cdio_get_first_track_num\",T,P)(cd)\n        last=bind(\"cdio_get_last_track_num\",T,P)(cd)\n        if not 1<=first<=last<=99:return {}\n        lsn=bind(\"cdio_get_track_lsn\",C.c_int32,P,T)\n        fmt=bind(\"cdio_get_track_format\",I,P,T)\n        rows=[{\"number\":n,\"lsn\":lsn(cd,n),\"audio\":fmt(cd,n)==0} for n in range(first,last+1)]\n        leadout=lsn(cd,0xaa)\n        if leadout<=rows[-1][\"lsn\"] or any(r[\"lsn\"]<0 for r in rows): return {}\n        toc=json.dumps([first,last,leadout,rows],sort_keys=True,separators=(\",\",\":\"))\n        result={\"tocId\":hashlib.sha256(toc.encode()).hexdigest(),\"tracks\":rows,\"disc\":{}}\n        text=bind(\"cdio_get_cdtext\",P,P)(cd)\n        if text:\n            get=bind(\"cdtext_get_const\",S,P,I,T)\n            def fields(n):\n                out={}\n                for k,i in [(\"title\",0),(\"artist\",1),(\"songwriter\",2),(\"composer\",3),(\"arranger\",4),(\"message\",5),(\"genre\",7)]:\n                    value=get(text,i,n)\n                    if value:\n                        out[k]=\" \".join(value.decode(\"utf-8\",\"replace\").split())[:300]\n                return out\n            result[\"disc\"]=fields(0)\n            for r in rows:r.update(fields(r[\"number\"]))\n        return result\n    finally:bind(\"cdio_destroy\",None,P)(cd)\ntry: print(json.dumps(main(),ensure_ascii=True))\nexcept Exception: print(\"{}\")\n";
+async function readCDText(source){
+  if(!source?.audioCD||process.platform!=="linux")return {};
+  try{
+    verifyDVD(source);
+    const result=JSON.parse(await processOutput("/usr/bin/python3",["-I","-c",cdTextPython,source.path,path.join(app.getAppPath(),"lib")],12000,128*1024));
+    return result&&typeof result==="object"&&!Array.isArray(result)?result:{};
+  }catch(_){return {};}
+}
+function mergeCDText(info,raw){
+  const rows=Array.isArray(raw?.tracks)?raw.tracks.filter(t=>t.audio===true):[];
+  const tracks=info.cdTracks||[];
+  const disc={...info.discMetadata};
+  for(const key of ["title","artist","genre","composer","songwriter","arranger"])if(raw?.disc?.[key])disc[key]=String(raw.disc[key]).slice(0,300);
+  // Only align CD-Text with the decoder's track boundaries when the TOC
+  // count matches and its relative frame offsets agree with the chapters.
+  const aligned=rows.length===tracks.length&&rows.length>0&&rows.every((r,i)=>Number.isFinite(r.lsn)&&Math.abs((r.lsn-rows[0].lsn)/75-(tracks[i].start-tracks[0].start))<1.5);
+  const merged=tracks.map((track,i)=>{
+    const row=aligned?rows[i]:null;
+    const out={...track,number:row?.number||track.number};
+    for(const key of ["title","artist","genre","composer","songwriter","arranger"])if(row?.[key])out[key]=String(row[key]).slice(0,300);
+    if(!out.artist&&disc.artist)out.artist=disc.artist;
+    return out;
+  });
+  const chapters=(info.chapters||[]).map((chapter,i)=>({...chapter,text:merged[i]?.title||"Track "+(merged[i]?.number||i+1)}));
+  return {...info,discMetadata:disc,cdTracks:merged,chapters,cdTocId:typeof raw?.tocId==="string"&&/^[a-f0-9]{64}$/.test(raw.tocId)?raw.tocId:null,cdTextPresent:Boolean(Object.values(raw?.disc||{}).some(Boolean)||aligned&&rows.some(r=>r.title||r.artist))};
+}
+function cdTrackStem(track){
+ const title=String(track.title||"").replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim().replace(/[. ]+$/g,"");
+ const prefix=String(track.number).padStart(2,"0");
+ return title?prefix+" - "+Array.from(title).slice(0,60).join(""):"Track "+prefix;
+}
 async function selectAudioCD(win,language){
  if(!await audioCDAvailable())return {unavailable:true};
  if(dvdPicking)throw Error("Disc selection already open");
@@ -334,13 +368,14 @@ async function selectAudioCD(win,language){
   }
   const source={kind:"dvd",audioCD:true,id:"dvd:"+crypto.randomBytes(24).toString("hex"),path:target,drive:true,title:1,chapter:1,angle:1};
   verifyDVD(source);
-  const info=await probe(source);
+  const info=mergeCDText(await probe(source),await readCDText(source));
   if(!info.hasAudio||info.hasVideo||!info.chapters.length)throw Error("No audio CD tracks");
+  source.cdTocId=info.cdTocId;source.cdMetadata=info.discMetadata;source.cdTracks=info.cdTracks;
   if(win.isDestroyed())return null;
   // Keep the disc selection session-scoped; each new open probes the drive again.
   dvdGrants.set(source.id,source);
   if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-  return {id:source.id,name:info.discMetadata?.title||t("Audio CD","Аудиодиск")+" · "+path.basename(target),audioCD:true,title:1,chapter:1,angle:1,titles:[],chapters:info.chapters,cdTracks:info.cdTracks};
+  return {id:source.id,name:info.discMetadata?.title||t("Audio CD","Аудиодиск")+" · "+path.basename(target),audioCD:true,title:1,chapter:1,angle:1,titles:[],chapters:info.chapters,cdTracks:info.cdTracks,discMetadata:info.discMetadata,cdTextPresent:info.cdTextPresent};
  }finally{dvdPicking=false;}
 }
 // Open mounted or extracted standard VCD/SVCD file layouts. No raw-sector
@@ -1985,10 +2020,12 @@ async function ripAudioCD(win,id,language){
  let panel,child,temp,cancelled=false,finished=0;
  try{
   const source=await resolvePlaybackSource({kind:"dvd",id});if(!source.audioCD)throw Error("Open an audio CD first");
-  const info=await probe(source),tracks=info.cdTracks||[];
-  if(!tracks.length)throw Error("No readable audio CD tracks");
   if(session?.dvd?.id===id)cancelStream();
-  const select=await dialog.showMessageBox(win,{type:"question",message:t("Choose tracks to rip","Выберите дорожки для извлечения"),buttons:[t("Entire disc","Весь диск"),...tracks.map(track=>t("Track ","Дорожка ")+track.number),t("Cancel","Отмена")],cancelId:tracks.length+1,defaultId:0,noLink:true});
+  const raw=await readCDText(source);
+  if(source.cdTocId&&raw.tocId&&source.cdTocId!==raw.tocId)throw Error("The disc has changed. Reopen the audio CD.");
+  const info=mergeCDText(await probe(source),raw),tracks=info.cdTracks||[];
+  if(!tracks.length)throw Error("No readable audio CD tracks");
+  const select=await dialog.showMessageBox(win,{type:"question",message:t("Choose tracks to rip","Выберите дорожки для извлечения"),buttons:[t("Entire disc","Весь диск"),...tracks.map(track=>cdTrackStem(track)),t("Cancel","Отмена")],cancelId:tracks.length+1,defaultId:0,noLink:true});
   if(select.response>tracks.length)return false;
   const chosen=select.response===0?tracks:[tracks[select.response-1]];
   const formats=[["flac","flac","flac"],["wav","pcm_s16le","wav"],["mp3","libmp3lame","mp3"],["aac","aac","adts"]];
@@ -2005,10 +2042,10 @@ async function ripAudioCD(win,id,language){
   for(const track of chosen){
    if(cancelled||win.isDestroyed())break;
    verifyDVD(source);
-   const duration=track.end-track.start,stem="Track "+String(track.number).padStart(2,"0");
+   const duration=track.end-track.start,stem=cdTrackStem(track);
    const output=path.join(temp,stem+"."+ext),target=path.join(root,stem+"."+ext);
    if(fs.existsSync(target))throw Error("Output already exists");
-   const args=["-hide_banner","-loglevel","error","-nostdin","-n","-progress","pipe:1","-nostats",...dvdArgs(source),"-ss",String(track.start),"-i",source.path,"-t",String(duration),"-map","0:a:0","-vn","-c:a",encoder,...(ext==="mp3"||ext==="aac"?["-b:a","192k"]:[]),"-metadata","track="+track.number,...(track.title?["-metadata","title="+track.title]:[]),...(track.artist?["-metadata","artist="+track.artist]:[]),"-f",container,output];
+   const args=["-hide_banner","-loglevel","error","-nostdin","-n","-progress","pipe:1","-nostats",...dvdArgs(source),"-ss",String(track.start),"-i",source.path,"-t",String(duration),"-map","0:a:0","-vn","-c:a",encoder,...(ext==="mp3"||ext==="aac"?["-b:a","192k"]:[]),"-metadata","track="+track.number,...(track.title?["-metadata","title="+track.title]:[]),...(track.artist?["-metadata","artist="+track.artist]:[]),...(info.discMetadata?.title?["-metadata","album="+info.discMetadata.title]:[]),...(info.discMetadata?.artist?["-metadata","album_artist="+info.discMetadata.artist]:[]),...(track.genre||info.discMetadata?.genre?["-metadata","genre="+(track.genre||info.discMetadata.genre)]:[]),...(track.composer?["-metadata","composer="+track.composer]:[]),"-f",container,output];
    await new Promise((resolve,reject)=>{
     child=spawn(binary("ffmpeg"),args,{stdio:["ignore","pipe","pipe"],env:codecEnvironment()});
     let pending="";

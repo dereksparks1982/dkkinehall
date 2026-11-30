@@ -1,3 +1,7 @@
+# DK Kinehall 1.23.0 development build
+
+Offline libcdio CD-Text/TOC metadata for existing audio CD playback and ripping. Disc and track names, metadata tags, descriptive filenames, disc-change check and numbered fallback. No new playback engine. Online metadata/artwork remain open. No tag published via connector.
+
 # DK Kinehall 1.22.0 development build
 
 Owner-directed rollback of 1.20.0/1.21.0 alternate VLC player. Preserve original 1.19.0 player and add authored local ASS/SSA rendering through the existing included FFmpeg/libass filter, CC selection and playback clock. No alternate engine or UI. Capability depends on installed decoder. No tag published via connector.

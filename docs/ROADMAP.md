@@ -5,7 +5,11 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.24.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.25.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+
+## 1.25.0 compatible audio prebuffer/handoff
+
+Source added to original Player: the existing opt-in continuous-music setting now warms a second browser audio decoder for the next compatible local audio track shortly before EOF and uses it to bridge the period while the main playback element opens the next track. The old single-element reload remains as a safe fallback for unsupported formats, native codec playback, high-volume boost, custom sinks, EQ/effects and non-default output modes. Preserve library progress, original decoder, queue and controls. Pending: installed real-media continuity testing, timing drift/seek and pause integration, audio-routing parity, true sample-accurate gapless for compatible containers/codecs, native-decoder playlist chaining and mixed-format albums. Do **not** label full VLC gapless parity accepted.
 
 ## 1.24.0 global desktop media keys
 

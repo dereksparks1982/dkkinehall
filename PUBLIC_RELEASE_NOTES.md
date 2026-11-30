@@ -1,3 +1,9 @@
+# DK Kinehall 1.26.0 development build
+
+App-wide dialog dismissal correction: the shared controller now adopts a dialog's existing Close command as its single top-right × instead of creating a second dismiss button. The DK Studio header has one ×; DVD selection, time-jump and recording controls explicitly designate their existing dismiss action. Existing busy/disabled guards and outside-click/Escape handler remain intact.
+
+The Player Studio menu now opens the same five existing Studio workspaces as Library Home. Video and audio tools, disc functions, restoration diagnostics, conversion/export and recording remain wired to the established native tools; non-editing commands are grouped under Media, Playback and Settings without removing them. Studio project creation/import/export remains planning functionality, not a working multitrack timeline. The next-stage dockable editor direction is documented in docs/STUDIO_EDITOR_BLUEPRINT.md and is deferred until VLC parity. Static source and syntax checking only; installed UI acceptance still pending. No new third-party dependency or engine.
+
 # DK Kinehall 1.25.1 development correction
 
 Player top-bar Tools menu renamed Studio. Existing Server, Network, DVD & Disc, add-on, media conversion, recording and diagnostic commands remain in place. Existing menu behavior and styling preserved. Settings hierarchy and underlying action identifiers unchanged. Source/UI correction, not a new VLC capability; installed visual verification pending.

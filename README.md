@@ -33,6 +33,10 @@ The following source changes are committed to the existing `main` branch. **The 
 - **Recording:** A red **REC** button appears between Next and Volume. While watching antenna TV, it records the currently playing MPEG transport stream directly to a `.ts` file without a second tuner or video re-encoding. For IPTV and ordinary video, the Player Video option records the decoded video element and available audio in WebM, without desktop, pointer, seek bar or other Kinehall controls. Files are saved in the Videos/Recordings folder.
 - **Acceptance:** JavaScript syntax checks and synthetic streaming XMLTV extraction checks passed. A deterministic Node test script is in `desktop/tests/live-tv-reliability.cjs`. Real programme data, IPTV picture/audio, recording duration and final files still need on-device acceptance testing. The local updater has **not** been run.
 
+## Permanent shelf ordering (2026-11-30)
+
+**Newest first, always:** New Continue Watching cards appear at the far left, and a fresh Up Next recommendation appears at the far left of its Library shelf. Older cards shift right. Both shelves retain their insertion order across metadata/progress refreshes and application restarts; restarting an older video moves it to the front of Continue Watching. The Player's newly queued files and streams are placed immediately after the current video without interrupting playback; batch imports retain their own playlist order. The standalone UI scrolls to the left when a new leading card appears. The ordering invariant is covered by `node desktop/tests/history-shelf-order.cjs`. Source changes are committed directly to `main`; local installation acceptance remains pending.
+
 ## Get DK Kinehall
 
 **Current version: 1.30.0**

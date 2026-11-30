@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.26.0
+
+Consolidated modal Close/X behavior into the existing shared dialog controller, made Studio dialogs use one X, and identified special DVD/recording/time-jump dismiss controls. Refactored the Player Studio menu to route into Library's five native Studio workspaces; moved unrelated commands to Media, Playback or Settings without deleting functionality. Expanded workspace-appropriate existing tools, added source menu regression assertions, documented the planned Unity-style dockable professional video editor after VLC parity. Source work only; full installed GUI interaction acceptance remains pending. No new editing engine or third-party runtime.
+
 ## 2026-11-30 — 1.25.1
 
 Renamed the Player top-bar Tools dropdown to Studio, including its style selector and retained localization. Existing commands, menu behavior and settings hierarchy unchanged. Source correction; visual acceptance pending.

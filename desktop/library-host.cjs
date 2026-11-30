@@ -6151,6 +6151,8 @@ function install(originalWindow,originalPlayer){
     if(home.isFullScreen())home.setFullScreen(false);
     const result=showPage("library");
     if(category==="server")home.webContents.send("dk-library:open-home-settings","server");
+    if(typeof category==="string"&&/^studio-(video|audio|disc|cover|restore)$/.test(category))
+      home.webContents.send("dk-library:open-studio",category.slice(7));
     return result;
   });
   home.on("closed",()=>{

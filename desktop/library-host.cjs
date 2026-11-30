@@ -5713,7 +5713,7 @@ function install(originalWindow,originalPlayer){
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
           grant=kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i]);selected=i;break;
-        }catch(_){}
+        }catch(error){if(kind==="atsc")throw error;}
       }
       if(!grant)throw Error("No compatible stream address");
       const entry=networkGrants.get(grant.token);

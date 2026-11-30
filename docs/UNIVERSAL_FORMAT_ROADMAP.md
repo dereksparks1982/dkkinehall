@@ -2,6 +2,10 @@
 
 Goal: DK Kinehall is a free, offline-first universal video player. Open historical and professional footage without external codec packs, paid converters or another application. Treat containers, codecs, raw image sequences and operating-system associations as separate capabilities. No claim of complete coverage until tested.
 
+## Bidirectional format compatibility
+
+Every format remains a playback and encoding research target. See the [Universal Media Converter roadmap](UNIVERSAL_CONVERTER_ROADMAP.md) for output presets, historical and international codec research, and encode/decode acceptance criteria. Decoder support does not imply encoder availability. No premium feature or additional end-user application is planned.
+
 ## Priority queue
 
 | Order | Format / family | Current evidence and next work |

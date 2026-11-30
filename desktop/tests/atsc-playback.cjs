@@ -30,6 +30,12 @@ assert(ui.includes('bridge.liveTvPlay(row.kind==="atsc"?"atsc"'));
 assert(!ui.includes('Local tuner playback is not wired yet.'));
 assert(!ui.includes('Playback pending'));
 assert(helper.includes('#include "atsc_stream.hpp"'));
+assert(helper.includes('action=="stream"||action=="guide-live"'));
+assert(helper.includes('backend.refresh_current_multiplex_guide'));
+assert(host.includes('function collectAtscLiveGuide(source,stream,token,cache)'));
+assert(host.includes('stopAtscLiveGuide(source.device)'));
+assert(ui.includes('const savedTuner=local.value.find(d=>d.accessible)'));
+
 assert(helper.includes('action=="stream"'));
 assert(helper.includes('dk_atsc::stream(*selectedTuner,*found)'));
 assert(helper.includes('"--capabilities"'));

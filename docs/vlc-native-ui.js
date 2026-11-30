@@ -11,7 +11,7 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice,onProg
  const body=document.createElement("div");body.className="dk-native-vlc-controls";
  const message=document.createElement("p");message.className="helper";message.setAttribute("role","status");message.textContent="Starting native playback…";
  dialog.append(header,video,body,message);document.body.append(dialog);
- let epoch=0,started=false,opening=false,polling=false,timer=0,rectangle="",selected=null,sourceReady=false,firstSeek=null,lastNative=null,launching=false,returning=true,muted=false;
+ let epoch=0,started=false,opening=false,polling=false,timer=0,rectangle="",selected=null,sourceReady=false,firstSeek=null,lastNative=null,launching=false,muted=false,completionReported=false,sessionOpen=false;
  const group=(label)=>{const row=document.createElement("div");row.className="dk-native-vlc-row";row.setAttribute("aria-label",label);body.append(row);return row;};
  const controls=[];
  const button=(row,label,fn,requiresMedia=true)=>{
@@ -33,7 +33,7 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice,onProg
  const markReady=()=>{sourceReady=true;for(const {el,requiresMedia} of controls)if(requiresMedia)el.disabled=false;};
  const pick=async kind=>{
    if(!started||opening)return;opening=true;const e=epoch;
-   try{await send("rect",null);rectangle="";if(await send("choose",kind)&&e===epoch&&dialog.open){firstSeek=null;selected=null;lastNative=null;markReady();message.textContent="Opening "+kind+" with native VLC…";}}
+   try{await send("rect",null);rectangle="";if(await send("choose",kind)&&e===epoch&&dialog.open){firstSeek=null;selected=null;lastNative=null;completionReported=false;markReady();message.textContent="Opening "+kind+" with native VLC…";}}
    catch(err){report(err);}finally{opening=false;updateRect();}
  };
  button(sourceRow,"Open file…",()=>pick("file"),false);
@@ -111,8 +111,9 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice,onProg
      const s=await send("status",refresh);
      if(e!==epoch||!dialog.open||!s)return;
      if(firstSeek!==null&&s.state===3){const at=firstSeek;firstSeek=null;if(at>0){await send("seek",at);return;}}
-     if(selected&&sourceReady&&s.duration>0&&[3,4,6].includes(s.state)){lastNative=s;onProgress(selected,s);}
-     if(s.state===6&&selected&&sourceReady){if(queueStep(1,true))return;}
+     if(s.state===3)completionReported=false;
+     if(selected&&sourceReady&&s.duration>0&&[3,4,6].includes(s.state)){lastNative=s;if(s.state!==6||!completionReported)onProgress(selected,s);}
+     if(s.state===6&&selected&&sourceReady&&!completionReported){completionReported=true;if(queueStep(1,true))return;}
      if(!scrubbing&&document.activeElement!==time){time.max=String(s.duration||0);time.value=String(Math.min(s.time,s.duration||0));}
      clock.textContent=formatTime(s.time)+" / "+formatTime(s.duration);
      if(scanningRenderers&&Date.now()-lastRendererRead>2000){lastRendererRead=Date.now();const rows=await send("renderer-list");if(e===epoch&&Array.isArray(rows)){const choice=renderer.value;fill(renderer,[{id:"",name:"This computer"},...rows],choice);}}
@@ -134,22 +135,26 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice,onProg
  }
  function queueStep(delta,completed=false){
    if(!selected||!onQueue(selected,delta,completed,true))return false;
-   const item=selected;returning=false;dialog.close();onQueue(item,delta,completed,false);return true;
+   const item=selected;dismiss(false);onQueue(item,delta,completed,false);return true;
  }
- function cleanup(){
-   const old=selected,snapshot=lastNative,restore=returning;selected=null;lastNative=null;returning=true;launching=false;
+ function cleanup(restore){
+   if(!sessionOpen&&!launching)return;
+   sessionOpen=false;
+   const old=selected,snapshot=lastNative;selected=null;lastNative=null;launching=false;completionReported=false;
    ++epoch;clearInterval(timer);timer=0;rectangle="";started=false;opening=false;sourceReady=false;firstSeek=null;scanningRenderers=false;lastRendererRead=0;
    void send("close").catch(()=>{});
    if(restore&&old&&snapshot)onReturn(old,snapshot);
  }
- close.onclick=()=>dialog.close();
- dialog.addEventListener("close",cleanup);
- dialog.addEventListener("pointerdown",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
- document.addEventListener("visibilitychange",()=>{if(document.hidden&&dialog.open)dialog.close();});
- window.addEventListener("pagehide",()=>{if(dialog.open)dialog.close();});
+ function dismiss(restore=true){if(dialog.open)dialog.close();cleanup(restore);}
+ close.onclick=()=>dismiss();
+ dialog.addEventListener("cancel",e=>{e.preventDefault();dismiss();});
+ dialog.addEventListener("close",()=>{if(!dialog.open&&sessionOpen)cleanup(true);});
+ dialog.addEventListener("pointerdown",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&dialog.open)dismiss();});
+ window.addEventListener("pagehide",()=>{if(dialog.open)dismiss(false);});
  async function open(useCurrent=true,options={}){
    if(dialog.open||launching)return false;
-   launching=true;returning=true;lastNative=null;
+   launching=true;lastNative=null;completionReported=false;
    const source=useCurrent?current():null,at=source?(Number.isFinite(options.at)?options.at:position()):0,e=++epoch,sourceEpoch=source?.playbackEpoch;
    const valid=()=>e===epoch&&(!source||source===current()&&source.playbackEpoch===sourceEpoch);
    try{
@@ -157,21 +162,21 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice,onProg
      if(!valid())return false;
      if(!runtime.ready){if(!options.quiet)notice(runtime.reason||"Native VLC runtime unavailable. Run the updater.");return false;}
      pauseOriginal();selected=source;sourceReady=false;meta.textContent="";muted=false;muteButton.textContent="Mute";renderer.replaceChildren(new Option("This computer",""));delete renderer.dataset.signature;device.replaceChildren();delete device.dataset.signature;for(const {el,requiresMedia} of controls)el.disabled=requiresMedia;
-     message.textContent="Starting native VLC…";dialog.showModal();
-     const state=await send("start-runtime");if(!valid()||!dialog.open){if(dialog.open)dialog.close();return false;}started=true;
+     message.textContent="Starting native VLC…";dialog.showModal();sessionOpen=true;
+     const state=await send("start-runtime");if(!valid()||!dialog.open){if(e===epoch)dismiss(false);return false;}started=true;
      message.textContent="Native engine "+state.version+" ready. Open media or use the current item.";
      updateRect();timer=setInterval(()=>void poll(),500);
      if(source){
        const file=source.file||source.networkSource;if(file){
          try{await send("open",file);}catch(err){const recovered=await resolveFile(file);if(recovered===file)throw err;await send("open",recovered);}
-         if(!valid()||!dialog.open){if(dialog.open)dialog.close();return false;}firstSeek=Number.isFinite(at)?at:0;markReady();message.textContent=source.name||"Native media opened";
+         if(!valid()||!dialog.open){if(e===epoch)dismiss(false);return false;}firstSeek=Number.isFinite(at)?at:0;markReady();message.textContent=source.name||"Native media opened";
        }
      }
      void poll();return true;
-   }catch(err){if(e===epoch){if(dialog.open){returning=false;dialog.close();}if(!options.quiet)notice(String(err?.message||err));}return false;}
-   finally{launching=false;}
+   }catch(err){if(e===epoch){if(dialog.open)dismiss(false);if(!options.quiet)notice(String(err?.message||err));}return false;}
+   finally{if(e===epoch)launching=false;}
  }
- return {open,active:()=>dialog.open||launching,close:()=>{returning=false;if(dialog.open)dialog.close();else ++epoch;}};
+ return {open,active:()=>dialog.open||launching,close:()=>dismiss(false)};
 }
 window.DKNativeVlcUI=Object.freeze({attach});
 })();

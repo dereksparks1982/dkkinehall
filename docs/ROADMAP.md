@@ -13,7 +13,7 @@ Implement remaining VLC features without blocking development on installed or ha
 
 ## 1.21.0 native engine routing and controls
 
-Source added: Automatic local-media fallback to libVLC after FFmpeg startup/output failure; optional native-first policy and manual-only mode, native queue previous/next and end transition, local progress updates and return-to-normal resume, libVLC equalizer presets, mute, next/previous chapter, embedded metadata and external audio selection. Native panel remains distinct from normal player controls. Full sample-accurate gapless, native HDR output, dedicated CD-Text disc lookup, full Lua compatibility and global shortcuts remain open. Native-first applies to local files in Automatic format, not network policy or explicit conversion choices.
+Source added: Automatic local-media fallback to libVLC after FFmpeg startup/output failure; optional native-first policy and manual-only mode, native queue previous/next and end transition, local progress updates and return-to-normal resume, libVLC equalizer presets, mute, next/previous chapter, embedded metadata and external audio selection. Native panel remains distinct from normal player controls. Close/escape/queue transitions synchronously invalidate the previous native session; completion history is emitted once per end transition. Full sample-accurate gapless, native HDR output, dedicated CD-Text disc lookup, full Lua compatibility and global shortcuts remain open. Native-first applies to local files in Automatic format, not network policy or explicit conversion choices.
 
 ## 1.20.0 native VLC engine integration
 

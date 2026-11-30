@@ -1807,7 +1807,7 @@
     item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
     item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
-    item.nativeAlternateAttempted = false;item.vlcAttempted=skipVlc;
+    item.nativeAlternateAttempted = false;item.vlcAttempted=skipVlc;item.vlcOpening=false;
     item.codecActive = false;
     item.codecRestart = false;
     item.compatPending = false;
@@ -1876,7 +1876,7 @@
       queueMicrotask(() => restoreEmbeddedSubtitlePreference(item));
     if(!skipVlc&&autoplay&&(preferVlc||vlcPolicy==="preferred")&&item.requestedFormat==="auto"&&item.kind==="file"&&nativeVlcPanel){
       const e=item.playbackEpoch;item.vlcAttempted=true;item.vlcOpening=true;
-      void nativeVlcPanel.open(true,{at:item.historyResumeTarget,quiet:true}).then(ok=>{item.vlcOpening=false;if(!ok&&current()===item&&item.playbackEpoch===e&&!state.stopped){nativeReturnOnce=true;load(index,autoplay);}});return;
+      void nativeVlcPanel.open(true,{at:item.historyResumeTarget,quiet:true}).then(ok=>{if(item.playbackEpoch!==e)return;item.vlcOpening=false;if(!ok&&current()===item&&!state.stopped){nativeReturnOnce=true;load(index,autoplay);}});return;
     }
     if(item.audioAdvanceMs&&item.kind==="file"&&item.file&&!item.audio){
       const epoch=item.playbackEpoch;
@@ -4332,6 +4332,7 @@
     }, 330);
   });
   const stopCurrent = () => {
+    nativeVlcPanel?.close();
     clearAB();
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
     if (seekPreview) seekPreview.reset();

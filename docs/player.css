@@ -1223,10 +1223,17 @@ html.dk-standalone .dk-resizable-panel>.info-status.good{color:#fff}
 html.dk-standalone .dk-player-detached>.info-status{position:fixed;z-index:2001}
 
 /* Standalone DVD chooser uses the existing settings section and palette. */
-html.dk-standalone .dk-dvd-dialog{width:min(360px,calc(100vw - 32px));max-height:85vh;overflow:auto;color:var(--text);background:var(--panel);border:1px solid var(--dk-antique);border-radius:12px;padding:16px}
+html.dk-standalone .dk-dvd-dialog{width:min(480px,calc(100vw - 32px));max-height:85vh;overflow:auto;color:var(--text);background:var(--panel);border:1px solid var(--dk-antique);border-radius:12px;padding:16px}
 html.dk-standalone .dk-dvd-dialog::backdrop{background:#0008}
 html.dk-standalone .dk-dvd-dialog .player-settings-section{display:grid;gap:8px;margin-bottom:12px}
 html.dk-standalone .dk-dvd-dialog select{background:var(--dk-button-bg);color:#fff;border:1px solid var(--dk-antique);border-radius:8px;padding:8px}
+html.dk-standalone .dk-dvd-menu-browser{display:grid;gap:7px;margin:8px 0;padding:10px;border:1px solid #597391;border-radius:8px;background:#162338;color:#ede8dc;min-width:0}
+html.dk-standalone .dk-dvd-menu-browser[hidden]{display:none!important}
+html.dk-standalone .dk-dvd-menu-browser:focus-visible{outline:2px solid #f5f7fb;outline-offset:2px}
+html.dk-standalone .dk-dvd-menu-browser .helper{margin:0;color:inherit;overflow-wrap:anywhere}
+html.dk-standalone .dk-dvd-menu-browser .dk-disc-menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+html.dk-standalone .dk-dvd-menu-browser .dk-disc-menu-actions button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+
 
 /* Network browser: standalone only; no changes to approved player controls. */
 html.dk-standalone .dk-network-dialog{width:min(520px,calc(100vw - 32px));display:none}

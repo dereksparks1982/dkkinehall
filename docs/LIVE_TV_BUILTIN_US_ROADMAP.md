@@ -1,6 +1,9 @@
 # Integrated Live TV and U.S. digital channel roadmap
 
-Status: **1.29.0 source scaffolding; installed reception not verified.** Integrates with the existing Kinehall Live TV, original Player, guide, favorites and DVR paths.
+Status: **1.30.0 public directory + ATSC 1.0 transport streaming source; installed reception not verified.**
+
+## Connected Hauppauge WinTV-HVR-955Q
+The user's Ubuntu kernel recognized USB ID 2040:b123, cx231xx DVB driver, LGDT3306A VSB/QAM frontend and `/dev/dvb/adapter0/{frontend0,demux0,dvr0}`. An antenna is attached. The 1.30.0 helper can now tune a saved ATSC 1.0 channel by program ID and stream its MPEG transport to the original Kinehall Player. Actual received channel counts, signal lock, correct station selection, MPEG-2 video, AC-3 audio, tuner release and installed update all remain **untested on the user's machine**. The helper's capabilities are checked so stale scanner-only copies cannot be used for Live TV playback. Local ATSC DVR/timeshift is still planned. Integrates with the existing Kinehall Live TV, original Player, guide, favorites and DVR paths.
 
 ## First-use behavior
 Six Live TV choices: U.S. TV, Free TV, World TV, Antenna TV, Saved Channels, My Channels. U.S. TV reads the iptv-org national U.S. directory automatically. Users may select a U.S. state or territory to load a supplemental regional list. Free TV uses public Free-TV listings. World TV continues the existing country selector; custom playlist import and network streams move under My Channels, without being removed.
@@ -16,7 +19,7 @@ Remote playlists are fetched through the existing bounded standalone IPC and par
 ## U.S. coverage expansion backlog
 1. Prioritize broadcaster-operated public FAST and free-to-air streams; verify source authorization, publisher terms and geographic restrictions. Do not assume a listed URL is legitimate or playable. Display provenance and last refresh.
 2. Identify and deduplicate channels by station callsign, digital virtual channel, TV market and guide ID, not just URL. Preserve multiple variants for automatic same-channel fallback. Improve U.S. state and designated market area browsing, optionally using user-entered ZIP code.
-3. Finish real local antenna reception: Linux DVB and ATSC 1.0 tuner tuning, transport-stream handoff to the original Player, HDHomeRun playback, scan results, signal diagnostics, rescanning, local guide. ATSC 3.0 compatibility depends on hardware and encryption status and is a distinct investigation.
+3. **ATSC 1.0 source-built, hardware acceptance pending:** tuning and original Player MPEG transport handoff added in 1.30.0. Verify actual Hauppauge audio/video/subchannels, tuner availability, signal diagnostics, channel rescan and local guide. HDHomeRun playback uses its existing separate network path. ATSC 3.0 support remains a separate hardware and encryption investigation.
 4. Improve guide mappings, timing and timezone/DST behavior, legitimate free EPG feeds, no-data display, schedule validation.
 5. Establish actual played/decoded status distinct from HTTP reachability, bounded retries, buffer recovery, consistent errors, provider failover, and large-list performance on limited hardware.
 6. Finish reliable DVR recordings with sound, permitted broadcasts, pause/rewind live TV and schedule/series reliability. Recording must be tested for each source type.

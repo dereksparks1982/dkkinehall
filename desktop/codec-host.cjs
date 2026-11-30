@@ -549,7 +549,7 @@ async function previewDVDMenu(win,id,menu,language){
   const info=await probe(source);if(!info.hasVideo)throw Error("No DVD menu video");
   verifyDVD(source);if(win.isDestroyed())return null;
   dvdGrants.set(source.id,source);while(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-  return {id:source.id,name:language==="ru"?"Предпросмотр меню ДВД":"DVD menu preview",dvdMenu:true,title:source.title,chapter:source.chapter,angle:source.angle,titles:dvdFolderTitles(source)};
+  return {id:source.id,name:language==="ru"?"Предпросмотр меню ДВД":"DVD menu preview",dvdMenu:true,menuCoordinates:{lu:menu.lu,vts:menu.vts,pgc:menu.pgc,pg:menu.pg},title:source.title,chapter:source.chapter,angle:source.angle,titles:dvdFolderTitles(source)};
  }finally{dvdPicking=false;}
 }
 function frameRate(value){

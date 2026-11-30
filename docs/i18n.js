@@ -579,6 +579,7 @@
     "Media":"Медиа",
     "Video":"Видео",
     "Tools":"Инструменты",
+    "Studio":"Студия",
     "View":"Вид",
     "Effects and filters":"Эффекты и фильтры",
     "Repeat":"Повтор",

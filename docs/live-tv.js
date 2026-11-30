@@ -29,8 +29,33 @@ const aliases=[
 ];
 const normalize=s=>String(s??"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const compact=s=>normalize(s).replace(/ /g,"");
+const localLogoNames=Object.freeze({ksnw:"nbc",ksnwdt:"nbc",tmundo:"telemundo",kpts:"pbs",kptshd:"pbs",explore:"pbs",kptsexplore:"pbs",kptskid:"pbs_kids",kptskids:"pbs_kids",kake:"abc",kakedt:"abc",kwch:"cbs",kwchdt:"cbs",ksas:"fox",ksastv:"fox",kscw:"cw",kscwdt:"cw",ion:"ion",busted:"busted",create:"create"});
+// Only apply Wichita RF virtual-channel mappings when the scanned lineup
+// actually contains an identifying local call sign.
+const wichitaLogoChannels=Object.freeze({
+ "3.1":"nbc","3.2":"telemundo","3.3":"ion","3.4":"busted",
+ "8.1":"pbs","8.2":"pbs","8.3":"create","8.4":"pbs_kids",
+ "10.1":"abc","10.2":"metv","10.3":"bounce","10.4":"ion_plus","10.5":"shoplc",
+ "12.1":"cbs","12.3":"heroes","12.4":"outlaw",
+ "24.1":"fox","24.2":"mynetworktv","24.3":"comet",
+ "26.1":"cozi","26.3":"cbn","26.6":"buzzr","26.8":"oan_plus",
+ "26.10":"weathernation","26.11":"tcn","26.12":"silverspur",
+ "28.1":"daystar","28.2":"daystar_espanol",
+ "30.1":"heartland","30.2":"retro","30.3":"hasbro_legends","30.4":"action_channel",
+ "30.5":"family_channel","30.6":"revival","30.7":"greater_love",
+ "33.1":"cw","33.2":"catchy","33.3":"365blk","33.4":"starttv",
+ "34.1":"sonlife","34.2":"great_american","34.3":"moviesphere_gold",
+ "34.4":"oxygen","34.5":"jtv","34.6":"ntd","34.7":"defy",
+ "36.1":"roar","36.2":"the_nest","36.3":"charge","36.4":"tcn",
+ "46.1":"univision","46.2":"grit"
+});
 function logo(row){
  const n=normalize(row.name),n2=compact(row.name);
+  const named=row.kind==="atsc"&&localLogoNames[n2];
+  if(named&&logoFiles.includes(named+".bmp"))return named+".bmp";
+  const wichita=row.kind==="atsc"&&localChannels.some(x=>/^(?:ksnw|kpts|kake|kwch)/.test(compact(x.name||"")));
+  const regional=wichita&&wichitaLogoChannels[row.number];
+  if(regional&&logoFiles.includes(regional+".bmp"))return regional+".bmp";
  const station=logoFiles.find(x=>{const m=/^(\d+\.\d+)_(.+)\.bmp$/i.exec(x);return m&&m[1]===row.number&&(compact(m[2])===n2||n2.includes(compact(m[2])));});
  if(station)return station;
  for(const [key,value] of aliases){if((" "+n+" ").includes(" "+key+" ")||n2===compact(key)){const found=logoFiles.find(x=>x===value+".bmp");if(found)return found;}}
@@ -298,7 +323,7 @@ async function loadLineup(value){
 function storeAtscData(device,data){
   const channels=Array.isArray(data?.channels)?data.channels:[];
   const guide=Array.isArray(data?.programs)?data.programs:[];
-  localChannels=[...localChannels.filter(x=>x.device!==device),...channels.map(x=>({...x,kind:"atsc",device,guideId:x.number}))];
+  localChannels=[...localChannels.filter(x=>x.device!==device),...channels.map(x=>({...x,kind:"atsc",country:"US",device,guideId:x.number}))];
   for(const key of [...broadcastPrograms.keys()])if(key.startsWith("atsc:"+device+":"))broadcastPrograms.delete(key);
   for(const p of guide){const key="atsc:"+device+":"+p.number;if(!broadcastPrograms.has(key))broadcastPrograms.set(key,[]);broadcastPrograms.get(key).push(p);}
   for(const rows of broadcastPrograms.values())rows.sort((a,b)=>a.start-b.start);
@@ -310,7 +335,10 @@ async function atscAction(action,device){
  try{
   const data=await bridge.liveTvAtscRun(action,device);if(!epoch(rev))return;
   storeAtscData(device,data);
-  mode="antenna";render();report("Antenna data loaded.","Эфирные данные загружены.");
+  mode="antenna";render();
+  const count=data.channels.length,events=data.programs.length;
+  report(count+" scanned antenna channels; "+events+" programmes in the broadcast guide. "+(!events?"Use Refresh Broadcast Guide for local programme data.":""),"Каналов: "+count+". Программ: "+events+".");
+  if(!events)void autoGuide();
  }catch(error){if(epoch(rev)){
   const cause=String(error?.message||"").replace(/[\x00-\x1f\x7f]/g," ").slice(0,220);
   report(atscCancelled?"Antenna operation cancelled.":cause?"Antenna operation failed: "+cause:"Antenna operation failed. Check tuner permissions and signal.",atscCancelled?"Операция отменена.":"Ошибка. Проверьте доступ к тюнеру и сигнал.");
@@ -347,7 +375,7 @@ function scanTuners(){
      const cached=await bridge.liveTvAtscRun("cached",device);
      if(!epoch(rev))return;
      const savedCount=storeAtscData(device,cached);
-     if(savedCount){render();report(savedCount+" saved antenna channels ready. Select Watch Live.","Сохранённые эфирные каналы загружены. Выберите «Смотреть».");return;}
+     if(savedCount){render();report(savedCount+" saved antenna channels ready. Select Watch Live or Refresh Broadcast Guide.","Каналы загружены. Выберите «Смотреть» или обновите телепрограмму.");if(!cached.programs.length)void autoGuide();return;}
     }catch(_){if(epoch(rev))report("Cannot load saved antenna channels. Select Scan Antenna.","Не удалось загрузить сохранённые каналы. Выполните поиск.");}
    }
   }
@@ -489,7 +517,7 @@ async function fetchGuide(value,manual=false){
 }
 async function autoGuide(force=false){
  if(!active||guideLoading)return;
- const counts=new Map();for(const raw of [...imported,...directory,...saved]){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
+ const counts=new Map();for(const raw of [...imported,...directory,...saved,...localChannels]){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
  const chosen=country||directoryCountry;
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
  const urls=[...new Set([...top.map(x=>regionalGuides[x]),...guideSources].filter(Boolean))].slice(0,3);
@@ -590,7 +618,7 @@ function init(){
  // is generated from the same pinned artwork inventory.
  if(!logoFiles.length)logoFiles=["12.3_Heroes.bmp","12.4_Outlaw.bmp","15.1_K29NL-D.bmp","15.2_QVC.bmp","15.3_HSN2.bmp","15.4_QVC2.bmp","15.5_QVC3.bmp","24.1_FOX.bmp","26.12_SPURS.bmp","26.13_DIVRCTY.bmp","26.14_QUINLEY.bmp","26.8_OAN.bmp","26.9_RAV.bmp","28.2_ESPANOL.bmp","30.1_KSMI-LD.bmp","30.3_Hasbro.bmp","30.4_REVACT.bmp","30.5_Family.bmp","30.6_Revival.bmp","30.7_GLTVii.bmp","33.2_Catchy.bmp","33.3_The365.bmp","33.4_StartTV.bmp","34.1_KFVT-LD.bmp","34.2_KFVT-LD.bmp","34.3_KFVT-LD.bmp","34.4_KFVT-LD.bmp","34.5_KFVT-LD.bmp","34.6_KFVT-LD.bmp","34.7_KFVT-LD.bmp","36.1_ROAR.bmp","36.2_TheNest.bmp","36.3_Charge_.bmp","36.4_TCN.bmp","365blk.bmp","46.1_Univisn.bmp","46.2_Grit.bmp","abc.bmp","action_channel.bmp","biztv.bmp","bounce.bmp","busted.bmp","buzzr.bmp","catchy.bmp","cbn.bmp","cbs.bmp","charge.bmp","comet.bmp","courttv.bmp","cozi.bmp","create.bmp","cw.bmp","daystar.bmp","daystar_espanol.bmp","defy.bmp","divercity.bmp","diya.bmp","family_channel.bmp","fox.bmp","great_american.bmp","greater_love.bmp","grit.bmp","hasbro_legends.bmp","heartland.bmp","heroes.bmp","hsn.bmp","hsn2.bmp","ion.bmp","ion_plus.bmp","jtv.bmp","metv.bmp","moviesphere_gold.bmp","mynetworktv.bmp","nbc.bmp","newsmax.bmp","ntd.bmp","oan.bmp","oan_plus.bmp","outlaw.bmp","oxygen.bmp","pbs.bmp","pbs_kids.bmp","quinnly.bmp","qvc.bmp","qvc2.bmp","qvc3.bmp","rav.bmp","retro.bmp","revival.bmp","roar.bmp","shoplc.bmp","silverspur.bmp","sonlife.bmp","starttv.bmp","tcn.bmp","telemundo.bmp","the_nest.bmp","true_crime.bmp","truecrime.bmp","univision.bmp","weathernation.bmp"];
  new MutationObserver(()=>{if(active)render();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
- setInterval(()=>{if(active&&programs.size)render();},60000);
+ setInterval(()=>{if(active&&(programs.size||broadcastPrograms.size))render();},60000);
 }
 function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected","true");}
 function open(){init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");syncTabs();if(mode==="us")showUS();else{render();ensureBuiltins();}void restoreGuide();void enrichCatalog();clearInterval(guideRefreshTimer);guideRefreshTimer=setInterval(()=>{if(active){render();void autoGuide();}},5*60*1000);}

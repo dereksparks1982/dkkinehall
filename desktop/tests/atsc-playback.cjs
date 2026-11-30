@@ -38,6 +38,9 @@ assert(preload.includes('onLiveTvAtscError:callback=>subscribe("dk-live-tv:atsc-
 assert(player.includes("bridge.onLiveTvAtscError?.(payload=>{"));
 assert(player.includes('item.networkError=reason;item.networkRetries=5;'));
 assert(ui.includes('const savedCount=storeAtscData(device,cached);'));
+assert(ui.includes('const regional=wichita&&wichitaLogoChannels[row.number]'));
+assert(ui.includes('country:"US",device'));
+assert(ui.includes('...saved,...localChannels]'));
 const begin=ui.indexOf("function storeAtscData("),end=ui.indexOf("async function atscAction(",begin);
 assert(begin>0&&end>begin);
 const context={localChannels:[],broadcastPrograms:new Map()};

@@ -22,13 +22,15 @@ DK Kinehall is a free, offline-first media player from **DK Softworks**, with an
 
 No mandatory account, subscription or internet connection for local playback. Online metadata and internet TV are optional.
 
+**Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
+
 ## Get DK Kinehall
 
-**Development version: 1.25.1**
+**Development version: 1.26.0**
 
 Continuous music playback now preloads the next compatible local audio file and hands off sound while the original player loads that track. It preserves the previous no-countdown behavior when preloading is unavailable. This is a gap-minimizing source improvement, not a verified sample-accurate gapless guarantee.
 
-The Player’s top-bar **Studio** menu replaces the old Tools label without changing the available commands or button styling.
+The Player’s **Studio** menu now opens the same five DK Studio workspaces as Library Home, with video/audio/disc/restoration tools routed to the existing Player commands. Media, Playback and Settings hold their own non-editing options. DK Studio and other dialogs reuse one dismiss × instead of showing duplicate Close and × buttons.
 
 Optional global desktop media keys are now available under Player Hotkeys. When enabled, Play/Pause, Stop, Previous and Next continue to control Kinehall even while another application has focus; desktop registration failures are reported without taking over unrelated shortcuts.
 

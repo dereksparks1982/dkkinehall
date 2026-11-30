@@ -51,6 +51,18 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice}){
  const rate=select(audioRow,"Speed",[[.25,"0.25×"],[.5,"0.5×"],[.75,"0.75×"],[1,"1×"],[1.25,"1.25×"],[1.5,"1.5×"],[2,"2×"],[3,"3×"],[4,"4×"]],v=>run("rate",Number(v)));rate.value="1";
  const audioDelay=number(audioRow,"Audio delay ms",-30000,30000,50,0,v=>run("audio-delay",v));
  const subtitleDelay=number(audioRow,"Subtitle delay ms",-30000,30000,50,0,v=>run("subtitle-delay",v));
+ const outputRow=group("Native audio output and casting");
+ const device=select(outputRow,"Audio output",[],v=>run("audio-device",v));
+ button(outputRow,"Refresh audio outputs",async()=>{const rows=await run("audio-devices");if(Array.isArray(rows))fill(device,rows,device.value);});
+ const renderer=select(outputRow,"Playback renderer",[["","This computer"]],async v=>{
+   const result=await run("renderer-select",v);
+   if(result?.playing)firstSeek=result.time;
+ });
+ let scanningRenderers=false;
+ button(outputRow,"Find casting devices",async()=>{
+   if(!started)return;
+   const ok=await run("discover-renderers");if(ok){scanningRenderers=true;message.textContent="Searching the local network for native playback renderers…";}
+ },false);
  const trackRow=group("Tracks");
  const audio=select(trackRow,"Audio track",[],v=>run("audio-track",Number(v)));
  const sub=select(trackRow,"Subtitle track",[],v=>run("subtitle-track",Number(v)));
@@ -85,7 +97,7 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice}){
    if(document.activeElement!==select)select.value=String(chosen);
  }
  const numbered=(n,prefix)=>Array.from({length:Math.max(0,Math.min(1000,n||0))},(_,id)=>({id,name:prefix+" "+(id+1)}));
- let lastTrackRead=0;
+ let lastTrackRead=0,lastRendererRead=0;
  async function poll(){
    if(polling||!dialog.open||!started||opening)return;polling=true;const e=epoch;
    try{
@@ -95,6 +107,7 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice}){
      if(firstSeek!==null&&s.state===3){const at=firstSeek;firstSeek=null;if(at>0)await send("seek",at);}
      if(!scrubbing&&document.activeElement!==time){time.max=String(s.duration||0);time.value=String(Math.min(s.time,s.duration||0));}
      clock.textContent=formatTime(s.time)+" / "+formatTime(s.duration);
+     if(scanningRenderers&&Date.now()-lastRendererRead>2000){lastRendererRead=Date.now();const rows=await send("renderer-list");if(e===epoch&&Array.isArray(rows)){const choice=renderer.value;fill(renderer,[{id:"",name:"This computer"},...rows],choice);}}
      if(sourceReady){
        if(document.activeElement!==volume&&s.volume>=0)volume.value=String(s.volume);
        if(document.activeElement!==rate&&Array.from(rate.options).some(o=>Number(o.value)===s.rate))rate.value=String(s.rate);
@@ -112,7 +125,7 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice}){
    finally{polling=false;}
  }
  function cleanup(){
-   ++epoch;clearInterval(timer);timer=0;rectangle="";started=false;opening=false;sourceReady=false;firstSeek=null;
+   ++epoch;clearInterval(timer);timer=0;rectangle="";started=false;opening=false;sourceReady=false;firstSeek=null;scanningRenderers=false;lastRendererRead=0;
    void send("close").catch(()=>{});
  }
  close.onclick=()=>dialog.close();
@@ -127,7 +140,7 @@ function attach({bridge,current,resolveFile,pauseOriginal,position,notice}){
      const runtime=await send("status-runtime");
      if(e!==epoch)return;
      if(!runtime.ready){notice(runtime.reason||"Native VLC runtime unavailable. Run the updater.");return;}
-     pauseOriginal();selected=source;sourceReady=false;for(const {el,requiresMedia} of controls)el.disabled=requiresMedia;
+     pauseOriginal();selected=source;sourceReady=false;renderer.replaceChildren(new Option("This computer",""));delete renderer.dataset.signature;device.replaceChildren();delete device.dataset.signature;for(const {el,requiresMedia} of controls)el.disabled=requiresMedia;
      message.textContent="Starting native VLC…";dialog.showModal();
      const state=await send("start-runtime");if(e!==epoch||!dialog.open)return;started=true;
      message.textContent="Native engine "+state.version+" ready. Open media or use the current item.";

@@ -2220,7 +2220,9 @@ function install(win,contents=win?.webContents) {
       if(typeof value!=="string"||!/^[a-z0-9:.-]{0,32}$/i.test(value))throw Error("Invalid video option");
     }else if(["seek","rate","volume","audio-delay","subtitle-delay","audio-track","subtitle-track","video-track","title","chapter","navigate","teletext"].includes(action)){
       if(!Number.isFinite(value))throw Error("Invalid native playback value");
-    }else if(!["play","pause","stop","frame","status"].includes(action))throw Error("Unknown native playback action");
+    }else if(["audio-device","renderer-select"].includes(action)){
+      if(typeof value!=="string"||!/^\d{0,8}$/.test(value))throw Error("Invalid native output selection");
+    }else if(!["play","pause","stop","frame","status","audio-devices","discover-renderers","renderer-list"].includes(action))throw Error("Unknown native playback action");
     return nativeVlc.command(windowRef,action,value);
   });
   ipcMain.handle("dk-codec:status",async event=>

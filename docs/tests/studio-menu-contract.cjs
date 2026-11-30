@@ -69,6 +69,6 @@ assert(bridge.includes('onOpenStudio:callback=>subscribe("dk-library:open-studio
 assert(library.includes("nativeBridge.onOpenStudio?.(workspace=>openStudio(workspace))"));
 assert(host.includes('home.webContents.send("dk-library:open-studio",category.slice(7))'));
 assert(player.includes('close.dataset.dkDialogClose="true"'));
-assert(libraryHTML.includes("library-home.js?v=20261130-studio-audit"));
-assert(playerHTML.includes("player.js?v=20261130-studio-audit"));
+assert.match(libraryHTML,/library-home\\.js\\?v=[0-9]{8}-[a-z0-9-]+/,"Library home must use a versioned script asset");
+assert.match(playerHTML,/player\\.js\\?v=[0-9]{8}-[a-z0-9-]+/,"Player must use a versioned script asset");
 console.log("DK Studio menu/dialog source-contract checks passed; installed GUI acceptance still required.");

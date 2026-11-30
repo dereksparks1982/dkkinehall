@@ -1035,6 +1035,7 @@ function endAtscRecording(token=null,reason=""){
  const r=atscRecording;
  if(!r||(token&&r.token!==token))return null;
  atscRecording=null;
+ if(r.reconnectTimer)clearTimeout(r.reconnectTimer);
  let error="";
  try{fs.fsyncSync(r.fd);}catch(e){error=String(e.message||e);}
  try{fs.closeSync(r.fd);}catch(e){error=String(e.message||e);}
@@ -1053,7 +1054,8 @@ function endAtscRecording(token=null,reason=""){
 }
 function saveAtscPacket(token,stream,chunk){
  const r=atscRecording;
- if(!r||r.token!==token||r.process!==stream)return;
+ if(!r||r.token!==token||networkGrants.get(token)?.atsc?.process!==stream)return;
+ if(r.reconnectTimer){clearTimeout(r.reconnectTimer);r.reconnectTimer=null;}
  try{
   let offset=0;
   while(offset<chunk.length){
@@ -1095,7 +1097,17 @@ function serveAtsc(req,res,entry,token){
   const startup=setTimeout(()=>{if(!bytes){entry.failure="ATSC tune timed out or no signal";child.kill("SIGTERM");fail();}},18000);
   const cleanup=()=>{
     if(ended)return;ended=true;clearTimeout(startup);clearTimeout(guideTimer);
-    if(source.process===child){stopAtscLiveGuide(source.device);endAtscRecording(token,"Antenna stream ended");}
+    if(source.process===child){
+      stopAtscLiveGuide(source.device);
+      // Permit a brief same-channel decoder reconnect without truncating
+      // the recording. Newly streamed packets append to the same .ts file.
+      const active=atscRecording;
+      if(active?.token===token&&!active.reconnectTimer)
+        active.reconnectTimer=setTimeout(()=>{
+          if(atscRecording===active&&!source.process)
+            endAtscRecording(token,"Antenna signal ended");
+        },5000);
+    }
     entry.clients.delete(res);networkClients.delete(res);
     if(source.process===child){source.process=null;source.response=null;}
     if(child.exitCode===null&&!child.killed)child.kill("SIGTERM");
@@ -5846,7 +5858,7 @@ function install(originalWindow,originalPlayer){
     while(fs.existsSync(destination))destination=path.join(folder,base+"-"+suffix++ +".ts");
     const temp=destination+".partial-"+randomBytes(8).toString("hex");
     const fd=fs.openSync(temp,"wx",0o600);
-    atscRecording={token,fd,temp,dest:destination,process:source.process,owner:event.sender.id,bytes:0};
+    atscRecording={token,fd,temp,dest:destination,process:source.process,owner:event.sender.id,bytes:0,reconnectTimer:null};
     return {name:path.basename(destination),folder,started:Date.now(),format:"mpegts"};
   });
   ipcMain.handle("dk-live-tv:channel-step",async(event,token,direction)=>{

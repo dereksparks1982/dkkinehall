@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.24.0
+
+Added optional OS-wide media keys under Player Hotkeys: Play/Pause, Stop, Previous and Next. The native host registers only those media accelerators, routes them through the existing playback command bridge, unregisters only Kinehall-owned keys, and exposes partial registration status to the UI. Disabled by default to avoid taking over another media application's controls. Source build; installed X11/Wayland acceptance outstanding.
+
 ## 2026-11-30 — 1.16.0
 
 Owner-approved muted Imperial Cinema UI, detail-first movie and TV episode cards, native queue-only handoff, shared dialog close behavior, Settings Back to Top, and 50/250/1000 ms subtitle synchronization increments. Source build; installed acceptance outstanding.

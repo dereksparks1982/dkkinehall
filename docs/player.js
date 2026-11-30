@@ -2360,6 +2360,7 @@
           throw new Error("Shuffle changed the activated item");
       } else shuffleUpcoming();
     }
+    rememberQueueSequence();
     if (plan.activate) load(plan.insertAt, plan.autoplay);
     else renderQueue();
     status("Added " + accepted.length + (accepted.length === 1 ? " file" : " files") + " to the queue.", true);
@@ -2819,9 +2820,18 @@
         if(!selected.length){
           status(streamSay("No accessible local videos in this playlist.","В списке нет доступных местных видео."));return;
         }
-        // Each native file has its own source URL; preserve the playlist order.
-        // Opening starts only the first item if idle; queue mode never interrupts.
-        selected.forEach((item,index)=>addFiles([item.file],[],index===0?mode:"queue",{nativeSrc:item.src,cueChapters:item.cueChapters}));
+        // New queue entries are inserted at the front, so insert a playlist
+        // batch backward to preserve its own authored track order. Opening
+        // from idle still starts its first entry, with successors queued next.
+        const active=!!current()&&!state.stopped&&!media.paused&&!media.ended;
+        const enqueue=item=>addFiles([item.file],[],"queue",{nativeSrc:item.src,cueChapters:item.cueChapters});
+        if(mode==="open"&&!active){
+          const first=selected[0];
+          addFiles([first.file],[],"open",{nativeSrc:first.src,cueChapters:first.cueChapters});
+          for(const item of selected.slice(1).reverse())enqueue(item);
+        }else{
+          for(const item of [...selected].reverse())enqueue(item);
+        }
         status(streamSay("Playlist imported. Added: "+selected.length+". Skipped: "+skipped+".",
           "Список импортирован. Добавлено: "+selected.length+". Пропущено: "+skipped+"."),true);
       }catch(_){
@@ -3828,9 +3838,10 @@
         }
         // Publish only after every grant succeeded; partial failures or
         // navigation cancel the entire batch and release staged grants.
-        const firstIndex=state.queue.length;
-        state.queue.push(...staged);
+        const firstIndex=state.current<0?0:state.current+1;
+        state.queue.splice(firstIndex,0,...staged);
         staged.length=0;
+        rememberQueueSequence();
         if(state.current<0)load(firstIndex,false);else{renderQueue();updateButtons();}
         settingsDetails.open=false;dlg.close();
       }catch(_){if(valid())say("Cannot add this page to the queue.");}
@@ -3847,8 +3858,10 @@
         if(!dlg.open||epoch!==generation){void bridge.networkRelease(grant.token).catch(()=>{});return;}
         const item=makeNetworkItem(grant,name,audio);if(datagram&&!["dash","mms","transfer"].includes(datagram))item.liveChannel=true;
         if(queueOnly.checked){
-          state.queue.push(item);
-          if(state.current<0)load(state.queue.length-1,false);else{renderQueue();updateButtons();}
+          const insertAt=state.current<0?0:state.current+1;
+          state.queue.splice(insertAt,0,item);
+          rememberQueueSequence();
+          if(state.current<0)load(insertAt,false);else{renderQueue();updateButtons();}
         }
         else{
           const index=state.current<0?state.queue.length:state.current+1;

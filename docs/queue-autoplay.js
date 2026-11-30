@@ -15,10 +15,11 @@
     const hasCurrent = currentIndex >= 0 && currentIndex < queueLength;
     const startNow = mode === "open" && !playing;
     const restorePaused = mode === "restore" && !hasCurrent;
-    // Open is the explicit watch-now action. Preserve the playing movie,
-    // and keep any already queued movies after the newly opened selection.
-    const insertAt = startNow && hasCurrent ? currentIndex + 1 :
-      startNow ? 0 : queueLength;
+    // New Up Next entries always go immediately after the active item.
+    // Opening an item never interrupts a movie already playing. A restore
+    // without a current item remains paused, as before.
+    const insertAt = mode==="restore"&&hasCurrent ? queueLength :
+      hasCurrent ? currentIndex+1 : 0;
     return Object.freeze({
       insertAt,
       activate: startNow || restorePaused,

@@ -28,8 +28,7 @@ class LibraryBundle:
         self.host=self.root/"desktop"/"library-host.cjs"
         self.preload=self.root/"desktop"/"library-preload.cjs"
         self.indexer=self.root/"desktop"/"library-indexer.cjs"
-        self.vlc_sources={"resources/app/desktop/"+name:self.root/"desktop"/name for name in ("vlc-native.py","vlc-native-host.cjs")}
-        missing=[str(p) for p in (self.host,self.preload,self.indexer,*self.vlc_sources.values())
+        missing=[str(p) for p in (self.host,self.preload,self.indexer)
                  if not p.is_file()]
         if missing:raise RuntimeError("Library Home runtime sources missing: "+", ".join(missing))
         self.assert_portrait_cards()
@@ -131,7 +130,7 @@ class LibraryBundle:
         archive.addfile(info,io.BytesIO(data))
         self.dvb_temp.cleanup()
     def add_host(self,archive,existing):
-        for name,source in ((HOST,self.host),(INDEXER,self.indexer),*self.vlc_sources.items()):
+        for name,source in ((HOST,self.host),(INDEXER,self.indexer)):
             if name in existing:continue
             content=source.read_bytes()
             info=tarfile.TarInfo("./"+name)

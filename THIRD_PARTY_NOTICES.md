@@ -59,7 +59,3 @@ The standalone updater imports the original 101 BMP channel logos from DK Media 
 The Linux ATSC scanner and broadcast guide implementation in `desktop/dvb/tuner_backend.cpp` and `.hpp` are carried over from DK Media Plus commit `6b99ca5244cbbc5d24a104e033b9106e649782be`, retaining its original source and project stewardship. The new CLI bridge is Kinehall-specific.
 
 World TV optionally retrieves IPTV-ORG public playlists (https://github.com/iptv-org/iptv) and free regional XMLTV files from EPGShare01 (https://epgshare01.online/). Channel logos and broadcasts are provided by their respective owners; no rights to redistribute them are asserted. Sources are accessed on demand rather than bundled.
-
-## Private native VLC engine
-
-The Ubuntu updater stages VideoLAN libVLC 3, its separately packaged plugins and dependencies from configured Ubuntu APT repositories under the user's private application data directory. Original package copyright files under `usr/share/doc` are preserved. DK's bridge and interface are original code; the upstream library and plugin code retains its own licenses. No third-party binaries are committed in this source change.

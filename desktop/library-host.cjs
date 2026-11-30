@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.21.0";
+const VERSION="1.19.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -5078,7 +5078,6 @@ function focusWindow(win){
 function showPage(page,remember=true){
   if(!home||home.isDestroyed())return false;
   if(page==="player"&&!installedWindow())return false;
-  if(page!=="player")try{require("./vlc-native-host.cjs").stop();}catch(_){}
   activePage=page;
   if(page==="player")stopTVBackground();
   if(remember)recordNavigation(page);

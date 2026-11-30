@@ -1959,16 +1959,3 @@ html.dk-standalone .dk-menu-close{justify-self:end;margin-left:auto;}
 html.dk-standalone .dk-settings-back-top{display:block;width:100%;margin-top:12px;}
 html.dk-standalone .dk-settings-back-top[hidden]{display:none!important;}
 html.dk-standalone .subtitle-sync-controls{flex-wrap:wrap;}
-
-
-/* The X11 child video surface covers only this fixed, non-scrolling rectangle. */
-#dkNativeVlcDialog{width:min(94vw,1100px);height:min(92vh,850px);max-width:94vw;max-height:92vh;padding:12px;box-sizing:border-box;overflow:hidden;background:#171b24;color:#ececf0;border:1px solid #556074;border-radius:8px}
-#dkNativeVlcDialog[open]{display:flex;flex-direction:column;gap:8px}
-#dkNativeVlcDialog>header{display:flex;align-items:center;justify-content:space-between;flex:none}
-#dkNativeVlcDialog>.dk-native-vlc-video{background:#000;min-height:100px;flex:1 1 54%;width:100%;overflow:hidden}
-#dkNativeVlcDialog>.dk-native-vlc-controls{flex:0 1 40%;min-height:110px;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:3px}
-#dkNativeVlcDialog .dk-native-vlc-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-#dkNativeVlcDialog .dk-native-vlc-row label{display:inline-flex;gap:4px;align-items:center;font-size:.8rem}
-#dkNativeVlcDialog .dk-native-vlc-row input[type=number]{width:76px}
-#dkNativeVlcDialog .dk-native-vlc-row input[type=range]{flex:1;min-width:130px}
-#dkNativeVlcDialog>.helper{flex:none;margin:0;min-height:1.3em}

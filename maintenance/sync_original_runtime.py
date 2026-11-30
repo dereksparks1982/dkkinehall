@@ -170,10 +170,6 @@ def sync(root, codec_source=None):
                         b'')
                     entry.size = len(host)
                     after.addfile(entry, io.BytesIO(host))
-                elif entry.isfile() and name in library_bundle.vlc_sources:
-                    data=library_bundle.vlc_sources[name].read_bytes()
-                    entry.size=len(data)
-                    after.addfile(entry,io.BytesIO(data))
                 elif entry.isfile() and name in (
                         "resources/app/desktop/library-host.cjs",
                         "resources/app/desktop/library-indexer.cjs"):

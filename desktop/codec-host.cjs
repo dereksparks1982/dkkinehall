@@ -27,7 +27,6 @@ const {app,ipcMain,dialog,BrowserWindow}=workerMode?{app:{
 const {capabilityFromEncoders,chooseOutput}=require("./codec-policy.cjs");
 const {resolveSource}=require("./codec-source.cjs");
 const {sequencePlan,sequenceInput}=require("./sequence-source.cjs");
-const nativeVlc=workerMode?null:require("./vlc-native-host.cjs");
 const checkVideo=(id,filePath)=>require("./library-host.cjs").checkPlayableSource(id,filePath);
 
 const BIND_ADDRESS="127.0.0.1";
@@ -2180,7 +2179,7 @@ function install(win,contents=win?.webContents) {
       throw new Error("A native decoder is already attached to another player");
     windowRef=win;
     startScheduledBroadcastWorker();
-    win.once("closed",()=>{nativeVlc?.stop();closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
+    win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
     return;
   }
   installed=true;windowRef=win;
@@ -2189,45 +2188,6 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected export request");
     await exportVideo(windowRef,language==="ru"?"ru":"en");
     return true;
-  });
-  ipcMain.handle("dk-codec:vlc-native",async(event,action,value)=>{
-    if(!onlyWindow(event))throw Error("Native playback request rejected");
-    if(action==="status-runtime")return nativeVlc.status();
-    if(action==="close"){nativeVlc.stop();return true;}
-    if(action==="start-runtime")return nativeVlc.start(windowRef);
-    if(action==="open"){
-      const source=await resolvePlaybackSource(value);
-      const media=isDVD(source)?{kind:source.audioCD?"cdda":source.bluray?"bluray":"dvd",source:source.folder&&!source.bluray?path.dirname(source.path):source.path}:isNetwork(source)?{kind:"network",source:source.url}:{kind:"file",source:selectedFile(source)};
-      return nativeVlc.command(windowRef,"open",media);
-    }
-    if(action==="choose"){
-      const kind=["dvd","bluray","cdda"].includes(value)?value:"file";
-      const result=await dialog.showOpenDialog(windowRef,{title:"Open native "+kind,properties:kind==="file"?["openFile"]:["openFile","openDirectory"]});
-      if(result.canceled||!result.filePaths[0])return false;
-      if(!onlyWindow(event))throw Error("Player closed");
-      await nativeVlc.command(windowRef,"open",{kind,source:result.filePaths[0]});return true;
-    }
-    if(action==="subtitle-file"||action==="audio-file"){
-      const result=await dialog.showOpenDialog(windowRef,{title:action==="subtitle-file"?"Open native subtitles":"Open external audio",properties:["openFile"],filters:action==="subtitle-file"?[{name:"Subtitles",extensions:["ass","ssa","srt","vtt","sub","idx","smi","sup"]}]:[{name:"Audio",extensions:["aac","ac3","dts","flac","m4a","mp3","ogg","opus","wav","wma"]}]});
-      if(result.canceled||!result.filePaths[0])return false;
-      return nativeVlc.command(windowRef,action,result.filePaths[0]);
-    }
-    if(action==="rect"){
-      if(value!==null&&(!Array.isArray(value)||value.length!==4||value.some(n=>!Number.isFinite(n)||n<0||n>32768)))throw Error("Invalid video rectangle");
-    }else if(action==="viewpoint"){
-      if(!Array.isArray(value)||value.length!==3||value.some(n=>!Number.isFinite(n)))throw Error("Invalid viewpoint");
-    }else if(["aspect","crop","deinterlace"].includes(action)){
-      if(typeof value!=="string"||!/^[a-z0-9:.-]{0,32}$/i.test(value))throw Error("Invalid video option");
-    }else if(["seek","rate","volume","audio-delay","subtitle-delay","audio-track","subtitle-track","video-track","title","chapter","navigate","teletext"].includes(action)){
-      if(!Number.isFinite(value))throw Error("Invalid native playback value");
-    }else if(action==="equalizer"){
-      if(typeof value!=="string"||! /^(?:off|\d{1,3})$/.test(value))throw Error("Invalid equalizer selection");
-    }else if(action==="mute"){
-      if(typeof value!=="boolean")throw Error("Invalid mute state");
-    }else if(["audio-device","renderer-select"].includes(action)){
-      if(typeof value!=="string"||!/^\d{0,8}$/.test(value))throw Error("Invalid native output selection");
-    }else if(!["play","pause","stop","frame","status","audio-devices","discover-renderers","renderer-list","metadata","equalizer-presets","next-chapter","previous-chapter"].includes(action))throw Error("Unknown native playback action");
-    return nativeVlc.command(windowRef,action,value);
   });
   ipcMain.handle("dk-codec:status",async event=>
     onlyWindow(event)?status():{ready:false});
@@ -2332,8 +2292,8 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))return;
     cancelStream();return true;
   });
-  win.once("closed",()=>{nativeVlc?.stop();closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
-  app.once("before-quit",()=>{nativeVlc?.stop();closeDigital();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
+  win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
+  app.once("before-quit",()=>{closeDigital();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
 }
 module.exports={install,startScheduledBroadcastWorker};
 if(workerMode)runBroadcastWorker();

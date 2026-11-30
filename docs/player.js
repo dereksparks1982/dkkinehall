@@ -71,9 +71,6 @@
   };
   window.addEventListener("storage",event=>{if(event.key==="dkmedia.web.resume.v1")state.resume=read(store.resume,{});if(event.key==="dk-kinehall.library-reset.v1"){state.resume=read(store.resume,{});try{const reset=JSON.parse(event.newValue||"{}"),ids=new Set(reset.ids||[]);for(const item of state.queue){if(reset.kind==="all"||ids.has(item.libraryId)||ids.has(item.file?.nativeId)){delete state.resume[item.key];item.watchPending=0;item.historyReady=false;item.historyResumeTarget=0;item.libraryId=null;}}}catch(_){}}});
   const validPlaybackFormats = ["auto","original","mp4","webm"];
-  const vlcPreferenceKey="dk-kinehall.native-vlc-policy.v1";
-  let vlcPolicy=["fallback","preferred","manual"].includes(read(vlcPreferenceKey,"fallback"))?read(vlcPreferenceKey,"fallback"):"fallback";
-  let nativeVlcPanel=null,nativeReturnOnce=false,nativeQueueOnce=false;
   const savedPlayback = read(store.playbackSettings, {});
   const playbackSettings = {
     format: validPlaybackFormats.includes(savedPlayback?.format) ? savedPlayback.format : "auto",
@@ -1764,8 +1761,6 @@
   }
   const load = (index, autoplay = true) => {
     if (index < 0 || index >= state.queue.length) return;
-    nativeVlcPanel?.close();
-    const skipVlc=nativeReturnOnce,preferVlc=nativeQueueOnce;nativeReturnOnce=nativeQueueOnce=false;
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
     clearAB();
     const previous=current();
@@ -1807,7 +1802,7 @@
     item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
     item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
-    item.nativeAlternateAttempted = false;item.vlcAttempted=skipVlc;item.vlcOpening=false;
+    item.nativeAlternateAttempted = false;
     item.codecActive = false;
     item.codecRestart = false;
     item.compatPending = false;
@@ -1874,10 +1869,6 @@
     status("");
     if (item.embeddedSubtitles?.length)
       queueMicrotask(() => restoreEmbeddedSubtitlePreference(item));
-    if(!skipVlc&&autoplay&&(preferVlc||vlcPolicy==="preferred")&&item.requestedFormat==="auto"&&item.kind==="file"&&nativeVlcPanel){
-      const e=item.playbackEpoch;item.vlcAttempted=true;item.vlcOpening=true;
-      void nativeVlcPanel.open(true,{at:item.historyResumeTarget,quiet:true}).then(ok=>{if(item.playbackEpoch!==e)return;item.vlcOpening=false;if(!ok&&current()===item&&!state.stopped){nativeReturnOnce=true;load(index,autoplay);}});return;
-    }
     if(item.audioAdvanceMs&&item.kind==="file"&&item.file&&!item.audio){
       const epoch=item.playbackEpoch;
       void codecPlayback.start(item,item.historyResumeTarget||0,autoplay,item.requestedFormat==="original"?"auto":item.requestedFormat,item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item&&item.playbackEpoch===epoch){item.audioAdvanceMs=0;status("Audio advance unavailable; reset synchronization and reopen the video.");}});
@@ -2134,10 +2125,6 @@
     if(codec==="mp3"||codec==="opus"||codec==="vorbis"||codec==="flac")return false;
     return true;
   };
-  const tryVlcFallback=async(item,at)=>{
-    if(!nativeVlcPanel||vlcPolicy==="manual"||item?.vlcAttempted||item?.kind!=="file"||!item.autoplayRequested||item.requestedFormat!=="auto"||current()!==item||state.stopped)return false;
-    item.vlcAttempted=true;return nativeVlcPanel.open(true,{at:Math.max(0,Number(at)||0),quiet:true});
-  };
   const tryNativeCodec = async (item,overridePosition=null) => {
     if(!codecPlayback||!(item?.file||item?.networkSource)||item.codecAttempted ||
        item.requestedFormat==="original" ||
@@ -2160,10 +2147,9 @@
       if(ordinal>=0)item.codecAudioIndex=ordinal;
     }
     if(isStream(item)){try{await streamBridge.networkStreamPolicy?.(item.networkToken,{quality:streamPrefs.quality,level:item.streamLevel||0});}catch(_){}if(current()!==item||state.stopped)return false;item.streamPrimed=false;lastProgressAt=Date.now();}
-    const ok=await codecPlayback.start(item,at,Boolean(item.autoplayRequested),
+    return codecPlayback.start(item,at,Boolean(item.autoplayRequested),
       ["mp4","webm"].includes(item.requestedFormat)?
           item.requestedFormat:"auto");
-    return ok||await tryVlcFallback(item,at);
   };
   const startNetworkDecoder=async(item,at)=>{
     if(item.networkStarting||current()!==item||state.stopped)return false;
@@ -3343,31 +3329,6 @@
     if(typeof ResizeObserver==="function")new ResizeObserver(refreshLiveSpatial).observe(screen);
 
   }
-  let nativeWatch=null,nativeLastSave=0;
-  nativeVlcPanel=window.DKNativeVlcUI?.attach({bridge:rawCodecBridge,current,resolveFile:codecSource,
-    pauseOriginal:()=>{rememberPosition();media.pause();current()&&(current().historyReady=false);settingsDetails.open=false;nativeWatch=null;nativeLastSave=0;},
-    position:playbackSeconds,notice:status,
-    onProgress:(item,s)=>{
-      if(current()!==item||!item.file||item.kind!=="file"||item.file.dvdToken)return;
-      const now=performance.now(),at=Math.max(0,s.time),duration=s.duration;
-      if(!Number.isFinite(at)||!Number.isFinite(duration)||duration<=0)return;
-      if(s.state===3&&nativeWatch?.item===item){const elapsed=(now-nativeWatch.now)/1000,advance=at-nativeWatch.at;if(elapsed>0&&elapsed<=3&&advance>0&&advance<=elapsed*(s.rate||1)+.5)item.watchPending=Math.min(120,(item.watchPending||0)+Math.min(elapsed,advance/(s.rate||1)));}
-      nativeWatch=s.state===3?{item,now,at}:null;
-      if(s.state!==6&&now-nativeLastSave<5000)return;nativeLastSave=now;
-      state.resume[item.key]=s.state===6?0:at;write(store.resume,state.resume);
-      saveLibraryProgress(item,s.state===6?duration:at,duration,s.state===6);
-    },
-    onReturn:(item,s)=>{if(current()!==item||state.stopped||item.kind!=="file"||item.file?.dvdToken)return;state.resume[item.key]=s.state===6?0:s.time;write(store.resume,state.resume);nativeReturnOnce=true;load(state.current,false);},
-    onQueue:(item,delta,completed,checkOnly)=>{
-      if(current()!==item)return false;let next=state.current+delta;
-      if(completed&&playbackOrder.loop==="one")next=state.current;
-      else if(next>=state.queue.length&&playbackOrder.loop==="all")next=0;
-      if(next<0||next>=state.queue.length)return false;
-      if(!checkOnly){nativeQueueOnce=true;setTimeout(()=>load(next,true),0);}return true;
-    }
-  });
-  if(nativeVlcPanel){const label=document.createElement("label"),choice=document.createElement("select");label.htmlFor="dkNativeVlcPolicy";label.textContent="Native engine selection";choice.id="dkNativeVlcPolicy";for(const [v,t] of [["fallback","Automatic fallback (recommended)"],["preferred","Prefer native VLC for local files"],["manual","Manual only"]])choice.append(new Option(t,v));choice.value=vlcPolicy;choice.onchange=()=>{vlcPolicy=choice.value;write(vlcPreferenceKey,vlcPolicy);};byId("playbackFormatNote").after(label,choice);}
-  if(nativeVlcPanel){const nativeButton=document.createElement("button");nativeButton.type="button";nativeButton.className="btn ghost";nativeButton.id="dkOpenNativeVlc";nativeButton.textContent="Native playback…";nativeButton.onclick=()=>void nativeVlcPanel.open(false);byId("openEmpty").after(nativeButton);}
   if(window.DKLibraryBridge?.internalPages&&window.DKCodecBridge?.selectDVD&&settingsDetails){
     const section=document.createElement("section");section.id="dvdSettings";section.className="player-settings-section dk-picture-settings";
     const title=document.createElement("strong");title.textContent="DVD playback";
@@ -3380,7 +3341,6 @@
       section.append(label,select);return select;
     };
     section.append(title);
-    if(nativeVlcPanel){const b=document.createElement("button");b.type="button";b.className="btn";b.textContent="Native DVD / Blu-ray / media playback…";b.onclick=()=>void nativeVlcPanel.open(true);section.append(b);}
     const titleNumber=numberField("dvdTitleNumber","DVD title",99);
     const chapterNumber=numberField("dvdChapterNumber","Start chapter",999);
     const angleNumber=numberField("dvdAngleNumber","DVD angle",9);
@@ -4332,7 +4292,6 @@
     }, 330);
   });
   const stopCurrent = () => {
-    nativeVlcPanel?.close();
     clearAB();
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
     if (seekPreview) seekPreview.reset();
@@ -4618,7 +4577,7 @@
     }
   });
   media.addEventListener("error", () => {
-    if (!current() || !media.error || state.stopped||current()?.vlcOpening||nativeVlcPanel?.active()) return;
+    if (!current() || !media.error || state.stopped) return;
     const code = media.error.code;
     const item=current();
     if(item.kind==="network"){
@@ -4662,8 +4621,8 @@
         return;
       }
       if(!item.nativeAlternateAttempted&&item.requestedFormat==="auto"){
-        void codecPlayback.retryAlternate(item).then(async ok=>{if(!ok&&current()===item&&!await tryVlcFallback(item,playbackSeconds()))status("Included decoder output could not be played.");});
-      }else void tryVlcFallback(item,playbackSeconds()).then(ok=>{if(!ok&&current()===item)status("Included decoder output could not be played.");});
+        void codecPlayback.retryAlternate(item).then(ok=>{if(!ok&&current()===item)status("Included decoder output could not be played.");});
+      }else status("Included decoder output could not be played.");
       return;
     }
     if((code===3||code===4)&&item?.file && /\.mkv$/i.test(item.name) &&
@@ -4688,7 +4647,6 @@
       void tryNativeCodec(item);
       return;
     }
-    if([3,4].includes(code)&&item.requestedFormat==="auto"&&item.kind==="file"&&!item.vlcAttempted&&vlcPolicy!=="manual"&&nativeVlcPanel){void tryVlcFallback(item,playbackSeconds()).then(ok=>{if(!ok&&current()===item)status("This media format could not be decoded.");});return;}
     const mkvVideo = current().embeddedVideo?.[0]?.codec || null;
     const message = code === 4 && mkvVideo ?
       "This MKV video codec is not supported: " + mkvVideo + "." :
@@ -6290,7 +6248,6 @@
     const close=document.createElement("button");close.type="button";close.className="dk-menu-close";close.textContent="×";close.setAttribute("aria-label",streamSay("Close","Закрыть"));close.onclick=closeContextMenu;contextMenu.append(close);
     activeMenuSection = contextMenu;
     addMenuHeading("Playback");
-    if(nativeVlcPanel)addMenuItem("Play with native VLC engine",()=>void nativeVlcPanel.open(true));
     addMenuItem(media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
     addMenuItem("⏹  Stop", () => byId("stop").click());
     addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled: state.current <= 0});

@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.28.0
+
+Added DVD IFO menu-program navigation inside the existing Player disc dialog. Up/Down switches parsed authored menus, Left/Right changes their program, Enter previews using the original DVD decoder and return-to-title route; pointer controls and English/Russian text included. Menu preview coordinate retention, bounded helper, simulated regressions and responsive styling added. Original DVD hotspot/VM activation and Blu-ray HDMV/BD-J menus are still missing. Source only, not installed hardware acceptance.
+
 ## 2026-11-30 — 1.27.0
 
 Extended existing libbluray/FFmpeg disc input with selectable playlist, opening chapter and camera angle. Added bounded backend validation, renderer settings and authorized IPC, original player chapter metadata handoff, and native codec bundling/runtime staging for the new helper. English/Russian disc labels included. Source checks and packaged-resource assertions only; installed media acceptance and authored interactive DVD/Blu-ray menus remain unfinished.

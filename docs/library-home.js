@@ -2158,9 +2158,16 @@ function studioDialog(id,en,ru){
 async function launchLibraryTool(kind,dlg){
  try{await nativeBridge.openMediaTool(kind);dlg?.close();}catch(_){status("Could not open media tool.","Не удалось открыть инструмент.",true);}
 }
-function openStudio(){
+function openStudio(workspace="video"){
+ const initial=studioTypes.some(t=>t[0]===workspace)?workspace:"video";
+ const existing=$("dkStudio");
+ if(existing?.open){existing.dispatchEvent(new CustomEvent("dk-studio-workspace",{detail:initial}));return;}
  const dlg=studioDialog("dkStudio","DK Studio","Студия ДК");if(!dlg)return;
- let projects=studioRead(),kind="video",selected=null;
+ let projects=studioRead(),kind=initial,selected=null;
+ dlg.addEventListener("dk-studio-workspace",event=>{
+  if(!studioTypes.some(t=>t[0]===event.detail))return;
+  kind=event.detail;selected=null;render();
+ });
  const tabs=create("nav","dk-studio-tabs"),layout=create("div","dk-studio-layout"),left=create("section","dk-studio-projects"),body=create("section","dk-studio-work"),message=create("p","helper");
  message.setAttribute("role","status");layout.append(left,body);dlg.append(tabs,message,layout);
  const b=(parent,en,ru,fn)=>{const node=cinemaButton(en,ru,fn);parent.append(node);return node;};
@@ -2172,11 +2179,14 @@ function openStudio(){
  const make=()=>{const p={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind,name:say("Untitled project","Новый проект"),notes:"",assets:[],options:{},updated:Date.now()};projects.push(p);selected=p.id;save();render();};
  const mutate=(p,key,value)=>{p[key]=value;p.updated=Date.now();save();};
  const option=(p,key,value)=>{p.options={...(p.options||{}),[key]:value};p.updated=Date.now();save();};
+ // Every workspace exposes only supported actions for its discipline.
+ // Commands go through the existing native media-tool bridge and Player UI.
  const tools={
- video:[["Trim video","Обрезка видео","trim-video"],["Join videos","Объединение видео","join-videos"],["Convert / export","Преобразование и экспорт","video-conversion"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"],["Record media","Запись медиа","screen-recording"]],
- audio:[["Extract audio","Извлечение звука","audio-extraction"],["Convert media","Преобразование медиа","video-conversion"]],
- disc:[["Open optical disc","Открыть оптический диск","disc"]],
- cover:[],restore:[["Convert media","Преобразование медиа","video-conversion"]]
+ video:[["Trim video","Обрезка видео","trim-video"],["Join videos","Объединение видео","join-videos"],["Convert / export video","Преобразовать и экспортировать видео","video-conversion"],["Record video","Записать видео","screen-recording"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"]],
+ audio:[["Extract audio","Извлечение звука","audio-extraction"],["Record audio","Записать звук","screen-recording"],["Media conversion","Преобразование медиа","video-conversion"]],
+ disc:[["Open optical disc / rip CD","Открыть диск / копировать CD","disc"],["Convert disc footage","Преобразовать видео с диска","video-conversion"]],
+ cover:[],
+ restore:[["Convert / export footage","Преобразование и экспорт видео","video-conversion"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"],["Extract audio for repair","Извлечь звук для обработки","audio-extraction"]]
  };
  function showCover(p,container){
   const options=p.options||{},controls=create("div","dk-studio-fields"),preview=create("div","dk-cover-preview");
@@ -2246,6 +2256,7 @@ function openStudio(){
  }
  render();
 }
+nativeBridge.onOpenStudio?.(workspace=>openStudio(workspace));
 function openStudioSkins(){
  const dlg=studioDialog("dkStudioSkins","Skins","Оформление");if(!dlg)return;
  dlg.append(create("h3",null,say("DK Kinehall default","Стандартное оформление ДК Кинехолл")),create("p",null,say("Active: red, white and blue. Native skin import and adaptive Kodi layouts are planned. Imported skins will preserve access to DK-only controls.","Активно: красный, белый и синий. Импорт собственных тем и адаптивных тем Коди запланирован. Темы сохранят доступ ко всем функциям ДК.")));

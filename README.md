@@ -24,7 +24,9 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.17.0**
+**Development version: 1.18.0**
+
+Audio synchronization now includes signed offsets, native audio advance, separately decoded MKV audio timing and compressed digital clock adjustment. Physical output and media-specific behavior will be evaluated during normal use.
 
 Development increment: English-only active interface; hidden compatibility field replaces the language selector. Audio synchronization adds remembered 0–5000 ms delay in 50 ms steps for local video decoded through the media element. Negative offsets, separate MKV audio and digital passthrough synchronization remain incomplete. Source checks only; installed playback and UI acceptance pending.
 

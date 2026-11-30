@@ -1,3 +1,7 @@
+# DK Kinehall 1.18.0 development build
+
+Signed audio synchronization for local video: native audio advance, separately decoded Matroska audio timestamps and compressed digital clock offsets. Retain per-video storage and reset. Source implementation; no hardware acceptance claim. Disc and sequence advance excluded. No tag published via connector.
+
 # DK Kinehall 1.17.0 development build
 
 English-only Player, Library and web UI; Russian sources retained inactive. Initial audio synchronization (0–5000 ms, 50 ms steps, per-video preference, reset and seek-buffer recreation) for decoded local video through the media element. Negative offsets and independent audio/passthrough paths not implemented. JavaScript syntax and five simulated audio-delay graph checks passed; no installed playback or production release acceptance. No tag published via the available connector.

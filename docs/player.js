@@ -1792,7 +1792,7 @@
     item.compatAttempted = false;
     item.codecAttempted = false;
     item.dvdSubtitleIndex=-1;
-    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;
+    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
     item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
     item.nativeAlternateAttempted = false;
@@ -1862,6 +1862,11 @@
     status("");
     if (item.embeddedSubtitles?.length)
       queueMicrotask(() => restoreEmbeddedSubtitlePreference(item));
+    if(item.audioAdvanceMs&&item.kind==="file"&&item.file&&!item.audio){
+      const epoch=item.playbackEpoch;
+      void codecPlayback.start(item,item.historyResumeTarget||0,autoplay,item.requestedFormat==="original"?"auto":item.requestedFormat,item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item&&item.playbackEpoch===epoch){item.audioAdvanceMs=0;status("Audio advance unavailable; reset synchronization and reopen the video.");}});
+      return;
+    }
     if(item.file?.dvdToken){
       const epoch=item.playbackEpoch;
       item.deinterlacePending=true;
@@ -4844,11 +4849,11 @@
   const audioSyncKey="dk-kinehall.audio-delay.v1";
   const rawAudioDelayPrefs=read(audioSyncKey,{});
   const audioDelayPrefs=Object.assign(Object.create(null),rawAudioDelayPrefs&&typeof rawAudioDelayPrefs==="object"&&!Array.isArray(rawAudioDelayPrefs)?rawAudioDelayPrefs:{});
-  const clampAudioDelay=value=>Math.max(0,Math.min(5000,Math.round(Number(value)||0)));
+  const clampAudioDelay=value=>Math.max(-5000,Math.min(5000,Math.round(Number(value)||0)));
   const audioDelayFor=item=>item?.key&&audioDelayPrefs&&Object.hasOwn(audioDelayPrefs,item.key)?clampAudioDelay(audioDelayPrefs[item.key]):0;
   const routeAudioDelay=(graph,value,flush=false)=>{
     if(!graph)return value===0;
-    const ms=clampAudioDelay(value);
+    const ms=Math.max(0,clampAudioDelay(value));
     if(graph.delayMs===ms&&!flush)return true;
     const {context,input,processingInput}=graph;
     try{
@@ -4975,9 +4980,10 @@
     if(!digitalEligible()||current()!==link.item||link.epoch!==link.item.playbackEpoch||digitalIndex()!==link.index||volumePercent!==link.volume){void digitalEnd(streamSay("Playback settings changed; decoded audio restored.","Настройки воспроизведения изменены; декодированный звук восстановлен."));return;}
     digitalBusy=true;
     try{
-      const at=Number(playbackSeconds());
+      const target=Number(playbackSeconds())-audioDelayFor(link.item)/1000;
+      const at=Math.max(0,target);
       const serial=digitalSeekSerial;
-      const report=await rawCodecBridge.digitalSync(link.id,at,media.paused||media.seeking||digitalWaiting||media.readyState<2,serial!==(link.seekSerial??0));
+      const report=await rawCodecBridge.digitalSync(link.id,at,target<0||media.paused||media.seeking||digitalWaiting||media.readyState<2,serial!==(link.seekSerial??0));
       if(digitalLink!==link)return;
       if(!report.busy){link.seekSerial=serial;digitalNotice(streamSay("Compressed output: ","Сжатый звуковой поток: ")+report.format);}
     }catch(_){if(digitalLink===link)void digitalEnd(streamSay("Digital output lost; decoded audio restored.","Цифровой вывод потерян; декодированный звук восстановлен."));}
@@ -4987,10 +4993,12 @@
   for(const name of ["playing","seeked","canplay"])media.addEventListener(name,()=>{if(name==="seeked")++digitalSeekSerial;digitalWaiting=false;void digitalTick();});
   for(const name of ["pause","ratechange","ended","emptied","error"])media.addEventListener(name,()=>void digitalTick());
   window.addEventListener("pagehide",()=>{if(digitalLink)void rawCodecBridge.digitalStop(digitalLink.id).catch(()=>{});});
-  const audioDelayAvailable=()=>Boolean(desktopVolume&&supportsVolumeBoost&&typeof AudioContextType?.prototype?.createDelay==="function"&&current()?.kind==="file"&&!current()?.audio&&!state.stopped&&!digitalLink&&!digitalOpening&&!mkvAudio?.active());
+  const audioDelayAvailable=()=>Boolean(desktopVolume&&supportsVolumeBoost&&typeof AudioContextType?.prototype?.createDelay==="function"&&current()?.kind==="file"&&!current()?.audio&&!state.stopped&&!digitalOpening);
   const syncAudioDelay=(flush=false)=>{
     const desired=audioDelayAvailable()?audioDelayFor(current()):0;
-    if(desired&&!media.paused&&!media.seeking&&!media.ended){
+    if(mkvAudio?.active()){mkvAudio.setOffset?.(desired/1000);return routeAudioDelay(volumeAudioGraph,0,flush);}
+    if(digitalLink)return routeAudioDelay(volumeAudioGraph,0,flush);
+    if(desired>0&&!media.paused&&!media.seeking&&!media.ended){
       const hadGraph=Boolean(volumeAudioGraph);
       if(!ensureVolumeBoost())return false;
       // Initialize volume only for a newly bound source; never overwrite an
@@ -5078,7 +5086,9 @@
       b.addEventListener("click",()=>{
         const item=current();if(!audioDelayAvailable()||!item?.key)return;
         const ms=step?clampAudioDelay(audioDelayFor(item)+step):0;
-        if(ms&&!ensureVolumeBoost()){status("Audio delay unavailable for this output.");return;}
+        if(ms<0&&!digitalLink&&!mkvAudio?.active()&&(!codecPlayback||!item.file||item.file.dvdToken)){status("Audio advance requires a local file and the included decoder.");return;}
+        if(ms>0&&!digitalLink&&!mkvAudio?.active()&&!ensureVolumeBoost()){status("Audio delay unavailable for this output.");return;}
+        const previousAdvance=item.audioAdvanceMs||0;
         const next=Object.assign(Object.create(null),audioDelayPrefs||{});
         delete next[item.key];if(ms)next[item.key]=ms;
         const keys=Object.keys(next);for(const key of keys.slice(0,Math.max(0,keys.length-120)))delete next[key];
@@ -5086,6 +5096,13 @@
           for(const key of Object.keys(audioDelayPrefs))delete audioDelayPrefs[key];
           for(const key of Object.keys(next))Object.defineProperty(audioDelayPrefs,key,{value:next[key],writable:true,enumerable:true,configurable:true});
           write(audioSyncKey,audioDelayPrefs);
+        }
+        if(digitalLink){++digitalSeekSerial;void digitalTick();refreshAudioDelayUI();return;}
+        if(mkvAudio?.active()){mkvAudio.setOffset?.(ms/1000);refreshAudioDelayUI();return;}
+        item.audioAdvanceMs=Math.max(0,-ms);
+        if(item.audioAdvanceMs!==previousAdvance&&codecPlayback){
+          const at=playbackSeconds(),playing=!media.paused;
+          void codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item)status("Audio synchronization decoder restart failed.");});
         }
         applyVolume();const ok=syncAudioDelay(true);refreshAudioDelayUI();
         status(ok?"Audio delay: "+ms+" ms":"Audio delay unavailable for this output.",ok);
@@ -5095,10 +5112,10 @@
     refreshAudioDelayUI=()=>{
       const ms=audioDelayFor(current()),available=audioDelayAvailable();
       syncValue.textContent=ms+" ms";
-      syncButtons[0].disabled=!available||ms===0;
+      syncButtons[0].disabled=!available||ms===-5000;
       syncButtons[1].disabled=!available||ms===5000;
       syncButtons[2].disabled=!available||ms===0;
-      syncNote.textContent=available?"Delay decoded audio by up to 5 seconds; earlier reduces the delay. Saved per video. Negative offsets are not yet supported.":"Available for local video with decoded media-element audio; separate MKV and compressed digital output bypass this control.";
+      syncNote.textContent=available?"Advance or delay audio by up to 5 seconds. Advancing ordinary decoded audio uses the included decoder; separate MKV and digital audio use their own clocks. Saved per video.":"Open a local video to adjust synchronization.";
     };
     section.append(syncTitle,syncRow,syncNote);refreshAudioDelayUI();
     for(const name of ["playing","pause","seeking","seeked","emptied","ended","loadedmetadata","error"]){
@@ -5166,7 +5183,7 @@
         const item=current(),epoch=item.playbackEpoch,index=digitalIndex(),generation=++digitalGeneration,wasPlaying=!media.paused;
         digitalOpening=true;media.pause();digitalNotice(local("Negotiating compressed output…","Согласование сжатого звукового потока…"));
         try{
-          const result=await codecCall("digitalStart",item.file,hdmiDevice.value,index,Number(playbackSeconds()));
+          const result=await codecCall("digitalStart",item.file,hdmiDevice.value,index,Math.max(0,Number(playbackSeconds())-audioDelayFor(item)/1000));
           if(generation!==digitalGeneration||current()!==item||item.playbackEpoch!==epoch||!digitalEligible()||digitalIndex()!==index){await rawCodecBridge.digitalStop(result.id);throw Error("Media changed");}
           write(digitalDeviceKey,result.device);
           digitalLink={...result,item,epoch,index,volume:volumePercent};
@@ -5496,6 +5513,7 @@
     if (mkvAudio.selectedNumber() === track.number && current() === item) return;
     status("Opening embedded MKV audio…");
     try {
+      mkvAudio.setOffset?.(audioDelayFor(item)/1000);
       const started = await mkvAudio.start(item.file,track);
       if (!started || current() !== item || state.stopped) return;
       if (remember) {

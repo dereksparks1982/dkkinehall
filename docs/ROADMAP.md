@@ -5,7 +5,15 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.17.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.18.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+
+## Owner-directed implementation priority (2026-11-30)
+
+Implement remaining VLC features without blocking development on installed or hardware acceptance. Preserve unresolved bugs and runtime requirements; owner will report problems during ordinary use.
+
+## 1.18.0 signed audio synchronization
+
+Source added: signed ±5000 ms per-video offsets, native decoder audio advance via separately seeked audio input, separate MKV frame timestamp scheduling and digital audio clock offsets. Remaining per-track persistence, actual output behavior, disc/sequence exclusions and gapless playback remain open.
 
 ## 1.17.0 initial audio synchronization
 

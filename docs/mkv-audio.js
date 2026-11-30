@@ -311,7 +311,7 @@
   };
   const create=({media,onError=()=>{},isMuted=()=>false,createEffects=null,createOutput=null})=>{
     let epoch=0,ctx=null,gain=null,input=null,decoder=null,selection=null,effects=null,outputStage=null;
-    let level=1,scheduled=new Set(),recovering=false,pausedAt=0;
+    let level=1,scheduled=new Set(),recovering=false,pausedAt=0,offset=0;
     const selectedNumber=()=>selection?selection.track.number:null;
     const active=()=>Boolean(selection&&decoder);
     const setVolume=value=>{
@@ -341,7 +341,7 @@
       try{
         if(token!==epoch||!ctx||!gain||media.seeking||media.paused)return;
         const seconds=frame.timestamp/1000000;
-        const difference=seconds-media.currentTime;
+        const difference=seconds+offset-media.currentTime;
         if(!Number.isFinite(difference)||difference<-.18||difference>2.4)return;
         const channels=frame.numberOfChannels;
         if(channels<1||channels>8||frame.numberOfFrames<1)return;
@@ -389,9 +389,9 @@
               if(timestamp===null)timestamp=(clusterTime+frame.relative)*scale/1000;
               const seconds=timestamp/1000000;
               while(token===epoch&&(media.paused||media.seeking||
-                    seconds>media.currentTime+1.6))await sleep(40);
+                    seconds+offset>media.currentTime+1.6))await sleep(40);
               if(token!==epoch)return;
-              if(seconds>=media.currentTime-.15){
+              if(seconds+offset>=media.currentTime-.15){
                 while(token===epoch&&localDecoder.decodeQueueSize>12)await sleep(12);
                 if(token!==epoch)return;
                 localDecoder.decode(new EncodedAudioChunk({type:"key",
@@ -465,7 +465,8 @@
       else void ctx.resume().catch(()=>{});
       pausedAt=0;
     });
-    return {start,stop,hold,restart,active,selectedNumber,setVolume,canAttempt,
+    const setOffset=value=>{const next=Math.max(-5,Math.min(5,Number(value)||0));if(next===offset)return;offset=next;if(selection)restart();};
+    return {start,stop,hold,restart,active,selectedNumber,setVolume,setOffset,canAttempt,
       visualizationSource:()=>ctx&&gain?{context:ctx,gain}:null,
       applyEffects:()=>{effects?.apply();outputStage?.apply();}};
   };

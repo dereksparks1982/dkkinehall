@@ -1,3 +1,9 @@
+# DK Kinehall 1.27.0 development build
+
+VLC physical-media parity increment: the original Player's DVD & Blu-ray dialog now exposes Blu-ray playlist, starting chapter and camera angle. Both initial folder/ISO opening and changing a currently authorized disc selection route through the existing FFmpeg/libbluray input and native scoped IPC. Authored playlist metadata constrains unsupported angles when readable; chapter/angle values have bounded validation. FFprobe-derived chapter marks continue into Kinehall's existing queue/chapter handling. Audio/video decoder architecture, player UI layout, offline behavior and session-only source grants remain unchanged.
+
+Codec packaging and local updater now include the small Blu-ray navigation helper, with installed-runtime archive verification so a missing helper fails the staged update rather than breaking the launched player. Regression tests cover input argument construction, invalid selections and authored angle bounds. Installed FFmpeg capabilities and real disc/playback/seek tests remain outstanding; authored HDMV/BD-J and DVD interactive menu activation are NOT implemented by this increment. No new codec, external dependency, engine or package purchase.
+
 # DK Kinehall 1.26.0 development build
 
 App-wide dialog dismissal correction: the shared controller now adopts a dialog's existing Close command as its single top-right × instead of creating a second dismiss button. The DK Studio header has one ×; DVD selection, time-jump and recording controls explicitly designate their existing dismiss action. Existing busy/disabled guards and outside-click/Escape handler remain intact.

@@ -16,6 +16,7 @@ PREFIX="resources/app/"
 MAIN="resources/app/main.cjs"
 HOST="resources/app/desktop/library-host.cjs"
 INDEXER="resources/app/desktop/library-indexer.cjs"
+GUIDE_SLICE="resources/app/desktop/xmltv-guide-slice.cjs"
 MARKER=b"/* DK Kinehall library preload start */"
 END=b"/* DK Kinehall library preload end */"
 ORIGINAL=b"void win.loadFile(player);"
@@ -28,7 +29,8 @@ class LibraryBundle:
         self.host=self.root/"desktop"/"library-host.cjs"
         self.preload=self.root/"desktop"/"library-preload.cjs"
         self.indexer=self.root/"desktop"/"library-indexer.cjs"
-        missing=[str(p) for p in (self.host,self.preload,self.indexer)
+        self.guide_slice=self.root/"desktop"/"xmltv-guide-slice.cjs"
+        missing=[str(p) for p in (self.host,self.preload,self.indexer,self.guide_slice)
                  if not p.is_file()]
         if missing:raise RuntimeError("Library Home runtime sources missing: "+", ".join(missing))
         self.assert_portrait_cards()
@@ -130,7 +132,7 @@ class LibraryBundle:
         archive.addfile(info,io.BytesIO(data))
         self.dvb_temp.cleanup()
     def add_host(self,archive,existing):
-        for name,source in ((HOST,self.host),(INDEXER,self.indexer)):
+        for name,source in ((HOST,self.host),(INDEXER,self.indexer),(GUIDE_SLICE,self.guide_slice)):
             if name in existing:continue
             content=source.read_bytes()
             info=tarfile.TarInfo("./"+name)

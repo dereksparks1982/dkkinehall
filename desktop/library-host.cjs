@@ -963,6 +963,32 @@ async function grantAtsc(value,web){
   networkGrants.set(token,{atsc:{device,number,process:null,response:null},clients:new Set()});
   return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"atsc"};
 }
+// Harvest the PSIP guide from the already tuned multiplex. Unlike a full
+// guide refresh, this never retunes or interrupts the playing station.
+const atscGuideJobs=new Map(),atscGuideSeen=new Map();
+function stopAtscLiveGuide(device){
+  const task=atscGuideJobs.get(device);
+  if(task){atscGuideJobs.delete(device);try{task.kill("SIGTERM");}catch(_){}}
+}
+function collectAtscLiveGuide(source,stream,token,cache){
+  const key=source.device+"|"+source.number.split(".")[0];
+  if(atscJob||atscGuideJobs.has(source.device)||Date.now()-(atscGuideSeen.get(key)||0)<15*60*1000)return;
+  if(source.process!==stream||!networkGrants.has(token))return;
+  atscGuideSeen.set(key,Date.now());
+  let child;
+  try{child=spawn(atscBinary(),["guide-live",source.device,cache,source.number],
+    {stdio:["ignore","pipe","pipe"],shell:false});}
+  catch(_){return;}
+  atscGuideJobs.set(source.device,child);
+  child.stdout.resume(); // PSIP is persisted by the helper; no large IPC copy.
+  let detail="";
+  child.stderr.on("data",chunk=>{detail=(detail+chunk.toString("utf8")).slice(-1000);});
+  child.once("error",()=>{if(atscGuideJobs.get(source.device)===child)atscGuideJobs.delete(source.device);});
+  child.once("close",code=>{
+    if(atscGuideJobs.get(source.device)===child)atscGuideJobs.delete(source.device);
+    if(code!==0&&detail)console.warn("DK Kinehall live ATSC guide:",detail.trim().slice(-240));
+  });
+}
 function serveAtsc(req,res,entry,token){
   const source=entry.atsc;
   if(!source||!atscStreamReady()||atscJob||!networkGrants.has(token)){
@@ -980,7 +1006,7 @@ function serveAtsc(req,res,entry,token){
        {stdio:["ignore","pipe","pipe"],shell:false});}
   catch(_){res.writeHead(502,headers);return res.end();}
   source.process=child;source.response=res;entry.clients.add(res);networkClients.add(res);
-  let bytes=0,ended=false,stderr="";
+  let bytes=0,ended=false,stderr="",guideScheduled=false,guideTimer=null;
   const fail=()=>{
     if(res.destroyed||res.writableEnded)return;
     const reason=(stderr.trim().split(/\r?\n/).filter(Boolean).at(-1)||"ATSC signal/tune/stream error").slice(0,250);
@@ -993,7 +1019,8 @@ function serveAtsc(req,res,entry,token){
   };
   const startup=setTimeout(()=>{if(!bytes){entry.failure="ATSC tune timed out or no signal";child.kill("SIGTERM");fail();}},18000);
   const cleanup=()=>{
-    if(ended)return;ended=true;clearTimeout(startup);
+    if(ended)return;ended=true;clearTimeout(startup);clearTimeout(guideTimer);
+    if(source.process===child)stopAtscLiveGuide(source.device);
     entry.clients.delete(res);networkClients.delete(res);
     if(source.process===child){source.process=null;source.response=null;}
     if(child.exitCode===null&&!child.killed)child.kill("SIGTERM");
@@ -1001,6 +1028,10 @@ function serveAtsc(req,res,entry,token){
   child.stdout.on("data",chunk=>{
     if(res.destroyed)return;
     bytes+=chunk.length;
+    if(!guideScheduled){
+      guideScheduled=true;
+      guideTimer=setTimeout(()=>collectAtscLiveGuide(source,child,token,cache),6000);
+    }
     if(!res.headersSent)res.writeHead(200,headers);
     if(!res.write(chunk))child.stdout.pause();
   });
@@ -1522,7 +1553,7 @@ function cleanTVTitle(v){return String(v||"TV").replace(/[\\/:*?"<>|\x00-\x1f]/g
 function tvCodecEnv(){const base=app.getAppPath();return {...process.env,LD_LIBRARY_PATH:path.join(base,"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")};}
 function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
-function dropTVGrant(token){clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
+function dropTVGrant(token){clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);if(e?.atsc)stopAtscLiveGuide(e.atsc.device);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
 function stopTVJobs(){dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
 function newDVRJob(row){
  const s=getDVR(),url=tvURL(row?.url),start=Number(row?.start),end=Number(row?.end),now=Date.now()/1000;

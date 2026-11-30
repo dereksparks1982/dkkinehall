@@ -961,7 +961,7 @@ async function grantAtsc(value,web){
   for(const [oldToken,entry] of networkGrants)if(entry.atsc?.device===device)dropTVGrant(oldToken);
   const token=randomBytes(24).toString("hex");
   networkGrants.set(token,{atsc:{device,number,process:null,response:null},clients:new Set()});
-  return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"http"};
+  return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"atsc"};
 }
 function serveAtsc(req,res,entry,token){
   const source=entry.atsc;

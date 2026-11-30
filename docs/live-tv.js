@@ -211,7 +211,7 @@ function render(){
  grid.append(frag);
  if(rows.length>250)grid.append(el("p","dk-live-muted",tr("Showing the first 250 channels. Use search to narrow the guide.","Показаны первые 250 каналов. Используйте поиск.")));
 }
-function paintCheck(node,result){if(!node)return;const state=result?.state||"unknown";const labels={working:["Played successfully","Воспроизведён успешно"],reachable:["Stream responds","Поток отвечает"],denied:["Access denied","Доступ отклонён"],offline:["Unavailable","Недоступен"],unknown:["Not verified","Не проверен"]};node.textContent=tr(...(labels[state]||labels.unknown));node.dataset.state=state;}
+function paintCheck(node,result){if(!node)return;const state=result?.state||"unknown";const labels={working:["Played successfully","Воспроизведён успешно"],reachable:["Server responds; playback unverified","Сервер отвечает; воспроизведение не проверено"],denied:["Access denied","Доступ отклонён"],offline:["Unavailable","Недоступен"],unknown:["Not verified","Не проверен"]};node.textContent=tr(...(labels[state]||labels.unknown));node.dataset.state=state;}
 function enqueueCheck(url,node,force=false){
  const old=checks.get(url);if(old&&!force&&Date.now()-old.at<3*3600000){paintCheck(node,old);return;}
  if(checkQueue.length>=100)return;checkQueue.push({url,node,force,rev:serial});pumpChecks();
@@ -646,7 +646,7 @@ function init(){
  const cat=el("select","dk-live-input"),lang=el("select","dk-live-input");filters={cat,lang};
  cat.setAttribute("aria-label",tr("Category","Категория"));lang.setAttribute("aria-label",tr("Language","Язык"));
  cat.addEventListener("change",()=>{categoryFilter=cat.value;render();});lang.addEventListener("change",()=>{languageFilter=lang.value;render();});
- const available=el("input");available.type="checkbox";const availabilityLabel=el("label","dk-live-small");availabilityLabel.append(available,el("span","",tr("Available only","Только доступные")));
+ const available=el("input");available.type="checkbox";const availabilityLabel=el("label","dk-live-small");availabilityLabel.append(available,el("span","",tr("Responding sources (not guaranteed)","Отвечающие источники (без гарантии)")));
  available.addEventListener("change",()=>{availableOnly=available.checked;render();});
  const gridChoice=button("Grid Guide","Таблица",()=>{guideMode="grid";write("dk-kinehall.live.guide-mode.v1",guideMode);render();}),
   cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write("dk-kinehall.live.guide-mode.v1",guideMode);render();});

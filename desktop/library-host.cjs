@@ -717,8 +717,35 @@ function chooseTVVariant(text,entry,base){
  const remove=new Set();for(const v of variants)if(v!==chosen)for(let i=v.i;i<=v.end;i++)remove.add(i);
  return lines.filter((_,i)=>!remove.has(i)).join("\n");
 }
+function expandTVHlsVariables(text,entry){
+  // HLS #EXT-X-DEFINE values are data substitutions, not script execution.
+  // IMPORT values from the same origin's master playlist are retained for
+  // child playlists. Unknown variables fail visibly instead of making
+  // bogus segment URLs and retrying indefinitely.
+  const definitions=entry.hlsVariables??new Map();
+  entry.hlsVariables=definitions;
+  const lines=[];
+  for(const line of text.split(/\r?\n/)){
+    if(/^#EXT-X-CONTENT-STEERING:/i.test(line.trim()))continue;
+    if(/^#EXT-X-DEFINE:/i.test(line.trim())){
+      const pick=name=>new RegExp("(?:^|[:,])"+name+'="([^"]{1,2048})"',"i").exec(line)?.[1];
+      const name=pick("NAME"),value=pick("VALUE"),imported=pick("IMPORT");
+      if(name&&value!==undefined&&/^[a-zA-Z0-9_-]{1,64}$/.test(name)){
+        if(definitions.size>=32&&!definitions.has(name))throw Error("Too many HLS variables");
+        definitions.set(name,value);
+      }else if(!imported||!definitions.has(imported))throw Error("Unsupported imported HLS variable");
+      continue;
+    }
+    lines.push(line.replace(/\{\$([a-zA-Z0-9_-]+)\}/g,(_,key)=>{
+      if(!definitions.has(key))throw Error("Undefined HLS variable");
+      return definitions.get(key);
+    }));
+  }
+  return lines.join("\n");
+}
 function rewriteHLS(text,base,entry,token,port){
-  if(!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text)||!/#EXT-X-/i.test(text)||/#EXT-X-DEFINE:|\{\$|#EXT-X-CONTENT-STEERING:/i.test(text))throw Error("Unsupported HLS manifest");
+  if(!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text)||!/#EXT-X-/i.test(text))throw Error("Unsupported HLS manifest");
+  text=expandTVHlsVariables(text,entry);
   text=chooseTVVariant(text,entry,base);
   entry.parts??=new Map();entry.partKeys??=new Map();
   const sequenceTag=/^#EXT-X-MEDIA-SEQUENCE:(\d+)\s*$/m.exec(text);let mediaSequence=sequenceTag?Number(sequenceTag[1]):null;

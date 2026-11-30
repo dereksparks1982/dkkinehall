@@ -3571,7 +3571,7 @@
     section.append(note);byId("playerSettingsPanel").append(section);
     // The playback bar is hidden when idle, so make DVD opening reachable
     // without first playing an unrelated file. Reuse the same controls.
-    const closeDVD=document.createElement("button");closeDVD.type="button";closeDVD.className="btn";closeDVD.textContent="Cancel";
+    const closeDVD=document.createElement("button");closeDVD.type="button";closeDVD.className="btn";closeDVD.textContent="Cancel";closeDVD.dataset.dkDialogClose="true";
     const openDVD=document.createElement("button");openDVD.id="dkOpenDVD";openDVD.type="button";openDVD.className="btn ghost";openDVD.textContent="Open DVD…";
     dvdDialog.append(closeDVD);document.body.append(dvdDialog);
     byId("openEmpty").after(openDVD);
@@ -6091,7 +6091,7 @@
       systemText.textContent=t("System audio source","Источник системного звука");systemHint.textContent=t("Automatic tries desktop audio, a Linux output monitor, then decoded Kinehall audio. Choose Off only for a silent recording.","Автоматический режим использует звук рабочего стола, монитор аудиовыхода Linux или декодированный звук Кинехолла. Выберите «Выключено» только для записи без звука.");systemLabel.hidden=source.value==="dk-microphone";
       rate.options[0].textContent=t("Automatic","Автоматически");rate.options[rate.options.length-1].textContent=t("Custom","Своя частота");customRateField.text.textContent=t("Custom frame rate (1–120 FPS)","Своя частота кадров (1–120 кадр/с)");customRateField.label.hidden=audioOnly||rate.value!=="custom";customRate.disabled=controlsLocked||audioOnly;
       sourceText.textContent=t("Capture source","Источник записи");rateText.textContent=t("Frame rate","Частота кадров");sizeText.textContent=t("Maximum resolution","Максимальное разрешение");
-      refresh.textContent=t("Refresh sources","Обновить источники");start.textContent=t("Start recording","Начать запись");stop.textContent=t("Stop and save","Остановить и сохранить");discard.textContent=t("Discard recording","Удалить запись");close.textContent=recording?t("Hide controls","Скрыть управление"):t("Close","Закрыть");
+      refresh.textContent=t("Refresh sources","Обновить источники");start.textContent=t("Start recording","Начать запись");stop.textContent=t("Stop and save","Остановить и сохранить");discard.textContent=t("Discard recording","Удалить запись");close.textContent="×";close.dataset.dkDialogClose="true";close.setAttribute("aria-label",recording?t("Hide controls","Скрыть управление"):t("Close","Закрыть"));close.title=close.getAttribute("aria-label");
       const locked=!!recording||opening;source.disabled=refresh.disabled=cameraDevice.disabled=audioDevice.disabled=systemDevice.disabled=format.disabled=videoCodec.disabled=audioCodec.disabled=locked||refreshing;rate.disabled=resolution.disabled=mic.disabled=locked||refreshing||source.value==="dk-microphone";start.disabled=locked||refreshing||!source.value;stop.disabled=!recording||recording.stopping;pause.disabled=stop.disabled;pause.textContent=recording?.recorder.state==="paused"?t("Resume recording","Продолжить запись"):t("Pause recording","Приостановить запись");discard.disabled=stop.disabled;close.disabled=opening;setIndicator();
     }
     async function refreshDevices(){
@@ -6249,7 +6249,7 @@
     const item=current(),epoch=item.playbackEpoch;
     const dlg=document.createElement("dialog");dlg.className="dk-jump-dialog";
     dlg.setAttribute("aria-labelledby","dkJumpHeading");
-    dlg.innerHTML='<form><strong id="dkJumpHeading">Jump to Time</strong><label for="dkJumpPosition">Time (hours:minutes:seconds)</label><input id="dkJumpPosition" type="text" inputmode="decimal" autocomplete="off" maxlength="24" required><p class="helper" id="dkJumpLength"></p><p class="helper" id="dkJumpError" role="alert"></p><div class="inline-buttons"><button type="button" class="btn" data-jump-cancel>Cancel</button><button type="submit" class="btn primary">Jump</button></div></form>';
+    dlg.innerHTML='<form><strong id="dkJumpHeading">Jump to Time</strong><label for="dkJumpPosition">Time (hours:minutes:seconds)</label><input id="dkJumpPosition" type="text" inputmode="decimal" autocomplete="off" maxlength="24" required><p class="helper" id="dkJumpLength"></p><p class="helper" id="dkJumpError" role="alert"></p><div class="inline-buttons"><button type="button" class="btn" data-jump-cancel data-dk-dialog-close="true">Cancel</button><button type="submit" class="btn primary">Jump</button></div></form>';
     const input=dlg.querySelector("input"),feedback=dlg.querySelector("#dkJumpError");
     input.value=time(playbackSeconds());input.setAttribute("aria-describedby","dkJumpLength dkJumpError");
     dlg.querySelector("#dkJumpLength").textContent=streamSay("Duration: ","Длительность: ")+time(playbackDuration());

@@ -1183,7 +1183,11 @@ async function grantNetwork(id,value){
 // Public stream grants are session-scoped; redirects and HLS resources are validated individually.
 async function grantExplicitLiveStream(value,headers=null){
  const u=new URL(value);
- if(privateIPv4(u.hostname))return grantNetwork(null,u.href);
+ if(privateIPv4(u.hostname)){
+  const grant=await grantNetwork(null,u.href),entry=networkGrants.get(grant.token);
+  if(entry)entry.httpHeaders=sanitizeTVHeaders(headers);
+  return grant;
+ }
  await streamTarget(u.href);
  if(networkGrants.size>=256)throw Error("Network media queue is full");
  const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");

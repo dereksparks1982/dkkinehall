@@ -162,28 +162,3 @@
 
 
 })();
-
-/* Light dismiss: a complete outside tap/click, not the end of a drag. */
-(()=>{
- if(!window.DKLibraryBridge?.internalPages)return;
- let outside=null;
- const topDialog=()=>{const all=[...document.querySelectorAll("dialog[open]")];return all.filter(d=>d.matches(":modal")).pop()||all.pop();};
- const isOutside=(d,e)=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
- const dismiss=d=>{
-   if(typeof d.requestClose==="function")d.requestClose();
-   else if(d.dispatchEvent(new Event("cancel",{cancelable:true})))d.close();
- };
- document.addEventListener("pointerdown",e=>{
-   outside=null;const d=topDialog();if(d&&e.isPrimary&&e.button===0&&isOutside(d,e))outside={d,id:e.pointerId,x:e.clientX,y:e.clientY};
- },true);
- document.addEventListener("pointercancel",()=>{outside=null;},true);
- document.addEventListener("pointerup",e=>{
-   const start=outside;outside=null;
-   if(!start||start.id!==e.pointerId||start.d!==topDialog()||Math.hypot(e.clientX-start.x,e.clientY-start.y)>10||!isOutside(start.d,e))return;
-   const d=start.d;
-   // Suppress the click that would otherwise activate a control behind a non-modal dialog.
-   const consume=event=>{event.preventDefault();event.stopImmediatePropagation();};
-   document.addEventListener("click",consume,{capture:true,once:true});setTimeout(()=>document.removeEventListener("click",consume,true),350);
-   setTimeout(()=>{if(d.open)dismiss(d);},0);
- },true);
-})();

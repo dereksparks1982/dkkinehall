@@ -24,6 +24,8 @@ These 15 presets use the correct filename suffix, support the existing single/ba
 
 Maintainer FFmpeg 7.1.5 generated a 12-frame MP4 with AAC audio; each of these 15 target codec/container combinations passed actual encoding, frame count, audio frame presence and complete decode. This is a backend fixture test, not installed Kinehall GUI acceptance. The private runtime inventory may differ. Real footage, multiple audio tracks and edge-case resolutions remain to be checked.
 
+The repeatable maintainer regression is `python3 maintenance/tests/smoke_universal_converter.py --ffmpeg /path/to/ffmpeg --ffprobe /path/to/ffprobe`. It reads the actual host profile arguments and verifies output codec, frame count, audio and decoding. Node is required for the maintainer test only.
+
 ## Development stages
 
 | Stage | Scope |

@@ -3713,7 +3713,7 @@ async function historicalConversionAvailability(){
  const [enc,mux,dec]=await Promise.all(["-encoders","-muxers","-decoders"].map(flag=>castExec(tvDecoder(),["-hide_banner",flag])));
  const codecNames=txt=>new Set(txt.split(/\r?\n/).map(line=>/^\s*[VAS][A-Z.]{5}\s+([\w-]+)\s/.exec(line)?.[1]).filter(Boolean));
  const encoders=codecNames(enc),decoders=codecNames(dec),muxers=new Set(mux.split(/\r?\n/).flatMap(line=>(/^\s*(?:DE|E)\s+(\S+)\s/.exec(line)?.[1]||"").split(",")));
- return Object.entries(historicalConversionProfiles).filter(([,p])=>encoders.has(p.encoder)&&encoders.has(p.audio)&&decoders.has(p.codec)&&muxers.has(p.muxer)).map(([id])=>id);
+ return Object.entries(historicalConversionProfiles).filter(([,p])=>encoders.has(p.encoder)&&encoders.has(p.audio)&&decoders.has(p.codec==="flv1"?"flv":p.codec)&&muxers.has(p.muxer)).map(([id])=>id);
 }
 async function extractAudio(event,format,profile={},id){
  const batch=profile?.batch===true,copy=profile?.copy===true;

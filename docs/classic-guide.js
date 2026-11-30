@@ -65,6 +65,7 @@
     cell.title=event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
     strip.append(cell);
     if(selection?.key===rowKey&&selection?.start===(event?.start??null))initialCell=cell;
+    if(!selection&&!initialCell&&row===sorted[0]&&part.start<=Date.now()/1000&&part.end>Date.now()/1000)initialCell=cell;
    }
    line.append(station,strip);list.append(line);
    if(!initialRow||selection?.key===rowKey){

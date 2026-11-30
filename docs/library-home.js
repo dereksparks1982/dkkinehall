@@ -2149,7 +2149,9 @@ function studioDownload(name,data,type){
 function studioDialog(id,en,ru){
  if($(id)?.open)return null;
  const dlg=create("dialog","dk-studio-dialog");dlg.id=id;dlg.setAttribute("aria-label",say(en,ru));
- const header=create("div","dk-studio-header"),title=create("h2",null,say(en,ru)),close=cinemaButton("Close","Закрыть",()=>dlg.close());
+ const header=create("div","dk-studio-header"),title=create("h2",null,say(en,ru)),close=cinemaButton("×","×",()=>dlg.close());
+ close.classList.add("dk-ui-close");close.dataset.dkDialogClose="true";
+ close.setAttribute("aria-label",say("Close","Закрыть"));close.title=close.getAttribute("aria-label");
  header.append(title,close);dlg.append(header);document.body.append(dlg);
  dlg.addEventListener("close",()=>dlg.remove());dlg.showModal();return dlg;
 }

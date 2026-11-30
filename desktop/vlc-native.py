@@ -185,6 +185,35 @@ def main():
         with renderer_lock:
             for row in renderers.values():release_renderer(row[0])
             renderers.clear()
+    def presets():
+        count=fn("audio_equalizer_get_preset_count",U)()
+        name=fn("audio_equalizer_get_preset_name",S,U)
+        return [{"id":str(i),"name":(name(i) or b"Preset").decode(errors="replace")} for i in range(min(count,128))]
+    def equalizer(value):
+        eq=None
+        try:
+            if value!="off":
+                index=int(value)
+                if not 0<=index<fn("audio_equalizer_get_preset_count",U)():raise RuntimeError("Unknown equalizer preset")
+                eq=fn("audio_equalizer_new_from_preset",P,U)(index)
+                if not eq:raise RuntimeError("Equalizer unavailable")
+            checked(fn("media_player_set_equalizer",I,P,P)(mp,eq))
+        finally:
+            if eq:fn("audio_equalizer_release",None,P)(eq)
+    def metadata():
+        md=fn("media_player_get_media",P,P)(mp)
+        if not md:return {}
+        data={}
+        try:
+            get=fn("media_get_meta",P,P,I)
+            free=fn("free",None,P)
+            for index,key in [(0,"title"),(1,"artist"),(2,"genre"),(4,"album"),(5,"track"),(6,"description"),(8,"date"),(12,"language"),(17,"nowPlaying")]:
+                ptr=get(md,index)
+                if ptr:
+                    try:data[key]=C.string_at(ptr).decode(errors="replace")[:500]
+                    finally:free(ptr)
+            return data
+        finally:fn("media_release",None,P)(md)
     def bounded(v,lo,hi):
         return max(lo,min(hi,float(v)))
     def checked(result):
@@ -232,8 +261,14 @@ def main():
         elif action=="aspect": fn("video_set_aspect_ratio",None,P,S)(mp,v.encode() if v else None)
         elif action=="crop": fn("video_set_crop_geometry",None,P,S)(mp,v.encode() if v else None)
         elif action=="deinterlace": fn("video_set_deinterlace",None,P,S)(mp,v.encode() if v else None)
-        elif action=="subtitle-file":
-            checked(fn("media_player_add_slave",I,P,I,S,B)(mp,0,("file://"+quote(v,safe="/")).encode(),True))
+        elif action in ("subtitle-file","audio-file"):
+            checked(fn("media_player_add_slave",I,P,I,S,B)(mp,0 if action=="subtitle-file" else 1,("file://"+quote(v,safe="/")).encode(),True))
+        elif action=="equalizer-presets":return presets()
+        elif action=="equalizer":equalizer(v)
+        elif action=="metadata":return metadata()
+        elif action=="mute":fn("audio_set_mute",None,P,I)(mp,int(bool(v)))
+        elif action=="next-chapter":fn("media_player_next_chapter",None,P)(mp)
+        elif action=="previous-chapter":fn("media_player_previous_chapter",None,P)(mp)
         elif action=="viewpoint":
             view=Viewpoint(bounded(v[0],-180,180),bounded(v[1],-90,90),0,bounded(v[2],20,150))
             checked(fn("video_update_viewpoint",I,P,C.POINTER(Viewpoint),B)(mp,C.byref(view),True))

@@ -24,9 +24,11 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.20.0**
+**Development version: 1.21.0**
 
-Native VLC playback is available in an in-window control panel on X11: interactive disc navigation, original subtitle rendering, track selection, signed audio/subtitle timing, teletext, 360° controls, native audio output selection and casting discovery through libVLC 3. The Ubuntu updater attempts to stage a private library/plugin runtime. Chromium and FFmpeg remain the default engines.
+Native engine selection supports automatic fallback or preference for local files. The native panel includes queue navigation, resume progress, VLC equalizer presets, embedded media metadata and external audio.
+
+Native VLC playback is available in an in-window control panel on X11: interactive disc navigation, original subtitle rendering, track selection, signed audio/subtitle timing, teletext, 360° controls, native audio output selection and casting discovery through libVLC 3. The Ubuntu updater attempts to stage a private library/plugin runtime. Chromium and FFmpeg remain the first engines in default Automatic mode.
 
 Added legacy MicroDVD, SubViewer, SAMI and MPL2 text subtitle import; subtitle timing-speed correction; more assignable Player shortcuts; and customizable Library shortcuts.
 

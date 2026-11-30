@@ -5,11 +5,15 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.20.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.21.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## Owner-directed implementation priority (2026-11-30)
 
 Implement remaining VLC features without blocking development on installed or hardware acceptance. Preserve unresolved bugs and runtime requirements; owner will report problems during ordinary use.
+
+## 1.21.0 native engine routing and controls
+
+Source added: Automatic local-media fallback to libVLC after FFmpeg startup/output failure; optional native-first policy and manual-only mode, native queue previous/next and end transition, local progress updates and return-to-normal resume, libVLC equalizer presets, mute, next/previous chapter, embedded metadata and external audio selection. Native panel remains distinct from normal player controls. Full sample-accurate gapless, native HDR output, dedicated CD-Text disc lookup, full Lua compatibility and global shortcuts remain open. Native-first applies to local files in Automatic format, not network policy or explicit conversion choices.
 
 ## 1.20.0 native VLC engine integration
 

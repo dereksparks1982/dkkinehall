@@ -1,3 +1,7 @@
+# DK Kinehall 1.21.0 development build
+
+Native VLC routing policy (automatic fallback, prefer native, manual), queue navigation and progress handoff; native equalizer, metadata, mute, chapter and external audio controls. X11/native runtime required. No full parity claim or release tag.
+
 # DK Kinehall 1.20.0 development build
 
 Integrate libVLC 3 as an opt-in native engine within the existing Kinehall window. Direct native disc, track, subtitle, clock, teletext, video and 360 controls; audio device selection and renderer discovery/selection; private Ubuntu package staging by updater. Existing Chromium and FFmpeg paths preserved. No installed runtime claim or automatic selection yet. No tag published via connector.

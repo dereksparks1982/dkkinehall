@@ -133,6 +133,7 @@
     playbackSettings.remember = rememberInput.checked;
     playbackSettings.removeWatched = removeWatchedInput.checked;
     playbackSettings.continuousAudio = continuousAudioInput.checked;
+    if(!playbackSettings.continuousAudio)resetSeamlessAudio();
     try {
       if (playbackSettings.remember) write(store.playbackSettings, playbackSettings);
       else localStorage.removeItem(store.playbackSettings);
@@ -156,25 +157,77 @@
   const localAudio=item=>Boolean(item?.kind==="file"&&item.audio&&item.file&&!item.file.dvdToken&&/\.(mp3|wav|flac|ogg|oga|opus|m4a|aac)$/i.test(item.name||""));
   return Boolean(from!==to&&localAudio(from)&&localAudio(to)&&["auto","original"].includes(format));
 }
-  // One bounded read of the next track warms the filesystem cache; it does
-  // not allocate a second decoder or retain the source bytes in the player.
-  let continuousWarmItem=null,continuousWarmFrom=null,continuousWarmBusy=false;
-  const warmContinuousAudio=()=>{
-    if(!playbackSettings.continuousAudio||continuousWarmBusy||state.stopped||media.paused||media.seeking||activeAB()||playbackOrder.loop==="one")return;
-    const from=current(),next=state.queue[state.current+1]||(playbackOrder.loop==="all"?state.queue[0]:null);
-    if(!continuousAudioPair(from,next,playbackSettings.format)||codecPlayback?.isActive(from))return;
-    const remaining=Number(media.duration)-Number(media.currentTime);
-    if(!Number.isFinite(remaining)||remaining<0||remaining>12||continuousWarmFrom===from&&continuousWarmItem===next)return;
-    const bytes=Math.min(512*1024,Number(next.file.size)||0);
-    if(bytes<=0||typeof next.file.slice!=="function")return;
-    continuousWarmFrom=from;continuousWarmItem=next;continuousWarmBusy=true;
-    void Promise.resolve().then(()=>next.file.slice(0,bytes).arrayBuffer()).catch(()=>{}).finally(()=>{continuousWarmBusy=false;});
+  // Keep a second local audio decoder warmed for the next compatible track.
+  // The primary media element and its queue, subtitle and video handling stay
+  // untouched. Incompatible tracks retain the existing no-countdown fallback.
+  let seamlessWarm=null,seamlessHandoff=null;
+  let seamlessGain=()=>1,seamlessAllowed=()=>true,seamlessRestore=()=>{};
+  const disposeSeamlessAudio=entry=>{
+    if(!entry?.audio)return;
+    const audio=entry.audio;
+    audio.pause();audio.removeAttribute("src");audio.load();
   };
+  const resetSeamlessAudio=()=>{
+    if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
+    if(seamlessHandoff){disposeSeamlessAudio(seamlessHandoff);seamlessHandoff=null;seamlessRestore();}
+  };
+  const warmContinuousAudio=()=>{
+    const from=current(),next=state.queue[state.current+1]||(playbackOrder.loop==="all"?state.queue[0]:null);
+    const eligible=playbackSettings.continuousAudio&&!state.stopped&&!media.paused&&!media.seeking&&
+      !activeAB()&&playbackOrder.loop!=="one"&&seamlessAllowed()&&
+      continuousAudioPair(from,next,playbackSettings.format)&&!codecPlayback?.isActive(from);
+    if(!eligible){
+      if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
+      return;
+    }
+    const remaining=Number(media.duration)-Number(media.currentTime);
+    if(!Number.isFinite(remaining)||remaining<0||remaining>20)return;
+    if(seamlessWarm?.from===from&&seamlessWarm?.next===next)return;
+    if(seamlessWarm)disposeSeamlessAudio(seamlessWarm);
+    const audio=new Audio();audio.preload="auto";audio.volume=seamlessGain();
+    const entry={from,next,audio};
+    seamlessWarm=entry;
+    audio.addEventListener("error",()=>{entry.failed=true;},{once:true});
+    try{audio.src=next.src;audio.load();}catch(_){entry.failed=true;}
+  };
+  const startSeamlessHandoff=(from,next)=>{
+    const entry=seamlessWarm;
+    if(!entry||entry.from!==from||entry.next!==next||entry.failed||entry.audio.readyState<3||
+       !seamlessAllowed()||!playbackSettings.continuousAudio)return false;
+    seamlessWarm=null;
+    seamlessHandoff={next,audio:entry.audio,synchronized:false,started:false};
+    entry.audio.volume=seamlessGain();
+    try{
+      const result=entry.audio.play();
+      if(result?.catch)result.catch(()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();});
+    }catch(_){resetSeamlessAudio();return false;}
+    return true;
+  };
+  const finishSeamlessHandoff=()=>{
+    const handoff=seamlessHandoff;
+    if(!handoff||handoff.next!==current()||state.stopped||media.paused||media.seeking||media.readyState<3||handoff.audio.paused)return;
+    handoff.started=true;
+    if(!handoff.synchronized){
+      handoff.synchronized=true;
+      const position=Number(handoff.audio.currentTime);
+      if(Number.isFinite(position)&&position>.08&&Math.abs(position-Number(media.currentTime))>.08){
+        try{media.currentTime=Math.min(position,Number.isFinite(media.duration)?Math.max(0,media.duration-.05):position);return;}
+        catch(_){}
+      }
+    }
+    seamlessHandoff=null;
+    disposeSeamlessAudio(handoff);
+    seamlessRestore();
+  };
+  for(const event of ["playing","seeked","canplay"])media.addEventListener(event,()=>queueMicrotask(finishSeamlessHandoff));
+  media.addEventListener("pause",()=>{
+    if(seamlessHandoff?.started&&seamlessHandoff.next===current())seamlessHandoff.audio.pause();
+  });
   const scheduleNextCountdown=(item,completed=null)=>{
     if(!item)return;
     if(playbackSettings.continuousAudio&&continuousAudioPair(completed,item,playbackSettings.format)){
       const index=state.queue.indexOf(item);
-      if(index>=0){cancelNextCountdown();load(index,true);}
+      if(index>=0){startSeamlessHandoff(completed,item);cancelNextCountdown();load(index,true);}
       return;
     }
     if(!window.DKLibraryBridge?.internalPages){load(state.queue.indexOf(item),true);return;}
@@ -1595,6 +1648,7 @@
     },250);
   }
   const idle = () => {
+    resetSeamlessAudio();
     cancelNetworkRetry();
     cancelNextCountdown();resetVoiceover();
     if (seekPreview) seekPreview.reset();
@@ -1624,6 +1678,8 @@
   });
   const playCurrent = () => {
     cancelNextCountdown();
+    if(seamlessHandoff?.next===current()&&seamlessHandoff.audio.paused)
+      void seamlessHandoff.audio.play().catch(()=>{if(seamlessHandoff)resetSeamlessAudio();});
     if (!current()) { status("Open a video or music file first."); return; }
     if(current().kind==="network"&&current().networkStarting){current().autoplayRequested=true;return;}
     if (state.stopped) {
@@ -1763,6 +1819,8 @@
   }
   const load = (index, autoplay = true) => {
     if (index < 0 || index >= state.queue.length) return;
+    if(seamlessHandoff?.next!==state.queue[index])resetSeamlessAudio();
+    if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
     clearAB();
     const previous=current();
@@ -1780,6 +1838,7 @@
     clearSubtitles();
     if (mkvAudio) mkvAudio.stop();
     media.pause();
+    if(seamlessHandoff?.next===state.queue[index])media.muted=true;
     state.current = index;
     const item = current();refreshLiveControls();
     refreshPictureProfile?.();
@@ -2225,6 +2284,7 @@
   };
   const removeItem = index => {
     if (index < 0 || index >= state.queue.length) return;
+    resetSeamlessAudio();
     if(nextCountdown?.item===state.queue[index]||state.current===index)cancelNextCountdown();
     const wasCurrent = state.current === index;
     if (wasCurrent) rememberPosition();
@@ -2802,6 +2862,7 @@
     addFiles(files, [], current() ? "queue" : "open");
   });
   byId("clearQueue").addEventListener("click", () => {
+    resetSeamlessAudio();
     cancelNextCountdown();
     // Clearing Up Next should not interrupt the episode currently on screen.
     const old = state.queue.splice(state.current + 1);
@@ -4561,8 +4622,14 @@
       const next=state.queue[previousIndex];
       if(window.DKLibraryBridge?.internalPages){
         if(codecPlayback?.isActive(completed))void codecPlayback.stop();
-        state.current=-1;idle();
-        if(next)scheduleNextCountdown(next,completed);else void suggestAfterEnd(completed);
+        state.current=-1;
+        // Do not clear the warm decoder before handing off the next audio item.
+        if(next&&playbackSettings.continuousAudio&&continuousAudioPair(completed,next,playbackSettings.format)){
+          scheduleNextCountdown(next,completed);
+        }else{
+          idle();
+          if(next)scheduleNextCountdown(next,completed);else void suggestAfterEnd(completed);
+        }
       }else{
         state.current=-1;
         if(next)load(previousIndex,true);else idle();
@@ -5027,8 +5094,9 @@
     const center=setVoiceCenter(separateAudio?null:voiceoverCenterFactor());
     const originalLevel=volumePercent/100*(center?1:voiceoverOriginalFactor());
     media.volume=volumeAudioGraph?1:Math.min(1,originalLevel);
-    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio||digitalLink?0:originalLevel;
-    media.muted=separateAudio||userMuted||!!digitalLink;
+    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio||digitalLink||seamlessHandoff?.next===current()?0:originalLevel;
+    if(seamlessHandoff)seamlessHandoff.audio.volume=seamlessGain();
+    media.muted=separateAudio||userMuted||!!digitalLink||Boolean(seamlessHandoff?.next===current());
     refreshAudioDelayUI();
     resumeBoost();
     if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink?0:originalLevel);
@@ -5037,6 +5105,10 @@
     byId("volumeValue").textContent=(userMuted?0:volumePercent)+"%";
     updateButtons();
   };
+  seamlessGain=()=>userMuted?0:Math.min(1,volumePercent/100);
+  seamlessAllowed=()=>!digitalLink&&!mkvAudio?.active()&&volumePercent<=100&&
+    !audioEffectsActive()&&!preferredSink&&!byId("dkVoiceEnabled")?.checked;
+  seamlessRestore=()=>applyVolume();
   const showVolumeOverlay = () => {
     const overlay = byId("volumeOverlay");
     overlay.textContent = "Volume " + (userMuted ? 0 : volumePercent) + "%";

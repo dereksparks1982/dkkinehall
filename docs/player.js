@@ -6246,20 +6246,56 @@
     const widthField=field(widthInput),heightField=field(heightInput),qualityField=field(qualityInput),videoRateField=field(videoRate),audioRateField=field(audioRate),customRate=numberField(1,120,24),customRateField=field(customRate);customRate.step="0.001";
     dialog.append(title,hint,destination,sourceLabel,cameraLabel,rateLabel,customRateField.label,sizeLabel,widthField.label,heightField.label,formatLabel,videoCodecLabel,audioCodecLabel,qualityField.label,videoRateField.label,audioRateField.label,micLabel,audioLabel,systemLabel,message,controls);document.body.append(dialog);
     let recording=null,opening=false,refreshing=false,notice="";
+    let nativeAtscRecording=null,nativeAtscBusy=false,nativeAtscClock=null;
+    const stopNativeClock=()=>{if(nativeAtscClock!==null){clearInterval(nativeAtscClock);nativeAtscClock=null;}};
+    const antennaRecorded=data=>{
+      if(!nativeAtscRecording||nativeAtscRecording.token!==data?.token)return;
+      nativeAtscRecording=null;stopNativeClock();refreshQuick();
+      if(data.name)status(t("Saved antenna recording: ","Эфирная запись сохранена: ")+data.name,true,true);
+      else status(t("Antenna recording stopped. Check Recordings for any partial file.","Запись прекращена. Проверьте папку записей."),false,true);
+    };
+    bridge.onLiveTvAtscRecordingEnd?.(antennaRecorded);
     const quickRecord=byId("recordVideo"),quickTime=byId("recordVideoTime");
     const refreshQuick=()=>{
       if(!quickRecord)return;
-      const active=!!recording;
-      quickRecord.disabled=!active&&(opening||!current()||state.stopped||media.readyState<2);
+      const active=!!recording||!!nativeAtscRecording;
+      quickRecord.disabled=nativeAtscBusy||(!active&&(opening||!current()||state.stopped||media.readyState<2));
       quickRecord.setAttribute("aria-pressed",String(active));
       quickRecord.title=active?t("Stop and save recording","Остановить и сохранить запись"):t("Record only playing video and audio","Записать только видео и звук");
       quickRecord.setAttribute("aria-label",quickRecord.title);
-      if(quickTime){quickTime.hidden=!active;quickTime.textContent=active?elapsed(recording):"0:00";}
+      if(quickTime){
+       quickTime.hidden=!active;
+       quickTime.textContent=recording?elapsed(recording):nativeAtscRecording?(()=>{
+        const seconds=Math.max(0,Math.floor((Date.now()-nativeAtscRecording.started)/1000));
+        return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+       })():"0:00";
+      }
     };
     for(const ev of ["playing","loadeddata","emptied","ended"])media.addEventListener(ev,refreshQuick);
     quickRecord?.addEventListener("click",()=>{
+      if(nativeAtscBusy)return;
+      if(nativeAtscRecording){
+        const token=nativeAtscRecording.token;
+        nativeAtscBusy=true;refreshQuick();
+        void bridge.liveTvAtscRecord("stop",token).catch(error=>{
+          status(t("Could not save antenna recording: ","Не удалось сохранить запись: ")+String(error?.message||error).slice(0,160),false,true);
+        }).finally(()=>{nativeAtscBusy=false;refreshQuick();});
+        return;
+      }
       if(recording){stopNow(recording);return;}
       if(opening||!current()||state.stopped||media.readyState<2)return;
+      const channel=current();
+      if(channel?.networkTransport==="atsc"&&bridge.liveTvAtscRecord){
+        nativeAtscBusy=true;refreshQuick();
+        void bridge.liveTvAtscRecord("start",channel.networkToken,channel.name).then(info=>{
+          nativeAtscRecording={token:channel.networkToken,started:Date.now(),name:info.name};
+          stopNativeClock();nativeAtscClock=setInterval(refreshQuick,1000);
+          status(t("Recording original antenna stream: ","Запись исходного эфирного потока: ")+info.name,true,true);
+        }).catch(error=>{
+          status(t("Could not record antenna TV: ","Не удалось записать эфир: ")+String(error?.message||error).slice(0,160),false,true);
+        }).finally(()=>{nativeAtscBusy=false;refreshQuick();});
+        return;
+      }
       if(![...source.options].some(option=>option.value==="dk-player-video")){
         const option=node("option",t("Player Video (no desktop or controls)","Видео плеера без рабочего стола и кнопок"));
         option.value="dk-player-video";source.prepend(option);

@@ -37,6 +37,7 @@ class CodecBundle:
             self.sources/"codec-policy.cjs",
             self.sources/"codec-source.cjs",
             self.sources/"sequence-source.cjs",
+            self.sources/"bluray-navigation.cjs",
             self.bundle/"bin/ffmpeg",
             self.bundle/"bin/ffprobe",
             self.bundle/"digital-audio/bin/mpv",
@@ -64,6 +65,7 @@ class CodecBundle:
             "resources/app/desktop/codec-source.cjs":
                 self.sources/"codec-source.cjs",
             "resources/app/desktop/sequence-source.cjs":self.sources/"sequence-source.cjs",
+            "resources/app/desktop/bluray-navigation.cjs":self.sources/"bluray-navigation.cjs",
         }
         for p in sorted(self.bundle.rglob("*")):
             if not p.is_file() or p.is_symlink():continue
@@ -142,6 +144,7 @@ class InstalledCodecBundle(CodecBundle):
             APP_PREFIX+"desktop/codec-policy.cjs":self.sources/"codec-policy.cjs",
             APP_PREFIX+"desktop/codec-source.cjs":self.sources/"codec-source.cjs",
             APP_PREFIX+"desktop/sequence-source.cjs":self.sources/"sequence-source.cjs",
+            APP_PREFIX+"desktop/bluray-navigation.cjs":self.sources/"bluray-navigation.cjs",
         }
         for source in self.extra.values():
             if not source.is_file():

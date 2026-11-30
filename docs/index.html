@@ -21,8 +21,8 @@
 <script src="./mkv-subtitles.js?v=20261117-5" defer></script>
 <script src="./pgs-subtitles.js?v=20261125-pgs3" defer></script>
 <script src="./vobsub.js?v=20261125-vobsub3" defer></script>
-<script src="./subtitle-text.js?v=20261130-ass-encoding" defer></script>
-<script src="./subtitle-sync.js?v=20261130-imperial" defer></script>
+<script src="./subtitle-text.js?v=20261130-vlc-four" defer></script>
+<script src="./subtitle-sync.js?v=20261130-vlc-four" defer></script>
 <script src="./seek-preview.js?v=20261116-1" defer></script>
 <script src="./jellyfin-artwork.js?v=20261116-1" defer></script>
 <script src="./mkv-cover.js?v=20261125-art" defer></script>
@@ -42,7 +42,7 @@
 <script src="./segment-skip.js?v=20261127-manual-skip" defer></script>
 <script src="./audio-output.js?v=20261127-surround" defer></script>
 <script defer src="./button-sound.js?v=5"></script>
-<script src="./player.js?v=20261130-signed-audio-caption-position" defer></script>
+<script src="./player.js?v=20261130-vlc-four" defer></script>
 <script defer src="./ui-dismiss.js?v=20261130-single-owner"></script>
 <script src="./playback-settings-layer.js?v=20261129-transport-dropdown" defer></script>
 </head>
@@ -85,7 +85,7 @@
 <output id="subtitleDelayValue" class="subtitle-delay-value" aria-live="polite">0.00 s</output>
 <button type="button" class="btn small subtitle-sync-button" id="subtitleDelayLater" title="Show subtitles 0.25 seconds later" aria-label="Show subtitles 0.25 seconds later" disabled>+</button>
 <button type="button" class="btn small subtitle-delay-reset" id="subtitleDelayReset" aria-label="Reset subtitle delay" title="Reset subtitle delay" disabled>Reset</button><select id="subtitleDelayStep" class="select" aria-label="Subtitle delay step"><option value="0.05">50 ms</option><option value="0.25" selected>250 ms</option><option value="1">1 s</option></select>
-</div></div>
+</div><label for="dkSubtitleRate">Subtitle timing speed</label><select id="dkSubtitleRate"><option value="0.5">0.5×</option><option value="0.8">0.8×</option><option value="0.95904">25 → 23.976 fps</option><option value="0.96">25 → 24 fps</option><option value="1" selected>Normal (1×)</option><option value="1.0416666666666667">24 → 25 fps</option><option value="1.0427093760427093">23.976 → 25 fps</option><option value="1.25">1.25×</option><option value="2">2×</option></select><p class="helper">For text and decoded bitmap subtitles; does not retime burned-in captions.</p></div>
 <div class="player-settings-section"><strong>Playback</strong>
 <label for="rate">Playback speed</label>
 <select id="rate" class="select" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
@@ -123,6 +123,6 @@
 </div>
 <input type="file" id="filePicker" class="hidden-file" multiple aria-label="Choose media files">
 <input type="file" id="folderFallback" class="hidden-file" webkitdirectory directory multiple aria-label="Choose a media folder">
-<input type="file" id="subtitlePicker" class="hidden-file" accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" aria-label="Choose subtitle file">
+<input type="file" id="subtitlePicker" class="hidden-file" accept=".srt,.vtt,.ass,.ssa,.sub,.smi,.sami,.mpl,.mpl2,text/vtt,application/x-subrip" aria-label="Choose subtitle file">
 </body>
 </html>

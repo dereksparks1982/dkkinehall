@@ -687,6 +687,10 @@
   const savedDelays = read(store.subtitleDelays, {});
   const subtitleDelays = savedDelays && typeof savedDelays === "object" &&
     !Array.isArray(savedDelays) ? savedDelays : {};
+  const subtitleRateKey="dk-kinehall.subtitle-rates.v1";
+  const savedSubtitleRates=read(subtitleRateKey,{});
+  const subtitleRates=Object.assign(Object.create(null),savedSubtitleRates&&typeof savedSubtitleRates==="object"&&!Array.isArray(savedSubtitleRates)?savedSubtitleRates:{});
+  const subtitleRateForCurrent=()=>sync?.clampRate(subtitleRates[current()?.key])||1;
   const subtitleDelayForCurrent = () => {
     const item = current();
     return item && sync ? sync.clampDelay(subtitleDelays[item.key] || 0) : 0;
@@ -700,6 +704,7 @@
     byId("subtitleDelayLater").disabled ||= seconds >= 30;
     byId("subtitleDelayReset").disabled ||= seconds === 0;
     const step=byId("subtitleDelayStep");if(step){step.disabled=!enabled;const ru=document.documentElement.lang==="ru";step.setAttribute("aria-label",ru?"Шаг задержки субтитров":"Subtitle delay step");for(const option of step.options)option.textContent=option.value==="1"?(ru?"1 с":"1 s"):(Number(option.value)*1000)+(ru?" мс":" ms");for(const id of ["subtitleDelayEarlier","subtitleDelayLater"]){const b=byId(id);b.title=(ru?"Изменить задержку субтитров":"Adjust subtitle delay")+" "+(id==="subtitleDelayEarlier"?"−":"+");b.setAttribute("aria-label",b.title);}}
+    const rate=byId("dkSubtitleRate");if(rate){rate.disabled=!enabled;rate.value=String(subtitleRateForCurrent());}
     byId("subtitleDelayValue").textContent = sync ?
       sync.displayDelay(seconds, document.documentElement.lang) : "0.00 s";
   };
@@ -707,7 +712,7 @@
   const applySubtitleDelayToText = () => {
     if (!sync) return;
     const delay = subtitleDelayForCurrent();
-    for (const track of subtitleTracks()) sync.shiftTextTrack(track,delay);
+    for (const track of subtitleTracks()) sync.shiftTextTrack(track,delay,subtitleRateForCurrent(),state.nativeSubtitle?.item===current()&&codecPlayback?.isActive(current())?Math.max(0,playbackSeconds()-media.currentTime):0);
     refreshSubtitlePosition();
   };
   const dvdSubOn=item=>!!item&&Number.isInteger(item.dvdSubtitleIndex)&&item.dvdSubtitleIndex>=0;
@@ -826,7 +831,7 @@
       if (pgsCanvas) pgsCanvas.hidden = true;
       return;
     }
-    const frame = api.frameAt(events,playbackSeconds() - subtitleDelayForCurrent());
+    const frame = api.frameAt(events,sync?sync.shiftedTime(playbackSeconds(),subtitleDelayForCurrent(),subtitleRateForCurrent()):playbackSeconds());
     if (!frame || (frame.regions && !frame.regions.length)) { pgsCanvas.hidden = true; return; }
     try {
       if (state.pgsLastFrame !== frame) {
@@ -6554,6 +6559,7 @@
     syncPgsOverlay();
     updateSubtitleDelayControls();
   };
+  const rateControl=byId("dkSubtitleRate");if(rateControl)rateControl.addEventListener("change",()=>{const item=current();if(!item||!sync)return;const n=sync.clampRate(rateControl.value);if(n===1)delete subtitleRates[item.key];else subtitleRates[item.key]=n;const keys=Object.keys(subtitleRates);for(const key of keys.slice(0,Math.max(0,keys.length-160)))delete subtitleRates[key];write(subtitleRateKey,subtitleRates);applySubtitleDelayToText();state.pgsLastFrame=null;syncPgsOverlay();updateSubtitleDelayControls();});
   const subtitleStep=()=>{const n=Number(byId("subtitleDelayStep")?.value);return [.05,.25,1].includes(n)?n:.25;};
   const delayStep=byId("subtitleDelayStep");if(delayStep){const saved=read("dk-kinehall.subtitle-step.v1","0.25");if(["0.05","0.25","1"].includes(saved))delayStep.value=saved;delayStep.addEventListener("change",()=>{write("dk-kinehall.subtitle-step.v1",String(subtitleStep()));updateSubtitleDelayControls();});}
   byId("subtitleDelayEarlier").addEventListener("click",
@@ -6606,7 +6612,7 @@
   // Shared text subtitle appearance. Bitmap and burned-in captions retain
   // the source artwork and are intentionally not recolored.
   const subtitleStyleKey="dk-kinehall.subtitle-style.v1";
-  const subtitleStyleDefaults={size:"default",font:"default",foreground:"default",background:"default",edge:"default",position:"default",encoding:"auto"};
+  const subtitleStyleDefaults={size:"default",font:"default",foreground:"default",background:"default",edge:"default",position:"default",encoding:"auto",sourceFps:"25"};
   const subtitleStyleOptions={
     size:{default:"Automatic",small:"Small",medium:"Medium",large:"Large",huge:"Extra large"},
     font:{default:"Source / system",sans:"Sans-serif",serif:"Serif",mono:"Monospace"},
@@ -6614,6 +6620,7 @@
     background:{default:"Source / system",transparent:"Transparent",dark:"Translucent black",black:"Solid black"},
     edge:{default:"Source / system",outline:"Outline",shadow:"Shadow",none:"None"},
     position:{default:"Original placement",bottom:"Bottom",middle:"Middle",top:"Top"},
+    sourceFps:{"23.976":"23.976 fps","24":"24 fps","25":"25 fps","29.97":"29.97 fps","30":"30 fps","50":"50 fps","59.94":"59.94 fps","60":"60 fps"},
     encoding:{auto:"Automatic (Unicode)", "utf-8":"UTF-8","windows-1252":"Western European","windows-1251":"Cyrillic","iso-8859-6":"Arabic","windows-1256":"Arabic (Windows)","shift_jis":"Japanese","gb18030":"Chinese","euc-kr":"Korean"}
   };
   const savedSubtitleStyle=read(subtitleStyleKey,{})||{};
@@ -6658,7 +6665,7 @@
   const subtitleSection=byId("subtitleTrackSelect").closest(".player-settings-section");
   const subtitleStyleBox=document.createElement("div");subtitleStyleBox.className="player-settings-section dk-subtitle-appearance";
   const styleTitle=document.createElement("strong");styleTitle.textContent="Subtitle appearance and encoding";subtitleStyleBox.append(styleTitle);
-  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",position:"Vertical position",encoding:"External file encoding"};
+  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",position:"Vertical position",encoding:"External file encoding",sourceFps:"MicroDVD source FPS (if not declared)"};
   const styleInputs={};
   for(const [key,options] of Object.entries(subtitleStyleOptions)){
     const label=document.createElement("label"),input=document.createElement("select");input.id="dkSubtitleStyle-"+key;label.htmlFor=input.id;label.textContent=styleLabels[key];
@@ -6675,14 +6682,14 @@
     event.target.value = "";
     const selectedItem = current();
     if (!file || !selectedItem) return;
-    if (!/\.(srt|vtt|ass|ssa)$/i.test(file.name)) { status("Choose a VTT, SRT, ASS or SSA subtitle file."); return; }
+    if (!/\.(srt|vtt|ass|ssa|sub|smi|sami|mpl|mpl2)$/i.test(file.name)) { status("Choose a supported text subtitle file."); return; }
     try {
       if (!window.DKSubtitleText) throw new Error("Subtitle conversion unavailable");
-      const body = window.DKSubtitleText.toWebVTT(window.DKSubtitleText.decodeBytes(await file.arrayBuffer(),subtitleStyle.encoding), file.name);
+      const body = window.DKSubtitleText.toWebVTT(window.DKSubtitleText.decodeBytes(await file.arrayBuffer(),subtitleStyle.encoding), file.name,{fps:Number(subtitleStyle.sourceFps)});
       if (current() !== selectedItem) return; // Media changed while reading.
       installSubtitleVTT(body, file.name, "und");
       status("Subtitle track loaded.", true);
-    } catch (_) { status("Couldn't read that subtitle file."); }
+    } catch (err) { status("Couldn't read that subtitle file: "+String(err?.message||"Unsupported format")); }
   });
   // Player-only keyboard preferences. Keep the original handler as the
   // default behavior, replacing only bindings explicitly edited by the owner.

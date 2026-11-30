@@ -20,14 +20,15 @@
     const sign = delay > 0 ? "+" : delay < 0 ? "−" : "";
     return sign + Math.abs(delay).toFixed(2) + (language === "ru" ? " с" : " s");
   };
-  const shiftedTime = (playbackSeconds, delay) =>
-    Number(playbackSeconds) - clampDelay(delay);
-  const shiftTextTrack = (track, delay) => {
+  const clampRate=value=>{const n=Number(value);return Number.isFinite(n)&&n>=0.5&&n<=2?n:1;};
+  const shiftedTime = (playbackSeconds, delay,rate=1) =>
+    (Number(playbackSeconds) - clampDelay(delay))*clampRate(rate);
+  const shiftTextTrack = (track, delay, rate=1, origin=0) => {
     let cues;
     try { cues = track && track.cues; }
     catch (_) { return 0; }
     if (!cues) return 0;
-    const shift = clampDelay(delay);
+    const shift = clampDelay(delay), speed=clampRate(rate),base=Number.isFinite(origin)?origin:0;
     let count = 0;
     for (const cue of Array.from(cues)) {
       try {
@@ -41,9 +42,9 @@
         // Keep the complete cue duration when possible, without negative
         // browser cue times. Always recalculate from the original values,
         // never from already-shifted timestamps (prevents accumulated drift).
-        const start = Math.max(0, original.start + shift);
-        const end = Math.max(start + 0.001, original.end + shift);
-        if (shift >= 0) {
+        const start = Math.max(0, (original.start+base)/speed-base+shift);
+        const end = Math.max(start + 0.001, (original.end+base)/speed-base+shift);
+        if (start >= cue.endTime) {
           cue.endTime = end;
           cue.startTime = start;
         } else {
@@ -55,5 +56,5 @@
     }
     return count;
   };
-  return Object.freeze({clampDelay, displayDelay, shiftedTime, shiftTextTrack});
+  return Object.freeze({clampDelay, clampRate, displayDelay, shiftedTime, shiftTextTrack});
 });

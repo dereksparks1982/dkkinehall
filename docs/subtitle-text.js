@@ -48,9 +48,41 @@
     if(data[0]===254&&data[1]===255)return new TextDecoder("utf-16be").decode(data);
     return new TextDecoder("utf-8",{fatal:true}).decode(data);
   }
-  function toWebVTT(input, filename) {
+  function stamp(seconds){
+    const ms=Math.max(0,Math.round(seconds*1000));
+    return String(Math.floor(ms/3600000)).padStart(2,"0")+":"+String(Math.floor(ms/60000)%60).padStart(2,"0")+":"+String(Math.floor(ms/1000)%60).padStart(2,"0")+"."+String(ms%1000).padStart(3,"0");
+  }
+  function plain(value){
+    return String(value).replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]*>/g,"")
+      .replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").trim();
+  }
+  function legacyToVTT(text,filename,fps){
+    const cues=[];
+    const add=(a,b,body)=>{if(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>a&&body)cues.push(stamp(a)+" --> "+stamp(b)+"\n"+body);};
+    if(/\.(smi|sami)$/i.test(filename)){
+      const matches=[...text.matchAll(/<sync\b[^>]*\bstart\s*=\s*["']?(\d+)["']?[^>]*>([\s\S]*?)(?=<sync\b|$)/gi)];
+      matches.forEach((m,i)=>{const a=+m[1]/1000,b=matches[i+1]?+matches[i+1][1]/1000:a+3;add(a,b,plain(m[2]));});
+    }else if(/\.(mpl|mpl2)$/i.test(filename)){
+      for(const line of text.split("\n")){const m=/^\[(\d+)\]\[(\d+)\](.*)$/.exec(line);if(m)add(+m[1]/10,+m[2]/10,plain(m[3].replace(/(^|\|)\//g,"$1").replace(/\|/g,"\n")));}
+    }else if(/^\s*\{\d+\}\{\d+\}/m.test(text)){
+      const lines=text.split("\n");let rate=Number(fps);
+      for(const line of lines){const m=/^\{(\d+)\}\{(\d+)\}(.*)$/.exec(line);if(!m)continue;
+        if(m[1]===m[2]&&(+m[1]===0||+m[1]===1)&&/^\d+(?:\.\d+)?$/.test(m[3].trim())){const declared=Number(m[3]);if(declared>=1&&declared<=240)rate=declared;break;}}
+      if(!(rate>=1&&rate<=240))throw Error("Select the source frame rate for this MicroDVD file");
+      for(const line of lines){const m=/^\{(\d+)\}\{(\d+)\}(.*)$/.exec(line);if(m)add(+m[1]/rate,+m[2]/rate,plain(m[3].replace(/\{[^}]*\}/g,"").replace(/\|/g,"\n")));}
+    }else{
+      const parse=v=>{const m=/^(\d+):(\d{2}):(\d{2})[.,](\d{1,3})$/.exec(v.trim());return m?+m[1]*3600 + +m[2]*60 + +m[3] + Number("0."+m[4]):NaN;};
+      const lines=text.split("\n");
+      for(let i=0;i<lines.length;i++){const m=/^(\d+:\d{2}:\d{2}[.,]\d{1,3})\s*,\s*(\d+:\d{2}:\d{2}[.,]\d{1,3})$/.exec(lines[i].trim());if(!m)continue;let body=[];while(i+1<lines.length&&lines[i+1].trim())body.push(lines[++i]);add(parse(m[1]),parse(m[2]),plain(body.join("\n").replace(/\[br\]/gi,"\n")));}
+    }
+    if(!cues.length)throw Error("No readable legacy subtitle cues");
+    return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
+  }
+  function toWebVTT(input, filename, options={}) {
     const text = clean(input);
     if(/\.(ass|ssa)$/i.test(filename))return assToVTT(text);
+    if(/\.(sub|smi|sami|mpl|mpl2)$/i.test(filename))return legacyToVTT(text,filename,options.fps);
     if (/\.vtt$/i.test(filename)) {
       if (!/^WEBVTT(?:[ \t].*)?(?:\n|$)/.test(text)) throw new Error("Invalid WebVTT header");
       return text;
@@ -70,5 +102,5 @@
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");
   }
-  return {toWebVTT,assToVTT,decodeBytes};
+  return {toWebVTT,assToVTT,legacyToVTT,decodeBytes};
 });

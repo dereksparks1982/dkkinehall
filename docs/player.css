@@ -1443,7 +1443,7 @@ html.dk-standalone .dk-app-menu-trigger{background:var(--menu-bg,#17243b);border
 html.dk-standalone .dk-app-menu-trigger[data-menu="media"]{--menu-bg:#8b2332;--menu-ink:#fff}
 html.dk-standalone .dk-app-menu-trigger:is([data-menu="playback"],[data-menu="subtitle"]){--menu-bg:#f5f7fb;--menu-ink:#17243b}
 html.dk-standalone .dk-app-menu-trigger[data-menu="audio"]{--menu-bg:#fff;--menu-ink:#17243b}
-html.dk-standalone .dk-app-menu-trigger[data-menu="tools"]{--menu-bg:#fff;--menu-ink:#8b2332}
+html.dk-standalone .dk-app-menu-trigger[data-menu="studio"]{--menu-bg:#fff;--menu-ink:#8b2332}
 html.dk-standalone .dk-app-menu-trigger:is(:hover,:focus-visible,[aria-expanded="true"]){outline:2px solid currentColor;outline-offset:-4px;background:var(--menu-bg,#17243b);color:var(--menu-ink,#f5f7fb)}
 html.dk-standalone .dk-app-menu-panel{position:absolute;top:100%;left:0;min-width:215px;max-width:calc(100vw - 24px);max-height:min(65vh,480px);overflow:auto;display:grid;gap:2px;padding:5px;background:#182337;border:1px solid #647fa9;border-radius:7px;box-shadow:0 5px 14px #0007;z-index:91}
 html.dk-standalone .dk-app-menu-panel button{background:transparent;color:#fff;border:0;border-radius:4px;text-align:left;padding:8px 10px;font-size:.82rem;white-space:normal}

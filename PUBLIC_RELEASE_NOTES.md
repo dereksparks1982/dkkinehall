@@ -1,3 +1,9 @@
+# DK Kinehall 1.28.0 development build
+
+VLC physical-disc navigation increment: accessible VIDEO_TS authored DVD menu PGC/program metadata can now be browsed inside Kinehall's existing disc dialog using keyboard Up/Down (menu), Left/Right (program), Enter (preview), pointer buttons and the existing menu drop-down. A bounded, duplicate-filtering menu metadata helper supports English and Russian labels and validates FFmpeg menu coordinates. Preview results now preserve their authored menu coordinates when reopening the dialog and retain the return-to-title path. The DVD dialog uses a modest width increase and compact focusable controls at high zoom.
+
+This is **not** full authored menu interaction: FFmpeg menu demuxing previews PGC video but does not execute DVD VM highlight/button commands; native libdvdnav menu state, DVD pointer hotspots, and Blu-ray HDMV/BD-J overlays remain open VLC parity gaps. Source-level regression and syntax checks pass; installed real DVD playback, overlay and hardware acceptance still pending. No new third-party libraries, codec downloads, alternate player or app redesign.
+
 # DK Kinehall 1.27.0 development build
 
 VLC physical-media parity increment: the original Player's DVD & Blu-ray dialog now exposes Blu-ray playlist, starting chapter and camera angle. Both initial folder/ISO opening and changing a currently authorized disc selection route through the existing FFmpeg/libbluray input and native scoped IPC. Authored playlist metadata constrains unsupported angles when readable; chapter/angle values have bounded validation. FFprobe-derived chapter marks continue into Kinehall's existing queue/chapter handling. Audio/video decoder architecture, player UI layout, offline behavior and session-only source grants remain unchanged.

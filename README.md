@@ -26,6 +26,8 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Development version: 1.16.0**
 
+Development maintenance (2026-11-30): consolidated duplicate outside-click dismissal into one shared controller, preserved primary-pointer, drag and cancel guards, and corrected the chapter trigger. Five simulated dismissal checks and syntax checks passed; installed GUI acceptance remains pending. This is a source maintenance slice, not a new VLC feature or packaged release.
+
 - [Standalone Linux edition and update instructions](docs/PORTABLE_LINUX.md)
 - [Try the Web App](https://dereksparks1982.github.io/dkkinehall/) (limited compared with the standalone edition)
 

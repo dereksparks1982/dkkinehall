@@ -34,6 +34,7 @@ The standalone edition is under active development. Some advanced features depen
 ## Project information
 
 - [Roadmap and development status](docs/ROADMAP.md)
+- [Whole-project source and acceptance audit](docs/PROJECT_AUDIT_2026-11-30.md)
 - [Universal video format roadmap](docs/UNIVERSAL_FORMAT_ROADMAP.md)
 - [Universal media converter roadmap](docs/UNIVERSAL_CONVERTER_ROADMAP.md)
 - [Development history](docs/DEVELOPMENT_HISTORY.md)

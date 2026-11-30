@@ -1,5 +1,7 @@
 # DK Kinehall 1.16.0 development build
 
+Audit clarification (2026-11-30): selectable subtitle synchronization increments enhance the existing 250 ms subtitle-delay feature; they do not add a new VLC capability. Outside-click dismissal already existed in 1.13.0 and the duplicate implementation needs consolidation. See [project audit](docs/PROJECT_AUDIT_2026-11-30.md). No application version change.
+
 Imperial Cinema flat muted buttons; movie and episode detail-first browsing, explicit Play and Add to Queue, shared dialog dismissal, Settings-only Back to Top, and adjustable subtitle synchronization increments (50/250/1000 ms). Syntax checks, queue planning and fine subtitle timing helper assertions passed; no accepted binary release or installed UI verification. Prior broadcast converter and diagnostics work remains in place. No tag published through the available connector.
 
 # DK Kinehall 1.15.0 development build

@@ -1062,6 +1062,31 @@ function continueStartStamp(row){
 function compareContinueRecency(a,b){
   return continueStartStamp(b)-continueStartStamp(a)||String(a.id||"").localeCompare(String(b.id||""));
 }
+// Both horizontal shelves use one stable insertion-order model. Later
+// progress writes and metadata refreshes cannot send a new card rightward.
+const historyShelfKeys={
+ continue:"dk-kinehall.shelf.continue-order.v1",
+ next:"dk-kinehall.shelf.up-next-order.v1"
+};
+const historyShelfStates={};
+for(const [kind,key] of Object.entries(historyShelfKeys)){
+ try{const state=JSON.parse(localStorage.getItem(key)||"null");historyShelfStates[kind]=state&&state.version===1?state:null;}
+ catch(_){historyShelfStates[kind]=null;}
+}
+function orderedShelf(kind,rows,key,stamp,promoteChanges){
+ const helper=window.DKHistoryShelfOrder;
+ if(!helper?.reconcile)return rows;
+ const result=helper.reconcile(rows,historyShelfStates[kind],key,stamp,{promoteChanges});
+ historyShelfStates[kind]=result.state;
+ if(result.changed)try{localStorage.setItem(historyShelfKeys[kind],JSON.stringify(result.state));}catch(_){}
+ return result.rows;
+}
+function orderedContinueRows(){
+ // Reconcile all categories together so switching Movies/TV never makes
+ // old hidden-by-filter cards look like newly played entries.
+ const eligible=all.filter(r=>needsContinue(r)&&!(nativeBridge&&/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(r.filename||"")));
+ return orderedShelf("continue",eligible,r=>r.id,continueStartStamp,true);
+}
 function shelfArrowTarget(scroll,max,starts,direction){
  const tolerance=2;
  if(direction>0)return Math.min(max,starts.find(x=>x>scroll+tolerance)??max);
@@ -1147,7 +1172,10 @@ function paintLibraryUpNext(){
  const list=$("libraryUpNext"),section=$("libraryUpNextSection");if(!list||!section)return;
  const home=!!nativeBridge&&homePage==="home"&&!cinema?.main.classList.contains("dk-live-active");section.hidden=!home;if(!home)return;
  const heading=$("libraryUpNextTitle");heading.textContent=say("Up Next","Далее");section.setAttribute("aria-label",heading.textContent);
- const rows=nextRecommendations(all,window.DKCollections?.groups()||[],seriesKey,r=>window.DKCollections?.movieIdentity(r)||r.id,currentProgress).filter(x=>!dismissedNext[x.reason]);
+ const candidates=nextRecommendations(all,window.DKCollections?.groups()||[],seriesKey,r=>window.DKCollections?.movieIdentity(r)||r.id,currentProgress).filter(x=>!dismissedNext[x.reason]);
+ // A newly available recommendation goes at the far left, regardless of
+ // how old the watched episode/film that produced it might be.
+ const rows=orderedShelf("next",candidates,x=>x.reason,x=>x.stamp,false);
  nextReasons=new Map(rows.map(x=>[x.row.id,x.reason]));
  const existing=new Map([...list.children].map(card=>[card.dataset.libraryId,card])),keep=new Set(rows.map(x=>x.row.id)),previous=list.firstElementChild?.dataset.libraryId;
  for(const [id,card] of existing)if(!keep.has(id)){for(const image of card.querySelectorAll("img")){if(imageUrls.delete(image.src))URL.revokeObjectURL(image.src);}card.remove();}
@@ -1161,8 +1189,7 @@ function dismissLibraryUpNext(){
 }
 function paintContinueWatching(){
   const list=$("continueWatching"),previousFirst=list.firstElementChild?.dataset.libraryId;
-  const candidates=all.filter(row=>(homePage==="home"||row.kind===mode)&&!(nativeBridge&&/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(row.filename))&&needsContinue(row))
-    .sort(compareContinueRecency);
+  const candidates=orderedContinueRows().filter(row=>homePage==="home"||row.kind===mode);
   const rows=nativeBridge?candidates:candidates.slice(0,30);
   const existing=new Map(Array.from(list.children).map(card=>[card.dataset.libraryId,card]));
   const keep=new Set(rows.map(row=>row.id));
@@ -1308,7 +1335,8 @@ async function render(){
   const active=cinema?sortCinema(activeBase.filter(matchesCinema)):activeBase;
   $("watchedFilter").hidden=!nativeBridge;
   $("watchedFilter").value=watchedFilter;
-  const resumeCandidates=unfiltered.filter(needsContinue).sort(compareContinueRecency);
+  const visibleIds=new Set(unfiltered.map(row=>row.id));
+  const resumeCandidates=orderedContinueRows().filter(row=>visibleIds.has(row.id));
   const resume=nativeBridge?resumeCandidates:resumeCandidates.slice(0,30);
   const continueList=$("continueWatching");
   const previousFirst=continueList.firstElementChild?.dataset.libraryId;
@@ -2516,7 +2544,7 @@ function renderHome(){
   if(items.length>count){const more=cinemaButton("Show more","Показать ещё",()=>{for(const r of items.slice(count,count+24))s.list.insertBefore(createCard(r,{series}),more);count+=24;if(count>=items.length)more.remove();pumpArtwork();});s.list.append(more);}
  }
  $("libraryCollection").replaceChildren();
- if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft,previousFirst=resume.firstElementChild?.dataset.libraryId;resume.replaceChildren(...all.filter(r=>cinemaEligible(r)&&needsContinue(r)).sort(compareContinueRecency).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;revealNewestContinue(resume,previousFirst);if(!featureTimer&&!externalBusy)nextLocal();}
+ if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft,previousFirst=resume.firstElementChild?.dataset.libraryId;resume.replaceChildren(...orderedContinueRows().filter(cinemaEligible).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;revealNewestContinue(resume,previousFirst);if(!featureTimer&&!externalBusy)nextLocal();}
  else $("continueWatching").replaceChildren();
  if(home){const next=$("libraryUpNext"),first=next.firstElementChild?.dataset.libraryId,scroll=next.scrollLeft;next.replaceChildren();paintLibraryUpNext();if(first&&next.firstElementChild?.dataset.libraryId===first)next.scrollLeft=scroll;}
  if(!scanning)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");

@@ -5,7 +5,11 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.23.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.24.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+
+## 1.24.0 global desktop media keys
+
+Source added: Settings → Hotkeys can opt in to OS-wide Play/Pause, Stop, Previous and Next media keys. Electron global shortcuts register only those four media accelerators and reuse the existing bounded playback command bridge; Kinehall unregisters only its own keys at shutdown and reports partial or failed registration when the desktop already owns a shortcut. The feature is disabled by default to avoid taking media keys from other applications. Installed X11/Wayland portal behavior and physical keyboard acceptance remain open. Arbitrary user-defined global accelerators remain a later enhancement.
 
 ## Owner-directed implementation priority (2026-11-30)
 
@@ -17,11 +21,11 @@ Source added: read CD-Text and physical TOC through libcdio, correlate audio tra
 
 ## 1.22.0 original player restored; targeted component reuse only
 
-Owner explicitly rejected replacing or duplicating Kinehall's player with a native VLC panel. Reverted all changes introduced in 1.20.0 and 1.21.0, preserving 1.19.0 features. Reuse specialist libraries through existing Kinehall workflows only. Added authored ASS/SSA rendering via FFmpeg's existing libass filter: local embedded and external tracks, original typesetting/fonts and timing, using existing CC and decoder controls. Plain text remains available. Capability depends on installed FFmpeg filters; no separate VLC engine or runtime. Remaining gap areas: native HDR output, gapless, interactive disc navigation, native casting, dedicated CD metadata, full Lua APIs and global shortcuts. No claim of full parity.
+Owner explicitly rejected replacing or duplicating Kinehall's player with a native VLC panel. Reverted all changes introduced in 1.20.0 and 1.21.0, preserving 1.19.0 features. Reuse specialist libraries through existing Kinehall workflows only. Added authored ASS/SSA rendering via FFmpeg's existing libass filter: local embedded and external tracks, original typesetting/fonts and timing, using existing CC and decoder controls. Plain text remains available. Capability depends on installed FFmpeg filters; no separate VLC engine or runtime. Remaining gap areas: native HDR output, gapless, interactive disc navigation, native casting, dedicated CD metadata, full Lua APIs and broader configurable global shortcuts. No claim of full parity.
 
 ## 1.19.0 four VLC implementation slices
 
-Source added: MicroDVD (declared or selected FPS), SubViewer, SAMI and MPL2 dialogue import; persistent subtitle timing-rate correction for text and decoded bitmap cues; assignable Player audio/subtitle synchronization, A–B loop and speed actions; local Library hotkey editor and dispatch. Global OS shortcuts, full ASS rendering, automatic subtitle discovery, audio per-track delay, gapless and hardware-specific items remain open. No production acceptance claimed.
+Source added: MicroDVD (declared or selected FPS), SubViewer, SAMI and MPL2 dialogue import; persistent subtitle timing-rate correction for text and decoded bitmap cues; assignable Player audio/subtitle synchronization, A–B loop and speed actions; local Library hotkey editor and dispatch. OS-wide media keys are source-added in 1.24.0; arbitrary global bindings, full ASS rendering, automatic subtitle discovery, audio per-track delay, gapless and hardware-specific items remain open. No production acceptance claimed.
 
 ## 1.18.0 signed audio synchronization
 

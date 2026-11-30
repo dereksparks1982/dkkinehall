@@ -26,9 +26,11 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.26.0**
+**Development version: 1.27.0**
 
 Continuous music playback now preloads the next compatible local audio file and hands off sound while the original player loads that track. It preserves the previous no-countdown behavior when preloading is unavailable. This is a gap-minimizing source improvement, not a verified sample-accurate gapless guarantee.
+
+Blu-ray discs and accessible disc images now offer native **playlist, starting chapter and camera angle** selection through the existing bundled FFmpeg/libbluray playback path. Original interactive disc menus remain unfinished and are not claimed as complete.
 
 The Player’s **Studio** menu now opens the same five DK Studio workspaces as Library Home, with video/audio/disc/restoration tools routed to the existing Player commands. Media, Playback and Settings hold their own non-editing options. DK Studio and other dialogs reuse one dismiss × instead of showing duplicate Close and × buttons.
 

@@ -3519,6 +3519,58 @@ function conversionRun(args){
   child.once("error",reject);child.once("close",code=>code===0&&!conversionJob?.cancelled?resolve():reject(Error(conversionJob?.cancelled?"Conversion cancelled":"Media processing failed"+(errorText?": "+errorText.split("\n").filter(Boolean).slice(-1)[0]:""))));
  });
 }
+// Broadcast diagnostics: normalize only known fields; missing values remain null.
+function broadcastDiagnosticReport(probe,name,size){
+ const str=v=>typeof v==="string"&&v.trim()&&v!=="N/A"&&v!=="unknown"?v.trim().slice(0,500):null;
+ const num=v=>{if(v===null||v===undefined||v===""||typeof v==="boolean")return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;};
+ const rate=v=>{const s=str(v);if(!s)return null;const m=/^(\d+)\/(\d+)$/.exec(s);return m&&Number(m[1])>0&&Number(m[2])>0?s:null;};
+ const flag=v=>v===1||v===true?true:v===0||v===false?false:null;
+ const tag=(tags,key)=>{if(!tags||typeof tags!=="object")return null;const k=Object.keys(tags).find(k=>k.toLowerCase()===key);return k?str(tags[k]):null;};
+ const timecodes=[];
+ const addTimecode=(value,source)=>{if(value&&!timecodes.some(x=>x.value===value&&x.source===source))timecodes.push({value,source});};
+ const f=probe?.format||{};
+ addTimecode(tag(f.tags,"timecode"),"container");
+ const tracks=[];
+ for(const s of Array.isArray(probe?.streams)?probe.streams:[]){
+  if(!s||!Number.isInteger(s.index)||s.index<0)continue;
+  const type=str(s.codec_type)||"unknown", codec=str(s.codec_name), attached=flag(s.disposition?.attached_pic)===true;
+  const t={index:s.index,type,codec,codecTag:str(s.codec_tag_string),profile:str(s.profile),bitRate:num(s.bit_rate),duration:num(s.duration),language:tag(s.tags,"language"),title:tag(s.tags,"title"),default:flag(s.disposition?.default),timecode:tag(s.tags,"timecode")};
+  addTimecode(t.timecode,"stream:"+s.index);
+  if(type==="video")Object.assign(t,{attachedPicture:attached,width:num(s.width),height:num(s.height),pixelFormat:str(s.pix_fmt),bitDepth:num(s.bits_per_raw_sample)||num(s.bits_per_sample)||null,averageRate:rate(s.avg_frame_rate),nominalRate:rate(s.r_frame_rate),fieldOrder:str(s.field_order),sampleAspect:str(s.sample_aspect_ratio),displayAspect:str(s.display_aspect_ratio),colourRange:str(s.color_range),colourSpace:str(s.color_space),colourTransfer:str(s.color_transfer),colourPrimaries:str(s.color_primaries),closedCaptions:flag(s.closed_captions)});
+  if(type==="audio")Object.assign(t,{sampleRate:num(s.sample_rate),channels:num(s.channels),channelLayout:str(s.channel_layout),bitDepth:num(s.bits_per_raw_sample)||num(s.bits_per_sample)||null,sampleFormat:str(s.sample_fmt)});
+  tracks.push(t);
+ }
+ const video=tracks.filter(t=>t.type==="video"&&!t.attachedPicture),audio=tracks.filter(t=>t.type==="audio"),subtitles=tracks.filter(t=>t.type==="subtitle");
+ return {schema:"dk-kinehall.broadcast-diagnostics.v1",file:{name:str(name),size:num(size),container:str(f.format_name),duration:num(f.duration),bitRate:num(f.bit_rate)},summary:{videoTracks:video.length,audioTracks:audio.length,subtitleTracks:subtitles.length,dataTracks:tracks.filter(t=>t.type==="data").length,timecodeCount:timecodes.length,captionSignal:video.some(t=>t.closedCaptions===true)?"detected":"not-confirmed",audio48k:audio.length===0?"no-audio":audio.some(t=>t.sampleRate===null)?"unknown":audio.every(t=>t.sampleRate===48000)?"all-48k":"other-rate"},timecodes,tracks,chapters:Array.isArray(probe?.chapters)?probe.chapters.length:0};
+}
+let broadcastInspectionBusy=false,broadcastInspection=null;
+async function pickBroadcastInspection(event){
+ if(broadcastInspectionBusy||jfClosing)throw Error("Inspection unavailable");
+ broadcastInspectionBusy=true;try{
+  const ru=readInterfaceLanguage("en")==="ru";
+  const pick=await dialog.showOpenDialog(home,{title:ru?"Выберите запись для диагностики":"Choose media for broadcast diagnostics",properties:["openFile"]});
+  if(pick.canceled||!pick.filePaths[0])return null;
+  const file=fs.realpathSync(pick.filePaths[0]),stat=fs.statSync(file);
+  if(!stat.isFile())throw Error("Choose a local media file");
+  const probe=await new Promise((resolve,reject)=>require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist","mov,matroska,webm,avi,asf,mpeg,mpegts,flv,ogg,mxf,rm,dv,gxf,lxf,nut,wtv,flic,h264,hevc,vc1,mpegvideo,mp3,wav,flac,aac,aiff,ivf,roq,ser,fits","-show_format","-show_streams","-show_chapters","-of","json",file],{env:tvCodecEnv(),timeout:30000,maxBuffer:4*1024*1024},(error,stdout)=>{if(error)return reject(Error("Unable to inspect source with the bundled probe"));try{resolve(JSON.parse(stdout));}catch(e){reject(e);}}));
+  if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
+  const after=fs.statSync(file);if(stat.size!==after.size||stat.mtimeMs!==after.mtimeMs)throw Error("Source changed during inspection");
+  const report=broadcastDiagnosticReport(probe,path.basename(file),stat.size);
+  broadcastInspection={owner:event.sender.id,report};return report;
+ }finally{broadcastInspectionBusy=false;}
+}
+async function saveBroadcastInspection(event){
+ const last=broadcastInspection;if(!last||last.owner!==event.sender.id||broadcastInspectionBusy||jfClosing)throw Error("Inspect a file first");
+ broadcastInspectionBusy=true;try{
+  const ru=readInterfaceLanguage("en")==="ru",pick=await dialog.showSaveDialog(home,{title:ru?"Сохранить отчёт диагностики":"Save diagnostics report",defaultPath:path.join(app.getPath("documents"),"Kinehall-broadcast-diagnostics.json"),filters:[{name:"JSON",extensions:["json"]}]});
+  if(pick.canceled||!pick.filePath)return null;
+  if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
+  const dest=path.extname(pick.filePath).toLowerCase()===".json"?pick.filePath:pick.filePath+".json";
+  await fs.promises.writeFile(dest,JSON.stringify(last.report,null,2)+"\n",{flag:"wx",mode:0o600});
+  return path.basename(dest);
+ }finally{broadcastInspectionBusy=false;}
+}
+
 let conversionSource=null,conversionPicking=false;
 async function pickConversionSource(event){
  if(audioExtractBusy||conversionPicking||jfClosing)throw Error("Conversion unavailable");
@@ -5725,13 +5777,15 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:screen-record-action",(event,action,token,chunk)=>{if(!onlyPlayer(event))throw Error("Capture request rejected");return screenRecordAction(event,action,token,chunk);});
   ipcMain.handle("dk-library:edit-pick",(event,mode)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Edit request rejected");return pickEditFiles(event,mode);});
   ipcMain.handle("dk-library:conversion-formats",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Conversion request rejected");return historicalConversionAvailability();});
+  ipcMain.handle("dk-library:broadcast-inspect",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Inspection request rejected");return pickBroadcastInspection(event);});
+  ipcMain.handle("dk-library:broadcast-report-save",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Inspection request rejected");return saveBroadcastInspection(event);});
   ipcMain.handle("dk-library:conversion-pick",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Conversion request rejected");return pickConversionSource(event);});
   ipcMain.handle("dk-library:conversion-status",(event,id)=>onlyPlayer(event)?conversionStatus(event,id):null);
   ipcMain.handle("dk-library:conversion-cancel",(event,id)=>onlyPlayer(event)?conversionCancel(event,id):false);
   ipcMain.handle("dk-library:edit-media",(event,token,order,opts,id)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Edit request rejected");return editMedia(event,token,order,opts,id);});
   ipcMain.handle("dk-library:extract-audio",(event,format,profile,id)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Audio extraction request rejected");return extractAudio(event,format,profile,id);});
   ipcMain.handle("dk-library:open-media-tool",async(event,kind)=>{
-    if(!allowed(event)||activePage!=="library"||!["network","disc","live-tv","screen-recording","audio-extraction","video-conversion","trim-video","join-videos"].includes(kind))throw Error("Media tool request rejected");
+    if(!allowed(event)||activePage!=="library"||!["network","disc","live-tv","screen-recording","audio-extraction","video-conversion","trim-video","join-videos","broadcast-diagnostics"].includes(kind))throw Error("Media tool request rejected");
     await openPlayer(null,false,true);
     if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");
     showPage("player");

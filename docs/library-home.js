@@ -2150,7 +2150,7 @@ function openStudio(){
  const mutate=(p,key,value)=>{p[key]=value;p.updated=Date.now();save();};
  const option=(p,key,value)=>{p.options={...(p.options||{}),[key]:value};p.updated=Date.now();save();};
  const tools={
- video:[["Trim video","Обрезка видео","trim-video"],["Join videos","Объединение видео","join-videos"],["Convert / export","Преобразование и экспорт","video-conversion"],["Record media","Запись медиа","screen-recording"]],
+ video:[["Trim video","Обрезка видео","trim-video"],["Join videos","Объединение видео","join-videos"],["Convert / export","Преобразование и экспорт","video-conversion"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"],["Record media","Запись медиа","screen-recording"]],
  audio:[["Extract audio","Извлечение звука","audio-extraction"],["Convert media","Преобразование медиа","video-conversion"]],
  disc:[["Open optical disc","Открыть оптический диск","disc"]],
  cover:[],restore:[["Convert media","Преобразование медиа","video-conversion"]]
@@ -2799,6 +2799,7 @@ function connect(){
         extra.append(create("p","helper",id==="network"?"Discover DLNA servers and open compatible local network streams.":"Open DVD drives, ISO images and DVD folders with a compatible decoder."));
       }
       if(id==="tools"&&nativeBridge.editMedia)for(const [en,ru,kind] of [["Trim Video","Обрезка видео","trim-video"],["Join Videos","Объединение видео","join-videos"]])toolButton(say(en,ru),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool(kind);dlg.close();}catch(_){setFeedback(say("Could not open video editing.","Не удалось открыть обработку видео."));}finally{busy=false;}});
+      if(id==="tools"&&nativeBridge.broadcastInspect)toolButton(say("Broadcast Diagnostics","Диагностика вещания"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("broadcast-diagnostics");dlg.close();}catch(_){setFeedback(say("Could not open diagnostics.","Не удалось открыть диагностику."));}finally{busy=false;}});
       if(id==="tools"&&nativeBridge.extractAudio)toolButton(say("Convert Video","Преобразование видео"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("video-conversion");dlg.close();}catch(_){setFeedback(say("Could not open video conversion.","Не удалось открыть преобразование видео."));}finally{busy=false;}});
       if(id==="tools"&&nativeBridge.extractAudio)toolButton(say("Extract Audio","Извлечение звука"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("audio-extraction");dlg.close();}catch(_){setFeedback(say("Could not open audio extraction.","Не удалось открыть извлечение звука."));}finally{busy=false;}});
       if(id==="tools"&&nativeBridge.screenRecordSources)toolButton(say("Media Recording","Запись медиа"),async()=>{if(busy)return;busy=true;try{await nativeBridge.openMediaTool("screen-recording");dlg.close();}catch(_){setFeedback(say("Could not open media recording.","Не удалось открыть запись медиа."));}finally{busy=false;}});

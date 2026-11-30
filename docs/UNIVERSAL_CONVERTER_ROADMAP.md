@@ -36,6 +36,12 @@ Added 12 native conversion presets: MPEG-2 422 50 Mb/s · 1080i59.94 (MXF); MPEG
 
 Independent maintainer FFmpeg 7.1.5 fixture tests passed encoding, probing and complete decoding for all 12 combinations (12 frames at 25 fps or 14 frames at 30000/1001 for the 0.48-second test). Private runtime and graphical acceptance are outstanding. Station-specific delivery requirements, timecode, captions, loudness, colour/field-order preservation, multichannel layout, MXF operational patterns and measured compliance remain explicit development work. Public broadcasters, community stations and audiovisual archives are priority use cases; all functionality remains free and offline.
 
+## Increment 4: Broadcast Diagnostics
+
+Available from Player Tools, Library Tools and Video Studio. Select a local recording without starting playback. The bundled FFprobe reports container, duration and bitrate; actual stream codecs, profile, reported bit depth and pixel format, dimensions, exact rational frame rates, field order, aspect ratios, colour metadata, audio sample rates, channels and layout, subtitle/data tracks, chapter count and reported timecodes. Attached artwork is not counted as moving video. A positive embedded-caption indicator is reported separately from subtitle streams; a missing indicator never establishes absence of captions. Missing metadata stays unknown. An informational 48 kHz audio check is not a delivery pass/fail decision. Reports can be saved as JSON without overwriting an existing file; original media is read-only. English and Russian labels are available; JSON keys are stable machine-readable English.
+
+The probe is bounded and supports an explicit list of ordinary media demuxers; other inputs may not be inspected by this initial tool. It does not scan all frames, measure loudness, verify timecode continuity, inspect caption contents, or certify compliance with PBS or another broadcaster. No station-specific thresholds have been assumed. Next: real media regressions, full decode/quality checks, SMPTE timecode continuity and preservation, EBU R128/ATSC A/85 loudness analysis, then published delivery profiles and report comparisons.
+
 ## Development stages
 
 | Stage | Scope |

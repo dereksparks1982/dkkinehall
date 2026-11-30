@@ -5726,6 +5726,47 @@
     function openEdit(next){settingsDetails.open=false;if(!busy&&mode!==next){mode=next;selection=null;rows=[];message.textContent="";}draw();if(!d.open)d.show();}
     openTrimVideo=()=>openEdit("trim");openJoinVideos=()=>openEdit("join");bridge.onOpenMediaTool?.(kind=>{if(kind==="trim-video")openTrimVideo();if(kind==="join-videos")openJoinVideos();});
   }
+  let openBroadcastDiagnostics=()=>{};
+  if(window.DKLibraryBridge?.broadcastInspect){
+    const bridge=window.DKLibraryBridge,t=(en,ru)=>window.DKLocale?.get()==="ru"?ru:en;
+    const node=(tag,txt="")=>{const el=document.createElement(tag);el.textContent=txt;return el;};
+    const d=node("dialog");d.className="dk-screen-recorder";
+    const title=node("h2"),intro=node("p"),body=node("div"),status=node("p"),actions=node("div");
+    status.setAttribute("role","status");actions.className="dk-screen-record-actions";body.style.maxHeight="52vh";body.style.overflow="auto";body.style.overflowWrap="anywhere";
+    const choose=node("button"),save=node("button"),close=node("button");for(const b of [choose,save,close]){b.className="btn";b.type="button";actions.append(b);}
+    d.append(title,intro,body,status,actions);document.body.append(d);
+    let busy=false,report=null;
+    const value=v=>v===null||v===undefined?t("Unknown","Неизвестно"):typeof v==="boolean"?(v?t("Yes","Да"):t("No","Нет")):String(v);
+    const detail=(parent,en,ru,v)=>{const row=node("p");const strong=node("strong",t(en,ru)+": ");row.append(strong,document.createTextNode(value(v)));parent.append(row);};
+    const section=(en,ru)=>{const s=node("section");s.append(node("h3",t(en,ru)));body.append(s);return s;};
+    function draw(){
+      title.textContent=t("Broadcast Diagnostics","Диагностика вещания");
+      intro.textContent=t("Inspect a local recording using the bundled probe. Reported metadata is not a full decode, caption scan, loudness measurement or broadcast certification.","Проверка локальной записи встроенным анализатором. Метаданные не заменяют полное декодирование, проверку субтитров, измерение громкости или сертификацию вещания.");
+      choose.textContent=t("Choose recording","Выбрать запись");save.textContent=t("Save JSON report","Сохранить отчёт JSON");close.textContent=t("Close","Закрыть");choose.disabled=close.disabled=busy;save.disabled=busy||!report;
+      body.replaceChildren();if(!report)return;
+      const f=report.file,s=report.summary,summary=section("Recording","Запись");
+      detail(summary,"File","Файл",f.name);detail(summary,"Container","Контейнер",f.container);detail(summary,"Bytes","Байт",f.size);detail(summary,"Duration (s)","Длительность (с)",f.duration);detail(summary,"Bitrate (bit/s)","Битрейт (бит/с)",f.bitRate);
+      detail(summary,"Video tracks","Видеодорожки",s.videoTracks);detail(summary,"Audio tracks","Звуковые дорожки",s.audioTracks);detail(summary,"Subtitle tracks","Дорожки субтитров",s.subtitleTracks);detail(summary,"Data tracks","Дорожки данных",s.dataTracks);detail(summary,"Chapters","Главы",report.chapters);
+      const checks=section("Technical indicators","Технические показатели");
+      const audioLabels={"all-48k":t("All reported audio tracks are 48 kHz","Все обнаруженные звуковые дорожки — 48 кГц"),"other-rate":t("Non-48 kHz audio reported","Обнаружен звук с частотой не 48 кГц"),"no-audio":t("No audio tracks","Нет звуковых дорожек"),"unknown":t("Sample rate unknown","Частота дискретизации неизвестна")};
+      detail(checks,"Audio sample rate","Частота дискретизации звука",audioLabels[s.audio48k]);detail(checks,"Embedded caption signal","Сигнал скрытых субтитров",s.captionSignal==="detected"?t("Detected by probe","Обнаружен анализатором"):t("Not confirmed; absence is not established","Не подтверждён; отсутствие не установлено"));
+      detail(checks,"Timecode metadata","Метаданные тайм-кода",report.timecodes.length?report.timecodes.map(x=>x.value+" ("+(x.source==="container"?t("container","контейнер"):t("stream ","поток ")+x.source.split(":")[1])+")").join("; "):t("Not reported","Не обнаружены"));
+      const types={video:t("Video","Видео"),audio:t("Audio","Звук"),subtitle:t("Subtitle","Субтитры"),data:t("Data","Данные"),attachment:t("Attachment","Вложение")};
+      const common=[["codec","Codec","Кодек"],["codecTag","Codec tag","Метка кодека"],["profile","Profile","Профиль"],["bitRate","Bitrate (bit/s)","Битрейт (бит/с)"],["duration","Duration (s)","Длительность (с)"],["language","Language","Язык"],["title","Title","Название"],["default","Default","По умолчанию"],["timecode","Timecode","Тайм-код"]];
+      const video=[["width","Width","Ширина"],["height","Height","Высота"],["pixelFormat","Pixel format","Формат пикселей"],["bitDepth","Reported bit depth","Указанная битность"],["averageRate","Average frame rate","Средняя частота кадров"],["nominalRate","Nominal frame rate","Номинальная частота кадров"],["fieldOrder","Field order","Порядок полей"],["sampleAspect","Pixel aspect ratio","Пропорции пикселя"],["displayAspect","Display aspect ratio","Пропорции кадра"],["colourRange","Colour range","Цветовой диапазон"],["colourSpace","Colour space","Цветовое пространство"],["colourTransfer","Transfer function","Передаточная функция"],["colourPrimaries","Colour primaries","Основные цвета"],["attachedPicture","Attached picture","Вложенное изображение"]];
+      const audio=[["sampleRate","Sample rate (Hz)","Частота дискретизации (Гц)"],["channels","Channels","Каналы"],["channelLayout","Channel layout","Расположение каналов"],["bitDepth","Reported bit depth","Указанная битность"],["sampleFormat","Sample format","Формат отсчётов"]];
+      for(const track of report.tracks){
+        const row=node("section");row.append(node("h3",(types[track.type]||t("Other track","Прочая дорожка"))+" #"+track.index));body.append(row);
+        for(const [key,en,ru] of [...common,...(track.type==="video"?video:track.type==="audio"?audio:[])])detail(row,en,ru,track[key]);
+      }
+    }
+    choose.onclick=async()=>{if(busy)return;busy=true;status.textContent=t("Inspecting recording…","Проверка записи…");draw();try{const result=await bridge.broadcastInspect();if(result){report=result;status.textContent=t("Inspection complete.","Проверка завершена.");}else status.textContent=t("Selection cancelled.","Выбор отменён.");}catch(_){status.textContent=t("Could not inspect this recording with the bundled probe.","Не удалось проверить запись встроенным анализатором.");}finally{busy=false;draw();}};
+    save.onclick=async()=>{if(busy||!report)return;busy=true;draw();try{const name=await bridge.broadcastReportSave();status.textContent=name?t("Saved: ","Сохранено: ")+name:t("Save cancelled.","Сохранение отменено.");}catch(_){status.textContent=t("Could not save report. Choose a new filename.","Не удалось сохранить отчёт. Выберите новое имя файла.");}finally{busy=false;draw();}};
+    close.onclick=()=>{if(!busy)d.close();};d.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+    openBroadcastDiagnostics=()=>{settingsDetails.open=false;draw();if(!d.open)d.show();};
+    bridge.onOpenMediaTool?.(kind=>{if(kind==="broadcast-diagnostics")openBroadcastDiagnostics();});
+  }
+
   let openAudioExtractor=()=>{},openVideoConverter=()=>{};
   if(window.DKLibraryBridge?.extractAudio){
     const bridge=window.DKLibraryBridge,t=(en,ru)=>window.DKLocale?.get()==="ru"?ru:en;
@@ -7982,6 +8023,7 @@
         [streamSay("VLC extensions…","Расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.luaExtension],
         [window.DKLocale?.get()==="ru"?"Обрезка видео":"Trim Video",()=>openTrimVideo(),()=>!!window.DKLibraryBridge?.editMedia],
         [window.DKLocale?.get()==="ru"?"Объединение видео":"Join Videos",()=>openJoinVideos(),()=>!!window.DKLibraryBridge?.editMedia],
+        [streamSay("Broadcast Diagnostics","Диагностика вещания"),()=>openBroadcastDiagnostics(),()=>!!window.DKLibraryBridge?.broadcastInspect],
         [window.DKLocale?.get()==="ru"?"Преобразование видео":"Convert Video",()=>openVideoConverter(),()=>!!window.DKLibraryBridge?.extractAudio],
         [window.DKLocale?.get()==="ru"?"Извлечение звука":"Extract Audio",()=>openAudioExtractor(),()=>!!window.DKLibraryBridge?.extractAudio],
         [window.DKLocale?.get()==="ru"?"Запись медиа":"Media Recording",()=>openScreenRecorder(),()=>!!window.DKLibraryBridge?.screenRecordSources&&typeof MediaRecorder==="function"],

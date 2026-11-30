@@ -7,7 +7,7 @@ The user's Ubuntu kernel recognized USB ID 2040:b123, cx231xx DVB driver, LGDT33
 
 **Next hardware-test slice (2026-11-30):** Automatically restore saved ATSC services in the Antenna TV screen, propagate helper scan and guide diagnostics, and show native stream startup faults in the original player. These are source changes awaiting testing on the connected Hauppauge. Use Scan Antenna if no cached stations appear, then Watch Live to check picture and AC-3 sound.
 
-## First-use behavior
+**Classic Grid Guide build (2026-11-30):** Added a separate reusable grid UI with 30-minute columns, channel-number rail, yellow programme selection, top programme details and 2-hour navigation, inspired by early 2000s satellite EPGs. Channel Cards remains selectable. Existing ATSC PSIP/XMLTV sources feed the schedule; coverage and exact EPG-to-callsign matching require validation on the installed tuner.\n\n## First-use behavior
 Six Live TV choices: U.S. TV, Free TV, World TV, Antenna TV, Saved Channels, My Channels. U.S. TV reads the iptv-org national U.S. directory automatically. Users may select a U.S. state or territory to load a supplemental regional list. Free TV uses public Free-TV listings. World TV continues the existing country selector; custom playlist import and network streams move under My Channels, without being removed.
 
 Source registry:

@@ -1,3 +1,7 @@
+# DK Kinehall 1.16.0 development build
+
+Imperial Cinema flat muted buttons; movie and episode detail-first browsing, explicit Play and Add to Queue, shared dialog dismissal, Settings-only Back to Top, and adjustable subtitle synchronization increments (50/250/1000 ms). Syntax checks, queue planning and fine subtitle timing helper assertions passed; no accepted binary release or installed UI verification. Prior broadcast converter and diagnostics work remains in place. No tag published through the available connector.
+
 # DK Kinehall 1.15.0 development build
 
 Owner-directed priority: universal native video format coverage beyond VLC; keep extension infrastructure as a bridge for features not yet native, rather than the main development focus.

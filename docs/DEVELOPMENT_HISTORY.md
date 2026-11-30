@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — 1.16.0
+
+Owner-approved muted Imperial Cinema UI, detail-first movie and TV episode cards, native queue-only handoff, shared dialog close behavior, Settings Back to Top, and 50/250/1000 ms subtitle synchronization increments. Source build; installed acceptance outstanding.
+
 Archived README as of November 26, 2026. This preserves the technical notes and previous decisions, including superseded statements. Consult [ROADMAP.md](ROADMAP.md) for current development status.
 
 # DK Kinehall

@@ -5,7 +5,11 @@ Updated 2026-11-28. This is the authoritative running backlog. Keep every unfini
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.15.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.16.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+
+## 2026-11-30 owner-directed UI and VLC increment
+
+Source added: flat Imperial Cinema buttons, detail-first movie/episode browsing, queue-only native handoff, outside-click/X/Escape dialog dismissal, Settings-only Back to Top and selectable fine subtitle synchronization (50 ms, 250 ms, 1 second). Continue Watching and Up Next remain direct playback. Verify installed button contrast/hover, dialog nesting and busy operations, playback and queue order, scrolling at all zooms and text/bitmap subtitle timing before acceptance. Remaining digital audio passthrough and other VLC items stay open.
 
 ## Current owner override (2026-11-29)
 

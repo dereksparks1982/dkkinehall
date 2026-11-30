@@ -11,7 +11,8 @@ DK Kinehall (ДК Кинехолл) is a free, offline-first media player from *
 ## Features
 
 - Play local movies, TV shows and music in a wide range of formats; ongoing universal format work including professional cinema, numbered image sequences, vintage games, scientific footage, archival codecs, legacy camera and surveillance formats, discontinued editing and screen capture codecs, historical game cinematics and elementary video streams.
-- Browse your library with artwork, collections, Continue Watching and Up Next.
+- Browse your library with artwork, collections, Continue Watching and Up Next; open movie and episode information before playing or adding to the queue.
+- Use the muted Imperial Cinema button palette and dismiss standalone menus using their close control or an outside click.
 - Enjoy Live TV, IPTV, programme guides and supported network streams.
 - Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.
 - Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, 10-bit archival presets and professional MPEG-2 MXF, DV, ProRes and DNxHR exports, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
@@ -23,7 +24,7 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.15.0**
+**Development version: 1.16.0**
 
 - [Standalone Linux edition and update instructions](docs/PORTABLE_LINUX.md)
 - [Try the Web App](https://dereksparks1982.github.io/dkkinehall/) (limited compared with the standalone edition)

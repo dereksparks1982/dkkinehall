@@ -1,11 +1,15 @@
 # DK Kinehall master development and acceptance roadmap
 
-Updated 2026-11-28. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
+Updated 2026-11-30. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
+
+## 1.29.0 built-in U.S. and free public Live TV directories
+
+Source added: Six Live TV entry points, built-in U.S. and Free-TV IPTV directory loading through the existing native resource fetcher, state/territory selection, twelve-hour metadata refresh and bounded local cache. The original Player, guide, favorites, network import and tuner discovery remain in use. Missing tuner playback, unreliable streams, legal/source review and installed acceptance remain open. See [Live TV coverage roadmap](LIVE_TV_BUILTIN_US_ROADMAP.md).
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.28.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.29.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## 1.28.0 DVD authored menu-program browser
 

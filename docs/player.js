@@ -8296,11 +8296,19 @@
         status(streamSay("Could not play the wallpaper video.","Не удалось воспроизвести видеообои."),false,true);
       }catch(_){status(streamSay("Video wallpaper is unavailable.","Видеообои недоступны."),false,true);}
     };
+    const openStudioWorkspace=workspace=>{
+      if(!window.DKLibraryBridge?.showLibrary)return;
+      void window.DKLibraryBridge.showLibrary("studio-"+workspace).then(ok=>{
+        if(!ok)status("Could not open Studio.");
+      }).catch(()=>status("Could not open Studio."));
+    };
     const entries=[
       ["Media",[
         ["Open files",()=>void openLocalFiles("open")],
         ["Choose folder",()=>click("selectFolder"),()=>enabled("selectFolder")],
         ["Import local playlist…",()=>click("addQueuePlaylist"),()=>enabled("addQueuePlaylist")],
+        ["Open optical disc…",()=>click("dkOpenDVD"),()=>enabled("dkOpenDVD")],
+        ["Open network media…",()=>click("dkOpenNetwork"),()=>enabled("dkOpenNetwork")],
         ["Stream output",()=>click("dkStreamOutput"),()=>enabled("dkStreamOutput")],
         ["Playback devices",()=>click("dkPlaybackDevices"),()=>enabled("dkPlaybackDevices")]
       ]],
@@ -8313,6 +8321,8 @@
         ["Forward 10 seconds",()=>skipTen(10),hasMedia],
         ["Jump to Time",openJumpToTime,canJumpToTime],
         ["Scene bookmarks",openBookmarks,canBookmark],
+        ["Media information",openMediaInfo,hasMedia],
+        [streamSay("Playback script…","Сценарий воспроизведения…"),openPlaybackScript,()=>hasMedia()&&current()?.kind==="file"&&!isStream(current())],
         ["Set loop start (A)",setABStart,canSetAB],
         ["Set loop end (B)",setABEnd,()=>canSetAB()&&validAB(current(),abLoop)],
         ["Clear A–B loop",()=>clearAB(true),()=>validAB(current(),abLoop)],
@@ -8340,21 +8350,17 @@
         ["Load subtitle file",()=>click("addSubtitles"),()=>enabled("addSubtitles")]
       ]],
       ["Studio",[
-        [streamSay("Server","Сервер"),()=>void window.DKLibraryBridge.showLibrary("server")],
-        ["Network",()=>settings("network"),()=>categoryAvailable("network")],
-        ["DVD & Disc",()=>settings("disc"),()=>categoryAvailable("disc")],
-        ["Open DVD…",()=>click("dkOpenDVD"),()=>enabled("dkOpenDVD")],
-        ["Network media…",()=>click("dkOpenNetwork"),()=>enabled("dkOpenNetwork")],
-        [streamSay("Playback script…","Сценарий воспроизведения…"),openPlaybackScript,()=>hasMedia()&&current()?.kind==="file"&&!isStream(current())],
-        [streamSay("DK Add-ons Manager…","Менеджер дополнений ДК…"),openForeignAddons,()=>!!window.DKLibraryBridge?.luaExtension],
-        [streamSay("VLC extensions…","Расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.luaExtension],
-        [window.DKLocale?.get()==="ru"?"Обрезка видео":"Trim Video",()=>openTrimVideo(),()=>!!window.DKLibraryBridge?.editMedia],
-        [window.DKLocale?.get()==="ru"?"Объединение видео":"Join Videos",()=>openJoinVideos(),()=>!!window.DKLibraryBridge?.editMedia],
-        [streamSay("Broadcast Diagnostics","Диагностика вещания"),()=>openBroadcastDiagnostics(),()=>!!window.DKLibraryBridge?.broadcastInspect],
-        [window.DKLocale?.get()==="ru"?"Преобразование видео":"Convert Video",()=>openVideoConverter(),()=>!!window.DKLibraryBridge?.extractAudio],
-        [window.DKLocale?.get()==="ru"?"Извлечение звука":"Extract Audio",()=>openAudioExtractor(),()=>!!window.DKLibraryBridge?.extractAudio],
-        [window.DKLocale?.get()==="ru"?"Запись медиа":"Media Recording",()=>openScreenRecorder(),()=>!!window.DKLibraryBridge?.screenRecordSources&&typeof MediaRecorder==="function"],
-        ["Media information",openMediaInfo,hasMedia]
+        ["Video Studio",()=>openStudioWorkspace("video")],
+        ["Audio Studio",()=>openStudioWorkspace("audio")],
+        ["Disc Studio",()=>openStudioWorkspace("disc")],
+        ["Cover Designer",()=>openStudioWorkspace("cover")],
+        ["Restoration Studio",()=>openStudioWorkspace("restore")],
+        ["Trim Video",()=>openTrimVideo(),()=>!!window.DKLibraryBridge?.editMedia],
+        ["Join Videos",()=>openJoinVideos(),()=>!!window.DKLibraryBridge?.editMedia],
+        ["Convert Video",()=>openVideoConverter(),()=>!!window.DKLibraryBridge?.extractAudio],
+        ["Extract Audio",()=>openAudioExtractor(),()=>!!window.DKLibraryBridge?.extractAudio],
+        ["Record media",()=>openScreenRecorder(),()=>!!window.DKLibraryBridge?.screenRecordSources&&typeof MediaRecorder==="function"],
+        ["Broadcast Diagnostics",()=>openBroadcastDiagnostics(),()=>!!window.DKLibraryBridge?.broadcastInspect]
       ]],
       ["View",[
         ["Fullscreen",()=>void toggleFullscreen()],
@@ -8370,7 +8376,12 @@
         ["Picture Settings",()=>settings("picture"),()=>categoryAvailable("picture")],
         ["Audio",()=>settings("audio"),()=>categoryAvailable("audio")],
         ["Subtitles",()=>settings("subtitles"),()=>categoryAvailable("subtitles")],
-        ["General",()=>settings("general"),()=>categoryAvailable("general")]
+        ["General",()=>settings("general"),()=>categoryAvailable("general")],
+        [streamSay("Server settings","Настройки сервера"),()=>void window.DKLibraryBridge.showLibrary("server")],
+        ["Network settings",()=>settings("network"),()=>categoryAvailable("network")],
+        ["DVD & Disc settings",()=>settings("disc"),()=>categoryAvailable("disc")],
+        [streamSay("DK Add-ons Manager…","Менеджер дополнений ДК…"),openForeignAddons,()=>!!window.DKLibraryBridge?.luaExtension],
+        [streamSay("VLC extensions…","Расширения VLC…"),openVlcExtension,()=>!!window.DKLibraryBridge?.luaExtension]
       ]]
     ];
     let active=null;const groups=[];

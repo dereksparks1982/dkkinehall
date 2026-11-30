@@ -48,7 +48,9 @@ Minimum first editor acceptance: import two genuine video clips and an audio tra
 
 Prefer creating DK-owned project schema, editing commands, UI integration, playback glue, export planning and diagnostics. Reuse mature, well-maintained components when their alternative would take years, retaining their independent notices and licenses.
 
-Candidate *evaluations*, **not dependencies added by this plan**:
+**Owner decision (2026-11-30):** Dockview is approved as the preferred docking/layout component for DK Studio's future editor. Implement it after VLC parity using a pinned compatible version, with DK-owned workspace state and editor integration. Other specialist components remain subject to their individual suitability; no new editor dependency is installed by this update.
+
+Candidate components, **not dependencies added by this plan**:
 - **Dockview core** (MIT) for draggable/persistable layouts in browser-based windows, including vanilla JavaScript support: https://dockview.dev/docs/overview/licence/ and https://dockview.dev/docs/overview/introduction/
 - **Golden Layout** (MIT) as another JavaScript docking alternative: https://github.com/golden-layout/golden-layout
 - **FFmpeg** functionality already used by Kinehall for decoding, encoding and filtering, subject to the actual shipped component inventory and individual notices

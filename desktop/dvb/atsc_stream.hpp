@@ -35,13 +35,14 @@ class FD {
 
 inline bool section(const std::string& demux, unsigned short pid, unsigned char table,
                     std::vector<unsigned char>& output, int timeout_ms) {
-  FD fd(::open(demux.c_str(),O_RDONLY|O_NONBLOCK|O_CLOEXEC));
+  FD fd(::open(demux.c_str(),O_RDWR|O_NONBLOCK|O_CLOEXEC));
   if(!fd)return false;
   dmx_sct_filter_params filter{};
   filter.pid=pid;
   filter.filter.filter[0]=table;
   filter.filter.mask[0]=0xff;
-  filter.flags=DMX_IMMEDIATE_START;
+  filter.timeout=timeout_ms;
+  filter.flags=DMX_IMMEDIATE_START|DMX_CHECK_CRC;
   if(::ioctl(fd.get(),DMX_SET_FILTER,&filter)!=0)return false;
   unsigned char buffer[4096];
   for(int elapsed=0;elapsed<timeout_ms;elapsed+=250){

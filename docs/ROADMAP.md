@@ -3,13 +3,19 @@
 Updated 2026-11-30. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
 
+## 1.30.0 original-player Hauppauge / Linux DVB ATSC playback
+
+**Source added:** The existing `dk-atsc` helper now accepts a saved-service-only `stream` mode. It tunes the frequency found in an ATSC 1.0 scan, waits for signal lock, reads PAT/PMT and selects the requested service's MPEG transport PIDs, then relays packets from `/dev/dvb/adapterN/dvr0`. The original player receives that video/audio through its existing loopback network proxy and FFmpeg codec path. Scanned Antenna TV cards now expose Watch Live. The native host validates the saved channel, tuner access and helper stream capability. Switching channels or stopping/releasing the source closes the prior stream and tuner process. The existing updater recompiles the helper on supported development machines. No replacement player or new runtime.
+
+**Pending hardware acceptance:** On the connected Hauppauge WinTV-HVR-955Q, check actual RF signal lock, correct virtual subchannel, MPEG-2 video, AC-3 sound, captions, channel switching, USB driver and DVB PID-filter support, buffering/reconnect, tuner permissions and overall installed packaging. The antenna and Linux device files are recognized but do not prove a successful broadcast. Existing internet DVR schedules are not yet connected to local ATSC streams, and local timeshift remains unfinished. See [integrated U.S. television roadmap](LIVE_TV_BUILTIN_US_ROADMAP.md).
+
 ## 1.29.0 built-in U.S. and free public Live TV directories
 
 Source added: Six Live TV entry points, built-in U.S. and Free-TV IPTV directory loading through the existing native resource fetcher, state/territory selection, twelve-hour metadata refresh and bounded local cache. The original Player, guide, favorites, network import and tuner discovery remain in use. Missing tuner playback, unreliable streams, legal/source review and installed acceptance remain open. See [Live TV coverage roadmap](LIVE_TV_BUILTIN_US_ROADMAP.md).
 
 ## Versioning policy (owner directive, 2026-11-29)
 
-The current development version is **1.29.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
+The current development version is **1.30.0** (corrected baseline 1.5.0). Version numbering is independent of complete VLC parity or production acceptance. Future completed feature builds increment the minor version; bug-fix-only builds increment the patch version. Major versions mark major product or compatibility transitions, and mixed builds follow the highest applicable increment. Update the application version, public README, release metadata, and current release notes together. Create a matching Git tag for each build; when tag creation is unavailable, report that explicitly rather than pretending it was published. Keep the single main branch and preserve all historical version references. Do not invent historical releases or tags.
 
 ## 1.28.0 DVD authored menu-program browser
 

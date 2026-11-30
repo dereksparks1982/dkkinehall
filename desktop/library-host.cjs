@@ -160,6 +160,14 @@ async function listLocalTVTuners(){
 let atscJob=null;
 const atscBinary=()=>path.join(app.getAppPath(),"bin","dk-atsc");
 function atscReady(){try{fs.accessSync(atscBinary(),fs.constants.X_OK);return true;}catch(_){return false;}}
+function atscStreamReady(){
+  if(!atscReady())return false;
+  try{
+    const {spawnSync}=require("node:child_process");
+    const result=spawnSync(atscBinary(),["--capabilities"],{encoding:"utf8",timeout:2000,maxBuffer:2048});
+    return result.status===0&&JSON.parse(result.stdout)?.stream===true;
+  }catch(_){return false;}
+}
 function cancelAtsc(){
   if(!atscJob)return false;
   atscJob.cancelled=true;atscJob.child.kill("SIGTERM");return true;
@@ -938,7 +946,7 @@ async function grantDatagram(value){
 // channel number. Never accept frontend paths, raw frequencies or PIDs from UI.
 async function grantAtsc(value,web){
   const match=/^(adapter\d{1,4}\/frontend\d{1,4})\|(\d{1,4}\.\d{1,4})$/.exec(value);
-  if(!match||!atscReady())throw Error("ATSC tuner helper unavailable");
+  if(!match||!atscStreamReady())throw Error("Updated ATSC stream helper unavailable");
   const [,device,number]=match;
   const saved=await runAtsc("cached",device,web);
   const service=saved.channels.find(row=>row?.number===number&&Number.isInteger(row.program)&&row.program>0&&
@@ -957,7 +965,7 @@ async function grantAtsc(value,web){
 }
 function serveAtsc(req,res,entry,token){
   const source=entry.atsc;
-  if(!source||!atscReady()||atscJob||!networkGrants.has(token)){
+  if(!source||!atscStreamReady()||atscJob||!networkGrants.has(token)){
     res.writeHead(503,{"Cache-Control":"no-store"});return res.end();
   }
   const headers={"Content-Type":"video/mp2t","Access-Control-Allow-Origin":"null",

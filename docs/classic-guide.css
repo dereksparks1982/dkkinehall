@@ -1,0 +1,40 @@
+/* DK Classic Guide: early-2000s satellite programme navigation. */
+.dk-live-grid.dk-classic-active{display:block;min-width:0}
+.dk-classic-guide{background:#092b64;border:2px solid #6190c4;border-radius:6px;overflow:hidden;color:#f7fbff;box-shadow:0 6px 24px #0007}
+.dk-classic-top{background:linear-gradient(180deg,#d6edf5,#87b9d9);color:#092952;padding:12px 16px;min-height:96px;display:flex;align-items:center;gap:16px;justify-content:space-between}
+.dk-classic-details{flex:1;min-width:0}
+.dk-classic-copy{display:flex;flex-direction:column;gap:4px}
+.dk-classic-channel-label{font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+.dk-classic-programme-title{font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dk-classic-programme-time{font-size:.85rem}
+.dk-classic-description{font-size:.82rem;margin:0;max-height:2.5em;overflow:hidden}
+.dk-classic-nav,.dk-classic-actions{display:flex;gap:6px;flex-wrap:wrap}
+.dk-classic-actions{margin-top:8px}
+.dk-classic-nav{justify-content:flex-end}
+.dk-live-panel .dk-classic-button{background:#194d90;color:#fff;border:1px solid #5178ab;border-radius:4px;cursor:pointer;font:inherit;font-size:.8rem;font-weight:700;padding:7px 10px}
+.dk-live-panel .dk-classic-button:hover{background:#2865ac}
+.dk-classic-times{display:grid;grid-template-columns:minmax(148px,23%) repeat(4,minmax(0,1fr));background:#06316b;border-top:1px solid #2c5c9b;border-bottom:1px solid #6289bc;position:sticky;top:0;z-index:2}
+.dk-classic-date,.dk-classic-hour{padding:10px 5px;border-right:1px solid #436ea5;text-align:center;font-size:.85rem;color:#fff}
+.dk-classic-date{color:#f3d888}
+.dk-classic-rows{max-height:620px;overflow-y:auto;overscroll-behavior:contain}
+.dk-classic-row{display:grid;grid-template-columns:minmax(148px,23%) minmax(0,1fr);min-height:60px;background:#082f6e;border-top:1px solid #35629a}
+.dk-classic-row:nth-child(even){background:#0a397d}
+.dk-classic-station{width:100%;min-width:0;display:flex;align-items:center;gap:7px;border:0;border-right:2px solid #5b81ad;background:#082753;color:#fff;text-align:left;padding:4px 7px;cursor:pointer}
+.dk-classic-number{color:#f7dc8e;font-size:.87rem;width:2.8em;flex:none}
+.dk-classic-logo{width:42px;height:34px;display:grid;place-items:center;flex:none;border-radius:3px;background:#1a447b;font-weight:700;overflow:hidden}
+.dk-classic-logo img{width:100%;height:100%;object-fit:contain}
+.dk-classic-station-name{font-weight:700;font-size:.82rem;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-classic-slotlist{display:flex;min-width:0;overflow:hidden}
+.dk-classic-cell{font:inherit;font-size:.83rem;line-height:1.2;color:#fff;text-align:left;box-sizing:border-box;min-width:0;flex-shrink:0;flex-grow:0;display:flex;align-items:center;overflow:hidden;overflow-wrap:anywhere;border:0;border-right:1px solid #3e69a6;background:transparent;padding:7px;cursor:pointer}
+.dk-classic-empty{color:#bfd0eb;font-style:italic}
+.dk-classic-cell:hover,.dk-classic-station:hover{background:#1a61aa}
+.dk-classic-cell.dk-classic-focused,.dk-classic-station.dk-classic-focused{background:#f5cf55;color:#132948;font-weight:800}
+.dk-classic-cell:focus-visible,.dk-classic-station:focus-visible,.dk-classic-button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.dk-live-panel .dk-guide-view-mode[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:760px){
+ .dk-classic-top{display:block}.dk-classic-nav{margin-top:10px;justify-content:start}
+ .dk-classic-row{grid-template-columns:minmax(105px,27%) minmax(0,1fr)}
+ .dk-classic-times{grid-template-columns:minmax(105px,27%) repeat(4,minmax(0,1fr))}
+ .dk-classic-logo{width:28px;height:24px}.dk-classic-number{width:auto}
+ .dk-classic-station-name{font-size:.7rem}.dk-classic-cell{font-size:.72rem;padding:5px}.dk-classic-hour{font-size:.7rem}
+}

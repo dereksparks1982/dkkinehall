@@ -42,7 +42,7 @@ function picker(names){
  }
  return {feed,finish:()=>({text:'<?xml version="1.0" encoding="UTF-8"?><tv>'+channels.join("")+events.join("")+"</tv>",channels:matches,programmes:events.length})};
 }
-async function extract(response,{names=[],gzip=false,maxCompressed=128*1024*1024,maxExpanded=256*1024*1024}={}){
+async function extract(response,{names=[],gzip=false,maxCompressed=128*1024*1024,maxExpanded=1024*1024*1024}={}){
  const chosen=picker(names);const decoder=new StringDecoder("utf8");
  let compressed=0,expanded=0;
  const onChunk=chunk=>{compressed+=chunk.length;if(compressed>maxCompressed)response.destroy(Error("Compressed XMLTV guide exceeds limit"));};

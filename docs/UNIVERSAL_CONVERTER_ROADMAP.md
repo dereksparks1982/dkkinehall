@@ -26,6 +26,10 @@ Maintainer FFmpeg 7.1.5 generated a 12-frame MP4 with AAC audio; each of these 1
 
 The repeatable maintainer regression is `python3 maintenance/tests/smoke_universal_converter.py --ffmpeg /path/to/ffmpeg --ffprobe /path/to/ffprobe`. It reads the actual host profile arguments and verifies output codec, frame count, audio and decoding. Node is required for the maintainer test only.
 
+## Increment 2: original Autodesk FLIC encoder
+
+FLI and FLC output is implemented independently in the existing native converter host. It writes standard 8-bit indexed FLIC headers, colour-palette chunks and full-frame COPY chunks; FFmpeg supplies only resized RGB frames and the playback verification decoder. No external Autodesk software is needed. Single and batch conversion preserve the input files, use temporary output, and verify every output frame before publication. The initial fixed presets are FLI 320×200 and FLC 320×240, both 10 fps, RGB332 (256 colours), silent, with aspect-ratio padding. FLIC has no standard audio track. Full-frame storage is intentionally simple and can be large; the 16-bit frame count and 32-bit file size impose limits. Delta/RLE compression, adaptive palettes, ring frames, variable FLC sizes and user-adjustable cadence remain future work. The source was tested with FFmpeg 7.1.5 on generated MP4 input: both variants decoded 12/12 frames at 10 fps. Original Autodesk DOS software and installed Kinehall GUI acceptance remain unverified.
+
 ## Development stages
 
 | Stage | Scope |

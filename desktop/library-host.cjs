@@ -3709,11 +3709,68 @@ function historicalConversionOptions(p,height){
  const filter=(height?"scale=-2:min(ih\\,"+height+"),":"")+"pad=ceil(iw/4)*4:ceil(ih/4)*4";
  return ["-map","0:V:0","-map","0:a:0?","-sn","-dn","-map_metadata","-1","-vf",filter,"-pix_fmt",p.pixel,"-c:v",p.encoder,"-c:a",p.audio,"-ar","48000",...p.extra,"-threads","1","-f",p.muxer];
 }
+// Original DK FLIC writer: fixed RGB332 palette and full indexed frames.
+function flicSpec(id){
+ if(id==='fli')return {width:320,height:200,magic:0xaf11,delay:7,paletteType:11};
+ if(id==='flc')return {width:320,height:240,magic:0xaf12,delay:100,paletteType:4};
+ throw Error('Unknown FLIC variant');
+}
+function flicInputOptions(id,track='0:V:0'){
+ const {width:w,height:h}=flicSpec(id);
+ return ['-map',track,'-an','-sn','-dn','-vf',`fps=10,scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1`,'-pix_fmt','rgb24','-c:v','rawvideo','-threads','1','-f','rawvideo','pipe:1'];
+}
+async function writeFlic(id,stream,destination,check=()=>{},progress=()=>{}){
+ const {width:w,height:h,magic,delay,paletteType}=flicSpec(id),pixels=w*h,raw=Buffer.alloc(pixels*3),indexed=Buffer.alloc(pixels);
+ const palette=Buffer.alloc(6+2+2+768);palette.writeUInt32LE(palette.length,0);palette.writeUInt16LE(paletteType,4);palette.writeUInt16LE(1,6);
+ const max=paletteType===11?63:255;
+ for(let i=0;i<256;i++){
+  palette[10+3*i]=Math.round((i>>5)*max/7);palette[11+3*i]=Math.round(((i>>2)&7)*max/7);palette[12+3*i]=Math.round((i&3)*max/3);
+ }
+ const copy=Buffer.alloc(6);copy.writeUInt32LE(6+pixels,0);copy.writeUInt16LE(16,4);
+ const file=await require('node:fs/promises').open(destination,'wx');let count=0,size=128,used=0,second=0;
+ async function append(buf,offset){let done=0;while(done<buf.length){const {bytesWritten}=await file.write(buf,done,buf.length-done,offset+done);if(!bytesWritten)throw Error('FLIC write failed');done+=bytesWritten;}}
+ try{
+  await append(Buffer.alloc(128),0);
+  for await(const chunk of stream){
+   let pos=0;while(pos<chunk.length){check();const n=Math.min(raw.length-used,chunk.length-pos);chunk.copy(raw,used,pos,pos+n);used+=n;pos+=n;
+    if(used!==raw.length)continue;
+    if(count===65535)throw Error('FLIC frame limit reached (65535 frames)');
+    for(let i=0,j=0;i<pixels;i++,j+=3)indexed[i]=(raw[j]&224)|((raw[j+1]&224)>>3)|(raw[j+2]>>6);
+    const frame=Buffer.alloc(16);const length=16+copy.length+pixels+(count===0?palette.length:0);
+    frame.writeUInt32LE(length,0);frame.writeUInt16LE(0xf1fa,4);frame.writeUInt16LE(count===0?2:1,6);
+    if(size+length>0xffffffff)throw Error('FLIC 4 GiB size limit reached');
+    if(count===1)second=size;
+    await append(frame,size);size+=frame.length;
+    if(count===0){await append(palette,size);size+=palette.length;}
+    await append(copy,size);size+=copy.length;await append(indexed,size);size+=indexed.length;
+    count++;used=0;progress(count/10);
+   }
+  }
+  check();if(used||!count)throw Error('Incomplete or empty FLIC video');
+  const header=Buffer.alloc(128);header.writeUInt32LE(size,0);header.writeUInt16LE(magic,4);header.writeUInt16LE(count,6);header.writeUInt16LE(w,8);header.writeUInt16LE(h,10);header.writeUInt16LE(8,12);header.writeUInt16LE(1,14);
+  if(id==='fli')header.writeUInt16LE(delay,16);else{header.writeUInt32LE(delay,16);header.writeUInt16LE(1,38);header.writeUInt16LE(1,40);header.writeUInt32LE(128,80);header.writeUInt32LE(second,84);}
+  await append(header,0);return {count,size};
+ }finally{await file.close();}
+}
+async function convertFlic(id,source,output,track){
+ conversionCheck();
+ const child=spawn(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","file","-i",source,...flicInputOptions(id,track)],{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});
+ audioExtractChild=child;let errors="";
+ child.stderr.on("data",buf=>{errors=(errors+String(buf)).slice(-1800);});
+ const done=new Promise(resolve=>{child.once("error",error=>resolve({error}));child.once("close",code=>resolve({code}));});
+ try{
+  await writeFlic(id,child.stdout,output,conversionCheck,seconds=>{if(conversionJob)conversionJob.seconds=seconds;});
+  const result=await done;if(result.error||result.code!==0)throw Error("FLIC source decoding failed: "+(errors||result.error?.message||result.code));
+  conversionCheck();
+ }catch(error){try{child.kill("SIGKILL");}catch(_){}await done;throw error;}
+}
 async function historicalConversionAvailability(){
- const [enc,mux,dec]=await Promise.all(["-encoders","-muxers","-decoders"].map(flag=>castExec(tvDecoder(),["-hide_banner",flag])));
+ const [enc,mux,dec,demux]=await Promise.all(["-encoders","-muxers","-decoders","-demuxers"].map(flag=>castExec(tvDecoder(),["-hide_banner",flag])));
  const codecNames=txt=>new Set(txt.split(/\r?\n/).map(line=>/^\s*[VAS][A-Z.]{5}\s+([\w-]+)\s/.exec(line)?.[1]).filter(Boolean));
  const encoders=codecNames(enc),decoders=codecNames(dec),muxers=new Set(mux.split(/\r?\n/).flatMap(line=>(/^\s*(?:DE|E)\s+(\S+)\s/.exec(line)?.[1]||"").split(",")));
- return Object.entries(historicalConversionProfiles).filter(([,p])=>encoders.has(p.encoder)&&encoders.has(p.audio)&&decoders.has(p.codec==="flv1"?"flv":p.codec)&&muxers.has(p.muxer)).map(([id])=>id);
+ const available=Object.entries(historicalConversionProfiles).filter(([,p])=>encoders.has(p.encoder)&&encoders.has(p.audio)&&decoders.has(p.codec==="flv1"?"flv":p.codec)&&muxers.has(p.muxer)).map(([id])=>id);
+ if(encoders.has("rawvideo")&&muxers.has("rawvideo")&&decoders.has("flic")&&/^\s*D\s+flic\s/m.test(demux))available.push("fli","flc");
+ return available;
 }
 async function extractAudio(event,format,profile={},id){
  const batch=profile?.batch===true,copy=profile?.copy===true;
@@ -3726,10 +3783,11 @@ async function extractAudio(event,format,profile={},id){
  mov:["mov",["-c:v","libx264","-preset","fast","-crf","23","-c:a","aac","-b:a","192k","-movflags","+faststart"]],
  ts:["mpegts",["-c:v","libx264","-preset","fast","-crf","23","-c:a","aac","-b:a","192k"]]
  };
+ const flic=["fli","flc"].includes(format);
  const historical=Object.hasOwn(historicalConversionProfiles,format)?historicalConversionProfiles[format]:null;
  const outputExt=historical?.ext||format;
- const video=!!historical||Object.hasOwn(videoFormats,format);
- if(historical&&copy)throw Error("Historical presets require re-encoding");
+ const video=flic||!!historical||Object.hasOwn(videoFormats,format);
+ if((flic||historical)&&copy)throw Error("Historical presets require re-encoding");
  if(copy&&!video)throw Error("Stream copy is available in video conversion");
  const height=Number(profile?.height??0),quality=String(profile?.quality??"standard"),bitrate=Number(profile?.bitrate??0);
  if(![0,480,720,1080,1440,2160].includes(height)||!["high","standard","small"].includes(quality)||![0,64,96,128,192,256,320].includes(bitrate))throw Error("Invalid conversion profile");
@@ -3737,7 +3795,7 @@ async function extractAudio(event,format,profile={},id){
  conversionBegin(event,id);audioExtractBusy=true;let folder=null;
  try{
   fs.accessSync(tvDecoder(),fs.constants.X_OK);
-  if(historical&&!(await historicalConversionAvailability()).includes(format))throw Error("Selected encoder, decoder or container is unavailable in the installed codec bundle");
+  if((flic||historical)&&!(await historicalConversionAvailability()).includes(format))throw Error("Selected encoder, decoder or container is unavailable in the installed codec bundle");
   const ru=readInterfaceLanguage("en")==="ru";
   let selection=null;
   if(!batch&&profile.sourceToken){const selected=conversionSource;if(!selected||selected.owner!==event.sender.id||selected.token!==profile.sourceToken)throw Error("Choose the media file again");const st=fs.statSync(selected.source);if(st.size!==selected.size||st.mtimeMs!==selected.mtime)throw Error("Source changed; choose the file again");selection=selected;}
@@ -3766,7 +3824,8 @@ async function extractAudio(event,format,profile={},id){
   if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
   let options;
   const applyBitrate=args=>{const result=[...args],at=result.indexOf("-b:a");if(bitrate&&at>=0)result[at+1]=bitrate+"k";return result;};
-  if(historical){options=historicalConversionOptions(historical,height);}
+  if(flic){options=[];}
+  else if(historical){options=historicalConversionOptions(historical,height);}
   else if(video){
    const [muxer,defaults]=videoFormats[format],args=applyBitrate(defaults);
    const crf=args.indexOf("-crf"),q=args.indexOf("-q:v");
@@ -3776,7 +3835,9 @@ async function extractAudio(event,format,profile={},id){
    options=["-map","0:V:0","-map","0:a:0?","-sn","-dn","-map_metadata","-1","-vf",filter,"-pix_fmt","yuv420p",...args,"-f",muxer];
   }else{const [codec,muxer,args]=formats[format];options=["-map","0:a:0","-vn","-sn","-dn","-map_metadata","-1","-c:a",codec,...applyBitrate(args),"-f",muxer];}
   if(copy){const muxer=videoFormats[format][0];options=["-map","0:V:0","-map","0:a?","-map","0:s?","-c","copy","-map_metadata","0","-map_chapters","0",...(["mp4","mov"].includes(format)?["-movflags","+faststart"]:[]),"-f",muxer];}
-  if(selection)options=conversionTrackOptions(selection,profile,video,format,options,copy);
+  let flicTrack="0:V:0";
+  if(flic&&selection){const index=Number(profile.videoTrack??-1),track=index===-1?selection.tracks.find(st=>st.type==="video"):selection.tracks.find(st=>st.type==="video"&&st.index===index);if(!track)throw Error("No selected video track");flicTrack="0:"+track.index;}
+  if(selection&&!flic)options=conversionTrackOptions(selection,profile,video,format,options,copy);
   const results=[];
   for(const [index,job] of jobs.entries()){
    if(jfClosing||conversionJob.cancelled)break;
@@ -3787,10 +3848,11 @@ async function extractAudio(event,format,profile={},id){
     folder=fs.mkdtempSync(path.join(path.dirname(dest),".dk-media-convert-"));
     const output=path.join(folder,"output."+outputExt);
     const duration=await conversionDuration(source);conversionCheck();conversionJob.duration=duration>0?duration:0;
-    await conversionRun(["-protocol_whitelist","file","-i",source,...options,output]);
+    if(flic)await convertFlic(format,source,output,flicTrack);
+    else await conversionRun(["-protocol_whitelist","file","-i",source,...options,output]);
     conversionCheck();const bytes=fs.statSync(output).size;if(!bytes)throw Error("No media output");
     // Verify that a new historical export can actually decode before publishing it.
-    if(historical){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0","-frames:v","1","-an","-f","null","-"]);conversionCheck();}
+    if(flic||historical){await conversionRun(["-xerror","-abort_on","empty_output","-protocol_whitelist","file","-i",output,"-map","0:V:0",...(flic?[]:["-frames:v","1"]),"-an","-f","null","-"]);conversionCheck();}
     fs.linkSync(output,dest);results.push({name:path.basename(dest),bytes,ok:true});
    }catch(error){if(conversionJob.cancelled)break;if(!batch)throw error;results.push({name:path.basename(job.source),ok:false,error:String(error?.message||error).slice(0,500)});}
    finally{audioExtractChild=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}folder=null;}

@@ -14,7 +14,7 @@ DK Kinehall (ДК Кинехолл) is a free, offline-first media player from *
 - Browse your library with artwork, collections, Continue Watching and Up Next.
 - Enjoy Live TV, IPTV, programme guides and supported network streams.
 - Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.
-- Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
+- Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
 - Stream media to compatible devices on your home network.
 - Choose an English or Russian interface.
 

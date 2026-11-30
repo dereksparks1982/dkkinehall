@@ -13,7 +13,7 @@ DK Kinehall is a free, offline-first media player from **DK Softworks**, with an
 - Play local movies, TV shows and music in a wide range of formats; ongoing universal format work including professional cinema, numbered image sequences, vintage games, scientific footage, archival codecs, legacy camera and surveillance formats, discontinued editing and screen capture codecs, historical game cinematics and elementary video streams.
 - Browse your library with artwork, collections, Continue Watching and Up Next; open movie and episode information before playing or adding to the queue.
 - Use the muted Imperial Cinema button palette and dismiss standalone menus using their close control or an outside click.
-- Enjoy Live TV, IPTV, programme guides and supported network streams.
+- Browse built-in U.S. and Free-TV public channel directories without entering M3U addresses, select a state/territory, or use World TV, Antenna TV, Saved Channels and My Channels. Reception and stream availability vary.
 - Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.
 - Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, 10-bit archival presets and professional MPEG-2 MXF, DV, ProRes and DNxHR exports, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
 - Inspect broadcast and archival recordings with local codec, timecode, colour and track diagnostics and export a JSON report; preserve or set verified starting SMPTE timecode in supported MOV/MXF exports and convert professional multichannel audio to 16/24-bit PCM at 48 kHz, including separate mono tracks.
@@ -26,7 +26,9 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.28.0**
+**Development version: 1.29.0**
+
+The existing Live TV page now has built-in U.S. and Free-TV channel lists, a bounded offline channel-list cache, twelve-hour refresh and state selection. Antenna tuner scanning remains available, but direct local ATSC playback is not yet connected. This is source scaffolding, not verified television reception.
 
 Continuous music playback now preloads the next compatible local audio file and hands off sound while the original player loads that track. It preserves the previous no-countdown behavior when preloading is unavailable. This is a gap-minimizing source improvement, not a verified sample-accurate gapless guarantee.
 

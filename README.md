@@ -24,7 +24,9 @@ No mandatory account, subscription or internet connection for local playback. On
 
 ## Get DK Kinehall
 
-**Development version: 1.18.0**
+**Development version: 1.19.0**
+
+Added legacy MicroDVD, SubViewer, SAMI and MPL2 text subtitle import; subtitle timing-speed correction; more assignable Player shortcuts; and customizable Library shortcuts.
 
 Audio synchronization now includes signed offsets, native audio advance, separately decoded MKV audio timing and compressed digital clock adjustment. Physical output and media-specific behavior will be evaluated during normal use.
 

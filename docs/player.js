@@ -5089,7 +5089,7 @@
     const syncValue=document.createElement("output");syncValue.setAttribute("aria-live","polite");
     const syncNote=document.createElement("p");syncNote.className="helper";
     const syncButtons=[["Earlier (−50 ms)",-50],["Later (+50 ms)",50],["Reset",0]].map(([label,step])=>{
-      const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=label;
+      const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=label;b.id=step<0?"dkAudioSyncEarlier":step>0?"dkAudioSyncLater":"dkAudioSyncReset";
       b.addEventListener("click",()=>{
         const item=current();if(!audioDelayAvailable()||!item?.key)return;
         const ms=step?clampAudioDelay(audioDelayFor(item)+step):0;
@@ -6693,7 +6693,7 @@
   });
   // Player-only keyboard preferences. Keep the original handler as the
   // default behavior, replacing only bindings explicitly edited by the owner.
-  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:""});
+  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:"",subtitleEarlier:"",subtitleLater:"",subtitleReset:"",audioEarlier:"",audioLater:"",audioReset:"",loopA:"",loopB:"",loopClear:"",speedUp:"",speedDown:"",speedReset:""});
   const hotkeyKey="dk-kinehall.hotkeys.player.v1";
   const allowedHotkey=value=>typeof value==="string"&&(value===""||/^(?:(?:Ctrl\+Shift|Ctrl|Shift)\+)?(?:[A-Z0-9]|Space|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F[2-9]|F10|F12)$/.test(value)&&!["Ctrl+A","Ctrl+C","Ctrl+V","Ctrl+X","Ctrl+Z","Ctrl+Y","Ctrl+R","Ctrl+W","Ctrl+Q","Ctrl+N","Ctrl+P","Ctrl+F","Ctrl+L","Ctrl+S","Ctrl+O","Ctrl+Shift+I","Ctrl+Shift+J","Ctrl+Shift+R"].includes(value));
   function keyCombination(event){
@@ -6722,7 +6722,7 @@
     volumeUp:["Increase volume","Увеличить громкость"],volumeDown:["Decrease volume","Уменьшить громкость"],fullscreen:["Fullscreen","Полноэкранный режим"],
     theater:["Theater Mode","Режим кинотеатра"],snapshot:["Take video snapshot","Снимок видео"],jump:["Jump to Time","Переход ко времени"],
     frameBack:["Previous frame","Предыдущий кадр"],frameForward:["Next frame","Следующий кадр"],stop:["Stop","Остановить"],previous:["Previous","Предыдущий"],next:["Next","Следующий"],
-    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"]
+    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"],subtitleEarlier:["Subtitles earlier"],subtitleLater:["Subtitles later"],subtitleReset:["Reset subtitle delay"],audioEarlier:["Audio earlier"],audioLater:["Audio later"],audioReset:["Reset audio delay"],loopA:["Set loop start (A)"],loopB:["Set loop end (B)"],loopClear:["Clear A–B loop"],speedUp:["Increase playback speed"],speedDown:["Decrease playback speed"],speedReset:["Reset playback speed"]
   };
   const shortcutLabel=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
   function applyHotkey(event){
@@ -6760,6 +6760,21 @@
           case "next":click("next");break;
           case "subtitles":click("subtitleToggle");break;
           case "pip":click("pip");break;
+          case "subtitleEarlier":click("subtitleDelayEarlier");break;
+          case "subtitleLater":click("subtitleDelayLater");break;
+          case "subtitleReset":click("subtitleDelayReset");break;
+          case "audioEarlier":click("dkAudioSyncEarlier");break;
+          case "audioLater":click("dkAudioSyncLater");break;
+          case "audioReset":click("dkAudioSyncReset");break;
+          case "loopA":if(canSetAB())setABStart();break;
+          case "loopB":if(canSetAB())setABEnd();break;
+          case "loopClear":clearAB(true);break;
+          case "speedUp":case "speedDown":case "speedReset":{
+            const select=byId("rate"),opts=Array.from(select.options),index=opts.findIndex(o=>o.value===select.value);
+            const target=id==="speedReset"?opts.findIndex(o=>Number(o.value)===1):Math.max(0,Math.min(opts.length-1,index+(id==="speedUp"?1:-1)));
+            if(target>=0){select.value=opts[target].value;select.dispatchEvent(new Event("change",{bubbles:true}));}
+            break;
+          }
         }
     }
     revealControls();return true;

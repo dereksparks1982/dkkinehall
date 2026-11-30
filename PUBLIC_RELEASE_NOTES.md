@@ -1,3 +1,7 @@
+# DK Kinehall 1.19.0 development build
+
+Four VLC implementation slices: legacy text subtitle import (MicroDVD, SubViewer, SAMI, MPL2); subtitle rate correction; expanded customizable Player hotkeys; customizable Library hotkeys. Source implementation. No global shortcuts or full ASS typesetting claim. No tag published via connector.
+
 # DK Kinehall 1.18.0 development build
 
 Text subtitle appearance (size, font, colour, background, edge, vertical placement), selectable external encoding and plain-dialogue ASS/SSA import added. Full ASS effects not implemented.

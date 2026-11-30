@@ -41,9 +41,35 @@
   const info=document.getElementById("mediaInfo");if(info&&!info.hidden&&!info.contains(event.target))info.hidden=true;
   const chapters=document.getElementById("chapterPicker");if(chapters&&!chapters.hidden&&!chapters.contains(event.target)&&!event.target.closest?.("#chapters"))chapters.hidden=true;
  },true);
+ // Reuse the dialog's own dismiss button rather than creating a second
+ // Close/X control. Keep its existing click handler and disabled/busy guards.
+ // "Cancel" is intentionally not treated as a Close command: it may cancel
+ // edits or processing instead of merely dismissing the surface.
+ const dismissButton=d=>{
+  const buttons=[...d.querySelectorAll("button")];
+  return buttons.find(b=>b.matches(".dk-ui-close,.dk-movie-details-close,[data-dk-dialog-close]")||
+    b.getAttribute("aria-label")==="Close"||b.getAttribute("aria-label")==="Закрыть"||
+    b.textContent.trim()==="×"||b.textContent.trim()==="✕")||
+   buttons.find(b=>b.type!=="submit"&&/^(Close|Закрыть)$/.test(b.textContent.trim()));
+ };
  const prepare=d=>{
-  if(!d.open||d.querySelector(":scope > .dk-ui-close,:scope > .dk-movie-details-close,.dk-library-settings-heading .dk-ui-close"))return;
-  const x=document.createElement("button");x.className="btn dk-ui-close";x.type="button";x.textContent="×";x.setAttribute("aria-label",pair("Close","Закрыть"));x.title=x.getAttribute("aria-label");x.onclick=()=>closeDialog(d);d.prepend(x);
+  if(!d.open)return;
+  const existing=dismissButton(d);
+  if(existing){
+   if(existing.dataset.dkClosePrepared==="1")return;
+   existing.dataset.dkClosePrepared="1";
+   existing.type="button";
+   existing.classList.add("dk-ui-close");
+   existing.textContent="×";
+   existing.setAttribute("aria-label",pair("Close","Закрыть"));
+   existing.title=existing.getAttribute("aria-label");
+   // Buttons that used to live in a footer retain their original listener,
+   // but become the single top-right dismiss control.
+   if(!existing.closest(".dk-studio-header,.dk-library-settings-heading")&&existing.parentElement!==d)d.prepend(existing);
+   return;
+  }
+  const x=document.createElement("button");x.className="btn dk-ui-close";x.type="button";x.textContent="×";x.dataset.dkClosePrepared="1";
+  x.setAttribute("aria-label",pair("Close","Закрыть"));x.title=x.getAttribute("aria-label");x.onclick=()=>closeDialog(d);d.prepend(x);
  };
  let scheduled=false;
  function refresh(){

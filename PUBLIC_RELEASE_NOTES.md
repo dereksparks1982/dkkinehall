@@ -1,3 +1,7 @@
+# DK Kinehall 1.29.0 development build
+
+Built-in public U.S. and Free-TV IPTV directories through the existing Live TV page. Six primary choices, optional state/territory playlists, a twelve-hour listings refresh with bounded cache and automatic fallback to previously cached lists. Existing World TV, favorites, live guide, IPTV import, tuner discovery, original player streaming and DVR controls are preserved. Public URLs are not bundled television content or guaranteed broadcasts. Local ATSC channel playback, actual stream playback and recordings have not been accepted on installed hardware. This release adds no alternate player or third-party executable. Source/module contract assertions have run; installed GUI acceptance remains pending.
+
 # DK Kinehall 1.28.0 development build
 
 VLC physical-disc navigation increment: accessible VIDEO_TS authored DVD menu PGC/program metadata can now be browsed inside Kinehall's existing disc dialog using keyboard Up/Down (menu), Left/Right (program), Enter (preview), pointer buttons and the existing menu drop-down. A bounded, duplicate-filtering menu metadata helper supports English and Russian labels and validates FFmpeg menu coordinates. Preview results now preserve their authored menu coordinates when reopening the dialog and retain the return-to-title path. The DVD dialog uses a modest width increase and compact focusable controls at high zoom.

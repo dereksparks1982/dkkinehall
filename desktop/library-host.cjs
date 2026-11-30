@@ -167,6 +167,7 @@ function cancelAtsc(){
 async function runAtsc(action,device,web){
   if(!atscReady()||!["scan","guide","cached"].includes(action)||typeof device!=="string"||!/^adapter\d{1,4}\/frontend\d{1,4}$/.test(device))throw Error("ATSC helper or device unavailable");
   if(atscJob)throw Error("ATSC operation already running");
+  if(action!=="cached"&&[...networkGrants.values()].some(e=>e.atsc?.process))throw Error("Stop watching antenna TV before scanning or reading the guide");
   const cache=path.join(app.getPath("userData"),"atsc-v1",device.replace("/","-"));
   fs.mkdirSync(cache,{recursive:true,mode:0o700});
   return new Promise((resolve,reject)=>{
@@ -932,6 +933,76 @@ async function grantDatagram(value){
  networkGrants.set(token,{datagram,clients:new Set()});
  return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:datagram.protocol};
 }
+
+// A locally scanned and persisted DVB service is authorized by its tuner and
+// channel number. Never accept frontend paths, raw frequencies or PIDs from UI.
+async function grantAtsc(value,web){
+  const match=/^(adapter\d{1,4}\/frontend\d{1,4})\|(\d{1,4}\.\d{1,4})$/.exec(value);
+  if(!match||!atscReady())throw Error("ATSC tuner helper unavailable");
+  const [,device,number]=match;
+  const saved=await runAtsc("cached",device,web);
+  const service=saved.channels.find(row=>row?.number===number&&Number.isInteger(row.program)&&row.program>0&&
+    typeof row.frequency==="string"&&/^\d{7,10}$/.test(row.frequency));
+  if(!service)throw Error("ATSC channel not scanned or missing service metadata; scan antenna first");
+  const tuners=await listLocalTVTuners();
+  const matched=tuners.some(t=>"adapter"+t.adapter+"/frontend"+t.frontend===device&&t.accessible);
+  if(!matched)throw Error("ATSC tuner permissions or device unavailable");
+  const port=await startNetworkProxy();
+  if(networkGrants.size>=256)throw Error("Media grant limit reached");
+  // The 955Q has one frontend. Switching channels must relinquish the old tune.
+  for(const [oldToken,entry] of networkGrants)if(entry.atsc?.device===device)dropTVGrant(oldToken);
+  const token=randomBytes(24).toString("hex");
+  networkGrants.set(token,{atsc:{device,number,process:null,response:null},clients:new Set()});
+  return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"http"};
+}
+function serveAtsc(req,res,entry,token){
+  const source=entry.atsc;
+  if(!source||!atscReady()||atscJob||!networkGrants.has(token)){
+    res.writeHead(503,{"Cache-Control":"no-store"});return res.end();
+  }
+  const headers={"Content-Type":"video/mp2t","Access-Control-Allow-Origin":"null",
+    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
+  if(req.method==="HEAD"){res.writeHead(200,headers);return res.end();}
+  // Multiple decoder probes are possible. Keep one stream per physical tuner.
+  if(source.response&&!source.response.destroyed)source.response.destroy();
+  if(source.process)source.process.kill("SIGTERM");
+  const cache=path.join(app.getPath("userData"),"atsc-v1",source.device.replace("/","-"));
+  let child;
+  try{child=spawn(atscBinary(),["stream",source.device,cache,source.number],
+       {stdio:["ignore","pipe","pipe"],shell:false});}
+  catch(_){res.writeHead(502,headers);return res.end();}
+  source.process=child;source.response=res;entry.clients.add(res);networkClients.add(res);
+  let bytes=0,ended=false,stderr="";
+  const fail=()=>{
+    if(res.destroyed||res.writableEnded)return;
+    entry.failure=stderr.trim().slice(-250)||"ATSC signal/tune/stream error";
+    if(!res.headersSent)res.writeHead(502,{"Cache-Control":"no-store"});
+    res.end();
+  };
+  const startup=setTimeout(()=>{if(!bytes){entry.failure="ATSC tune timed out or no signal";child.kill("SIGTERM");fail();}},18000);
+  const cleanup=()=>{
+    if(ended)return;ended=true;clearTimeout(startup);
+    entry.clients.delete(res);networkClients.delete(res);
+    if(source.process===child){source.process=null;source.response=null;}
+    if(child.exitCode===null&&!child.killed)child.kill("SIGTERM");
+  };
+  child.stdout.on("data",chunk=>{
+    if(res.destroyed)return;
+    bytes+=chunk.length;
+    if(!res.headersSent)res.writeHead(200,headers);
+    if(!res.write(chunk))child.stdout.pause();
+  });
+  res.on("drain",()=>child.stdout.resume());
+  child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString("utf8")).slice(-1024);});
+  child.once("error",()=>{fail();cleanup();});
+  child.once("close",code=>{
+    if(code!==0||!bytes)fail();
+    else if(!res.destroyed&&!res.writableEnded)res.end();
+    cleanup();
+  });
+  res.once("close",cleanup);
+}
+
 async function serveNetwork(req,res){
   if((req.url||"").startsWith("/voiceover/"))return serveVoiceover(req,res);
   if(serveBuffer(req,res))return;
@@ -942,6 +1013,7 @@ async function serveNetwork(req,res){
   const fail=(status=404)=>{if(!res.headersSent)res.writeHead(status,{"Cache-Control":"no-store"});res.end();};
   if(!entry||(part&&(!resource||resource.suffix!==part[3]))||!["GET","HEAD"].includes(req.method)||networkClients.size>=12)return fail();
   if(entry.rtsp||entry.rtmp||entry.dash||entry.mms||entry.transfer)return fail();
+  if(entry.atsc){if(!root)return fail();return serveAtsc(req,res,entry,token);}
   if(entry.srt||entry.rist){if(!root)return fail();return serveSRT(req,res,entry);}
   if(entry.datagram){if(!root)return fail();return serveDatagram(req,res,entry);}
   if(entry.snapshot){const data=entry.snapshot.manifest;res.writeHead(200,{"Content-Type":"application/vnd.apple.mpegurl","Content-Length":Buffer.byteLength(data),"Access-Control-Allow-Origin":"null","Cache-Control":"no-store"});return res.end(req.method==="HEAD"?undefined:data);}
@@ -1417,7 +1489,7 @@ async function resolveNetworkMedia(token){
 }
 function closeNetwork(){
   stopTVJobs();
-  for(const entry of networkGrants.values())entry.srtReceiver?.stop();
+  for(const entry of networkGrants.values()){entry.srtReceiver?.stop();entry.atsc?.response?.destroy();entry.atsc?.process?.kill("SIGTERM");}
   for(const req of networkClients)req.destroy();
   networkClients.clear();networkGrants.clear();networkServers.clear();tvSegments.clear();tvSegmentBytes=0;
   networkProxy?.close();networkProxy=null;
@@ -1438,7 +1510,7 @@ function cleanTVTitle(v){return String(v||"TV").replace(/[\\/:*?"<>|\x00-\x1f]/g
 function tvCodecEnv(){const base=app.getAppPath();return {...process.env,LD_LIBRARY_PATH:path.join(base,"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")};}
 function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
-function dropTVGrant(token){clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);for(const client of e?.clients||[])client.destroy();}
+function dropTVGrant(token){clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
 function stopTVJobs(){dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
 function newDVRJob(row){
  const s=getDVR(),url=tvURL(row?.url),start=Number(row?.start),end=Number(row?.end),now=Date.now()/1000;
@@ -5622,7 +5694,7 @@ function install(originalWindow,originalPlayer){
     if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind);
   });
   ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[])=>{
-    if(!allowed(event)||activePage!=="library"||!["tuner","url"].includes(kind)||
+    if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc"].includes(kind)||
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");
     let grant=null;
     try{
@@ -5632,7 +5704,7 @@ function install(originalWindow,originalPlayer){
         if(typeof candidates[i]!=="string"||candidates[i].length>4096)continue;
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
-          grant=kind==="tuner"?await grantLiveChannel(candidates[i]):await grantExplicitLiveStream(candidates[i]);selected=i;break;
+          grant=kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i]);selected=i;break;
         }catch(_){}
       }
       if(!grant)throw Error("No compatible stream address");
@@ -5645,7 +5717,7 @@ function install(originalWindow,originalPlayer){
       player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art});
       grant=null;
       return true;
-    }finally{if(grant){const entry=networkGrants.get(grant.token);networkGrants.delete(grant.token);for(const client of entry?.clients||[])client.destroy();}}
+    }finally{if(grant)dropTVGrant(grant.token);}
   });
   ipcMain.handle("dk-network:diagnostics",(event,action)=>{
     if(!allowed(event)||activePage!=="library"||!["status","sample"].includes(action))throw Error("Network diagnostics request rejected");
@@ -5738,8 +5810,7 @@ function install(originalWindow,originalPlayer){
     const entry=networkGrants.get(token);
     if(!entry)return false;
     if(bufferJob?.source===token)stopBuffer();
-    entry.srtReceiver?.stop();clearTVSegments(token);networkGrants.delete(token);
-    for(const client of entry.clients)client.destroy();
+    entry.srtReceiver?.stop();dropTVGrant(token);
     return true;
   });
   ipcMain.handle("dk-library:open-repo",async event=>{

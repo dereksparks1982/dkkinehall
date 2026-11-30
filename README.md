@@ -26,7 +26,9 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Development version: 1.24.0**
 
-Optional global desktop media keys are now available under Player Hotkeys. When enabled, Play/Pause, Stop, Previous and Next continue to control Kinehall even while another application has focus; desktop registration failures are reported without taking over unrelated shortcuts.\n\nAudio CD playback and ripping now read offline CD-Text album, artist and track information directly through libcdio, with numbered fallback labels and descriptive tagged rip filenames.
+Optional global desktop media keys are now available under Player Hotkeys. When enabled, Play/Pause, Stop, Previous and Next continue to control Kinehall even while another application has focus; desktop registration failures are reported without taking over unrelated shortcuts.
+
+Audio CD playback and ripping now read offline CD-Text album, artist and track information directly through libcdio, with numbered fallback labels and descriptive tagged rip filenames.
 
 Original Kinehall playback restored. ASS/SSA authored styling is now available through the existing subtitle controls when the included FFmpeg build supplies libass; existing plain-text subtitle import remains available.
 

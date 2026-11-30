@@ -385,7 +385,7 @@ function scanTuners(){
   if(ready)devices.append(button("Cancel Antenna Operation","Отменить операцию",()=>{atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}));
   // Restore scanned stations on opening Antenna TV; never retune until Watch Live.
   if(ready&&local.status==="fulfilled"){
-   const savedTuner=local.value.find(d=>d.accessible&&!localChannels.some(c=>c.device==="adapter"+d.adapter+"/frontend"+d.frontend));
+   const savedTuner=local.value.find(d=>d.accessible);
    if(savedTuner){
     const device="adapter"+savedTuner.adapter+"/frontend"+savedTuner.frontend;
     try{

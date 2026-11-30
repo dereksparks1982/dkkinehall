@@ -122,7 +122,7 @@
   removeWatchedInput.closest("label").after(continuousAudioLabel);
   const refreshContinuousAudioLabel=()=>{
     continuousAudioText.textContent=byId("languageSelect").value==="ru"?
-      " Непрерывное воспроизведение музыки (без отсчёта)":" Continuous music playback (no countdown)";
+      " Непрерывное воспроизведение музыки (предзагрузка, без отсчёта)":" Continuous music playback (preloaded handoff, no countdown)";
   };
   byId("languageSelect").addEventListener("change",refreshContinuousAudioLabel);
   refreshContinuousAudioLabel();
@@ -196,6 +196,8 @@
        !seamlessAllowed()||!playbackSettings.continuousAudio)return false;
     seamlessWarm=null;
     seamlessHandoff={next,audio:entry.audio,synchronized:false,started:false};
+    entry.audio.addEventListener("ended",()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},{once:true});
+    entry.audio.addEventListener("error",()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},{once:true});
     entry.audio.volume=seamlessGain();
     try{
       const result=entry.audio.play();
@@ -4357,6 +4359,7 @@
   });
   const stopCurrent = () => {
     clearAB();
+    resetSeamlessAudio();
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
     if (seekPreview) seekPreview.reset();
     const item = current();
@@ -5107,8 +5110,9 @@
   };
   seamlessGain=()=>userMuted?0:Math.min(1,volumePercent/100);
   seamlessAllowed=()=>!digitalLink&&!mkvAudio?.active()&&volumePercent<=100&&
-    !audioEffectsActive()&&!preferredSink&&!byId("dkVoiceEnabled")?.checked;
+    !audioEffectsActive()&&!preferredSink&&outputPrefs.mode==="auto"&&!byId("dkVoiceEnabled")?.checked;
   seamlessRestore=()=>applyVolume();
+  window.addEventListener("pagehide",resetSeamlessAudio);
   const showVolumeOverlay = () => {
     const overlay = byId("volumeOverlay");
     overlay.textContent = "Volume " + (userMuted ? 0 : volumePercent) + "%";

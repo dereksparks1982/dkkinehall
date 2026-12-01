@@ -30,6 +30,12 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
 
+## VLC-style sleep timer extension (2026-11-30)
+
+**Added without replacing any existing player, decoder, queue or recorder components.** Player → Playback settings → Sleep timer includes 5/10/15/30/45/60/90/120-minute choices, Start, a visible countdown and Cancel. When the timer expires, it uses the original Play/Pause control to pause playback and preserve the current position. It does **not** shut down the computer, end the app, alter the playlist, or persist its countdown after closing Kinehall. This is an optional convenience capability similar to VLC sleep-timer extensions, not a claim about a stock VLC desktop timer.
+
+Separate sources: `docs/sleep-timer.js` and `docs/sleep-timer.css`; `docs/index.html` only loads these resources after the original player. Test: `node desktop/tests/sleep-timer.cjs`. Source inspection was performed, but actual installed/native playback acceptance remains pending.
+
 ## State-colored playback controls (2026-11-30)
 
 The existing Player button colors now reflect their actual states without replacing any player or audio logic. **Play/Pause** is white while paused or stopped and red while playing. **Volume** is white when sound is enabled and red when muted (including zero volume). The existing player JS maintains the state classes and the original muted Imperial Cinema styling applies in all states. Recording remains the corrected red square button. Source checks: `node desktop/tests/player-state-colors.cjs`; installed appearance acceptance remains pending until the existing installation is updated.

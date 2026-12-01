@@ -1175,10 +1175,10 @@ async function serveNetwork(req,res){
   if(entry.virtual){
     if(!root)return fail();
     const upstream=netHTTP.request(entry.virtual,{method:req.method,agent:false},reply=>{
-      if(reply.statusCode!==200){reply.destroy();return fail(502);}
+      if(reply.statusCode!==200){entry.failure=reply.statusCode===404||reply.statusCode===410?"offline":"upstream";reply.destroy();return fail(502);}
       res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
       if(req.method==="HEAD"){reply.destroy();return res.end();}
-      reply.pipe(res);
+      entry.failure=null;reply.pipe(res);
     });
     networkClients.add(upstream);entry.clients.add(upstream);
     upstream.once("close",()=>{networkClients.delete(upstream);entry.clients.delete(upstream);});
@@ -6147,7 +6147,7 @@ function install(originalWindow,originalPlayer){
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,clients:new Set()});
-            return {token,src:"http://127.0.0.1:"+port+"/media/"+token};
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual"};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders);selected=i;break;
         }catch(error){if(kind==="atsc")throw error;}
       }
@@ -6688,4 +6688,4 @@ function install(originalWindow,originalPlayer){
     player=null;home=null;
   });
 }
-module.exports={install,checkPlayableSource,resolveNetworkMedia,rtspOptions,mmsCandidates,selectMMS,networkTransport:token=>networkGrants.get(token)?.rtsp?"rtsp":networkGrants.get(token)?.rtmp?(networkGrants.get(token).rtmpSecure?"rtmps":"rtmp"):networkGrants.get(token)?.srt?"srt":networkGrants.get(token)?.rist?"rist":networkGrants.get(token)?.dash?"dash":networkGrants.get(token)?.mms?"mms":networkGrants.get(token)?.transferProtocol||networkGrants.get(token)?.datagram?.protocol||"http",networkFailure:token=>networkGrants.get(token)?.failure||null};
+module.exports={install,checkPlayableSource,resolveNetworkMedia,rtspOptions,mmsCandidates,selectMMS,networkTransport:token=>networkGrants.get(token)?.virtual?"virtual":networkGrants.get(token)?.rtsp?"rtsp":networkGrants.get(token)?.rtmp?(networkGrants.get(token).rtmpSecure?"rtmps":"rtmp"):networkGrants.get(token)?.srt?"srt":networkGrants.get(token)?.rist?"rist":networkGrants.get(token)?.dash?"dash":networkGrants.get(token)?.mms?"mms":networkGrants.get(token)?.transferProtocol||networkGrants.get(token)?.datagram?.protocol||"http",networkFailure:token=>networkGrants.get(token)?.failure||null};

@@ -740,7 +740,7 @@ function hideContextMenu(){
   const menu=$("libraryContextMenu");
   if(menu)menu.hidden=true;
 }
-function showContextMenu(row,x,y,fromContinue=false,seriesOnly=false,fromNext=false){
+function configureContextActions(row,fromContinue=false,seriesOnly=false,fromNext=false){
   const menu=$("libraryContextMenu");
   if(!menu||!nativeBridge||!row?.nativePath)return;
   contextRow=row;contextSeries=seriesOnly;
@@ -772,6 +772,10 @@ function showContextMenu(row,x,y,fromContinue=false,seriesOnly=false,fromNext=fa
   $("showInFolder").hidden=seriesOnly||!nativeBridge.showInFolder;
   $("showInFolder").disabled=!!(row.missing||row.unavailable);
   $("locateFile").hidden=seriesOnly||!nativeBridge.locateFile;
+  return menu;
+}
+function showContextMenu(row,x,y,fromContinue=false,seriesOnly=false,fromNext=false){
+  const menu=configureContextActions(row,fromContinue,seriesOnly,fromNext);if(!menu)return;
   if(!menu.querySelector(".dk-menu-close")){const close=create("button","dk-menu-close","×");close.type="button";close.setAttribute("aria-label",say("Close","Закрыть"));close.onclick=hideContextMenu;menu.prepend(close);}
   menu.hidden=false;
   const scale=nativeBridge?.internalPages?libraryZoom/100:1;
@@ -952,7 +956,25 @@ function mediaDetailActions(dialog,row){
    queue.disabled=true;try{const result=await nativeBridge.queueLibraryItem(row.id);if(!dialog.open)return;if(!["added","already"].includes(result?.state))throw Error("Queue unavailable");message.textContent=result.state==="already"?say("Already in queue.","Уже в очереди."):say("Added to queue.","Добавлено в очередь.");}
    catch(_){if(dialog.open)message.textContent=say("Could not add to queue.","Не удалось добавить в очередь.");}finally{queue.disabled=!!(row.missing||row.unavailable);}
  });queue.disabled=play.disabled;actions.append(queue);}
- actions.append(back,message);return actions;
+ actions.append(back,message);
+ if(row.kind==="movie"&&nativeBridge&&row.nativePath){
+  const panel=create("details","dk-detail-extra-actions"),summary=create("summary",null,say("Movie Options","Настройки фильма")),buttons=create("div","dk-media-detail-actions");
+  panel.open=true;panel.append(summary,buttons);actions.append(panel);
+  const previousRow=contextRow,previousSeries=contextSeries;
+  const menu=configureContextActions(row,false,false,false);
+  if(menu)for(const source of menu.querySelectorAll("button[id]")){
+   if(source.hidden||source.id==="movieDetailsAction")continue;
+   const b=create("button","btn small",source.textContent);b.type="button";b.disabled=source.disabled;
+   b.addEventListener("click",()=>{
+    const latest=all.find(item=>item.id===row.id)||row;
+    configureContextActions(latest,false,false,false);
+    if(source.hidden||source.disabled){hideContextMenu();return;}
+    dialog.close();source.click();
+   });buttons.append(b);
+  }
+  contextRow=previousRow;contextSeries=previousSeries;
+ }
+ return actions;
 }
 function displayMovieDetails(row){
   const d=$("movieDetailsDialog");

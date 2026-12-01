@@ -153,3 +153,19 @@ html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-botto
  right:10px;color:#17243b;background:#f5f7fb;border:1px solid #647fa9;
  font-size:19px;cursor:nwse-resize;touch-action:none;user-select:none;
 }
+
+
+/* Classic torrent labels in the existing DVR inspector and categories. */
+.dk-dvr-center .dk-dvr-label-input{
+ box-sizing:border-box;flex:1 1 170px;min-width:140px;max-width:320px;
+ min-height:33px;padding:6px 10px;color:#f5f7fb;background:#15253a;
+ border:1px solid #8199ba;border-radius:5px;font:inherit;font-size:13px;
+}
+.dk-dvr-center .dk-dvr-label-input:focus-visible{
+ outline:2px solid #f5f7fb;outline-offset:1px;
+}
+.dk-dvr-center .dk-dvr-label-action{white-space:nowrap}
+.dk-dvr-center .dk-dvr-label-header{
+ font-size:13px;color:#e0eaf8;margin:12px 8px 5px;letter-spacing:.04em;
+}
+.dk-dvr-center .dk-dvr-cell-label{min-width:90px;max-width:150px;overflow:hidden;text-overflow:ellipsis}

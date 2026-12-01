@@ -1170,6 +1170,36 @@ async function serveNetwork(req,res){
   const fail=(status=404)=>{if(!res.headersSent)res.writeHead(status,{"Cache-Control":"no-store"});res.end();};
   if(!entry||(part&&(!resource||resource.suffix!==part[3]))||!["GET","HEAD"].includes(req.method)||networkClients.size>=12)return fail();
   if(entry.rtsp||entry.rtmp||entry.dash||entry.mms||entry.transfer)return fail();
+  // Torrent playback is a narrow bridge to Kinehall's own native P2P helper.
+  // The helper supplies a 127.0.0.1:/stream endpoint; renderer callers never
+  // select arbitrary localhost ports. Preserve HTTP byte-range seeking.
+  if(entry.torrentStream){
+    if(!root)return fail();
+    const requestedRange=req.headers.range;
+    if(requestedRange&&!/^bytes=(?:\d{1,16}-\d{0,16}|-\d{1,16})$/.test(requestedRange))return fail(416);
+    const headers=requestedRange?{Range:requestedRange}:{};
+    const upstream=netHTTP.request(entry.torrentStream,{method:req.method,headers,agent:false},reply=>{
+      if(![200,206,416].includes(reply.statusCode)){reply.destroy();return fail(502);}
+      const safe={"Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"bytes"};
+      for(const [key,name] of [["content-length","Content-Length"],["content-range","Content-Range"],["content-type","Content-Type"]]){
+        const value=reply.headers[key];
+        if(typeof value!=="string")continue;
+        if(key==="content-length"&&!/^\d{1,18}$/.test(value))continue;
+        if(key==="content-range"&&!/^bytes (?:\d{1,18}-\d{1,18}\/\d{1,18}|\*\/\d{1,18})$/.test(value))continue;
+        if(key==="content-type"&&!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(value))continue;
+        safe[name]=value;
+      }
+      res.writeHead(reply.statusCode,safe);
+      if(req.method==="HEAD"){reply.destroy();return res.end();}
+      reply.pipe(res);
+    });
+    networkClients.add(upstream);entry.clients.add(upstream);
+    upstream.once("close",()=>{networkClients.delete(upstream);entry.clients.delete(upstream);});
+    upstream.once("error",()=>{if(!res.headersSent)fail(502);else res.destroy();});
+    upstream.setTimeout(120000,()=>upstream.destroy(Error("Torrent stream timed out")));
+    res.once("close",()=>upstream.destroy());
+    upstream.end();return;
+  }
   // Virtual TV grants are created exclusively from Kinehall-owned channel IDs.
   // Never relax normal LAN address checks or proxy arbitrary localhost URLs.
   if(entry.virtual){
@@ -5915,6 +5945,37 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-dvr:center",(event,action,value)=>{
     if(!allowed(event)||activePage!=="library")throw Error("DVR request rejected");
     return dvrDownloads.handle(action,value);
+  });
+  // Existing torrent transfer remains running when switching to Player.
+  // No extra downloader or second playback engine is introduced.
+  ipcMain.handle("dk-dvr:play",async(event,id)=>{
+    if(!allowed(event)||activePage!=="library"||typeof id!=="string"||!/^[a-f0-9]{24}$/.test(id))
+      throw Error("Torrent player request rejected");
+    const job=dvrDownloads?.jobs.find(j=>j.id===id&&j.kind==="p2p");
+    if(!job||!["getting-metadata","downloading","seeding"].includes(job.state))
+      throw Error("Start the torrent before watching");
+    let token=null;
+    try{
+      const response=await dvrDownloads.handle("stream-start",{id});
+      const source=new URL(response?.url||"");
+      if(source.protocol!=="http:"||source.hostname!=="127.0.0.1"||
+         !/^[1-9]\d{0,4}$/.test(source.port)||Number(source.port)>65535||
+         source.pathname!=="/stream"||source.search||source.hash||source.username||source.password)
+        throw Error("Invalid local torrent stream");
+      if(networkGrants.size>=256)throw Error("Player network queue is full");
+      const port=await startNetworkProxy();
+      token=randomBytes(24).toString("hex");
+      networkGrants.set(token,{torrentStream:source,clients:new Set()});
+      await openPlayer(null,false,true);
+      if(!installedWindow()||activePage!=="library"||!showPage("player"))
+        throw Error("Player unavailable");
+      player.webContents.send("dk-live-tv:play-channel",{
+        grant:{token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"torrent"},
+        name:String(job.name||"Torrent video").slice(0,250),addon:true
+      });
+      token=null;
+      return true;
+    }finally{if(token)dropTVGrant(token);}
   });
   home.once("closed",stopVideoWallpaper);
   app.once("before-quit",stopVideoWallpaper);

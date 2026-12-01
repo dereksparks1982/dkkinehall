@@ -2573,7 +2573,8 @@ function syncCinema(){
   const titles=all.filter(row=>row.kind===mode&&cinemaEligible(row));
   n.titleCount.textContent=String(mode==="tv"?uniqueSeries(titles).length:titles.length);
  }
- const selected=live?"libraryLiveTV":home?"dkNavHome":watch?"dkNavWatch":collections?"dkNavCollections":mode==="tv"?"tabTV":collectionFilter.kind==="collection"?"dkNavCollections":"tabMovies";
+ const settingsOpen=Boolean(document.getElementById("dkInlineLibrarySettings")?.open);
+ const selected=settingsOpen?"librarySettings":live?"libraryLiveTV":home&&homeSearchOpen?"dkNavSearch":home?"dkNavHome":watch?"dkNavWatch":collections?"dkNavCollections":mode==="tv"?"tabTV":collectionFilter.kind==="collection"?"dkNavCollections":"tabMovies";
  for(const b of n.side.querySelectorAll(".dk-cinema-nav-button")){const label=say(b.dataset.en,b.dataset.ru);const span=b.querySelector(".dk-cinema-nav-label");if(span)span.textContent=label;b.title=label;b.setAttribute("aria-label",label);if(b.id===selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");if(b.hasAttribute("aria-selected"))b.setAttribute("aria-selected",String(b.id===selected));}
  const shortcut=$("dkSidebarServer");if(shortcut){shortcut.querySelector(".dk-cinema-nav-label").textContent=say("Server","Сервер");if(jfLast)paintJellyfinState(jfLast);else shortcut.setAttribute("aria-label",say("Server Settings","Настройки сервера"));}
  n.collapse.setAttribute("aria-label",say("Toggle sidebar","Свернуть или развернуть меню"));
@@ -3177,10 +3178,10 @@ function connect(){
     close.addEventListener("click",()=>{if(!busy)dlg.close();});
     dlg.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
     dlg.addEventListener("keydown",event=>{if(event.key==="Escape"&&!busy){event.preventDefault();event.stopPropagation();dlg.close();}});
-    dlg.addEventListener("close",()=>{button.setAttribute("aria-expanded","false");epoch++;reportEpoch++;serverPanel.hidden=true;diagnosticPanel.hidden=true;networkDiagPanel.hidden=true;networkDiagEpoch++;body.replaceChildren();button.focus();});
+    dlg.addEventListener("close",()=>{button.setAttribute("aria-expanded","false");epoch++;reportEpoch++;serverPanel.hidden=true;diagnosticPanel.hidden=true;networkDiagPanel.hidden=true;networkDiagEpoch++;body.replaceChildren();syncCinema();button.focus();});
     openCinemaSettings=async(category=null)=>{
       if(dlg.open){chooseCategory(category);return;}
-      const ticket=++epoch;dlg.show();button.setAttribute("aria-expanded","true");dlg.scrollIntoView({block:"nearest"});chooseCategory(category);setFeedback(category==="server"?"":"Loading settings…");body.inert=true;busy=true;
+      const ticket=++epoch;dlg.show();button.setAttribute("aria-expanded","true");syncCinema();dlg.scrollIntoView({block:"nearest"});chooseCategory(category);setFeedback(category==="server"?"":"Loading settings…");body.inert=true;busy=true;
       try{const sections=await nativeBridge.openSharedSettings(lang());if(ticket===epoch&&dlg.open){renderShared(sections);setFeedback("");}}
       catch(_){if(ticket===epoch&&dlg.open&&selectedCategory!=="server")setFeedback("Could not open settings.");}
       finally{busy=false;body.inert=false;}

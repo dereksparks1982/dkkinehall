@@ -15,6 +15,7 @@
   let refreshSegmentSkip=()=>{};
   let deferStartup=Boolean(window.DKLibraryBridge?.internalPages&&new URLSearchParams(location.search).get("settingsOnly")==="1");
   let mkvAudio = null;
+  let externalAudioControl = null; // Optional, independent audio slave.
   let userMuted = false;
   const screen = byId("screen");
   const pgsCanvas = byId("pgsOverlay");
@@ -1762,6 +1763,7 @@
     if (seekPreview) seekPreview.reset();
     state.current = -1;
     state.stopped = false;
+    externalAudioControl?.detach();
     clearSubtitles();
     if (mkvAudio) mkvAudio.stop();
     media.pause();
@@ -1933,6 +1935,7 @@
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
     clearAB();
     const previous=current();
+    externalAudioControl?.detach(); // Separate audio must not leak into the next item.
     if(previous&&previous!==state.queue[index])resetTVBuffer(previous);
     if(previous?.remuxAbort){
       previous.remuxAbort.abort();
@@ -5537,7 +5540,7 @@
   // A negotiated native digital session replaces decoded audio only while active.
   let digitalLink=null,digitalOpening=false,digitalWaiting=false,digitalPoll=0,digitalBusy=false,digitalGeneration=0,digitalSeekSerial=0;
   let digitalNotice=()=>{};
-  const digitalEligible=()=>{const item=current();return Boolean(item?.kind==="file"&&item.file&&!item.file.dvdToken&&!isStream(item)&&!state.stopped&&!media.ended&&media.playbackRate===1&&!userMuted&&!audioEffectsActive()&&!explicitStereo()&&!byId("dkVoiceEnabled")?.checked);};
+  const digitalEligible=()=>{const item=current();return Boolean(!externalAudioControl?.active()&&item?.kind==="file"&&item.file&&!item.file.dvdToken&&!isStream(item)&&!state.stopped&&!media.ended&&media.playbackRate===1&&!userMuted&&!audioEffectsActive()&&!explicitStereo()&&!byId("dkVoiceEnabled")?.checked);};
   const digitalIndex=()=>current()?.codecAudioIndex||0;
   const digitalDeviceKey="dk-kinehall.digital-output.device.v1";
   const digitalEnd=async(message)=>{
@@ -5566,6 +5569,7 @@
   const audioDelayAvailable=()=>Boolean(desktopVolume&&supportsVolumeBoost&&typeof AudioContextType?.prototype?.createDelay==="function"&&current()?.kind==="file"&&!current()?.audio&&!state.stopped&&!digitalOpening);
   const syncAudioDelay=(flush=false)=>{
     const desired=audioDelayAvailable()?audioDelayFor(current()):0;
+    if(externalAudioControl?.active())return routeAudioDelay(volumeAudioGraph,0,flush);
     if(mkvAudio?.active()){mkvAudio.setOffset?.(desired/1000);return routeAudioDelay(volumeAudioGraph,0,flush);}
     if(digitalLink)return routeAudioDelay(volumeAudioGraph,0,flush);
     if(desired>0&&!media.paused&&!media.seeking&&!media.ended){
@@ -5579,27 +5583,29 @@
     return routeAudioDelay(volumeAudioGraph,0,flush);
   };
   const applyVolume = () => {
+    const externalSelected=Boolean(externalAudioControl?.active());
     const separateAudio=Boolean(mkvAudio?.active());
-    if(!separateAudio&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
+    if(!separateAudio&&!externalSelected&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
       if(!ensureVolumeBoost()&&volumePercent>100)volumePercent=100;
     }
     syncAudioDelay();
     const center=setVoiceCenter(separateAudio?null:voiceoverCenterFactor());
     const originalLevel=volumePercent/100*(center?1:voiceoverOriginalFactor());
     media.volume=volumeAudioGraph?1:Math.min(1,originalLevel);
-    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||separateAudio||digitalLink||seamlessHandoff?.next===current()?0:originalLevel;
+    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||externalSelected||separateAudio||digitalLink||seamlessHandoff?.next===current()?0:originalLevel;
     if(seamlessHandoff)seamlessHandoff.audio.volume=seamlessGain();
-    media.muted=separateAudio||userMuted||!!digitalLink||Boolean(seamlessHandoff?.next===current());
+    media.muted=externalSelected||separateAudio||userMuted||!!digitalLink||Boolean(seamlessHandoff?.next===current());
     refreshAudioDelayUI();
     resumeBoost();
-    if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink?0:originalLevel);
+    if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink||externalSelected?0:originalLevel);
+    externalAudioControl?.setLevel(userMuted?0:volumePercent/100);
     updateVoiceoverGain();
     volumeSlider.value=String(volumePercent);
     byId("volumeValue").textContent=(userMuted?0:volumePercent)+"%";
     updateButtons();
   };
   seamlessGain=()=>userMuted?0:Math.min(1,volumePercent/100);
-  seamlessAllowed=()=>!digitalLink&&!mkvAudio?.active()&&volumePercent<=100&&
+  seamlessAllowed=()=>!digitalLink&&!externalAudioControl?.active()&&!mkvAudio?.active()&&volumePercent<=100&&
     !audioEffectsActive()&&!preferredSink&&outputPrefs.mode==="auto"&&!byId("dkVoiceEnabled")?.checked;
   seamlessRestore=()=>applyVolume();
   window.addEventListener("pagehide",resetSeamlessAudio);
@@ -5675,8 +5681,8 @@
       b.addEventListener("click",()=>{
         const item=current();if(!audioDelayAvailable()||!item?.key)return;
         const ms=step?clampAudioDelay(audioDelayFor(item)+step):0;
-        if(ms<0&&!digitalLink&&!mkvAudio?.active()&&(!codecPlayback||!item.file||item.file.dvdToken)){status("Audio advance requires a local file and the included decoder.");return;}
-        if(ms>0&&!digitalLink&&!mkvAudio?.active()&&!ensureVolumeBoost()){status("Audio delay unavailable for this output.");return;}
+        if(ms<0&&!externalAudioControl?.active()&&!digitalLink&&!mkvAudio?.active()&&(!codecPlayback||!item.file||item.file.dvdToken)){status("Audio advance requires a local file and the included decoder.");return;}
+        if(ms>0&&!externalAudioControl?.active()&&!digitalLink&&!mkvAudio?.active()&&!ensureVolumeBoost()){status("Audio delay unavailable for this output.");return;}
         const previousAdvance=item.audioAdvanceMs||0;
         const next=Object.assign(Object.create(null),audioDelayPrefs||{});
         delete next[item.key];if(ms)next[item.key]=ms;
@@ -5686,6 +5692,7 @@
           for(const key of Object.keys(next))Object.defineProperty(audioDelayPrefs,key,{value:next[key],writable:true,enumerable:true,configurable:true});
           write(audioSyncKey,audioDelayPrefs);
         }
+        if(externalAudioControl?.active()){externalAudioControl.sync(true);refreshAudioDelayUI();return;}
         if(digitalLink){++digitalSeekSerial;void digitalTick();refreshAudioDelayUI();return;}
         if(mkvAudio?.active()){mkvAudio.setOffset?.(ms/1000);refreshAudioDelayUI();return;}
         item.audioAdvanceMs=Math.max(0,-ms);
@@ -5707,6 +5714,55 @@
       syncNote.textContent=available?"Advance or delay audio by up to 5 seconds. Advancing ordinary decoded audio uses the included decoder; separate MKV and digital audio use their own clocks. Saved per video.":"Open a local video to adjust synchronization.";
     };
     section.append(syncTitle,syncRow,syncNote);refreshAudioDelayUI();
+    // VLC-style external audio belongs in this existing Audio settings group.
+    // File choices are session-only Blob URLs, never persisted as stale grants.
+    if(window.DKExternalAudio){
+      const externalTitle=document.createElement("strong");externalTitle.textContent="External audio track";
+      const externalRow=document.createElement("div");externalRow.className="inline-buttons";
+      const externalChoose=document.createElement("button"),externalRemove=document.createElement("button");
+      externalChoose.type=externalRemove.type="button";externalChoose.className=externalRemove.className="btn small";
+      externalChoose.textContent="Load external audio";externalRemove.textContent="Use original audio";
+      const externalLabel=document.createElement("p");externalLabel.className="helper";
+      externalLabel.setAttribute("role","status");
+      const fileInput=document.createElement("input");
+      fileInput.type="file";fileInput.accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.ac3,.dts,.mka";
+      fileInput.hidden=true;fileInput.setAttribute("aria-label","Choose external audio track");
+      const updateExternal=()=>{
+        const selected=Boolean(externalAudioControl?.active());
+        externalRemove.disabled=!selected;
+        externalChoose.disabled=!current()||current()?.kind!=="file"||!current()?.file||
+          !!current()?.file?.dvdToken||state.stopped;
+        externalLabel.textContent=selected?"External audio: "+externalAudioControl.name():
+          "Use a local audio file synchronized to this video. Audio delay controls above adjust its timing.";
+      };
+      externalAudioControl=window.DKExternalAudio.create({
+        media,
+        getDelayMs:()=>audioDelayFor(current()),
+        onState:active=>{if(active&&digitalLink)void digitalEnd();applyVolume();updateExternal();},
+        onLoading:name=>{externalLabel.textContent="Loading external audio: "+name;},
+        onError:message=>{status(message);updateExternal();},
+        onContext:context=>{
+          audioContexts.add(context);
+          if(preferredSink&&typeof context.setSinkId==="function")
+            void context.setSinkId(preferredSink).catch(()=>{});
+        },
+        onCloseContext:context=>audioContexts.delete(context)
+      });
+      externalChoose.addEventListener("click",()=>{if(!externalChoose.disabled)fileInput.click();});
+      fileInput.addEventListener("change",()=>{
+        const file=fileInput.files?.[0];fileInput.value="";
+        if(!file||externalChoose.disabled)return;
+        externalAudioControl.attach(file);
+      });
+      externalRemove.addEventListener("click",()=>externalAudioControl.detach());
+      byId("stop").addEventListener("click",()=>externalAudioControl.detach());
+      window.addEventListener("pagehide",()=>externalAudioControl.detach());
+      for(const event of ["loadedmetadata","emptied","ended","playing"])
+        media.addEventListener(event,updateExternal);
+      externalRow.append(externalChoose,externalRemove,fileInput);
+      section.append(externalTitle,externalRow,externalLabel);
+      updateExternal();
+    }
     for(const name of ["playing","pause","seeking","seeked","emptied","ended","loadedmetadata","error"]){
       media.addEventListener(name,()=>{syncAudioDelay(["pause","seeking","emptied","ended","error"].includes(name));refreshAudioDelayUI();});
     }

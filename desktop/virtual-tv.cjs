@@ -8,6 +8,9 @@ const http=require("node:http");
 const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
 const CHANNEL_LIMIT=128,CLIENT_LIMIT=4;
+const STATION_AUDIO=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac)$/i;
+const STATION_MEDIA=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i;
+function stationComponent(value){const name=safeText(value,80);if(!name||name==="."||name===".."||/[\\/:*?"<>|]/.test(name)||name.startsWith("."))throw Error("Choose a valid station or network name");return name;}
 const PRESET_CHANNELS=Object.freeze([
  {
   "preset": "all",
@@ -218,7 +221,7 @@ function guide(items,anchor,start,end){
   const item=findItem(items,anchor,t);if(!item)break;
   const at=t-item.offset,finish=Math.min(limit,at+item.seconds);
   if(finish<=t)break;
-  rows.push({title:item.title,start:at,end:finish,desc:item.kind==="tv"?item.series||"TV episode":"Movie",estimated:item.estimated});
+  rows.push({title:item.title,start:at,end:finish,desc:item.kind==="radio"?item.series||"Radio":item.kind==="tv"?item.series||"TV episode":"Movie",estimated:item.estimated});
   t=finish;
  }
  return rows;
@@ -294,7 +297,7 @@ function scheduledGuide(plan,items,start,end){
  const byPath=new Map(items.map(x=>[x.path,x]));
  return (plan||[]).filter(x=>x.end>start&&x.start<end).map(entry=>{
   const item=byPath.get(entry.path);if(!item)return null;
-  return {title:item.title,start:entry.start,end:entry.end,desc:item.kind==="tv"?item.series||"TV episode":"Movie",estimated:entry.estimated};
+  return {title:item.title,start:entry.start,end:entry.end,desc:item.kind==="radio"?item.series||"Radio":item.kind==="tv"?item.series||"TV episode":"Movie",estimated:entry.estimated};
  }).filter(Boolean);
 }
 class VirtualTV{
@@ -393,7 +396,22 @@ class VirtualTV{
   }
   this.pathChecks={rootKey,entries};this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
  }
+ stationFolder(channel,create=false){
+  const videos=fs.realpathSync(this.app.getPath("videos"));
+  let current=videos;for(const segment of ["Stations",stationComponent(channel.network),stationComponent(channel.folderName)]){
+   const next=path.join(current,segment);if(create){try{fs.mkdirSync(next,{mode:0o700});}catch(e){if(e.code!=="EEXIST")throw e;}}
+   const st=fs.lstatSync(next);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Station folder must be a real directory");current=next;
+  }return current;
+ }
+ stationItems(channel){
+  try{const folder=this.stationFolder(channel),items=[];for(const entry of fs.readdirSync(folder,{withFileTypes:true})){
+   if(!entry.isFile()||!STATION_MEDIA.test(entry.name))continue;
+   const file=path.join(folder,entry.name),st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||this.failedMedia?.has(file))continue;
+   items.push({path:file,mtime:Math.floor(st.mtimeMs),kind:"radio",title:path.parse(entry.name).name,series:channel.name,genres:[],audioOnly:STATION_AUDIO.test(entry.name)});
+  }return items;}catch(_){return [];}
+ }
  chosen(channel,catalog){
+  if(channel.kind==="radio")return this.stationItems(channel);
   const search=String(channel.filter||"").toLowerCase();
   const cutoff=!channel.preset&&channel.era==="classic"?1980:0;
   const selected=catalog.filter(item=>(channel.kind==="mixed"||item.kind===channel.kind)
@@ -469,18 +487,27 @@ class VirtualTV{
    const items=pools.get(c.id)||[],current=scheduledPoint(plans[c.id],items,now);
    if(!items.length)continue;
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
-     guideId:"dk-virtual-"+c.id,categories:[c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,
-     estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
+     guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,
+     estimated:items.some(x=>x.estimated),current:current?.title||""});
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
 
   return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,
    m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
-   note:"Automatic commercial sourcing is not yet connected. No invented advertisements."};
+   note:"Commercial-free My TV. Original recordings are preserved."};
  }
  async handle(action,value){
   if(action==="status")return this.status();
   if(action==="restore-presets"){this.restorePresets();return this.status();}
+  if(action==="create-radio"){
+   if(this.channels.length>=CHANNEL_LIMIT)throw Error("Station limit reached");
+   const name=stationComponent(value?.name),network=stationComponent(value?.network||"Personal Radio");
+   if(this.channels.some(c=>c.kind==="radio"&&c.network===network&&c.folderName===name))throw Error("Station already exists");
+   const used=new Set(this.channels.map(c=>String(c.number)));let number=100;while(used.has(String(number)))number++;
+   const c={id:randomBytes(8).toString("hex"),name,network,folderName:name,number:String(number),kind:"radio",era:"modern",filter:"",anchor:Math.floor(Date.now()/1000)};
+   this.stationFolder(c,true);this.channels.push(c);this.persist();return this.status();
+  }
+  if(action==="station-folder"){const c=this.channels.find(c=>c.id===String(value)&&c.kind==="radio");if(!c)throw Error("Unknown radio station");return this.stationFolder(c);}
   if(action==="create"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Virtual channel limit reached");
    const name=safeText(value?.name,80),kind=value?.kind,era=value?.era;
@@ -544,7 +571,7 @@ class VirtualTV{
    let point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
    if(!point)return fail("No available programmes remain in this station");
    if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};this.queueDurationSave();const revised=this.schedule(this.catalog(),Math.floor(Date.now()/1000));point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
-   try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!this.getSources().some(root=>this.inSource(root.path,actual))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){return recover(point,"media drive or file missing");}
+   try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!(channel.kind==="radio"?path.dirname(actual)===this.stationFolder(channel):this.getSources().some(root=>this.inSource(root.path,actual)))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){return recover(point,"media drive or file missing");}
    if(point.start===previousStart){
     // Avoid starting the next programme before its advertised airtime.
     // Estimated durations can leave a gap; reconnect rather than show a
@@ -555,7 +582,7 @@ class VirtualTV{
    }
    previousStart=point.start;let produced=false;
    // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
-   const started=Date.now(),args=["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
+   const started=Date.now(),args=point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-f","lavfi","-i","color=c=0x17243b:s=854x480:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-t",String(Math.max(1,point.remaining)),"-shortest","-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"]:["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
     "-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k",
     "-t",String(Math.max(1,point.remaining)),"-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"];
    let child;try{child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"],shell:false,env:this.codecEnv(ffmpeg)});}

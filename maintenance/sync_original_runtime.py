@@ -105,7 +105,7 @@ def sync(root, codec_source=None):
         codec_bundle.extra.update(candidate_entries(digital_candidate))
     library_bundle = LibraryBundle(source_root)
     library_bundle.prepare_dvb()
-    required = {"index.html","player.js","player.css","mkv-tracks.js",
+    required = {"index.html","player.js","player.css","episode-continuity.js","mkv-tracks.js",
                 "mkv-subtitles.js","pgs-subtitles.js","vobsub.js",
                 "queue-autoplay.js","folder-access.js","i18n.js",
                 "library.html","library-home.css","library-home.js",

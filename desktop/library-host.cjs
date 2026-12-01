@@ -6082,6 +6082,7 @@ function install(originalWindow,originalPlayer){
     else if(action==="series"){const url=tvURL(row?.url),title=tvString(row?.title);if(!url||!title||!s.folder)throw Error("Invalid series or recording folder");if(!s.series.some(x=>x.url===url&&x.title===title)&&s.series.length<100){s.series.push({url,title});saveDVR();}newDVRJob(row);}
     else if(action==="sync")updateSeries(row);
     else if(action==="cancel"){const j=s.jobs.find(x=>x.id===row);if(j&&["scheduled","recording"].includes(j.state)){const recording=j.state==="recording";j.state="cancelled";if(recording)dvrChild?.kill("SIGINT");saveDVR();}}
+    else if(action==="remove-job"){const at=s.jobs.findIndex(x=>x.id===row);if(at>=0&&!["scheduled","recording"].includes(s.jobs[at].state)){s.jobs.splice(at,1);saveDVR();}} // History only; never delete a recording file.
     else if(action==="remove-series"){s.series=s.series.filter(x=>!(x.url===row?.url&&x.title===row?.title));saveDVR();}
     else if(action!=="status")throw Error("Unknown recording action");
     return s;

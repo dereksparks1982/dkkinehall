@@ -2826,6 +2826,9 @@ function setupCinema(){
  // Continue Watching and Up Next must be interactive, not visual-only arrows.
  for(const [id,key] of [["continueToggle","continue"],["libraryUpNextToggle","upNext"]]){
   $(id)?.addEventListener("click",()=>{
+   // Empty Up Next is automatically minimized; do not persist a manual
+   // collapse when there are no recommendations to show yet.
+   if(key==="upNext"&&!$("libraryUpNext")?.children.length)return;
    homeShelfFolds[key]=!homeShelfFolds[key];
    persistHomeShelfFolds();applyHomeShelfFolds();
   });

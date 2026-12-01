@@ -1026,6 +1026,16 @@ html.dk-standalone .screen.dk-custom-picture>#media{
   width:var(--dk-picture-width)!important;height:var(--dk-picture-height)!important;
   max-width:none!important;max-height:none!important;
   object-fit:fill!important;clip-path:var(--dk-picture-clip);
+  transform:var(--dk-picture-transform,none)!important;
+  transform-origin:center center!important;
+}
+/* Crop the final rotated picture at the screen boundary, not pre-rotation. */
+html.dk-standalone .screen.dk-custom-picture{overflow:hidden;}
+html.dk-standalone .dk-picture-orientation-toggle{
+  display:flex;align-items:center;gap:9px;margin:7px 0;font-size:.86rem;
+}
+html.dk-standalone .dk-picture-orientation-toggle input{
+  accent-color:var(--dk-gold,#d0b27b);width:16px;height:16px;flex:none;
 }
 
 

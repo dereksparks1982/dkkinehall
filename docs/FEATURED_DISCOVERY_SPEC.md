@@ -1,5 +1,5 @@
 # DK Kinehall Featured Discovery and Where to Watch
-**Owner-approved requirements captured 2026-11-30 · Design specification only · No feature code built**
+**Owner-approved requirements captured 2026-11-30 · Partly implemented directly on main · Remaining provider integration and device acceptance pending**
 
 ## Decision
 
@@ -125,11 +125,11 @@ If a site is unavailable or the search URL pattern cannot be validated, display 
 5. The Pirate Bay and 1337x searchable links appear **directly below** the ordinary streaming providers, not elsewhere. Nyaa only when relevant. isoHunt and unverified mirrors are not silently added.
 6. Offline/timeout/provider-API failure leaves the existing hero responsive and the local-library playback untouched.
 7. Refresh, app restart, Home navigation, library changes and title matching do not duplicate suggestions, corrupt watch history or change newest-first history shelf order.
-8. Standalone visual, keyboard, window zoom and external-browser navigation are tested before acceptance. The spec's acceptance state remains **PLANNED** until then.
+8. Standalone visual, keyboard, window zoom and external-browser navigation are tested before acceptance. The spec's full acceptance state remains **PENDING** until then.
 
 ## Source review log
 
 - 2026-11-30: reviewed Plex Discover and Universal Watchlist documentation (URLs above).
 - 2026-11-30: reviewed Kinehall `docs/library-home.js`, `docs/library-store.js`, `docs/library-collections.js`, `docs/episode-metadata.js`, `docs/library-home.css`.
 - 2026-11-30: verified public references for TPB/1337x/Nyaa and historical isoHunt shutdown; provider identity/reachability must be revisited during implementation.
-- **No feature code was modified by this specification.** All subsequent development must go directly to existing GitHub `main`; no development/experimental branches, no GitHub Actions.
+- **Implementation update:** Discover cycling, outside-title matching and external search links now exist on `main`; verified streaming provider offers and installed UI acceptance remain incomplete. All changes stay on the existing `main` branch; no additional branches or GitHub Actions.

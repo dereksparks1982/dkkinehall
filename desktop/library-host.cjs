@@ -5679,6 +5679,61 @@ async function importLocalPlaylist(language){
   }finally{localPlaylistBusy=false;}
 }
 
+
+let localPlaylistExportBusy=false;
+// Export only local files already present in the original Player queue.
+// This is a native save dialog, never an arbitrary renderer-controlled write.
+async function exportLocalPlaylist(sources){
+  if(localPlaylistExportBusy)return {cancelled:true};
+  if(!Array.isArray(sources)||sources.length<1||sources.length>256)throw Error("Playlist item limit exceeded");
+  localPlaylistExportBusy=true;
+  try{
+    const found=[],seen=new Set();let skipped=0;
+    for(const source of sources){
+      const file=source?.path;
+      if(!source||!["native","picked"].includes(source.kind)||
+         typeof file!=="string"||!path.isAbsolute(file)||file.length>4096||
+         /[\x00-\x1f\x7f]/.test(file)||seen.has(file)){
+        skipped++;continue;
+      }
+      try{
+        // Native items retain the exact indexer identity used for playback.
+        if(source.kind==="native"&&source.id!==native.fileIdentity(file))throw Error("Media identity mismatch");
+        const stat=await fs.promises.stat(file);
+        if(!stat.isFile()||stat.size<=0)throw Error("Not a regular local file");
+        seen.add(file);
+        found.push(file);
+      }catch(_){skipped++;}
+    }
+    if(!found.length)return {saved:0,skipped};
+    const selected=await dialog.showSaveDialog(home,{
+      title:"Save Up Next as M3U8 playlist",
+      defaultPath:path.join(app.getPath("documents"),"DK-Kinehall-Queue.m3u8"),
+      filters:[{name:"UTF-8 M3U playlist",extensions:["m3u8"]}]
+    });
+    if(selected.canceled||!selected.filePath)return {cancelled:true};
+    let destination=selected.filePath;
+    if(!/\.m3u8$/i.test(destination))destination+=".m3u8";
+    // URL-encoded file entries preserve spaces, Unicode and # characters.
+    // No network source, shell command, or source media is modified.
+    const contents="#EXTM3U\n"+found.map(file=>pathToFileURL(file).href).join("\n")+"\n";
+    if(Buffer.byteLength(contents,"utf8")>1024*1024)throw Error("Playlist exceeds 1 MiB import limit");
+    const temporary=destination+".dk-"+randomBytes(8).toString("hex")+".tmp";
+    const output=await fs.promises.open(temporary,"wx",0o600);
+    try{
+      await output.writeFile(contents,"utf8");
+      await output.sync();
+      await output.close();
+      // Same-directory hard link publishes without overwriting an existing file.
+      await fs.promises.link(temporary,destination);
+    }finally{
+      await output.close().catch(()=>{});
+      await fs.promises.unlink(temporary).catch(()=>{});
+    }
+    return {saved:found.length,skipped,filename:path.basename(destination)};
+  }finally{localPlaylistExportBusy=false;}
+}
+
 async function openExternal(argv,cwd){
   const entries=[],seen=new Set();
   for(const arg of argv.slice(1)){
@@ -6257,6 +6312,10 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:import-local-playlist",(event,language)=>{
     if(!onlyPlayer(event)||activePage!=="player")throw Error("Playlist request rejected");
     return importLocalPlaylist(language);
+  });
+  ipcMain.handle("dk-library:export-local-playlist",(event,sources)=>{
+    if(!onlyPlayer(event)||activePage!=="player")throw Error("Playlist export rejected");
+    return exportLocalPlaylist(sources);
   });
   ipcMain.handle("dk-library:external-selection",event=>{
     if(!onlyPlayer(event))throw Error("External selection rejected");

@@ -1897,10 +1897,12 @@ async function openLibraryManagement(){
    for(const row of rows){
     const line=create("div","dk-library-source-row");line.append(create("span",null,row.path),button("Remove","Удалить",async()=>{if(!confirm(say("Remove this folder from the library? Files stay on disk.","Убрать папку из медиатеки? Файлы останутся на диске.")))return;assignedSources=await nativeBridge.removeLibrarySource(row.id);await store.applyNativeScope(assignedSources);},"dk-source-brown"));group.append(line);
    }
-   group.append(button("+ Add Folder","+ Добавить папку",async()=>{assignedSources=await nativeBridge.addLibrarySource(kind,lang());await store.applyNativeScope(assignedSources);},"dk-source-brown"),button(kind==="movie"?"Clear Movies":"Clear TV Shows",kind==="movie"?"Очистить фильмы":"Очистить сериалы",()=>reset(kind,preserve),"dk-source-red"));body.append(group);
+   const scanButton=create("button","btn dk-scan",kind==="movie"?"Scan Movies":"Scan TV");scanButton.type="button";scanButton.disabled=!rows.length;
+   scanButton.addEventListener("click",()=>{if(busy||scanning||maintaining||recoveringFile)return;dlg.close();void scan(true,kind);});
+   group.append(button("+ Add Folder","+ Добавить папку",async()=>{assignedSources=await nativeBridge.addLibrarySource(kind,lang());await store.applyNativeScope(assignedSources);},"dk-source-brown"),scanButton,button(kind==="movie"?"Clear Movies":"Clear TV Shows",kind==="movie"?"Очистить фильмы":"Очистить сериалы",()=>reset(kind,preserve),"dk-source-red"));body.append(group);
   }
   body.append(button("Reset Entire Library","Очистить всю медиатеку",()=>reset("all",preserve),"dk-source-red"));
-  const scanButton=create("button","btn dk-scan",say("Scan Library","Проверить медиатеку"));scanButton.type="button";scanButton.addEventListener("click",()=>{if(busy)return;dlg.close();void scan(true);});body.append(scanButton);
+
  }
  try{assignedSources=await nativeBridge.librarySources();draw();dlg.showModal();}catch(_){dlg.remove();status("Could not open Library Management.","Не удалось открыть управление медиатекой.",true);}
 }

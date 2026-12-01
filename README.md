@@ -30,6 +30,14 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
 
+## Sequential TV autoplay and viewer check-in (2026-11-30)
+
+**Source-built on `main`; the installed Ubuntu application still needs its normal updater.** After an owned TV episode reaches confirmed end-of-file, Kinehall checks the existing library for the next available episode of that same series, including when nothing is manually queued. That episode now **automatically starts after a 10-second Up Next countdown** rather than disappearing after the old 30-second recommendation timer. Manually queued sequential TV episodes use the same 10-second countdown. Existing movie recommendations and unrelated-show suggestions keep their separate manual recommendation behavior; non-TV queued media keep their original transition behavior.
+
+A **session-only 10-episode automatic handoff counter** prompts **“Are you still watching?”** after the tenth automatic next-episode start, during playback of the eleventh episode in that run. The prompt counts down 30 seconds while the episode plays. **Yes, keep watching** dismisses it and resets the cycle; **Stop now** or no reply invokes Kinehall's existing Stop control, preserving local-library resume behavior. Manually starting the next episode resets the automatic counter. The new helper `docs/episode-continuity.js` tracks same-series sequential episodes without changing the original file/codec/queue systems. The existing Player only has targeted glue for the two Up Next paths and the check-in overlay. Regression coverage: `node desktop/tests/episode-continuity.cjs`.
+
+Checked: JavaScript syntax for the modified player and helper, ten-episode counter behavior in a JS runtime, source wiring and ten-/thirty-second invariants. Not yet accepted: actual Surface/Ubuntu decoding, offline library access, seamless video navigation, check-in visibility during native playback, persistence of watched position after Stop.
+
 ## VLC-style sleep timer extension (2026-11-30)
 
 **Added without replacing any existing player, decoder, queue or recorder components.** Player → Playback settings → Sleep timer includes 5/10/15/30/45/60/90/120-minute choices, Start, a visible countdown and Cancel. When the timer expires, it uses the original Play/Pause control to pause playback and preserve the current position. It does **not** shut down the computer, end the app, alter the playlist, or persist its countdown after closing Kinehall. This is an optional convenience capability similar to VLC sleep-timer extensions, not a claim about a stock VLC desktop timer.

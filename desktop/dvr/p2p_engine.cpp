@@ -88,6 +88,8 @@ bool P2PEngine::force_reannounce(std::string& error) { error="P2P stub has no tr
 bool P2PEngine::force_recheck(std::string& error) { error="P2P stub has no transfer."; return false; }
 bool P2PEngine::set_file_priority(int, int, std::string& error) { error="P2P stub has no metadata."; return false; }
 std::vector<P2PTrackerInfo> P2PEngine::trackers() const { return {}; }
+bool P2PEngine::add_tracker(const std::string&, std::string& error) { error="P2P stub cannot add trackers."; return false; }
+bool P2PEngine::remove_tracker(const std::string&, std::string& error) { error="P2P stub cannot remove trackers."; return false; }
 void P2PEngine::enforce_seed_rules() {}
 void P2PEngine::shutdown() {}
 P2PStatus P2PEngine::status() const { return {}; }
@@ -108,6 +110,7 @@ std::string P2PEngine::libtorrent_version() const { return "libtorrent stub"; }
 #else
 
 #include <libtorrent/add_torrent_params.hpp>
+#include <libtorrent/announce_entry.hpp>
 #include <libtorrent/file_storage.hpp>
 #include <libtorrent/load_torrent.hpp>
 #include <libtorrent/magnet_uri.hpp>
@@ -392,6 +395,51 @@ std::vector<P2PTrackerInfo> P2PEngine::trackers() const {
         }
     } catch (const std::exception&) {}
     return out;
+}
+
+// The native helper also validates tracker input; its client is not trusted.
+static bool valid_tracker_address(const std::string& url) {
+    if (url.empty() || url.size() > 2048) return false;
+    for (const unsigned char c : url) if (c <= 32 || c == 127) return false;
+    const auto sep = url.find("://");
+    if (sep == std::string::npos) return false;
+    const std::string scheme = url.substr(0, sep);
+    if (scheme != "http" && scheme != "https" && scheme != "udp") return false;
+    const auto start = sep + 3;
+    const auto end = url.find_first_of("/?#", start);
+    const auto host = url.substr(start, end == std::string::npos ? std::string::npos : end - start);
+    return !host.empty() && host.find('@') == std::string::npos && url.find('#') == std::string::npos;
+}
+
+bool P2PEngine::add_tracker(const std::string& url, std::string& error) {
+    if (!valid_tracker_address(url)) { error = "Use a valid HTTP, HTTPS or UDP tracker URL."; return false; }
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    if (!impl_->valid()) { error = "No active P2P transfer."; return false; }
+    try {
+        const auto entries = impl_->handle.trackers();
+        if (entries.size() >= 128) { error = "Tracker limit reached."; return false; }
+        if (std::any_of(entries.begin(), entries.end(), [&](const lt::announce_entry& entry){ return entry.url == url; })) {
+            error = "Tracker is already in this torrent."; return false;
+        }
+        impl_->handle.add_tracker(lt::announce_entry(url));
+        impl_->handle.force_reannounce();
+        return true;
+    } catch (const std::exception& e) { error = e.what(); return false; }
+}
+
+bool P2PEngine::remove_tracker(const std::string& url, std::string& error) {
+    if (!valid_tracker_address(url)) { error = "Invalid tracker URL."; return false; }
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    if (!impl_->valid()) { error = "No active P2P transfer."; return false; }
+    try {
+        auto entries = impl_->handle.trackers();
+        const auto it = std::find_if(entries.begin(), entries.end(),
+            [&](const lt::announce_entry& entry){ return entry.url == url; });
+        if (it == entries.end()) { error = "Tracker is no longer in this torrent."; return false; }
+        entries.erase(it);
+        impl_->handle.replace_trackers(entries);
+        return true;
+    } catch (const std::exception& e) { error = e.what(); return false; }
 }
 
 void P2PEngine::enforce_seed_rules() {

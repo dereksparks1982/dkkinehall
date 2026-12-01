@@ -91,6 +91,8 @@ public:
     bool force_recheck(std::string& error);
     bool set_file_priority(int index, int priority, std::string& error);
     std::vector<P2PTrackerInfo> trackers() const;
+    bool add_tracker(const std::string& url, std::string& error);
+    bool remove_tracker(const std::string& url, std::string& error);
     void enforce_seed_rules();
 
     void shutdown();

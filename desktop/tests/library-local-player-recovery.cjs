@@ -49,7 +49,7 @@ function setup(){
     path:{join:(...parts)=>parts.join("/")},app:{getAppPath:()=>"/app"},
     console:{error:(...args)=>failures.push(args.join(" "))},
     require:()=>({install:()=>{if(env.codecFails)throw Error("optional codec unavailable");}}),
-    fileURLToPath:url=>url,codecFails:false,loadFails:false,loadGate:null,
+    fileURLToPath:url=>url,codecFails:false,loadFails:false,loadFailsOnce:false,loadGate:null,
     WebContentsView:function(){
       const view={url:"",destroyed:false,webContents:null,setVisible(){}};
       view.webContents={
@@ -58,6 +58,7 @@ function setup(){
         close:()=>{view.destroyed=true;},
         loadFile:async(file,opts)=>{
           if(env.loadGate)await env.loadGate;
+          if(env.loadFailsOnce){env.loadFailsOnce=false;throw Error("HTML loading failed once");}
           if(env.loadFails)throw Error("HTML loading failed");
           view.url="file:///app/docs/index.html";view.options=opts;
         }
@@ -120,5 +121,15 @@ function setup(){
   assert.deepEqual(overlapping.views[0].lastCommand,{
     channel:"dk-library:selection",id:"south-park-S06E07"
   },"The most recent episode request must reach the ready Player");
-  console.log("Original local Player launch, codec fallback, concurrent episodes, crashed view and load retry PASS");
+  // One failed load must not poison the serialized queue or block a newer
+  // episode request from recovering the original Player view.
+  const pendingRetry=setup();pendingRetry.env.loadFailsOnce=true;
+  const rejectedLaunch=pendingRetry.launch("south-park-S06E06");
+  const nextLaunch=pendingRetry.launch("south-park-S06E07");
+  await assert.rejects(()=>rejectedLaunch,/HTML loading failed once/);
+  assert.equal(await nextLaunch,true);
+  assert.equal(pendingRetry.views.length,2);
+  assert.equal(pendingRetry.views[0].destroyed,true);
+  assert.equal(pendingRetry.views[1].options.query.libraryItem,"south-park-S06E07");
+  console.log("Original local Player launch, codec fallback, concurrent episodes, failed-load queue recovery and crash retry PASS");
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -6164,6 +6164,14 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
+    if(action==="bulk-radio-folder"||action==="bulk-radio-drop")return (async()=>{
+      const network=typeof value?.network==="string"?value.network:"";
+      if(!virtualTV.channels.some(c=>c.kind==="radio"&&c.network===network))throw Error("Choose a radio network");
+      const selected=action==="bulk-radio-drop"?{canceled:false,filePaths:Array.isArray(value?.paths)?value.paths.filter(x=>typeof x==="string"&&path.isAbsolute(x)).slice(0,100):[]}:await dialog.showOpenDialog({title:"Choose radio recordings folder",properties:["openDirectory"]});
+      if(selected.canceled)return {canceled:true};
+      const result=await virtualTV.bulkImportRadio(network,selected.filePaths);
+      return {result,state:await virtualTV.status()};
+    })();
     if(action==="open-station-folder")return virtualTV.handle("station-folder",value).then(folder=>shell.openPath(folder)).then(error=>{if(error)throw Error(error);return true;});
     if(action==="import-station-media"||action==="drop-station-media")return (async()=>{
       const folder=await virtualTV.handle("station-folder",value?.id);

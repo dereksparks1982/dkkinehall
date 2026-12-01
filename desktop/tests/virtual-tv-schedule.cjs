@@ -69,3 +69,12 @@ try{
  fs.writeFileSync(path.join(dir,"channels.json"),JSON.stringify(engine.channels.filter(c=>c.preset!=="food")));assert(!new VirtualTV(options).channels.some(c=>c.preset==="food"));
 }finally{fs.rmSync(root,{recursive:true,force:true});}
 console.log("DK specialty channels, custom rotation and one-time migration PASS");
+
+const {matchRadioStation}=require("../virtual-tv.cjs");
+const radio=[{kind:"radio",name:"Los Santos Rock Radio",network:"GTA V"},{kind:"radio",name:"Radio Los Santos",network:"GTA V"},{kind:"radio",name:"Non-Stop-Pop FM",network:"GTA V"},{kind:"radio",name:"Radio Los Santos",network:"GTA San Andreas"}];
+assert.equal(matchRadioStation("GTA V - Los Santos Rock Radio (Full).mp3",radio,"GTA V"),radio[0]);
+assert.equal(matchRadioStation("GTA V Non Stop Pop FM.mp3",radio,"GTA V"),radio[2]);
+assert.equal(matchRadioStation("Radio Los Santos.mp3",radio,"GTA San Andreas"),radio[3]);
+assert.equal(matchRadioStation("Radio Los Santos and Non-Stop-Pop FM.mp3",radio,"GTA V"),null);
+assert.equal(matchRadioStation("Unknown station.mp3",radio,"GTA V"),null);
+console.log("DK network-scoped radio import matching PASS");

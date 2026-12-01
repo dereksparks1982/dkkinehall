@@ -30,6 +30,7 @@ const nativeLibrary=Object.freeze({
   liveTvGuideCache:(action,value=null)=>libIpc.invoke("dk-live-tv:guide-cache",String(action),value),
   liveTvDVR:(action,value=null)=>libIpc.invoke("dk-live-tv:dvr",String(action),value),
   dropStationMedia:(id,files)=>{const paths=[];for(const file of Array.from(files||[]).slice(0,100)){try{const p=libWebUtils.getPathForFile(file);if(p)paths.push(p);}catch(_){}}if(!paths.length)return Promise.reject(Error("Drop local audio or video files"));return libIpc.invoke("dk-live-tv:virtual","drop-station-media",{id:String(id),paths});},
+  dropRadioFolder:(network,files)=>{const paths=[];for(const file of Array.from(files||[]).slice(0,100)){try{const p=libWebUtils.getPathForFile(file);if(p)paths.push(p);}catch(_){}}if(!paths.length)return Promise.reject(Error("Drop a local folder or recordings"));return libIpc.invoke("dk-live-tv:virtual","bulk-radio-drop",{network:String(network),paths});},
   virtualTV:(action,value=null)=>libIpc.invoke("dk-live-tv:virtual",String(action),value),
   dvrCenter:(action,value=null)=>libIpc.invoke("dk-dvr:center",String(action),value),
   dvrPlay:id=>libIpc.invoke("dk-dvr:play",String(id)),

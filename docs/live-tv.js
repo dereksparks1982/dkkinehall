@@ -777,7 +777,42 @@ function showVirtual(radio=false){
  stationName.required=true;stationName.maxLength=80;networkName.maxLength=80;
  const createStation=el("button","dk-live-small","Create Station");createStation.type="submit";radioForm.append(stationName,networkName,createStation);
  radioForm.addEventListener("submit",async event=>{event.preventDefault();createStation.disabled=true;try{const state=await bridge.virtualTV("create-radio",{name:stationName.value,network:networkName.value});virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);stationName.value="";paintVirtualList();render();report("Station created. Open Folder to drag recordings into it, or choose Add Media.","Station created");}catch(e){report(String(e.message||e),"Cannot create station");}finally{createStation.disabled=false;}});
- controls.append(radio?radioForm:form,restore,virtualList,el("p","dk-live-muted","Commercial-free broadcasting. Original recordings remain intact."));
+ controls.append(radio?radioForm:form,restore);
+ if(radio){
+  const bulk=el("div","dk-virtual-editor"),network=el("select","dk-live-input"),summary=el("div","dk-live-muted"),drop=el("div","dk-station-drop","Drop a folder or completed radio recordings here");
+  network.setAttribute("aria-label","Radio network for automatic import");summary.setAttribute("role","status");
+  summary.style.gridColumn="1 / -1";summary.style.overflowWrap="anywhere";
+  const refreshNetworks=()=>{
+   const current=network.value,networks=[...new Set((virtualState?.channels||[]).filter(c=>c.kind==="radio").map(c=>c.network))].sort();
+   network.replaceChildren();for(const n of networks){const o=el("option","",n);o.value=n;network.append(o);}
+   network.value=networks.includes(current)?current:networks.includes("GTA V")?"GTA V":networks[0]||"";
+  };
+  let busy=false;
+  const run=async files=>{
+   if(busy)return;refreshNetworks();if(!network.value){report("No radio networks available","No radio networks available");return;}
+   busy=true;choose.disabled=true;network.disabled=true;drop.dataset.busy="1";summary.textContent="Importing completed recordings without modifying originals…";
+   try{
+    const response=files?await bridge.dropRadioFolder(network.value,files):await bridge.virtualTV("bulk-radio-folder",{network:network.value});
+    if(response.canceled){summary.textContent="Import cancelled.";return;}
+    const r=response.result;virtualState=response.state;virtualRows=virtualState.rows;virtualPrograms=new Map(virtualState.programs);
+    if(mode==="radio"){paintVirtualList();render();}
+    summary.replaceChildren(el("strong","",r.imported.length+" imported · "+r.existing.length+" existing · "+r.unmatched.length+" unmatched · "+r.skipped.length+" skipped"));
+    for(const [label,items] of [["Imported",r.imported],["Already present",r.existing],["Unmatched",r.unmatched],["Skipped",r.skipped]])if(items.length){
+     const detail=el("details","");detail.append(el("summary","",label+" ("+items.length+")"));const list=el("ul","");
+     for(const item of items)list.append(el("li","",item.name+(item.station?" → "+item.station:"")+(item.reason?" — "+item.reason:"")));
+     detail.append(list);summary.append(detail);
+    }
+    if(r.limited)summary.append(el("p","","Import limit reached. Select a smaller folder to import the remainder."));
+   }catch(e){summary.textContent="Import failed: "+String(e.message||e);}finally{busy=false;choose.disabled=false;network.disabled=false;delete drop.dataset.busy;}
+  };
+  const choose=button("Import Radio Folder","Import Radio Folder",()=>void run(null));
+  network.addEventListener("focus",refreshNetworks);drop.setAttribute("role","group");
+  drop.addEventListener("dragover",e=>{e.preventDefault();e.stopPropagation();if(!busy)drop.classList.add("dk-drop-active");});
+  drop.addEventListener("dragleave",()=>drop.classList.remove("dk-drop-active"));
+  drop.addEventListener("drop",e=>{e.preventDefault();e.stopPropagation();drop.classList.remove("dk-drop-active");if(!busy)void run(Array.from(e.dataTransfer.files));});
+  refreshNetworks();bulk.append(el("strong","","Automatic radio import"),network,choose,drop,summary);controls.append(bulk);
+ }
+ controls.append(virtualList,el("p","dk-live-muted","Commercial-free broadcasting. Original recordings remain intact."));
  paintVirtualList();render();void loadVirtual();
 }
 

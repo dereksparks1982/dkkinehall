@@ -1,3 +1,9 @@
+# DK Kinehall 1.53.0 development build
+
+Network-scoped automatic radio folder import with filename matching, folder picker and drag/drop, safe exclusive publication of completed recordings, and detailed import results. Original files are preserved; recently modified, ambiguous and unmatched recordings are skipped. Version reconciles the documented 1.52.0 development milestone and subsequent misnumbered 1.36.0–1.37.1 source changes. No historical tags are rewritten. Installed acceptance, standalone packaging and tag publication remain pending.
+
+---
+
 # DK Kinehall 1.37.1 development repair
 
 Corrected the 1.37.0 Live TV card styles rejected by the existing standalone packaging portrait-card invariant. Cards retain 3:4 geometry and artwork containers retain 2:3 geometry in both card and list views; larger artwork widths, equal card sizing and the 116px guide rows with 120 × 90px guide logos remain. The packaging guard is unchanged. Source invariant checked before committing; installed updater verification remains pending.

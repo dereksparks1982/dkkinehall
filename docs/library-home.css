@@ -1270,3 +1270,36 @@ html.dk-standalone .dk-cinema-watch #dkCinemaShelves[hidden] > .library-section:
 html.dk-standalone .dk-cinema #dkCinemaCollection[hidden]::before{
  content:none;
 }
+
+
+/* Library browsing: the Cards / List switch belongs beneath the search
+ * filters, not squeezed beside the Movies/TV heading. Home keeps its
+ * header placement because the search bar is normally hidden there. */
+html.dk-standalone body .dk-cinema .dk-library-view-switch.dk-library-view-under-filters{
+ display:flex;align-items:center;justify-content:flex-start;
+ gap:10px!important;width:fit-content;max-width:100%;
+ min-height:44px;box-sizing:border-box;
+ margin:1px 0 12px!important;padding:0!important;
+}
+html.dk-standalone body .dk-cinema .dk-library-view-under-filters .dk-library-view-choice{
+ box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
+ width:116px!important;min-width:105px!important;max-width:calc((100vw - 52px)/2);
+ height:43px!important;min-height:43px!important;
+ padding:9px 15px!important;border-radius:7px!important;
+ border:1px solid #8da6c9!important;
+ background:#233f65!important;color:#fff!important;
+ font-size:15px!important;line-height:1.1!important;font-weight:650!important;
+ cursor:pointer;white-space:nowrap;
+}
+html.dk-standalone body .dk-cinema .dk-library-view-under-filters .dk-library-view-choice[aria-pressed="true"]{
+ background:#f5f7fb!important;color:#17243b!important;border-color:#f5f7fb!important;
+}
+html.dk-standalone body .dk-cinema .dk-library-view-under-filters .dk-library-view-choice:focus-visible{
+ outline:2px solid #ffe02b!important;outline-offset:2px;
+}
+html.dk-standalone body .dk-cinema .dk-library-view-under-filters .dk-library-view-choice:hover:not([aria-pressed="true"]){
+ background:#365882!important;
+}
+html.dk-standalone body .dk-cinema .dk-library-view-switch[hidden]{
+ display:none!important;
+}

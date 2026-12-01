@@ -3107,7 +3107,8 @@
       {id:"edgeMode",label:"Gradient / edge effect",min:0,max:3,step:1,neutral:0,unit:""},
       {id:"edgeStrength",label:"Edge intensity",min:0,max:100,step:1,neutral:50,unit:"%"},
       {id:"filmGrain",label:"Film grain",min:0,max:100,step:1,neutral:0,unit:"%"},
-      {id:"brightnessThreshold",label:"Brightness threshold (0 = Off)",min:0,max:100,step:1,neutral:0,unit:"%"}
+      {id:"brightnessThreshold",label:"Brightness threshold (0 = Off)",min:0,max:100,step:1,neutral:0,unit:"%"},
+      {id:"waveDistortion",label:"Wave / water distortion (0 = Off)",min:0,max:100,step:1,neutral:0,unit:"%"}
     ];
     const saved=read(key,{})||{},values={},controls=new Map();
     const presetKey="dk-kinehall.picture-presets.v1",perMediaKey="dk-kinehall.picture-per-media.v1";
@@ -3270,8 +3271,27 @@
       svgNode("feFunc"+channel,{type:"discrete",tableValues:"0 1"}));
     thresholdTransfer.append(...thresholdChannels);
     thresholdFilter.append(thresholdLuma,thresholdTransfer);
+    // Optional animated displacement of the video surface, similar to VLC's
+    // wave/water distortion. Source frames, subtitles and decoder are untouched.
+    const waveFilter=svgNode("filter",{
+      id:"dk-picture-wave",x:0,y:0,width:"100%",height:"100%",
+      "color-interpolation-filters":"sRGB"
+    });
+    const waveTurbulence=svgNode("feTurbulence",{
+      type:"turbulence",baseFrequency:"0.005 0.042",numOctaves:1,
+      seed:3,stitchTiles:"stitch",result:"dk-wave-noise"
+    });
+    const waveMotion=svgNode("animate",{
+      attributeName:"seed",values:"3;5;7;3",dur:"5s",repeatCount:"indefinite"
+    });
+    waveTurbulence.append(waveMotion);
+    const waveDisplacement=svgNode("feDisplacementMap",{
+      in:"SourceGraphic",in2:"dk-wave-noise",scale:0,
+      xChannelSelector:"R",yChannelSelector:"G"
+    });
+    waveFilter.append(waveTurbulence,waveDisplacement);
     defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter,
-      posterizeFilter,edgeFilter,grainFilter,thresholdFilter);svg.append(defs);
+      posterizeFilter,edgeFilter,grainFilter,thresholdFilter,waveFilter);svg.append(defs);
     document.body.append(svg);
     const section=document.createElement("section");
     section.id="pictureEnhancements";section.className="player-settings-section dk-picture-settings";
@@ -3422,6 +3442,9 @@
         const table=Array.from({length:256},(_,index)=>index<cutoff?"0":"1").join(" ");
         for(const channel of thresholdChannels)channel.setAttribute("tableValues",table);
         filters.push("url(#dk-picture-brightness-threshold)");
+      }
+      if(window.DKVideoWave?.apply(waveTurbulence,waveDisplacement,values.waveDistortion)){
+        filters.push("url(#dk-picture-wave)");
       }
       // A neutral picture uses no filter at all. Do not alter overlays,
       // controls or artwork, and do not force CPU copies of each video frame.

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.50.0";
+const VERSION="1.51.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -6165,9 +6165,9 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
     if(action==="open-station-folder")return virtualTV.handle("station-folder",value).then(folder=>shell.openPath(folder)).then(error=>{if(error)throw Error(error);return true;});
-    if(action==="import-station-media")return (async()=>{
+    if(action==="import-station-media"||action==="drop-station-media")return (async()=>{
       const folder=await virtualTV.handle("station-folder",value?.id);
-      const selected=await dialog.showOpenDialog({title:"Add station media",properties:["openFile","multiSelections"],filters:[{name:"Audio and video",extensions:["mp3","flac","m4a","aac","ogg","opus","wav","wma","aiff","aif","alac","mp4","mkv","webm","avi","mov","mpeg","mpg","m4v"]}]});
+      const selected=action==="drop-station-media"?{canceled:false,filePaths:Array.isArray(value?.paths)?value.paths.filter(x=>typeof x==="string"&&path.isAbsolute(x)).slice(0,100):[]}:await dialog.showOpenDialog({title:"Add station media",properties:["openFile","multiSelections"],filters:[{name:"Audio and video",extensions:["mp3","flac","m4a","aac","ogg","opus","wav","wma","aiff","aif","alac","mp4","mkv","webm","avi","mov","mpeg","mpg","m4v"]}]});
       if(selected.canceled)return virtualTV.status();
       for(const file of selected.filePaths){
         if(!/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i.test(file))continue;

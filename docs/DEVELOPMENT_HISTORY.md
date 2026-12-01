@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — VLC picture rotation and flipping
+
+Extended the existing Player Picture Settings with 90°/180°/270° clockwise rotation, horizontal/vertical mirroring and an orientation-specific reset. Added `docs/picture-orientation.js`, which computes transformed portrait/landscape dimensions, pan/zoom and clipping without altering the transport or media file. The existing PGS/DVD bitmap overlay canvas receives the same transform. Persistent local defaults remain unrotated/unflipped. Added `desktop/tests/picture-orientation.cjs` and refreshed Player scripts/styles on `main`; README and roadmap updated. Source and pure geometry checks completed, actual Linux media visual tests pending. User explicitly requested GitHub build only, not local update.
+
 ## 2026-11-30 — VLC playback statistics in existing Player
 
 Implemented live playback statistics inside the existing Media Information dialog, rather than adding another window or playback engine. Player exposes measured position, duration, speed, buffer, decoder readiness, frames and drops when reported, observed FPS, wait/stall counts and optional existing stream bridge rates. Unsupported counters remain visibly unreported. Timer is active only while the dialog is open, with per-media reset and isolated non-blocking stream stats lookup. Added `docs/playback-statistics.js`, updated Player HTML/CSS/script references, required runtime resource check in the existing Linux updater, and `desktop/tests/playback-statistics.cjs`. Committed directly to main. Source and deterministic helper checks pass; installed decoder/UI acceptance has not been performed.

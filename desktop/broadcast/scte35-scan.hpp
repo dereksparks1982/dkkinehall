@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <istream>
 #include <map>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -59,7 +60,7 @@ inline bool valid_section(const std::vector<uint8_t>& bytes) {
 inline void on_section(Report& report, unsigned pid,
                        unsigned long long packet,
                        const std::vector<uint8_t>& bytes,
-                       size_t max_cues=1000) {
+                       size_t max_cues=std::numeric_limits<size_t>::max()) {
   ++report.sections;
   if(!valid_section(bytes)){++report.bad_sections;return;}
   if(report.cues.size()>=max_cues){++report.cues_over_limit;return;}
@@ -81,7 +82,7 @@ inline void on_section(Report& report, unsigned pid,
   }
   report.cues.push_back(cue);
 }
-inline Report scan(std::istream& in,size_t max_cues=1000) {
+inline Report scan(std::istream& in,size_t max_cues=std::numeric_limits<size_t>::max()) {
   Report report;
   std::map<unsigned,std::vector<uint8_t>> pending;
   std::map<unsigned,int> continuity;

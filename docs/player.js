@@ -3487,7 +3487,7 @@
       const logoSettings={position:logoPosition,
         size:Number.isFinite(logoSaved.size)?Math.min(40,Math.max(5,logoSaved.size)):20,
         opacity:Number.isFinite(logoSaved.opacity)?Math.min(100,Math.max(0,logoSaved.opacity)):85};
-      let logoURL=null,logoSize=null;
+      let logoURL=null,logoSize=null,logoGeneration=0;
       const logoOverlay=document.createElement("img");
       logoOverlay.id="dkVideoLogoOverlay";logoOverlay.alt="";
       logoOverlay.setAttribute("aria-hidden","true");logoOverlay.hidden=true;
@@ -3545,6 +3545,7 @@
       };
       const saveLogoOptions=()=>write(logoKey,logoSettings);
       const removeLogo=()=>{
+        ++logoGeneration;
         logoOverlay.hidden=true;logoOverlay.removeAttribute("src");
         if(logoURL)URL.revokeObjectURL(logoURL);
         logoURL=null;logoSize=null;logoInput.value="";clear.disabled=true;
@@ -3557,16 +3558,18 @@
           !["image/png","image/jpeg","image/webp"].includes(file.type)){
           logoInput.value="";status("Select a PNG, JPEG or WebP image under 5 MiB.");return;
         }
-        const url=URL.createObjectURL(file);
+        const url=URL.createObjectURL(file),generation=++logoGeneration;
         try{
           const probe=new Image();probe.src=url;await probe.decode();
+          if(generation!==logoGeneration){URL.revokeObjectURL(url);return;}
           if(!probe.naturalWidth||!probe.naturalHeight||
             probe.naturalWidth>8192||probe.naturalHeight>8192)throw Error("Invalid image dimensions");
           removeLogo();logoURL=url;
           logoSize={width:probe.naturalWidth,height:probe.naturalHeight};
           logoOverlay.src=url;clear.disabled=false;renderLogo();
           status("Video logo loaded for this session.",true);
-        }catch(_){URL.revokeObjectURL(url);status("Could not display this logo image.");}
+        }catch(_){if(logoURL===url)removeLogo();else URL.revokeObjectURL(url);
+          status("Could not display this logo image.");}
         finally{logoInput.value="";}
       });
       opacity.input.addEventListener("input",()=>{

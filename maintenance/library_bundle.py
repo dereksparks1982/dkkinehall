@@ -119,6 +119,7 @@ class LibraryBundle:
         binary=Path(self.dvb_temp.name)/"dk-atsc"
         try:
             subprocess.run([compiler,"-std=c++17","-O2","-pthread",
+                "-I",str(source/"vendor"),
                 str(source/"dk-atsc.cpp"),str(source/"tuner_backend.cpp"),"-o",str(binary)],
                 check=True,timeout=180)
             self.dvb_binary=binary

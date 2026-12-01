@@ -338,11 +338,11 @@
   const labelSave=button("Set label",()=>void command("label",{id:job.id,label:label.value}),"dk-dvr-label-action");
   const labelClear=button("Clear label",()=>void command("label",{id:job.id,label:""}),"dk-dvr-label-action");
   labelControls.append(label,labelSave,labelClear);
-  const plan=downloads?.schedule||{enabled:false,start:"00:00",end:"06:00",down:0,up:0};
-  const scheduleHeading=el("h4","","Daily bandwidth schedule");
+  const plan=downloads?.schedule||{enabled:false,start:"00:00",end:"06:00",down:0,up:0,days:[0,1,2,3,4,5,6]};
+  const scheduleHeading=el("h4","","Weekly bandwidth schedule");
   const scheduleControls=el("div","dk-dvr-control-line dk-dvr-schedule-controls");
   const scheduleOn=el("input");scheduleOn.type="checkbox";scheduleOn.checked=plan.enabled===true;
-  scheduleOn.setAttribute("aria-label","Enable daily torrent bandwidth schedule");
+  scheduleOn.setAttribute("aria-label","Enable weekly torrent bandwidth schedule");
   const enableLabel=el("label","dk-dvr-schedule-enabled");
   enableLabel.append(scheduleOn,el("span","","Enabled"));
   const timeField=(text,value)=>{
@@ -353,16 +353,27 @@
   const from=timeField("From",plan.start||"00:00"),until=timeField("Until",plan.end||"06:00");
   const scheduleDown=numeric("Scheduled down KiB/s"),scheduleUp=numeric("Scheduled up KiB/s");
   scheduleDown.value=String(plan.down||0);scheduleUp.value=String(plan.up||0);
+  const dayRow=el("div","dk-dvr-schedule-days");
+  dayRow.setAttribute("role","group");dayRow.setAttribute("aria-label","Days when scheduled limits apply");
+  const dayChecks=[];
+  for(const [day,name] of [[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"],[0,"Sun"]]){
+   const cell=el("label","dk-dvr-schedule-day");
+   const input=el("input");input.type="checkbox";
+   input.checked=Array.isArray(plan.days)?plan.days.includes(day):true;
+   input.setAttribute("aria-label",name);cell.append(input,el("span","",name));
+   dayRow.append(cell);dayChecks.push({day,input});
+  }
   scheduleControls.append(enableLabel,from.label,until.label,scheduleDown,scheduleUp,
    button("Save schedule",()=>void command("schedule",{
     enabled:scheduleOn.checked,start:from.input.value,end:until.input.value,
-    down:Number(scheduleDown.value)||0,up:Number(scheduleUp.value)||0
+    down:Number(scheduleDown.value)||0,up:Number(scheduleUp.value)||0,
+    days:dayChecks.filter(row=>row.input.checked).map(row=>row.day)
    }),"dk-dvr-schedule-action"));
   const scheduleNote=el("p","dk-dvr-muted dk-dvr-schedule-note",
    (downloads?.scheduleActive?"Scheduled caps active now. ":"Outside scheduled hours. ")+
-   "0 KiB/s means unlimited. Matching start/end means all day; individual torrent limits apply outside the window.");
+   "0 KiB/s means unlimited. Overnight windows continue into the next day; individual limits apply outside selected days and hours.");
   settings.append(el("h4","","P2P controls"),labelControls,speeds,seeds,
-   scheduleHeading,scheduleControls,scheduleNote,el("div","dk-dvr-control-line"));
+   scheduleHeading,scheduleControls,dayRow,scheduleNote,el("div","dk-dvr-control-line"));
   const actions=settings.lastChild;
   actions.append(execButton("Reannounce","reannounce",{id:job.id}),execButton("Recheck","recheck",{id:job.id}),
    button("Watch in Player",async()=>{

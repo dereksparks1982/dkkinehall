@@ -79,33 +79,48 @@
   if(bounds.width<380||bounds.height<180)return;
   d.classList.add("dk-sizeable-menu");
   const actions=document.createElement("div");actions.className="dk-menu-size-actions";
-  const reset=document.createElement("button");reset.type="button";reset.className="dk-menu-size-reset";
-  reset.textContent="Reset";reset.title="Restore default menu size";reset.setAttribute("aria-label","Reset menu size");
-  const grip=document.createElement("button");grip.type="button";grip.className="dk-menu-size-grip";
-  grip.textContent="⇲";grip.title="Drag to resize menu";grip.setAttribute("aria-label","Resize menu");
-  const clamp=(value,min,max)=>Math.min(Math.max(value,min),max);
-  const apply=(width,height)=>{
-   d.style.width=clamp(Math.round(width),Math.min(300,window.innerWidth-24),Math.max(300,window.innerWidth-24))+"px";
-   d.style.height=clamp(Math.round(height),160,Math.max(160,window.innerHeight-24))+"px";
+  const reset=document.createElement("button");reset.type="button";reset.className="dk-player-reset";
+  reset.textContent="↺";reset.title="Reset window size and position";reset.setAttribute("aria-label",reset.title);
+  const grip=document.createElement("button");grip.type="button";grip.className="dk-player-resize";
+  grip.textContent="◢";grip.title="Drag to resize window";grip.setAttribute("aria-label",grip.title);
+  const keys=["position","inset","top","left","right","bottom","margin","transform","width","height","max-width","max-height","min-width","min-height"];
+  let original=null,cancelPointer=null;
+  const clamp=(v,min,max)=>Math.min(Math.max(v,min),Math.max(min,max));
+  const snapshot=()=>{
+   const rect=d.getBoundingClientRect(),zoom=rect.width/Math.max(1,d.offsetWidth)||1;
+   if(!original)original=keys.map(k=>[k,d.style.getPropertyValue(k),d.style.getPropertyPriority(k)]);
+   return {rect,zoom};
   };
-  reset.addEventListener("click",()=>{d.style.removeProperty("width");d.style.removeProperty("height");});
-  let drag=null;
-  grip.addEventListener("pointerdown",event=>{
-   if(event.button!==0)return;
-   const rect=d.getBoundingClientRect();drag={id:event.pointerId,x:event.clientX,y:event.clientY,w:rect.width,h:rect.height};
-   grip.setPointerCapture(event.pointerId);event.preventDefault();
-  });
-  grip.addEventListener("pointermove",event=>{
-   if(!drag||drag.id!==event.pointerId)return;
-   apply(drag.w+event.clientX-drag.x,drag.h+event.clientY-drag.y);
-  });
-  const end=event=>{if(drag?.id===event.pointerId)drag=null;};
-  grip.addEventListener("pointerup",end);grip.addEventListener("pointercancel",end);
+  const layout=(left,top,width,height,z)=>{
+   const w=clamp(width,Math.min(300*z,innerWidth-left),innerWidth-left),h=clamp(height,Math.min(160*z,innerHeight-top),innerHeight-top);
+   const set=(key,value)=>d.style.setProperty(key,value,"important");
+   set("position","fixed");set("inset","auto");set("margin","0");set("transform","none");
+   set("left",left/z+"px");set("top",top/z+"px");
+   set("max-width","none");set("max-height","none");set("min-width","0");set("min-height","0");
+   set("width",w/z+"px");set("height",h/z+"px");
+  };
+  const restore=()=>{cancelPointer?.();if(original){for(const [key,value,priority] of original){if(value)d.style.setProperty(key,value,priority);else d.style.removeProperty(key);}original=null;}};
+  reset.onclick=restore;d.addEventListener("close",restore);
+  const startPointer=(element,event,move)=>{
+   if(event.button!==0&&event.pointerType!=="touch")return;
+   event.preventDefault();event.stopPropagation();cancelPointer?.();
+   const {rect,zoom}=snapshot(),id=event.pointerId,x=event.clientX,y=event.clientY;
+   element.setPointerCapture(id);
+   const onMove=e=>{if(e.pointerId===id){e.preventDefault();move(rect,zoom,e.clientX-x,e.clientY-y);}};
+   const end=e=>{if(e.pointerId!==id)return;for(const type of ["pointerup","pointercancel","lostpointercapture"])element.removeEventListener(type,end);element.removeEventListener("pointermove",onMove);cancelPointer=null;if(element.hasPointerCapture(id))element.releasePointerCapture(id);};
+   cancelPointer=()=>end({pointerId:id});element.addEventListener("pointermove",onMove);
+   for(const type of ["pointerup","pointercancel","lostpointercapture"])element.addEventListener(type,end);
+  };
+  grip.addEventListener("pointerdown",event=>startPointer(grip,event,(r,z,dx,dy)=>layout(r.left,r.top,r.width+dx,r.height+dy,z)));
+  const heading=d.querySelector(":scope > h2,:scope > header,:scope > .dk-discover-details-head,:scope > .dk-studio-header,:scope > .dk-library-settings-heading");
+  if(heading){heading.classList.add("dk-dialog-drag-handle");heading.addEventListener("pointerdown",event=>{
+   if(event.target.closest("button,a,input,select,textarea"))return;
+   startPointer(heading,event,(r,z,dx,dy)=>layout(clamp(r.left+dx,0,innerWidth-r.width),clamp(r.top+dy,0,innerHeight-r.height),r.width,r.height,z));
+  });}
   grip.addEventListener("keydown",event=>{
    if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key))return;
-   event.preventDefault();const rect=d.getBoundingClientRect(),step=event.shiftKey?80:25;
-   apply(rect.width+(event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),
-    rect.height+(event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0));
+   event.preventDefault();const {rect:r,zoom:z}=snapshot(),step=event.shiftKey?80:25;
+   layout(r.left,r.top,r.width+(event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),r.height+(event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0),z);
   });
   actions.append(reset,grip);d.append(actions);
  };

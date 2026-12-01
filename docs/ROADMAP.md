@@ -1,3 +1,9 @@
+## 1.38.0 My TV and Discover (2026-12-01)
+
+Added offline vector station marks for all twenty presets in the shared card/list/guide renderer. Discover preferences now open from a top-right hamburger button instead of right-clicking. My TV retries up to three failed media selections, temporarily excludes failing files for five minutes, and recomputes schedules; source files are untouched. Runtime verification, full broadcaster diagnosis and release tagging remain outstanding.
+
+---
+
 ## 1.37.0 My TV lineup (2026-12-01)
 
 Added twenty themed presets; migrated existing All to Movies (nonanimated films only), Classics to pre-2000 nonanimated films, retained IDs/custom channels and removed old presets. Holiday includes holiday films and animated specials, seasonal preference with conservative title/metadata matching. Empty channels hidden from guide, visible in management. Removed 3,000 catalog and 600 per-channel truncation; short catalog cache and duration-change schedule invalidation. Custom channel safety limit now 128 total stations, not unlimited. Actual runtime tuning, logos, manual holiday overrides, and full broadcaster recovery still pending. Duplicate Manager and updater shutdown improvements remain pending.

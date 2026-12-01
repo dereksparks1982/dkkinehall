@@ -28,7 +28,7 @@ const css=read("docs/player.css"),pack=read("maintenance/sync_original_runtime.p
 new vm.Script(player);
 assert(player.includes("const logoEngine=window.DKVideoLogoOverlay;"));
 assert.equal(player.split('logoOverlay.id="dkVideoLogoOverlay"').length-1,1,"Exactly one logo surface");
-assert(player.includes('section.append(row);')&&player.includes('heading.textContent="Video logo overlay"'));
+assert(player.includes('section.append(row);')&&player.includes('heading.textContent="Video overlays"'));
 assert(player.includes('logoInput.accept="image/png,image/jpeg,image/webp"'));
 assert(player.includes('file.size>5*1024*1024'));
 assert(player.includes('await probe.decode()'));

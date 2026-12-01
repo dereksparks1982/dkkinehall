@@ -1,3 +1,9 @@
+## 1.48.0 Library Management scoped scanning (2026-12-01)
+
+Replaced the combined Scan Library button inside Library Management with Scan Movies and Scan TV in their respective source groups, between Add Folder and Clear. Each calls the existing manual collection-scoped scanner with its explicit source kind. Empty source groups disable their scan button; active operations prevent overlapping scans. Existing folder assignments, clear controls, history preservation, Reset Entire Library and scan actions elsewhere remain unchanged. Installed UI, compiled packaging and tagging remain unverified.
+
+---
+
 ## 1.47.0 Duplicate Manager and shared window controls (2026-12-01)
 
 Replaced the possible-duplicates report with per-copy Play, Keep, Show in Folder, File Information (on-demand resolution/codec) and Move to Trash; group Keep All and Skip, plus manual reopening from Settings maintenance. Native deletion for this manager is Trash-only, with confirmation and existing path revalidation; no automatic removal or permanent deletion. Matches remain title/episode candidates, not byte-verified identical files. Shared larger standalone HTML dialogs now use Player's ◢ and ↺ glyphs, 25px styling, anchored top-left resizing, zoom-adjusted coordinates, pointer capture cleanup and heading movement where supported. Reset restores original position/size; removed competing Discover drag handler. Compact/excluded dialogs retain existing behavior. Source committed; installed cursor tracking, other custom non-dialog surfaces, packaging and release tagging require acceptance.

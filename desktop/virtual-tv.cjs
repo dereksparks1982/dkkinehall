@@ -8,6 +8,15 @@ const http=require("node:http");
 const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
 const CHANNEL_LIMIT=32,MEDIA_LIMIT=600,CLIENT_LIMIT=4;
+// Built-in local networks use 1, 2 and 3; user-created channels stay 901+.
+const PRESET_CHANNELS=Object.freeze([
+ {preset:"all",number:"1",name:"All",kind:"mixed",era:"modern",filter:""},
+ {preset:"cartoons",number:"2",name:"Cartoons",kind:"mixed",era:"modern",filter:""},
+ {preset:"classics",number:"3",name:"Classics",kind:"mixed",era:"classic",filter:""}
+]);
+const CARTOON_SERIES=/\b(?:looney tunes|merrie melodies|tom and jerry|south park|the simpsons|the smurfs|scooby[ -]?doo|flintstones|jetsons|animaniacs|tiny toon adventures|pinky and the brain|popeye|betty boop|woody woodpecker|ren and stimpy|rugrats|ducktales|garfield|futurama|family guy|american dad|king of the hill|spongebob|batman the animated series)\b/i;
+const isCartoon=item=>Array.isArray(item.genres)&&item.genres.some(g=>/\banimation\b|\bcartoon\b/i.test(g))||
+ CARTOON_SERIES.test([item.series,item.title,item.path].join(" "));
 const escapeXML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 const safeText=(value,n=100)=>String(value??"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,n);
 function findItem(items,anchor,at){
@@ -35,10 +44,31 @@ class VirtualTV{
   this.app=app;this.getSources=getSources;this.inSource=inSource;
   this.base=path.join(app.getPath("userData"),"virtual-tv-v1");
   this.file=path.join(this.base,"channels.json");this.durationFile=path.join(this.base,"durations.json");
+  this.presetMarker=path.join(this.base,"default-channels-v1.json");
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
   this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;
   try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
+  // Initial installation adds these once. Deleted presets never reappear
+  // automatically, but Restore default channels remains available.
+  if(!fs.existsSync(this.presetMarker)){
+   try{
+    this.restorePresets();
+    fs.mkdirSync(this.base,{recursive:true,mode:0o700});
+    fs.writeFileSync(this.presetMarker,JSON.stringify({seeded:true,version:1}),{mode:0o600,flag:"wx"});
+   }catch(_){/* Missing permissions must not prevent the main app starting. */}
+  }
+ }
+ restorePresets(){
+  let added=0;const now=Math.floor(Date.now()/1000);
+  for(const preset of PRESET_CHANNELS){
+   if(this.channels.length>=CHANNEL_LIMIT||
+    this.channels.some(c=>c.preset===preset.preset||String(c.number)===preset.number))continue;
+   this.channels.push({...preset,id:randomBytes(8).toString("hex"),anchor:now});
+   added++;
+  }
+  if(added)this.persist();
+  return added;
  }
  persist(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
@@ -67,18 +97,27 @@ class VirtualTV{
    try{
     const actual=fs.realpathSync(r.nativePath),st=fs.statSync(actual);
     if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))continue;
+    // Archive year folders are usable when historical-shorts metadata
+    // has not yet provided a release year.
+    const folderYear=Number(path.basename(path.dirname(actual)));
+    const year=Number(r.year)||(Number.isInteger(folderYear)&&folderYear>=1900&&folderYear<=2099?folderYear:0);
     seen.add(r.nativePath);result.push({path:actual,mtime:Math.floor(st.mtimeMs),kind:r.kind,
      title:safeText(r.episodeTitle||r.title||path.basename(actual),200),
-     series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year:Number(r.year)||0});
+     series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year,
+     genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[]});
    }catch(_){}
    if(result.length>=3000)break;
   }
   return result;
  }
  chosen(channel,catalog){
-  const search=String(channel.filter||"").toLowerCase(),cutoff=channel.era==="classic"?1980:0;
+  const search=String(channel.filter||"").toLowerCase();
+  // The Classics preset runs through the 1990s; user-created classic-era
+  // networks retain their original pre-1980 behavior.
+  const cutoff=channel.preset==="classics"?2000:channel.era==="classic"?1980:0;
   return catalog.filter(item=>(channel.kind==="mixed"||item.kind===channel.kind)
     &&(!cutoff||item.year>0&&item.year<cutoff)
+    &&(channel.preset!=="cartoons"||isCartoon(item))
     &&(!search||[item.title,item.series].join(" ").toLowerCase().includes(search)))
     .sort((a,b)=>a.kind.localeCompare(b.kind)||a.series.localeCompare(b.series)||a.season-b.season||a.episode-b.episode||a.year-b.year||a.title.localeCompare(b.title))
     .slice(0,MEDIA_LIMIT);
@@ -131,7 +170,7 @@ class VirtualTV{
   for(const c of this.channels){
    const items=this.items(c,catalog),current=findItem(items,c.anchor,now);
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
-     guideId:"dk-virtual-"+c.id,categories:[c.kind==="movie"?"movies":"entertainment"],era:c.era,count:items.length,
+     guideId:"dk-virtual-"+c.id,categories:[c.preset==="cartoons"?"cartoons":c.preset==="classics"?"classics":c.kind==="movie"?"movies":"entertainment"],era:c.era,count:items.length,
      estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
    programs.push(["dk-virtual-"+c.id,guide(items,c.anchor,now-3600,now+24*3600)]);
   }
@@ -142,6 +181,7 @@ class VirtualTV{
  }
  async handle(action,value){
   if(action==="status")return this.status();
+  if(action==="restore-presets"){this.restorePresets();return this.status();}
   if(action==="create"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Virtual channel limit reached");
    const name=safeText(value?.name,80),kind=value?.kind,era=value?.era;

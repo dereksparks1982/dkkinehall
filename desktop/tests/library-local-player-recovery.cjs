@@ -22,6 +22,7 @@ const open=source("async function openPlayer(id,external=false,settingsOnly=fals
   "// Local playlist import is intentionally separate");
 assert(open.includes('if(!showPage("player"))throw Error("Could not activate the player view")'));
 assert(open.includes("disposeFailedPlayer(view)"));
+assert(open.includes("isCrashed?.()"),"Crashed Player views are not reusable");
 assert(open.includes("Native codec bridge unavailable; opening original player"));
 assert(open.includes("view.webContents.loadFile(playerFile,options)"));
 assert(open.includes('player.webContents.send("dk-library:selection",id)'));
@@ -88,5 +89,13 @@ function setup(){
   assert.equal(await retry.launch("south-park-S06E06"),true);
   assert.equal(retry.views.length,2);
   assert.equal(retry.env.activePage,"player");
-  console.log("Original local Player launch, codec fallback, next episode and failure retry PASS");
+  const crashed=setup();
+  assert.equal(await crashed.launch("south-park-S06E06"),true);
+  crashed.views[0].webContents.isCrashed=()=>true;
+  crashed.env.activePage="library";
+  assert.equal(await crashed.launch("south-park-S06E07"),true);
+  assert.equal(crashed.views.length,2,"Crashed view must be recreated");
+  assert.equal(crashed.views[0].destroyed,true,"Crashed view must be closed");
+  assert.equal(crashed.views[1].options.query.libraryItem,"south-park-S06E07");
+  console.log("Original local Player launch, codec fallback, next episode, crashed view and load retry PASS");
 })().catch(error=>{console.error(error);process.exitCode=1;});

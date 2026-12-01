@@ -39,10 +39,10 @@
    details.replaceChildren();
    const description=element("div","dk-classic-copy"),controls=element("div","dk-classic-actions");
    description.append(element("small","dk-classic-channel-label",[row.number,row.name].filter(Boolean).join(" · ")),
-    element("strong","dk-classic-programme-title",event?.title||row.name),
+    element("strong","dk-classic-programme-title",row.offAir?"Off Air":event?.title||row.name),
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
    if(event?.desc)description.append(element("p","dk-classic-description",event.desc));
-   controls.append(btn(t("Watch Live","Смотреть"),()=>play(row)),btn(t("Schedule","Расписание"),()=>schedule(row)));
+   const watch=btn(row.offAir?"Off Air":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!row.offAir;controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
@@ -53,16 +53,16 @@
   const sorted=[...rows].sort((a,b)=>number(a)-number(b)||String(a.name||"").localeCompare(String(b.name||""),undefined,{numeric:true})).slice(0,250);
   let initialRow=null,initialEvent=null,initialCell=null;
   for(const row of sorted){
-   const rowKey=key(row),line=element("div","dk-classic-row");
+   const rowKey=key(row),line=element("div","dk-classic-row"+(row.kind==="virtual"?" dk-classic-local":"")+(row.offAir?" dk-classic-off-air":""));
    const station=btn("",()=>choose(row,null,station),"dk-classic-station");
    const logo=element("span","dk-classic-logo");attachLogo(logo,row);
    station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",row.name));
    station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>play(row));
    const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
    for(const part of segments(events,from,to)){
-    const event=part.event,cell=btn(event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
+    const event=part.event,cell=btn(row.offAir?"Off Air":event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
     cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";
-    cell.title=event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
+    cell.title=row.offAir?"Off Air — no matching media":event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
     cell.addEventListener("dblclick",()=>play(row));
     cell.addEventListener("keydown",e=>{if(e.key==="Enter"&&cell.classList.contains("dk-classic-focused")){e.preventDefault();play(row);}});
     strip.append(cell);

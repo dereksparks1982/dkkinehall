@@ -17,7 +17,7 @@
  const types={youtube:"yt-dlp",p2p:"P2P",tv:"Live TV"};
  const columns=[["name","Name"],["label","Label"],["kind","Type"],["state","Status"],["progress","Progress"],["total","Size"],["speed","Down"],["uploadSpeed","Up"],["eta","ETA"],["peers","Peers"],["added","Added"]];
  const categories=[["all","All Jobs"],["active","Active"],["scheduled","Scheduled"],["complete","Completed"],["paused","Paused / Errors"],["p2p","Torrents / Magnets"],["labeled","Labeled Torrents"],["unlabeled","Unlabeled Torrents"],["youtube","Online Videos"],["tv","TV Recordings"]];
- const tabs=[["general","General"],["files","Files"],["peers","Peers"],["trackers","Trackers"],["recording","Recording"],["activity","Activity"]];
+ const tabs=[["general","General"],["files","Files"],["peers","Peers"],["trackers","Trackers"],["recording","Recording"],["activity","Activity"],["feeds","RSS Feeds"]];
  const statesActive=new Set(["queued","downloading","recording","getting-metadata","seeding"]);
  const statesError=new Set(["failed","interrupted","missed","cancelled"]);
  let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
@@ -420,6 +420,56 @@
   make("text",{x:right,y:171,"text-anchor":"end",class:"dk-dvr-speed-tick"},"Now");
   block.append(svg);target.append(block);
  }
+ function renderRSSFeeds(target){
+  const wrap=el("section","dk-dvr-rss");
+  wrap.append(el("h4","","RSS torrent subscriptions"),
+   el("p","dk-dvr-muted","Feed URLs must be public HTTP(S) hosts. Automatic magnet downloads are opt-in and only apply to new entries after the first refresh."));
+  const addRow=el("div","dk-dvr-rss-add"),url=el("input"),match=el("input");
+  url.type="url";url.placeholder="https://example.com/feed.xml";url.maxLength=2048;
+  url.setAttribute("aria-label","RSS feed URL");
+  match.type="text";match.maxLength=80;match.placeholder="Title contains (optional)";
+  match.setAttribute("aria-label","RSS title filter for automatic downloads");
+  const autoLabel=el("label","dk-dvr-rss-autodownload"),auto=el("input");
+  auto.type="checkbox";autoLabel.append(auto,el("span","","Auto-add new magnets"));
+  const add=button("Subscribe",async()=>{
+   if(!url.value.trim())return;
+   const result=await command("rss-add",{url:url.value.trim(),match:match.value,auto:auto.checked});
+   if(result){url.value="";match.value="";auto.checked=false;}
+  });
+  addRow.append(url,match,autoLabel,add);
+  wrap.append(addRow,button("Refresh all feeds",()=>void command("rss-refresh",{}),"dk-dvr-rss-refresh"));
+  const feeds=Array.isArray(downloads?.rssFeeds)?downloads.rssFeeds:[];
+  if(!feeds.length)wrap.append(el("p","dk-dvr-muted","No RSS feeds yet. Add a feed to follow new releases."));
+  for(const feed of feeds){
+   const block=el("div","dk-dvr-rss-feed");
+   block.append(el("strong","dk-dvr-rss-feed-name",feed.url),
+    el("small","",feed.lastPoll?"Checked "+date(feed.lastPoll):"First check pending"));
+   if(feed.error)block.append(el("p","dk-dvr-alert",feed.error));
+   const controls=el("div","dk-dvr-rss-feed-controls");
+   const expression=el("input");expression.type="text";expression.maxLength=80;
+   expression.value=feed.match||"";expression.placeholder="Title filter";
+   expression.setAttribute("aria-label","Title filter for "+feed.url);
+   const enabled=el("input");enabled.type="checkbox";enabled.checked=feed.auto===true;
+   const enabledLabel=el("label","dk-dvr-rss-autodownload");enabledLabel.append(enabled,el("span","","Auto-add new magnets"));
+   controls.append(expression,enabledLabel,
+    button("Save",()=>void command("rss-update",{id:feed.id,match:expression.value,auto:enabled.checked})),
+    button("Refresh",()=>void command("rss-refresh",{id:feed.id})),
+    button("Remove",()=>void command("rss-remove",{id:feed.id})));
+   block.append(controls);
+   const itemList=el("div","dk-dvr-rss-items");
+   for(const entry of (feed.items||[]).slice(0,30)){
+    const line=el("div","dk-dvr-rss-item");
+    line.append(el("span","",entry.title));
+    if(typeof entry.magnet==="string"&&entry.magnet.startsWith("magnet:"))
+     line.append(button("＋ Queue magnet",()=>void command("add",{url:entry.magnet})));
+    itemList.append(line);
+   }
+   if(!itemList.childElementCount)block.append(el("p","dk-dvr-muted","No feed items loaded yet."));
+   else block.append(itemList);
+   wrap.append(block);
+  }
+  target.append(wrap);
+ }
  function paintInspector(){
   if(!inspector)return;
   // Keep user-entered speed/seed settings intact while background status polls.
@@ -430,6 +480,7 @@
   const nav=el("nav","dk-dvr-inspector-tabs");nav.setAttribute("aria-label","DVR details tabs");
   for(const [id,label] of tabs){const b=button(label,()=>{tab=id;paintInspector();});b.dataset.tab=id;b.setAttribute("aria-selected",String(id===tab));nav.append(b);}
   inspector.append(head,nav);const content=el("div","dk-dvr-inspector-body");inspector.append(content);
+  if(tab==="feeds"){renderRSSFeeds(content);return;}
   if(!selected){
    content.append(el("p","dk-dvr-muted","Select a transfer or recording to inspect details and manage its options."));
    if(tab==="recording")renderSeries(content);
@@ -500,7 +551,7 @@
  }
  async function draw(force=false){
   if(!active()||loading)return;
-  if(!force&&panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-settings input,.dk-dvr-file-priority"))return;
+  if(!force&&panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-settings input,.dk-dvr-file-priority,.dk-dvr-rss input,.dk-dvr-rss select"))return;
   const seq=++requestId;loading=true;
   try{
    const [nextDownloads,nextTV]=await Promise.all([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);

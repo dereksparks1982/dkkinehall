@@ -1749,7 +1749,17 @@ function cleanTVTitle(v){return String(v||"TV").replace(/[\\/:*?"<>|\x00-\x1f]/g
 function tvCodecEnv(){const base=app.getAppPath();return {...process.env,LD_LIBRARY_PATH:path.join(base,"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")};}
 function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
-function dropTVGrant(token){endAtscRecording(token,"Channel changed or stopped");clearTVSegments(token);const e=networkGrants.get(token);networkGrants.delete(token);if(e?.atsc)stopAtscLiveGuide(e.atsc.device);e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();for(const client of e?.clients||[])client.destroy();}
+function dropTVGrant(token){
+ endAtscRecording(token,"Channel changed or stopped");clearTVSegments(token);
+ const e=networkGrants.get(token);networkGrants.delete(token);
+ if(e?.atsc)stopAtscLiveGuide(e.atsc.device);
+ e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();
+ for(const client of e?.clients||[])client.destroy();
+ // A temporary torrent is never retained once its unique Player grant ends.
+ // Ordinary downloads and their data are never touched.
+ if(e?.torrentJobId&&dvrDownloads)
+  void dvrDownloads.handle("remove",{id:e.torrentJobId}).catch(()=>{});
+}
 function stopTVJobs(){endAtscRecording(null,"Kinehall closing");dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
 function newDVRJob(row){
  const s=getDVR(),url=tvURL(row?.url),start=Number(row?.start),end=Number(row?.end),now=Date.now()/1000;
@@ -5496,6 +5506,11 @@ function showPage(page,remember=true){
   if(!home||home.isDestroyed())return false;
   if(page==="player"&&!installedWindow())return false;
   activePage=page;
+  if(page!=="player"){
+   // Stream-only grants have no background playback/retention mode.
+   for(const [token,entry] of networkGrants)
+    if(entry.torrentJobId)dropTVGrant(token);
+  }
   if(page==="player")stopTVBackground();
   if(remember)recordNavigation(page);
   if(installedWindow()){
@@ -5965,7 +5980,7 @@ function install(originalWindow,originalPlayer){
       if(networkGrants.size>=256)throw Error("Player network queue is full");
       const port=await startNetworkProxy();
       token=randomBytes(24).toString("hex");
-      networkGrants.set(token,{torrentStream:source,clients:new Set()});
+      networkGrants.set(token,{torrentStream:source,clients:new Set(),torrentJobId:job.streamOnly?job.id:null});
       await openPlayer(null,false,true);
       if(!installedWindow()||activePage!=="library"||!showPage("player"))
         throw Error("Player unavailable");

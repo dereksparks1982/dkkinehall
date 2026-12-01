@@ -1345,9 +1345,12 @@ function paintContinueWatching(){
   rows.forEach((row,i)=>{
     let card=existing.get(row.id);
     if(!card)card=createCard(row,{resume:true});
-    const fill=card.querySelector(".library-progress>span");
-    const duration=Number(row.duration)||0;
-    if(fill)fill.style.width=duration>0?Math.max(3,Math.min(100,100*currentProgress(row)/duration))+"%":"10%";
+    if(nativeBridge)paintWatchedCard(card,row,false);
+    else{
+      const fill=card.querySelector(".library-progress>span");
+      const duration=Number(row.duration)||0;
+      if(fill)fill.style.width=duration>0?Math.max(3,Math.min(100,100*currentProgress(row)/duration))+"%":"10%";
+    }
     card.classList.toggle("library-unavailable",!!(row.missing||row.unavailable));
     if(list.children[i]!==card)list.insertBefore(card,list.children[i]||null);
   });

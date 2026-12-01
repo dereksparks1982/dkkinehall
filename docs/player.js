@@ -146,6 +146,67 @@
   for (const control of [playbackFormatInput,hardwareInput,rememberInput,removeWatchedInput,continuousAudioInput])
     control.addEventListener("change",updatePlaybackSettings);
   const current = () => state.queue[state.current] || null;
+  // Additive viewer-presence guard. The original queue, decoder and
+  // completed-media accounting remain authoritative.
+  const episodeFlow=window.DKEpisodeContinuity?.create(10)||null;
+  const queuedEpisode=item=>{
+    if(!item||item.kind!=="file")return null;
+    const parsed=window.DKMediaMetadata?.parseFilename(item.metadataFilename||item.name||"");
+    return parsed?.type==="episode"?{
+      kind:"tv",series:parsed.series,season:parsed.season,episode:parsed.episode
+    }:null;
+  };
+  let watchCheckinPending=null,watchCheckinTimer=null;
+  const clearWatchCheckin=()=>{
+    watchCheckinPending=null;
+    if(watchCheckinTimer!==null){clearInterval(watchCheckinTimer);watchCheckinTimer=null;}
+    byId("dkStillWatching")?.remove();
+  };
+  const showWatchCheckin=()=>{
+    const item=watchCheckinPending;
+    if(!item||current()!==item||state.stopped||media.paused||media.ended||
+       byId("dkStillWatching"))return;
+    watchCheckinPending=null;
+    const overlay=document.createElement("div");
+    overlay.id="dkStillWatching";overlay.className="dk-next-countdown";
+    overlay.innerHTML='<div class="dk-next-card" role="dialog" aria-modal="false" aria-label="Are you still watching?"><strong>Are you still watching?</strong><span class="dk-next-title"></span><progress max="30" value="30"></progress><span class="dk-next-clock" role="status" aria-live="polite"></span><div class="dk-next-actions"><button type="button" class="btn primary" data-still-yes>Yes, keep watching</button><button type="button" class="btn" data-still-stop>Stop now</button></div></div>';
+    const parsed=queuedEpisode(item);
+    overlay.querySelector(".dk-next-title").textContent=parsed?
+      parsed.series+" · S"+String(parsed.season).padStart(2,"0")+
+      "E"+String(parsed.episode).padStart(2,"0"):item.name||"";
+    const done=stop=>{
+      if(!overlay.isConnected)return;
+      clearWatchCheckin();
+      episodeFlow?.reset();
+      if(stop&&current()===item&&!state.stopped){
+        // The existing Stop control saves the local library resume position.
+        byId("stop").click();
+        status("Stopped after 30 seconds without a viewer response.");
+      }
+    };
+    overlay.querySelector("[data-still-yes]").addEventListener("click",()=>done(false));
+    overlay.querySelector("[data-still-stop]").addEventListener("click",()=>done(true));
+    overlay.addEventListener("click",e=>e.stopPropagation());
+    overlay.addEventListener("dblclick",e=>e.stopPropagation());
+    screen.append(overlay);
+    const deadline=Date.now()+30000;
+    const tick=()=>{
+      if(current()!==item||state.stopped||media.ended){clearWatchCheckin();return;}
+      const left=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+      if(!left){done(true);return;}
+      overlay.querySelector("progress").value=left;
+      overlay.querySelector(".dk-next-clock").textContent=
+        "Confirm within "+left+" seconds or playback stops";
+    };
+    watchCheckinTimer=setInterval(tick,100);
+    tick();
+  };
+  const requestWatchCheckin=item=>{
+    clearWatchCheckin();
+    watchCheckinPending=item;
+    showWatchCheckin();
+  };
+  media.addEventListener("playing",showWatchCheckin);
   let recommendationEpoch=0;
   const cancelNextCountdown=()=>{
     recommendationEpoch++;
@@ -233,6 +294,21 @@
       return;
     }
     if(!window.DKLibraryBridge?.internalPages){load(state.queue.indexOf(item),true);return;}
+    const fromEpisode=queuedEpisode(completed),toEpisode=queuedEpisode(item);
+    const automaticEpisode=!!episodeFlow?.sequential(fromEpisode,toEpisode);
+    const startQueuedNext=automatic=>{
+      const index=state.queue.indexOf(item);
+      if(index<0){cancelNextCountdown();return;}
+      cancelNextCountdown();
+      if(!automatic)episodeFlow?.reset();
+      load(index,true);
+      if(automaticEpisode&&automatic){
+        const result=episodeFlow.acceptAutomatic(fromEpisode,toEpisode);
+        if(result.checkin)requestWatchCheckin(item);
+      }else if(automatic&&!automaticEpisode){
+        episodeFlow?.reset();
+      }
+    };
     cancelNextCountdown();
     let overlay=byId("dkNextCountdown");
     if(!overlay){
@@ -241,20 +317,20 @@
       screen.append(overlay);
       overlay.querySelector("[data-next-play]").addEventListener("click",()=>{
         const pending=nextCountdown;if(!pending)return;
-        cancelNextCountdown();const index=state.queue.indexOf(pending.item);if(index>=0)load(index,true);
+        startQueuedNext(false);
       });
       overlay.querySelector("[data-next-cancel]").addEventListener("click",cancelNextCountdown);
       overlay.addEventListener("dblclick",e=>e.stopPropagation());
     }
     const parsed=window.DKMediaMetadata?.parseFilename(item.metadataFilename||item.name);
     overlay.querySelector(".dk-next-title").textContent=parsed?.type==="episode"?parsed.series+" · S"+String(parsed.season).padStart(2,"0")+"E"+String(parsed.episode).padStart(2,"0"):parsed?.title||item.name;
-    const clock=overlay.querySelector(".dk-next-clock"),deadline=Date.now()+5000;
+    const clock=overlay.querySelector(".dk-next-clock"),deadline=Date.now()+(automaticEpisode?10000:5000);
     const tick=()=>{
       if(!nextCountdown||nextCountdown.item!==item)return;
       const index=state.queue.indexOf(item);
       if(index<0){cancelNextCountdown();return;}
       const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-      if(!remaining){cancelNextCountdown();load(index,true);return;}
+      if(!remaining){startQueuedNext(true);return;}
       clock.textContent=(window.DKLocale?.get()==="ru"?"Начало через ":"Starting in ")+remaining+(window.DKLocale?.get()==="ru"?" с":" s");
     };
     nextCountdown={item,timer:setInterval(tick,100)};
@@ -317,6 +393,19 @@
       collections?.reload?.();collections?.rebuildLocal(rows);
       const row=chooseEndRecommendation(rows,finished,collections?.groups()||[],r=>collections?.movieIdentity(r)||r.id);
       if(!row)return;
+      const automaticEpisode=!!episodeFlow?.sequential(finished,row);
+      const startSuggestedEpisode=async automatic=>{
+        if(!valid())return cancelNextCountdown();
+        cancelNextCountdown();
+        if(!automatic)episodeFlow?.reset();
+        await openFromLibrary(row.id);
+        const playing=current();
+        if(!playing||String(playing.libraryId||playing.file?.nativeId||"")!==String(row.id))return;
+        if(automatic){
+          const result=episodeFlow.acceptAutomatic(finished,row);
+          if(result.checkin)requestWatchCheckin(playing);
+        }
+      };
       const overlay=document.createElement("div");overlay.id="dkEndRecommendation";overlay.className="dk-next-countdown";
       overlay.innerHTML='<div class="dk-next-card" role="dialog" aria-modal="false"><strong></strong><img class="dk-recommend-art" hidden alt=""><span class="dk-next-title"></span><p class="dk-recommend-description"></p><progress max="30" value="30"></progress><span class="dk-next-clock" role="status"></span><div class="dk-next-actions"><button type="button" class="btn primary" data-next-play></button><button type="button" class="btn" data-next-cancel></button></div></div>';
       const t=(en,ru)=>byId("languageSelect").value==="ru"?ru:en;
@@ -324,14 +413,28 @@
       card.querySelector(".dk-next-title").textContent=row.kind==="tv"?row.series+" · S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0")+(row.episodeTitle?" · "+row.episodeTitle:""):(row.title||row.filename)+(row.year?" ("+row.year+")":"");
       card.querySelector(".dk-recommend-description").textContent=(row.kind==="tv"?row.episodeDetails?.overview||row.episodeDetails?.description:row.movieDetails?.overview||row.movieDetails?.description)||t("Would you like to watch this next?","Хотите посмотреть это далее?");
       const play=card.querySelector("[data-next-play]"),dismiss=card.querySelector("[data-next-cancel]");
-      play.textContent=t("Play now","Воспроизвести");dismiss.textContent=t("Dismiss","Закрыть");
-      play.onclick=()=>{if(!valid())return cancelNextCountdown();cancelNextCountdown();void openFromLibrary(row.id);};
+      play.textContent=t("Play now","Воспроизвести");dismiss.textContent=automaticEpisode?"Cancel autoplay":t("Dismiss","Закрыть");
+      play.onclick=()=>{void startSuggestedEpisode(false);};
       dismiss.onclick=cancelNextCountdown;
       overlay.addEventListener("click",e=>{if(e.target===overlay)cancelNextCountdown();e.stopPropagation();});
       overlay.addEventListener("dblclick",e=>e.stopPropagation());
       screen.append(overlay);
-      const deadline=Date.now()+30000;
-      const tick=()=>{if(!valid())return cancelNextCountdown();const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));if(!remaining)return cancelNextCountdown();card.querySelector("progress").value=remaining;card.querySelector(".dk-next-clock").textContent=t("Closes in ","Закроется через ")+remaining+t(" s"," с");};
+      const deadline=Date.now()+(automaticEpisode?10000:30000);
+      card.querySelector("progress").max=automaticEpisode?10:30;
+      if(automaticEpisode)card.querySelector(".dk-recommend-description").textContent=
+        "The next episode will play automatically. Cancel to stop autoplay.";
+      const tick=()=>{
+        if(!valid())return cancelNextCountdown();
+        const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+        if(!remaining){
+          if(automaticEpisode)void startSuggestedEpisode(true);
+          else cancelNextCountdown();
+          return;
+        }
+        card.querySelector("progress").value=remaining;
+        card.querySelector(".dk-next-clock").textContent=
+          (automaticEpisode?"Starting in ":t("Closes in ","Закроется через "))+remaining+t(" s"," с");
+      };
       nextCountdown={recommendation:row.id,timer:setInterval(tick,100)};tick();
       void (async()=>{try{const art=await store.artwork(row.id)||(row.kind==="tv"?await store.artwork("tv-series:"+String(row.series||"").normalize("NFKC").toLowerCase()):null);if(art?.blob&&valid()&&overlay.isConnected){const url=URL.createObjectURL(art.blob);overlay.dataset.artUrl=url;const image=card.querySelector("img");image.src=url;image.hidden=false;}}catch(_){}})();
     }catch(_){if(ticket===recommendationEpoch)cancelNextCountdown();}
@@ -1652,6 +1755,7 @@
     },250);
   }
   const idle = () => {
+    clearWatchCheckin();
     resetSeamlessAudio();
     cancelNetworkRetry();
     cancelNextCountdown();resetVoiceover();
@@ -1823,6 +1927,7 @@
   }
   const load = (index, autoplay = true) => {
     if (index < 0 || index >= state.queue.length) return;
+    clearWatchCheckin();
     if(seamlessHandoff?.next!==state.queue[index])resetSeamlessAudio();
     if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();
@@ -4557,6 +4662,7 @@
     }, 330);
   });
   const stopCurrent = () => {
+    clearWatchCheckin();episodeFlow?.reset();
     clearAB();
     resetSeamlessAudio();
     cancelNextCountdown();resetVoiceover();cancelNetworkRetry();

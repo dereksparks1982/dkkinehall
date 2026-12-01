@@ -2257,3 +2257,8 @@ html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions button:is(:hove
  font-variant-numeric:tabular-nums;
 }
 .dk-sleep-settings .helper{margin:0;line-height:1.45}
+
+html.dk-standalone body .queue li{position:relative}
+html.dk-standalone body .queue li>.dk-queue-favorite{position:absolute;right:9px;bottom:8px;z-index:5;display:grid;place-items:center;width:26px;height:26px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid #647fa9;border-radius:5px;background:#17243b!important;color:white!important;font-size:21px;line-height:1;cursor:pointer;box-shadow:none}
+html.dk-standalone body .queue li>.dk-queue-favorite[aria-pressed="true"]{color:#edc54e!important;border-color:#edc54e}
+html.dk-standalone body .queue li>.dk-queue-favorite:disabled{opacity:.5;cursor:not-allowed}

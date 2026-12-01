@@ -1,3 +1,9 @@
+## 2026-12-01 — Prevent overlapping local episode launches
+
+Corrected the existing Library → Player startup path without replacing the player or codec engine. Opening Continue Watching, Up Next or the Player button while another launch is loading now serializes the entire `openPlayer` sequence, including file load, renderer initialization, page visibility and selection delivery. A failed request releases the gate so the next episode can create a fresh view. Extended `desktop/tests/library-local-player-recovery.cjs` with overlapping requests and recovery from an initial failed load. Simulated rapid South Park S06E06/S06E07 requests delivered the second selection to the same ready view. Physical Ubuntu playback of the owner's files still requires confirmation.
+
+The public README remains a product overview; the change record is retained here and in `docs/ROADMAP.md`.
+
 ## 2026-11-30 — additive VLC-style Gradient and Edge video effects
 
 After checking the existing Picture Enhancements and the VLC Colors panel, added `docs/video-gradient-edges.js`, a self-contained SVG edge/gradient control helper. Extended only the existing Picture spec array, filter definitions and filter chain, adding a mode selector and intensity slider under the same Picture Enhancements UI alongside Posterize. The options are Off, colored edge contours, black-on-white gradient contours, and cartoon ink. Original Reset Picture, named presets and per-video/series preferences remain in charge. Loaded the helper before the existing player and required it in the existing Linux runtime packager. Added deterministic `desktop/tests/vlc-picture-gradient.cjs` checking mode normalization, off bypass, effect node configuration, UI grouping and packaging. This is not the native VLC Hough filter and does not alter decoders, media files or output recording. Installed Ubuntu visual and hardware acceptance remains pending.

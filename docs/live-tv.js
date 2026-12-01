@@ -251,7 +251,12 @@ function showSchedule(row){
  from.addEventListener("change",draw);draw();
 }
 async function showDVR(){
- clearWork();const wrap=el("div","dk-live-schedule");workspace.append(wrap);
+ clearWork();
+ // Recordings is a first-class sidebar destination, powered by the
+ // existing DVR workspace. No parallel recording manager is created.
+ panel.parentElement.classList.add("dk-live-recordings");
+ window.dispatchEvent(new Event("dk-live-route-change"));
+ const wrap=el("div","dk-live-schedule");workspace.append(wrap);
  try{const s=await dvr();if(!wrap.isConnected)return;wrap.append(el("h2","",tr("Recordings","Записи")),el("p","",s.folder||tr("Choose a recording folder.","Выберите папку записей.")),el("p","dk-live-muted",tr("Keep Kinehall open for scheduled recordings. One recording at a time.","Для записи по расписанию не закрывайте проигрыватель. Одна запись одновременно.")),button("Recording Folder","Папка записей",async()=>{await dvr("folder");void showDVR();}),button("Refresh","Обновить",()=>void showDVR()));
  const names={scheduled:["Scheduled","Запланировано"],recording:["Recording","Запись"],complete:["Complete","Завершено"],cancelled:["Cancelled","Отменено"],missed:["Missed","Пропущено"],failed:["Failed","Ошибка"],interrupted:["Interrupted","Прервано"]};
  for(const job of [...s.jobs].reverse().slice(0,100)){const line=el("div","dk-live-schedule-row");line.append(el("span","",job.name+" · "+job.title+" · "+new Date(job.start*1000).toLocaleString()+" · "+tr(...(names[job.state]||names.failed))));if(["scheduled","recording"].includes(job.state))line.append(button("Cancel","Отменить",async()=>{await dvr("cancel",job.id);void showDVR();}));wrap.append(line);}
@@ -339,7 +344,13 @@ function pumpLogos(){
   }).catch(()=>{if(job.alternate&&job.alternate!==job.url&&job.generation===logoGeneration)logoQueue.push({...job,url:job.alternate,alternate:null});}).finally(()=>{logoBusy--;pumpLogos();});
  }
 }
-function clearWork(){workspace.replaceChildren();}
+function clearWork(){
+ workspace.replaceChildren();
+ if(panel?.parentElement?.classList.contains("dk-live-recordings")){
+  panel.parentElement.classList.remove("dk-live-recordings");
+  window.dispatchEvent(new Event("dk-live-route-change"));
+ }
+}
 function makeInput(type,en,russian){const input=el("input","dk-live-input");input.type=type;input.placeholder=tr(en,russian);input.setAttribute("aria-label",tr(en,russian));return input;}
 function showAll(){mode="all";country="";render();}
 async function loadLineup(value){
@@ -674,7 +685,15 @@ function init(){
  setInterval(()=>{if(active&&(programs.size||broadcastPrograms.size))render();},60000);
 }
 function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected","true");}
-function open(){init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");syncTabs();if(mode==="us")showUS();else{render();ensureBuiltins();}void restoreGuide();void enrichCatalog();clearInterval(guideRefreshTimer);guideRefreshTimer=setInterval(()=>{if(active){render();void autoGuide();}},5*60*1000);}
-function close(){if(!active)return;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");}
-window.DKLiveTV={open,close,syncTabs};
+function open(){
+ init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");
+ if(panel.parentElement.classList.contains("dk-live-recordings"))clearWork();
+ syncTabs();
+ if(mode==="us")showUS();else{render();ensureBuiltins();}
+ void restoreGuide();void enrichCatalog();clearInterval(guideRefreshTimer);
+ guideRefreshTimer=setInterval(()=>{if(active){render();void autoGuide();}},5*60*1000);
+}
+function openRecordings(){open();void showDVR();}
+function close(){if(!active)return;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active","dk-live-recordings");$("libraryLiveTV")?.setAttribute("aria-selected","false");}
+window.DKLiveTV={open,openRecordings,close,syncTabs};
 })();

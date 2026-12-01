@@ -1852,3 +1852,25 @@ html.dk-standalone .library-card .library-progress,.dk-cinema .library-progress{
 .dk-duplicate-list{max-height:58vh;overflow:auto;padding:6px}
 .dk-duplicate-group{padding:10px 8px;border-bottom:1px solid #7893ad}
 .dk-duplicate-group p{font-size:14px;overflow-wrap:anywhere;margin:5px 0}
+
+/* Library activity and completion notices need solid contrast over wallpaper. */
+html.dk-standalone body:has(.library-shell) #libraryStatus.library-status:not(.dk-cinema-idle):not(.error),html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.dk-status-operation{
+ box-sizing:border-box!important;position:relative!important;inset:auto!important;transform:none!important;z-index:auto!important;
+ width:100%!important;max-width:100%!important;min-height:52px!important;margin:10px 0 14px!important;padding:14px 18px!important;
+ background:#17243b!important;border:1px solid #728baa!important;border-radius:8px!important;color:#fff!important;
+ font-size:max(18px,calc(18px / var(--dk-library-zoom,1)))!important;font-weight:700!important;line-height:1.5!important;
+ text-align:left!important;text-shadow:none!important;opacity:1!important;overflow-wrap:anywhere;box-shadow:0 3px 10px #0005!important;pointer-events:auto!important;
+}
+html.dk-standalone body:has(.library-shell) #libraryStatus.library-status:empty,html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.dk-cinema-idle{display:none!important}
+html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.dk-status-active{padding-bottom:22px!important;overflow:hidden}
+#libraryStatus.dk-status-active::after{
+ content:"";position:absolute;bottom:0;left:0;height:6px;width:var(--dk-status-progress,32%);
+ background:#ffd700;border-radius:0 3px 3px 0;box-shadow:0 0 6px #ffd70066;
+ animation:dk-status-activity 1.8s ease-in-out infinite alternate;
+}
+#libraryStatus.dk-status-active.dk-status-determinate::after{animation:none;transition:width .2s ease}
+@keyframes dk-status-activity{from{transform:translateX(0)}to{transform:translateX(210%)}}
+@media(prefers-reduced-motion:reduce){#libraryStatus.dk-status-active::after{animation:none;transition:none}}
+html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.error.dk-status-operation{border:2px solid #f0b65a!important}
+html.dk-standalone .library-scan-issues:not([hidden]){background:#17243b;color:#fff;padding:12px 16px;border-radius:8px;font-size:16px;line-height:1.5}
+html.dk-standalone .library-scan-issues summary{color:#fff;font-weight:700}

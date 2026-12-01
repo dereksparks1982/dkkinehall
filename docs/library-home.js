@@ -121,10 +121,20 @@ const status=(en,ru=null,error=false)=>{
   clearTimeout(libraryNoticeTimer);clearTimeout(libraryNoticeFadeTimer);
   node.classList.remove("dk-status-leaving");
   node.textContent=ru?say(en,ru):en;
+  const active=!error&&/^(Scanning|Checking media categories|Checking library files|Refreshing metadata|Indexing|Preparing library|Saving library catalogue|Reconciling library records)/i.test(en);
+  const operation=active||/^(Scan (?:complete|finished|stopped|incomplete|failed)|Metadata refresh (?:finished|stopped)|Library maintenance failed|Empty Trash:)/i.test(en);
   node.classList.toggle("error",error);
+  node.classList.toggle("dk-status-active",active);
+  node.classList.toggle("dk-status-operation",operation);
   node.classList.toggle("dk-cinema-idle",en==="Library loaded from local cache."&&!error);
+  // Only show a determinate bar when the operation reports a known total.
+  const ratio=active?/([\d,]+)\s*\/\s*([\d,]+)/.exec(en):null;
+  const current=ratio?Number(ratio[1].replace(/,/g,"")):0,total=ratio?Number(ratio[2].replace(/,/g,"")):0;
+  const known=Number.isFinite(current)&&Number.isFinite(total)&&total>0&&current>=0&&current<=total;
+  node.classList.toggle("dk-status-determinate",!!known);
+  node.style.setProperty("--dk-status-progress",known?(100*current/total)+"%":"32%");
   node.setAttribute("role",error?"alert":"status");
-  if(error){
+  if(error&&!operation){
     // The previous 12px red status was illegible over movie artwork.
     // Keep playback errors visible long enough to read, then fade them.
     const message=node.textContent;
@@ -1626,6 +1636,7 @@ async function scan(manual=false,scopeKind=null){
     return;
   }
   scanning=true;controller=new AbortController();
+  status("Preparing library scan…","Подготовка проверки медиатеки…");
   if(cinema?.rescan)cinema.rescan.disabled=true;
   if(nativeBridge)showScanIssues([]);
   if(nativeBridge?.internalPages)void nativeBridge.setScanState(true).catch(()=>{});
@@ -1643,7 +1654,7 @@ async function scan(manual=false,scopeKind=null){
         return;
       }
       stopListening=nativeBridge.onScanProgress(progress=>{
-        status("Scanning assigned folders: "+progress.found+" videos found…",
+        status("Scanning assigned folders: "+Number(progress.found||0).toLocaleString("en-US")+" videos found…",
           "Проверка выбранных папок: найдено видео "+progress.found+"…");
       });
       const discovered=await nativeBridge.discover(manual,scopeKind);
@@ -1655,7 +1666,9 @@ async function scan(manual=false,scopeKind=null){
       // Cancellation retains successfully discovered records. Never mark
       // unseen records missing after an interrupted or errored scan.
       let cancelled=!!discovered.cancelled||controller.signal.aborted;
+      if(!cancelled)status("Saving library catalogue…","Сохранение медиатеки…");
       const counts=await store.ingestNative(cancelled?{...discovered,complete:false}:discovered);
+      if(!cancelled)status("Reconciling library records…","Сверка записей медиатеки…");
       const merged=cancelled?0:await store.reconcileNative();
       // Publish the filesystem catalog before optional online enrichment.
       if(!cancelled&&(manual||counts.added||counts.updated||counts.missing||merged))await render();
@@ -1728,6 +1741,7 @@ async function scan(manual=false,scopeKind=null){
   }finally{
     stopListening?.();
     scanning=false;controller=null;
+    $("libraryStatus")?.classList.remove("dk-status-active","dk-status-determinate");
     if(nativeBridge?.internalPages)void nativeBridge.setScanState(false).catch(()=>{});
     $("scanLibrary").textContent=say("Scan Library","Проверить медиатеку");
     $("scanLibrary").setAttribute("aria-pressed","false");

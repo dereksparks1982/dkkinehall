@@ -1,5 +1,13 @@
 # Development history
 
+## 2026-11-30 — unauthorized VideoLAN replacement reverted; new SCTE-35 feature added separately
+
+Owner rejected all replacement of the existing Kinehall ATSC PAT/PMT parser and permitted only **additions of missing components**. Commit `04f1f8faea7ddbd36ac321fa7a27a9b01081e31c` restores the exact previously working ATSC source, tests, packaging scripts and documentation, deleting all unauthorized replacement files. No force-reset of the branch history.
+
+The separate new functionality is **SCTE-35 cue inspection** of user-selected 188-byte MPEG-TS recordings in the existing Broadcast Diagnostics panel. VideoLAN biTStream `scte/35.h` and required upstream dependencies are vendored without modification in `desktop/broadcast/vendor/bitstream`, separate from `desktop/dvb`. New source files `desktop/broadcast/scte35-scan.hpp` and `scte35-scan.cpp` read recordings without modifying playback, detect CRC-valid splice cue sections and extract supported event/timing fields. The existing build optionally adds an extra `dk-scte35` binary plus the unchanged VideoLAN MIT notice. The host adds only a supplementary cue scan when a chosen recording is MPEG-TS, and the existing diagnostics UI shows results and preserves them in its JSON report. No VLC window, duplicate player or replaced decoder/tuner.
+
+Regression source and native C++ fixtures were added, but the compiled helper, real MPEG-TS recordings and installed Ubuntu UI require execution before declaring runtime acceptance. The existing unchanged player remains usable if the new scanner is unavailable.
+
 ## 2026-11-30 — VLC playback-speed voice pitch preference
 
 Extended the existing Player → Settings → Playback speed control with a **Preserve voice pitch** toggle. Added a small `docs/playback-pitch.js` adapter for the HTMLMediaElement standard and vendor-prefixed pitch-preservation properties; persists the setting locally, reapplies on speed/metadata events and reports unsupported engines rather than claiming DSP capability. `docs/index.html`, `docs/player.js` and `docs/player.css` retain the original single Player and muted UI. Added `desktop/tests/playback-pitch.cjs` and the existing installer validates the new helper. Documented in README and roadmap. Changes go directly to GitHub `main`; no local installation update was requested or performed. Browser/native audio integration and real media acceptance remain to be checked.

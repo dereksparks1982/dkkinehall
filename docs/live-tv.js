@@ -25,7 +25,7 @@ let selectedState=read(keys.state,"");
 if(typeof selectedState!=="string"||!builtin?.states?.[selectedState])selectedState="";
 let virtualRows=[],virtualPrograms=new Map(),virtualState=null,virtualList=null;
 let tuner=[],localChannels=[],broadcastPrograms=new Map(),atscRunning=false,atscCancelled=false,programs=new Map(),xmlNames=new Map(),logoFiles=[],mode="us",country="",active=false,busy=false,panel=null,notice=null,workspace=null,grid=null,heading=null,search=null,serial=0;
-let guideMode=read("dk-kinehall.live.guide-mode.v1","grid")==="cards"?"cards":"grid",guideShift=0,guideSelected=null;
+let guideMode=["grid","cards","list"].includes(read("dk-kinehall.live.guide-mode.v1","grid"))?read("dk-kinehall.live.guide-mode.v1","grid"):"grid",guideShift=0,guideSelected=null;
 const aliases=[
 ["pbs kids","pbs_kids"],["ion plus","ion_plus"],["daystar espanol","daystar_espanol"],["one america news plus","oan_plus"],["oan plus","oan_plus"],["my network tv","mynetworktv"],["great american","great_american"],["family channel","family_channel"],["hasbro legends","hasbro_legends"],["moviesphere gold","moviesphere_gold"],["the nest","the_nest"],["true crime","true_crime"],["weather nation","weathernation"],["court tv","courttv"],["start tv","starttv"],["shop lc","shoplc"],["me tv","metv"],["catchy tv","catchy"],["the 365","365blk"],["action channel","action_channel"],["silver spur","silverspur"]
 ];
@@ -176,8 +176,9 @@ function render(){
  if(availableOnly){rows=rows.filter(x=>x.kind==="atsc"||x.kind==="tuner"||x.kind==="virtual"||["working","reachable"].includes(checks.get(x.url)?.state));for(const row of candidates.slice(0,60))if(row.kind==="url"&&!checks.has(row.url))enqueueCheck(row.url,null); }
  grid.replaceChildren();
  grid.classList.toggle("dk-classic-active",guideMode==="grid");
+ grid.classList.toggle("dk-live-list",guideMode==="list");
  for(const choice of panel.querySelectorAll(".dk-guide-view-mode"))
-  choice.setAttribute("aria-pressed",String((choice===panel.querySelector(".dk-guide-view-mode"))===(guideMode==="grid")));
+  choice.setAttribute("aria-pressed",String(choice.dataset.guideView===guideMode));
  if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?"Create a virtual network from your indexed movies and shows.":mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
  if(guideMode==="grid"&&window.DKClassicGuide){
   window.DKClassicGuide.render({grid,rows,programmes:programRows,attachLogo,play,schedule:showSchedule,
@@ -740,9 +741,10 @@ function init(){
  const available=el("input");available.type="checkbox";const availabilityLabel=el("label","dk-live-small");availabilityLabel.append(available,el("span","",tr("Responding sources (not guaranteed)","Отвечающие источники (без гарантии)")));
  available.addEventListener("change",()=>{availableOnly=available.checked;render();});
  const gridChoice=button("Grid Guide","Таблица",()=>{guideMode="grid";write("dk-kinehall.live.guide-mode.v1",guideMode);render();}),
-  cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write("dk-kinehall.live.guide-mode.v1",guideMode);render();});
- gridChoice.classList.add("dk-guide-view-mode");cardsChoice.classList.add("dk-guide-view-mode");
- guideBar.append(heading,gridChoice,cardsChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),cat,lang,availabilityLabel,search);
+  cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write("dk-kinehall.live.guide-mode.v1",guideMode);write("dk-kinehall.library.view.v1","cards");render();}),
+  listChoice=button("Channel List","Channel List",()=>{guideMode="list";write("dk-kinehall.live.guide-mode.v1",guideMode);write("dk-kinehall.library.view.v1","list");render();});
+ gridChoice.classList.add("dk-guide-view-mode");cardsChoice.classList.add("dk-guide-view-mode");listChoice.classList.add("dk-guide-view-mode");gridChoice.dataset.guideView="grid";cardsChoice.dataset.guideView="cards";listChoice.dataset.guideView="list";
+ guideBar.append(heading,gridChoice,cardsChoice,listChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),cat,lang,availabilityLabel,search);
  grid=el("div","dk-live-grid");panel.append(top,workspace,notice,guideBar,grid);
  $("libraryStatus").after(panel);
  fetch("./assets/channel_logos/manifest.json").then(r=>r.json()).then(m=>{logoFiles=m.files.map(x=>x.name);if(active)render();}).catch(()=>{});

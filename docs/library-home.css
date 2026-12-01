@@ -1630,3 +1630,21 @@ html.dk-standalone #dkStudio[open].dk-studio-dialog{
  #dkStudio :is(.dk-studio-projects,.dk-studio-work,.dk-studio-inspector){min-height:200px;overflow:visible}
  #dkStudio .dk-studio-pages{justify-content:flex-start}
 }
+
+
+/* Studio non-destructive clip range controls and session source relinking. */
+#dkStudio .dk-studio-trim-range{
+ display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 6px;
+ padding:10px 0;border-top:1px solid #526984;border-bottom:1px solid #526984;
+}
+#dkStudio .dk-studio-trim-range .dk-studio-field{min-width:0}
+#dkStudio .dk-studio-trim-range input[type="number"]{min-width:0;width:100%}
+#dkStudio .dk-studio-clip-range{
+ display:block;margin:4px 0 0;color:#d0e2fb;font-size:10px;
+ font-weight:500;line-height:1.3;
+ white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+}
+#dkStudio .dk-studio-timeline-clip{
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+}
+#dkStudio .dk-studio-clip-controls button{flex:1 1 84px}

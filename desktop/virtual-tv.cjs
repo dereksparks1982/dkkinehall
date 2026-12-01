@@ -45,6 +45,12 @@ class VirtualTV{
    const temp=name+"."+process.pid+".tmp";fs.writeFileSync(temp,JSON.stringify(data,null,2),{mode:0o600});fs.renameSync(temp,name);
   }
  }
+ codecEnv(executable){
+  const bundled=path.join(this.app.getAppPath(),"bin")+path.sep;
+  if(!executable.startsWith(bundled))return process.env;
+  const lib=path.join(this.app.getAppPath(),"lib");
+  return {...process.env,LD_LIBRARY_PATH:lib+path.delimiter+(process.env.LD_LIBRARY_PATH||"")};
+ }
  executable(name){
   const bundled=path.join(this.app.getAppPath(),"bin",name);
   if(fs.existsSync(bundled))return bundled;
@@ -82,7 +88,7 @@ class VirtualTV{
   const probe=this.probeBudget>0?this.executable("ffprobe"):"";
   if(probe)this.probeBudget--;
   if(probe){
-   const result=spawnSync(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],{encoding:"utf8",timeout:700,maxBuffer:32768});
+   const result=spawnSync(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],{encoding:"utf8",timeout:1200,maxBuffer:32768,env:this.codecEnv(probe)});
    const seconds=Math.ceil(Number(result.stdout?.trim()));
    if(result.status===0&&Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600){
     this.durations[item.path]={mtime:item.mtime,seconds};this.durationsDirty=true;return {seconds,estimated:false};
@@ -162,7 +168,12 @@ class VirtualTV{
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
   const items=this.items(channel,this.catalog());if(!items.length)return res.writeHead(503).end("Channel has no media");
   const client={res,child:null,stopped:false};this.clients.add(client);
-  res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+  // Do not commit 200 until FFmpeg actually emits video. Broken source files
+  // or missing codec libraries must produce 503, not a blank playable channel.
+  let startedOutput=false,failed=false;
+  const fail=reason=>{if(failed||res.destroyed)return;failed=true;
+   if(!res.headersSent)res.writeHead(503,{"Content-Type":"text/plain","Cache-Control":"no-store"});
+   if(!res.writableEnded)res.end("Virtual channel unavailable: "+reason);};
   const stop=()=>{client.stopped=true;this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
   res.once("close",stop);
   const playNext=()=>{
@@ -172,13 +183,32 @@ class VirtualTV{
    const started=Date.now(),args=["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
     "-map","0:v:0?","-map","0:a:0?","-c:v","mpeg2video","-q:v","5","-c:a","mp2","-b:a","192k",
     "-t",String(Math.max(1,point.remaining)),"-f","mpegts","pipe:1"];
-   const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","ignore"],shell:false});client.child=child;
-   child.stdout.on("data",buf=>{if(!res.write(buf)){child.stdout.pause();res.once("drain",()=>child.stdout.resume());}});
-   child.once("error",()=>{if(!client.stopped)res.end();});
-   child.once("close",code=>{
+   let child;try{child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"],shell:false,env:this.codecEnv(ffmpeg)});}
+   catch(_){fail("encoder could not start");return;}
+   client.child=child;
+   const startup=setTimeout(()=>{if(!startedOutput&&!client.stopped){fail("encoder produced no video");child.kill("SIGTERM");}},18000);
+   let stderr="";
+   child.stderr.setEncoding("utf8");
+   child.stderr.on("data",value=>{stderr=(stderr+value).slice(-1600);});
+   child.stdout.on("data",buf=>{
     if(client.stopped||res.destroyed)return;
-    if(code!==0||Date.now()-started<800)return res.end();
-    // A new request always re-evaluates the wall clock. Never restart a programme from zero.
+    if(!startedOutput){
+     startedOutput=true;
+     res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+    }
+    if(!res.write(buf)){child.stdout.pause();res.once("drain",()=>child.stdout.resume());}
+   });
+   child.once("error",()=>{clearTimeout(startup);if(!client.stopped)fail("encoder process unavailable");});
+   child.once("close",code=>{
+    clearTimeout(startup);
+    if(client.stopped||res.destroyed||failed)return;
+    if(code!==0||Date.now()-started<800){
+     if(!startedOutput)fail(/No such file|not found/i.test(stderr)?"media drive or file missing":"encoder failed");
+     else res.end();
+     return;
+    }
+    if(!startedOutput){fail("media did not produce video");return;}
+    // Each transition re-evaluates the wall clock. Existing media files stay intact.
     setImmediate(playNext);
    });
   };

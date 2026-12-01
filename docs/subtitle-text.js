@@ -79,9 +79,30 @@
     if(!cues.length)throw Error("No readable legacy subtitle cues");
     return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
   }
+  // VLC parity: import YouTube/SubViewer SBV timestamped captions.
+  function sbvToVTT(text){
+    const lines=text.split("\n"),cues=[];
+    const parse=value=>{
+      const match=/^(?:(\d+):)?(\d{1,2}):(\d{2})\.(\d{1,3})$/.exec(value.trim());
+      if(!match||Number(match[2])>59||Number(match[3])>59)return null;
+      return Number(match[1]||0)*3600+Number(match[2])*60+Number(match[3])+Number(match[4].padEnd(3,"0"))/1000;
+    };
+    for(let i=0;i<lines.length;i++){
+      const pair=/^\s*((?:\d+:)?\d{1,2}:\d{2}\.\d{1,3})\s*,\s*((?:\d+:)?\d{1,2}:\d{2}\.\d{1,3})\s*$/.exec(lines[i]);
+      if(!pair)continue;
+      const a=parse(pair[1]),b=parse(pair[2]),body=[];
+      while(i+1<lines.length&&lines[i+1].trim())body.push(lines[++i]);
+      if(a===null||b===null||b<=a||!body.length)continue;
+      const cleanText=body.join("\n").replace(/<[^>]*>/g,"").trim();
+      if(cleanText)cues.push(stamp(a)+" --> "+stamp(b)+"\n"+cleanText.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"));
+    }
+    if(!cues.length)throw Error("No readable SBV subtitle cues");
+    return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
+  }
   function toWebVTT(input, filename, options={}) {
     const text = clean(input);
     if(/\.(ass|ssa)$/i.test(filename))return assToVTT(text);
+    if(/\.sbv$/i.test(filename))return sbvToVTT(text);
     if(/\.(sub|smi|sami|mpl|mpl2)$/i.test(filename))return legacyToVTT(text,filename,options.fps);
     if (/\.vtt$/i.test(filename)) {
       if (!/^WEBVTT(?:[ \t].*)?(?:\n|$)/.test(text)) throw new Error("Invalid WebVTT header");
@@ -102,5 +123,5 @@
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");
   }
-  return {toWebVTT,assToVTT,legacyToVTT,decodeBytes};
+  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,decodeBytes};
 });

@@ -1096,3 +1096,8 @@ html.dk-standalone .dk-cinema-home .dk-discover-local-side .dk-title-reference-l
  html.dk-standalone .dk-cinema-home .dk-discover-local-side{margin-top:24px;padding:7px}
 }
 html.dk-standalone .dk-cinema.dk-library-list-view .dk-shelf-scroll-arrow{display:none!important}
+
+/* List mode must never unhide a collapsed section with an !important display. */
+html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv)[hidden]{
+ display:none!important;
+}

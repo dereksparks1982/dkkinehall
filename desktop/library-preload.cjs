@@ -122,6 +122,19 @@ const nativeLibrary=Object.freeze({
   onFullscreenChanged:callback=>subscribe("dk-library:fullscreen-state",callback),
   nativeLibrary:true,
   importLocalPlaylist:language=>libIpc.invoke("dk-library:import-local-playlist",language==="ru"?"ru":"en"),
+  exportLocalPlaylist:files=>{
+    const sources=[];
+    for(const file of Array.isArray(files)?files.slice(0,256):[]){
+      if(file?.nativeVirtual===true){
+        sources.push({kind:"native",id:file.nativeId,path:file.nativePath});
+      }else{
+        let selected="";
+        try{selected=libWebUtils?.getPathForFile?.(file)||"";}catch(_){}
+        if(selected)sources.push({kind:"picked",path:selected});
+      }
+    }
+    return libIpc.invoke("dk-library:export-local-playlist",sources);
+  },
   externalSelection:()=>libIpc.invoke("dk-library:external-selection"),
   onExternalReady:callback=>{
     if(typeof callback!=="function")return ()=>{};

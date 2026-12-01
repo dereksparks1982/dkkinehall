@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — VLC playback-speed voice pitch preference
+
+Extended the existing Player → Settings → Playback speed control with a **Preserve voice pitch** toggle. Added a small `docs/playback-pitch.js` adapter for the HTMLMediaElement standard and vendor-prefixed pitch-preservation properties; persists the setting locally, reapplies on speed/metadata events and reports unsupported engines rather than claiming DSP capability. `docs/index.html`, `docs/player.js` and `docs/player.css` retain the original single Player and muted UI. Added `desktop/tests/playback-pitch.cjs` and the existing installer validates the new helper. Documented in README and roadmap. Changes go directly to GitHub `main`; no local installation update was requested or performed. Browser/native audio integration and real media acceptance remain to be checked.
+
 ## 2026-11-30 — VLC picture rotation and flipping
 
 Extended the existing Player Picture Settings with 90°/180°/270° clockwise rotation, horizontal/vertical mirroring and an orientation-specific reset. Added `docs/picture-orientation.js`, which computes transformed portrait/landscape dimensions, pan/zoom and clipping without altering the transport or media file. The existing PGS/DVD bitmap overlay canvas receives the same transform. Persistent local defaults remain unrotated/unflipped. Added `desktop/tests/picture-orientation.cjs` and refreshed Player scripts/styles on `main`; README and roadmap updated. Source and pure geometry checks completed, actual Linux media visual tests pending. User explicitly requested GitHub build only, not local update.

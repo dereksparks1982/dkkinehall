@@ -5,8 +5,8 @@ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.resolve(__dirname,"../..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const host=read("desktop/codec-host.cjs"),preload=read("desktop/codec-preload.cjs");
-const player=read("docs/player.js"),index=read("docs/index.html");
-for(const src of [host,preload,player])new vm.Script(src);
+const player=read("docs/player.js"),index=read("docs/index.html"),adapter=read("docs/codec-playback.js");
+for(const src of [host,preload,player,adapter])new vm.Script(src);
 const options=['"23.976"','"24"','"25"','"29.97"','"30"','"50"','"59.94"','"60"','"120"'];
 for(const fps of options){
  assert(player.includes('['+fps+',')||player.includes(','+fps+','),"Player option includes "+fps);
@@ -25,6 +25,13 @@ assert(player.includes('["23.976","29.97","59.94"].includes(item.smoothingMode)?
 assert(player.includes('Output frame-rate target'));
 assert(player.includes('24 FPS · Cinema'));
 assert(index.includes('player.js?v='));
+assert(index.includes('codec-playback.js?v=20261201-fractional-fps1'));
+assert(index.includes('player.js?v=20261201-fractional-fps1'));
+assert(adapter.includes('item.activeFrameRateProcessing=["interpolation","cadence"].includes(result.frameRateProcessing)'));
+assert(adapter.includes('item.activeFrameRateTarget=item.activeSmoothing||0;'));
+assert(player.includes('addDetail("Requested output frame rate"'));
+assert(player.includes('addDetail("Actual frame-rate processing"'));
+assert(player.includes('addDetail("Native output frame-rate target"'));
 const compute=(src,target)=>{
  const smooth=src<target-0.5?target:0;
  const cadence=src>target+0.5?target:0;

@@ -788,3 +788,23 @@ html.dk-standalone body:has(.library-shell) .dk-library-settings-heading .dk-ui-
 .dk-discovery-service-picker{display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-height:100px;overflow:auto;scrollbar-width:thin}
 .dk-discovery-service-picker[hidden]{display:none}
 .dk-media-detail-actions+.dk-title-reference-links{margin-bottom:8px}
+
+
+/* DK Softworks sidebar selection rule, 2026-12-01.
+   All navigational buttons are blue until the current view selects them.
+   Player deliberately keeps its original red styling. This late, scoped
+   override wins over the earlier Home/Movies/TV/Settings color assignments
+   in expanded, collapsed and narrow-screen layouts. */
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]),
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]):is(:hover,:focus,:active,:focus-visible){
+  background-image:none!important;background-color:#233f65!important;
+  color:#f2efe8!important;border:1px solid #597391!important;
+  text-shadow:none!important;box-shadow:none!important;
+}
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer)[aria-current="page"],
+html.dk-standalone body:has(.library-shell) #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer)[aria-current="page"]:is(:hover,:focus,:active,:focus-visible){
+  background-image:none!important;background-color:#ede8dc!important;
+  color:#141c29!important;border:1px solid #c7c3ba!important;
+  text-shadow:none!important;box-shadow:none!important;
+  outline:2px solid #fff!important;outline-offset:-3px!important;
+}

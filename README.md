@@ -15,6 +15,7 @@
 - **Player controls:** Chapters, subtitles and audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat and shuffle.
 - **Picture and sound:** Picture adjustments and presets, audio enhancements, sound-device options, and volume up to 200% where supported.
 - **Live TV:** Browse internet channels, import IPTV playlists, and scan/watch over-the-air broadcasts using a compatible tuner and antenna. Availability depends on the source and hardware.
+- **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.
 - **Media tools:** Convert, trim, join, inspect and record supported media using the integrated tools.
 - **Discover:** Explore suggestions beyond your own library and open external service links. Links are not confirmation that a title is available to stream.
 - **Optional home server:** Private Jellyfin integration for sharing your library on your local network.

@@ -88,3 +88,15 @@ html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save[aria-pr
 /* New public-TV choices retain the existing six-tile grid and shared button visuals. */
 .dk-live-panel .dk-live-us,.dk-live-panel .dk-live-free,.dk-live-panel .dk-live-mine{background:#17243b;color:#f5f7fb}
 .dk-live-panel .dk-live-us{background:#d52b1e}
+
+
+/* Virtual networks extend the existing Live TV grid; no separate fullscreen app. */
+@media (min-width:1050px){.dk-live-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dk-live-panel .dk-live-virtual{background:#17243b;color:#fff}
+.dk-virtual-editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px;align-items:center;width:100%;padding:12px;background:#211b17;border:1px solid #647fa9;border-radius:10px}
+.dk-virtual-editor .dk-live-input{min-width:0;width:100%;box-sizing:border-box}
+.dk-virtual-network-list{flex:1 1 100%;display:grid;gap:8px;min-width:0}
+.dk-virtual-network-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#211b17;border:1px solid #647fa9;border-radius:9px}
+.dk-virtual-network-row small{flex:1;min-width:min(100%,200px)}
+.dk-live-panel .dk-virtual-network-row .dk-live-small{margin-left:auto}
+.dk-live-workspace>p.dk-live-muted{flex:1 1 100%}

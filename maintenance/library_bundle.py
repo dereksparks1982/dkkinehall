@@ -70,6 +70,14 @@ class LibraryBundle:
                                 }
                                 and normalized == "16/9"):
                             continue
+                        # Live TV's explicit Channel List uses horizontal rows;
+                        # only the exact opt-in list selector may override the
+                        # default portrait card (never regular Cards/EPG).
+                        if (name == "live-tv.css" and target == ".dk-live-card"
+                                and re.sub(r"\\s+", "", selector) ==
+                                    ".dk-live-grid.dk-live-list.dk-live-card"
+                                and normalized == "auto"):
+                            continue
                         expected = "3/4" if name == "live-tv.css" and target == ".dk-live-card" else "2/3"
                         if normalized != expected:
                             raise RuntimeError("Non-portrait media card in " + name + ": " + selector.strip())

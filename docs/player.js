@@ -2018,6 +2018,7 @@
     item.activeDeinterlace="off";
     item.smoothingMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?smoothingPreference:"off";
     item.activeSmoothing=0;
+    item.activeFrameRateProcessing="off";item.activeFrameRateTarget=0;
     item.hdrMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?hdrPreference:"off";
     item.activeHdrToneMapping="off";item.hdrUnavailable=false;item.activeColourMode="off";item.colourUnavailable=false;
     item.restorationMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?restorationPreference:"off";
@@ -3869,7 +3870,7 @@
       status("Frame-rate target applies the next time a video opens.",true);
     });
     const note=document.createElement("p");note.className="helper";
-    note.textContent="Automatic interpolates eligible low-frame-rate sources to 60 FPS. A manual target inserts frames when the source is slower and drops frames when faster, preserving real-time duration and audio pitch. Original playback bypasses processing. High rates can be demanding; changes apply on the next video."
+    note.textContent="Automatic interpolates eligible low-frame-rate sources to 60 FPS. Manual targets insert frames when a source is slower or drop frames when faster; 23.976, 29.97 and 59.94 use exact 1000/1001 timing. Programme duration and audio pitch are unchanged. Original playback bypasses processing. High rates can be demanding; changes apply on the next video."
     section.append(title,label,select,note);
     byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
@@ -7802,6 +7803,15 @@
     if (item.kind !== "file") addDetail("Source", "Direct stream URL");
     addDetail("Requested playback format",item.requestedFormat || "auto");
     addDetail("Actual playback method",item.playbackMethod || "Original source");
+    if(item.kind==="file"&&!item.audio&&!item.file?.dvdToken){
+      const requested=item.smoothingMode||"off";
+      addDetail("Requested output frame rate",requested==="off"?"Off":requested==="auto"?"Automatic":requested+" FPS");
+      const method=item.activeFrameRateProcessing||"off";
+      addDetail("Actual frame-rate processing",
+        method==="interpolation"?"Motion interpolation":method==="cadence"?"Frame reduction":"None (original rate or no conversion)");
+      if(item.activeFrameRateTarget>0)
+        addDetail("Native output frame-rate target",Number(item.activeFrameRateTarget).toFixed(3)+" FPS");
+    }
     addDetail("Hardware acceleration preference",playbackSettings.hardware
       ? "Enabled (GPU availability depends on the playback engine)" : "Disabled (GPU availability depends on the playback engine)");
     if (item.size !== undefined) addDetail("Size", (item.size / 1048576).toFixed(1) + " MiB");

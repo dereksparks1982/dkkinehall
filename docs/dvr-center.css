@@ -10,7 +10,18 @@ html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.lib
  border:1px solid #47607e;border-radius:9px;box-shadow:0 4px 18px #0004;
  font-size:13px;
 }
+.dk-dvr-center{position:relative;width:100%;max-width:100%}
 .dk-dvr-center button,.dk-dvr-center input,.dk-dvr-center select{font:inherit}
+.dk-dvr-footer{padding-right:83px}
+.dk-dvr-size-reset,.dk-dvr-size-grip{
+ position:absolute;z-index:5;bottom:10px;width:30px;height:27px;
+ min-width:30px;min-height:27px;padding:0;border-radius:4px;
+ display:grid;place-items:center;box-shadow:none;
+}
+.dk-dvr-size-reset{right:44px;background:#8b2332;color:#fff;border:1px solid #ad4f60;font-size:11px;font-weight:700;cursor:pointer}
+.dk-dvr-size-grip{right:10px;background:#f5f7fb;color:#17243b;border:1px solid #647fa9;font-size:19px;line-height:1;cursor:nwse-resize;touch-action:none;user-select:none}
+.dk-dvr-center :is(.dk-dvr-size-reset,.dk-dvr-size-grip):focus-visible{outline:2px solid white;outline-offset:1px}
+
 .dk-dvr-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:6px 10px;background:#172941;border:1px solid #344d6b;border-radius:5px}
 .dk-dvr-heading{display:flex;align-items:baseline;gap:14px;min-width:0}
 .dk-dvr-heading h2{font-size:19px;margin:0;white-space:nowrap}

@@ -79,12 +79,13 @@ class VirtualTV{
  duration(item){
   const existing=this.durations[item.path];
   if(existing&&existing.mtime===item.mtime&&existing.seconds>0)return {seconds:existing.seconds,estimated:false};
-  const probe=this.executable("ffprobe");
+  const probe=this.probeBudget>0?this.executable("ffprobe"):"";
+  if(probe)this.probeBudget--;
   if(probe){
-   const result=spawnSync(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],{encoding:"utf8",timeout:1800,maxBuffer:32768});
+   const result=spawnSync(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],{encoding:"utf8",timeout:700,maxBuffer:32768});
    const seconds=Math.ceil(Number(result.stdout?.trim()));
    if(result.status===0&&Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600){
-    this.durations[item.path]={mtime:item.mtime,seconds};return {seconds,estimated:false};
+    this.durations[item.path]={mtime:item.mtime,seconds};this.durationsDirty=true;return {seconds,estimated:false};
    }
   }
   return {seconds:item.kind==="movie"?7200:1800,estimated:true};
@@ -104,6 +105,7 @@ class VirtualTV{
  }
  async status(){
   const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
+  this.probeBudget=10;this.durationsDirty=false;
   const rows=[],programs=[];
   for(const c of this.channels){
    const items=this.items(c,catalog),current=findItem(items,c.anchor,now);
@@ -112,6 +114,7 @@ class VirtualTV{
      estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
    programs.push(["dk-virtual-"+c.id,guide(items,c.anchor,now-3600,now+24*3600)]);
   }
+  if(this.durationsDirty)this.persist();
   return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,
    m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
    note:"Automatic commercial sourcing is not yet connected. No invented advertisements."};
@@ -122,7 +125,8 @@ class VirtualTV{
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Virtual channel limit reached");
    const name=safeText(value?.name,80),kind=value?.kind,era=value?.era;
    if(name.length<2||!["movie","tv","mixed"].includes(kind)||!["modern","classic"].includes(era))throw Error("Choose a channel name, content and era");
-   const filter=safeText(value?.filter,80),number=String(900+this.channels.length+1);
+   const filter=safeText(value?.filter,80),used=new Set(this.channels.map(c=>String(c.number)));
+   const number=String(Array.from({length:CHANNEL_LIMIT},(_,i)=>901+i).find(i=>!used.has(String(i))));
    const c={id:randomBytes(8).toString("hex"),name,number,kind,era,filter,anchor:Math.floor(Date.now()/1000)};
    if(!this.chosen(c,this.catalog()).length)throw Error("No matching indexed media. Change content or keyword.");
    this.channels.push(c);this.persist();return this.status();

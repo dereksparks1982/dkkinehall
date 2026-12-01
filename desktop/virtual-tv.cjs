@@ -251,7 +251,8 @@ function planSchedules(channels,pools,previous,start,end){
   const pool=(pools.get(channel.id)||[]).filter(x=>Number.isFinite(x.seconds)&&x.seconds>0);
   if(!pool.length){plans[channel.id]=[];continue;}
   const byPath=new Map(pool.map(x=>[x.path,x]));
-  const order=pool.map(item=>({item,hash:seedHash(channel.id+":"+item.path)})).sort((a,b)=>a.hash-b.hash||a.item.path.localeCompare(b.item.path)).map(x=>x.item);
+  const ranks=new Map((channel.rotation?.ids||[]).map((id,i)=>[id,i]));
+  const order=pool.map(item=>({item,hash:seedHash(channel.id+":"+item.path)})).sort((a,b)=>channel.rotation?.order==="sequential"?((ranks.get(a.item.id)??Infinity)-(ranks.get(b.item.id)??Infinity)||String(a.item.series||a.item.title).localeCompare(String(b.item.series||b.item.title))||a.item.season-b.item.season||a.item.episode-b.item.episode||a.item.year-b.item.year||a.hash-b.hash):a.hash-b.hash||a.item.path.localeCompare(b.item.path)).map(x=>x.item);
   const orderIndex=new Map(order.map((item,i)=>[item.path,i]));
   const old=Array.isArray(previous?.[channel.id])?previous[channel.id]:[];
   const rows=[];
@@ -431,12 +432,18 @@ class VirtualTV{
   const selected=catalog.filter(item=>(channel.kind==="mixed"||item.kind===channel.kind)
     &&(!cutoff||item.year>0&&item.year<cutoff)&&presetMatches(channel,item)
     &&(!search||[item.title,item.series].join(" ").toLowerCase().includes(search)));
+  const rotation=channel.rotation||{},manual=new Set(rotation.ids||[]),excluded=new Set(rotation.excluded||[]);
+  const eligible=selected.filter(item=>!excluded.has(item.id));
+  let automatic=eligible;
   if(channel.preset==="holiday"){
    const season=seasonHoliday(Date.now()/1000);
-   const seasonal=selected.filter(item=>holidays(item).includes(season));
-   if(seasonal.length)return seasonal;
+   const seasonal=eligible.filter(item=>holidays(item).includes(season));
+   if(seasonal.length)automatic=seasonal;
   }
-  return selected;
+  const additions=catalog.filter(item=>manual.has(item.id)&&!excluded.has(item.id));
+  if(rotation.mode==="manual")return additions;
+  if(rotation.mode==="hybrid")return [...new Map([...automatic,...additions].map(item=>[item.path,item])).values()];
+  return automatic;
  }
  duration(item){
   const existing=this.durations[item.path];
@@ -514,6 +521,25 @@ class VirtualTV{
  async handle(action,value){
   if(action==="status")return this.status();
   if(action==="restore-presets"){this.restorePresets();this.restoreRadioPresets();return this.status();}
+  if(action==="rotation-search"){
+   const channel=this.channels.find(c=>c.id===String(value?.id)&&c.kind!=="radio");if(!channel)throw Error("Unknown TV channel");
+   const q=safeText(value?.query,180).toLowerCase(),kind=value?.kind,offset=Math.max(0,Math.min(1000000,Math.floor(Number(value?.offset)||0)));
+   const rotation=channel.rotation||{mode:"hybrid",order:"shuffle",ids:[],excluded:[]},ids=new Set(rotation.ids||[]),excluded=new Set(rotation.excluded||[]);
+   const catalogue=this.catalog(),matches=catalogue.filter(item=>item.id&&(!kind||kind===item.kind)&&(!q||[item.title,item.series,item.year].join(" ").toLowerCase().includes(q))&&(!value?.selected||ids.has(item.id)||excluded.has(item.id)));
+   const rows=matches.slice(offset,offset+80).map(item=>({id:item.id,title:item.title,series:item.series,year:item.year,season:item.season,episode:item.episode,kind:item.kind,included:ids.has(item.id),excluded:excluded.has(item.id)}));
+   return {rows,total:matches.length,rotation};
+  }
+  if(action==="rotation-save"){
+   const c=this.channels.find(c=>c.id===String(value?.id)&&c.kind!=="radio");if(!c)throw Error("Unknown TV channel");
+   const mode=value?.mode,order=value?.order;
+   if(!["automatic","manual","hybrid"].includes(mode)||!["shuffle","sequential"].includes(order))throw Error("Invalid rotation");
+   const valid=new Set(this.catalog().map(item=>item.id).filter(Boolean));
+   // Preserve assignments to temporarily disconnected library files.
+   for(const id of [...(c.rotation?.ids||[]),...(c.rotation?.excluded||[])])valid.add(id);
+   const clean=values=>[...new Set((Array.isArray(values)?values:[]).filter(id=>typeof id==="string"&&valid.has(id)))];
+   const excluded=clean(value.excluded),blocked=new Set(excluded),ids=clean(value.ids).filter(id=>!blocked.has(id));
+   c.rotation={mode,order,ids,excluded};this.persist();return this.status();
+  }
   if(action==="create-radio"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Station limit reached");
    const name=stationComponent(value?.name),network=stationComponent(value?.network||"Personal Radio");

@@ -653,7 +653,8 @@
     recognizeSpeech:typeof rawCodecBridge.recognizeSpeech==="function"?(file,...args)=>codecCall("recognizeSpeech",file,...args):null,
     broadcastStart:(file,...args)=>codecCall("broadcastStart",file,...args),
     broadcastChannelCreate:(file,...args)=>codecCall("broadcastChannelCreate",file,...args),
-    subtitleVtt:(file,...args)=>codecCall("subtitleVtt",file,...args)
+    subtitleVtt:(file,...args)=>codecCall("subtitleVtt",file,...args),
+    sidecarSubtitle:typeof rawCodecBridge.sidecarSubtitle==="function"?(file)=>codecCall("sidecarSubtitle",file):null
   }:null;
   const codecPlayback = window.DKCodecPlayback?.attach({
     media,bridge:localCodecBridge,current,
@@ -1068,7 +1069,7 @@
     return output.join("\n");
   };
   const installSubtitleVTT = (vtt, label, language,
-                              embeddedNumber = null, keepNative = false) => {
+                              embeddedNumber = null, keepNative = false, activate = true) => {
     clearSubtitles(keepNative);
     state.subtitleObject = URL.createObjectURL(new Blob([vtt], {type: "text/vtt"}));
     const node = document.createElement("track");
@@ -1081,10 +1082,39 @@
     media.append(node);
     state.subtitleNode = node;
     state.activeEmbeddedTrack = embeddedNumber;
-    chooseSubtitleTrack({label, language: node.srclang});
+    // Adjacent subtitles can be discovered without overriding CC=Off or a
+    // remembered embedded-language preference; manual imports still activate.
+    if(activate)chooseSubtitleTrack({label, language: node.srclang});
+    else applySubtitlePreference();
     node.addEventListener("load", applySubtitlePreference, {once: true});
     node.addEventListener("error", () => status("This subtitle track could not be displayed."), {once: true});
     applySubtitlePreference();
+  };
+  // VLC-style automatic sidecar discovery. Reuse the existing SRT/VTT/ASS
+  // importer, track selector and source validation; never overwrite the user's
+  // explicit CC choice or a track already installed by another decoder.
+  const loadAdjacentSubtitle=async item=>{
+    if(!window.DKLibraryBridge?.internalPages||!localCodecBridge?.sidecarSubtitle||
+       !window.DKSubtitleText||!item?.file||item.file.dvdToken||
+       item.kind!=="file"||state.stopped||item.sidecarEpoch===item.playbackEpoch)return;
+    item.sidecarEpoch=item.playbackEpoch;
+    const epoch=item.playbackEpoch,subtitleEpoch=state.subtitleEpoch;
+    try{
+      const sidecar=await localCodecBridge.sidecarSubtitle(item.file);
+      if(!sidecar||current()!==item||state.stopped||item.playbackEpoch!==epoch||
+         state.subtitleEpoch!==subtitleEpoch||state.subtitleNode||
+         state.nativeSubtitle||state.activePgsTrack)return;
+      const bytes=Uint8Array.from(atob(sidecar.data),c=>c.charCodeAt(0));
+      const raw=window.DKSubtitleText.decodeBytes(bytes.buffer,subtitleStyle.encoding);
+      const vtt=window.DKSubtitleText.toWebVTT(raw,sidecar.name,{fps:Number(subtitleStyle.sourceFps)});
+      if(current()!==item||state.stopped||item.playbackEpoch!==epoch||
+         state.subtitleEpoch!==subtitleEpoch||state.subtitleNode)return;
+      const pref=state.subtitlePreference,language=normalizeSubtitleLanguage(sidecar.language);
+      const activate=pref.mode==="track"&&
+        (!pref.label||pref.label===sidecar.name||pref.language&&
+          normalizeSubtitleLanguage(pref.language)===language);
+      installSubtitleVTT(vtt,sidecar.name,sidecar.language||"und",null,false,activate);
+    }catch(_){/* Missing/unsupported subtitle sidecars never block video. */}
   };
   const rememberEmbeddedSubtitle = track => {
     const item = current();
@@ -4918,6 +4948,7 @@
     applySubtitlePreference();
     restoreAudioPreference();
     if (state.stopped) { updateTime(); return; }
+    void loadAdjacentSubtitle(item);
     item.historyReady=true;
     if(window.DKLibraryBridge?.internalPages&&item.kind==="file"&&!item.file?.dvdToken)historyDuration(item);
     if(item.kind==="network"&&item.networkResume>0&&!codecPlayback?.isActive(item)){

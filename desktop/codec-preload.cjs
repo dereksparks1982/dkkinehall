@@ -47,6 +47,11 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
     if(!name)return Promise.reject(new Error("A local file must be selected"));
     return ipcRenderer.invoke("dk-codec:probe",name);
   },
+  sidecarSubtitle:file=>{
+    const name=localPath(file);
+    if(!name)return Promise.reject(Error("Select a local video"));
+    return ipcRenderer.invoke("dk-codec:sidecar-subtitle",name);
+  },
   adjacentFrame:(file,position,direction)=>{
     const name=localPath(file);
     if(!name)return Promise.reject(new Error("A local file must be selected"));

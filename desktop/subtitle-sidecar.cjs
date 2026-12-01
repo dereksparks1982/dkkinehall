@@ -1,0 +1,54 @@
+"use strict";
+/* Additive VLC-style adjacent subtitles for the existing native source grant.
+ * Only files beside the selected video are considered. No recursive search,
+ * no remote requests, no media writes, and no arbitrary renderer paths.
+ */
+const fs=require("node:fs"),path=require("node:path");
+const MAX_BYTES=1536*1024,MAX_ENTRIES=6000;
+const formats=new Set(["srt","vtt","sbv","ttml","dfxp","smi","sami","mpl","mpl2","lrc","ass","ssa"]);
+const languageCodes=new Set(["en","eng","english","en-us","en-gb","fr","fra","french","es","spa","spanish","de","ger","german","it","ita","pt","por","ru","rus","ja","jpn","ko","kor","zh","chi","ar","ara","und"]);
+function choose(video,names){
+ if(typeof video!=="string"||!path.isAbsolute(video)||!Array.isArray(names))return [];
+ const stem=path.basename(video,path.extname(video)).toLowerCase();
+ if(!stem||stem.length>220)return [];
+ const ranked=[];
+ for(const name of names.slice(0,MAX_ENTRIES)){
+  if(typeof name!=="string"||name.includes("/")||name.includes("\\")||name.length>255)continue;
+  const lower=name.toLowerCase(),prefix=stem+".";
+  if(!lower.startsWith(prefix))continue;
+  const tail=lower.slice(prefix.length),parts=tail.split(".");
+  const ext=parts.pop();if(!formats.has(ext))continue;
+  if(parts.length>3||parts.some(x=>!languageCodes.has(x)&&!["forced","sdh","cc","hi","default"].includes(x)))continue;
+  const isEnglish=parts.some(p=>["en","eng","english","en-us","en-gb"].includes(p));
+  const extensionRank={srt:0,vtt:1,ass:2,ssa:3,sbv:4,ttml:5,dfxp:6,smi:7,sami:8,mpl:9,mpl2:10,lrc:11}[ext];
+  const score=(parts.length===0?0:isEnglish?1:2)*100+extensionRank+(parts.length?parts.length:0);
+  ranked.push({name,language:parts.find(p=>languageCodes.has(p))||"und",score});
+ }
+ return ranked.sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name)).slice(0,12);
+}
+async function read(video){
+ if(typeof video!=="string"||!path.isAbsolute(video)||video.length>4096)throw Error("Selected video required");
+ const directory=path.dirname(video),names=await fs.promises.readdir(directory);
+ if(names.length>MAX_ENTRIES)return null;
+ for(const candidate of choose(video,names)){
+  const filename=path.join(directory,candidate.name);
+  let file;
+  try{
+   file=await fs.promises.open(filename,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+   const stat=await file.stat();
+   if(!stat.isFile()||stat.size<1||stat.size>MAX_BYTES)continue;
+   const content=Buffer.alloc(stat.size);
+   let offset=0;
+   while(offset<content.length){
+    const result=await file.read(content,offset,content.length-offset,offset);
+    if(!result.bytesRead)break;
+    offset+=result.bytesRead;
+   }
+   if(offset===content.length)
+    return {name:candidate.name,language:candidate.language,data:content.toString("base64")};
+  }catch(error){if(error?.code!=="ENOENT"&&error?.code!=="ELOOP"&&error?.code!=="EACCES")continue;}
+  finally{if(file)await file.close().catch(()=>{});}
+ }
+ return null;
+}
+module.exports={choose,read,MAX_BYTES};

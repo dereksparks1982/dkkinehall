@@ -26,6 +26,7 @@ const {app,ipcMain,dialog,BrowserWindow}=workerMode?{app:{
 }}:require("electron");
 const {capabilityFromEncoders,chooseOutput}=require("./codec-policy.cjs");
 const {resolveSource}=require("./codec-source.cjs");
+const {read:readAdjacentSubtitle}=require("./subtitle-sidecar.cjs");
 const {sequencePlan,sequenceInput}=require("./sequence-source.cjs");
 const {validate:validateBluraySelection,inputArgs:blurayInputArgs}=require("./bluray-navigation.cjs");
 const checkVideo=(id,filePath)=>require("./library-host.cjs").checkPlayableSource(id,filePath);
@@ -2342,6 +2343,11 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:adjacent-frame",async(event,localPath,position,direction)=>{
     if(!onlyWindow(event))throw Error("Rejected frame request");
     return adjacentFrame(await resolveSource(localPath,checkVideo),position,direction);
+  });
+  ipcMain.handle("dk-codec:sidecar-subtitle",async(event,localPath)=>{
+    if(!onlyWindow(event))throw Error("Rejected adjacent subtitle request");
+    const resolved=selectedFile(await resolveSource(localPath,checkVideo));
+    return readAdjacentSubtitle(resolved);
   });
   ipcMain.handle("dk-codec:subtitle-vtt",async(event,localPath,index)=>{
     if(!onlyWindow(event))throw new Error("Rejected subtitle request");

@@ -44,8 +44,9 @@
 <script defer src="./button-sound.js?v=5"></script>
 <script src="./dvd-menu-navigation.js?v=20261130-dvd-browser" defer></script>
 <script src="./picture-orientation.js?v=20261130-rotate-mirror" defer></script>
+<script src="./playback-pitch.js?v=20261130-pitch" defer></script>
 <script src="./playback-statistics.js?v=20261130-vlc-stats" defer></script>
-<script src="./player.js?v=20261130-rotate-mirror" defer></script>
+<script src="./player.js?v=20261130-pitch" defer></script>
 <script defer src="./ui-dismiss.js?v=20261130-studio-audit"></script>
 <script src="./playback-settings-layer.js?v=20261129-transport-dropdown" defer></script>
 </head>
@@ -93,6 +94,8 @@
 <div class="player-settings-section"><strong>Playback</strong>
 <label for="rate">Playback speed</label>
 <select id="rate" class="select" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+<label class="dk-preserve-pitch"><input type="checkbox" id="dkPreservePitch" checked> Preserve voice pitch when changing speed</label>
+<p class="helper" id="dkPreservePitchNote">Keeps voices natural at different speeds when supported by the playback engine.</p>
 <label for="playbackFormat">Playback format</label>
 <select id="playbackFormat"><option value="auto">Automatic</option><option value="original">Original (no conversion)</option><option value="mp4">MP4 (H.264/AAC)</option><option value="webm">WebM (VP9/Opus)</option></select>
 <label><input id="playbackHardware" type="checkbox" checked> Prefer hardware acceleration</label>

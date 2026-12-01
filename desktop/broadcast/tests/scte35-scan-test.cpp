@@ -9,7 +9,7 @@
 #include <vector>
 
 static std::vector<uint8_t> time_signal(uint64_t pts) {
-  std::vector<uint8_t> section(26,0);
+  std::vector<uint8_t> section(25,0);
   scte35_time_signal_init(section.data(),4);
   auto* splice=scte35_time_signal_get_splice_time(section.data());
   scte35_splice_time_init(splice);

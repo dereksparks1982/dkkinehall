@@ -1,0 +1,40 @@
+"use strict";
+/* Focused regression: node desktop/tests/vlc-picture-grain.cjs */
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const grain=require("../../docs/video-grain.js");
+for(const input of [null,undefined,"",false,true,NaN,Infinity,-Infinity,"not a number"])
+ assert.equal(grain.normalizeStrength(input),0);
+for(const [value,expected] of [[-40,0],[0,0],[1,1],[49.6,50],[100,100],[900,100],["75",75]])
+ assert.equal(grain.normalizeStrength(value),expected);
+assert.equal(grain.opacity(0),0);
+assert.equal(grain.opacity(100),.35);
+assert.equal(grain.opacity(50),.175);
+const attrs={};
+const alpha={setAttribute:(k,v)=>{attrs[k]=v;}};
+assert.equal(grain.apply(alpha,0),false);
+assert.deepEqual(attrs,{},"Off must not touch the SVG filter nodes");
+assert.equal(grain.apply(alpha,50),true);
+assert.deepEqual(attrs,{type:"linear",slope:"0",intercept:"0.175"});
+assert.equal(grain.apply(alpha,100),true);
+assert.equal(attrs.intercept,"0.35");
+assert.throws(()=>grain.apply({},20),TypeError);
+const src=read("docs/player.js"),index=read("docs/index.html");
+const pack=read("maintenance/sync_original_runtime.py");
+new vm.Script(src,{filename:"docs/player.js"});
+new vm.Script(read("docs/video-grain.js"),{filename:"docs/video-grain.js"});
+assert.equal(src.split('{id:"filmGrain",label:"Film grain"').length-1,1);
+assert(src.includes('const grainEngine=window.DKVideoGrain;'));
+assert(src.includes('id:"dk-picture-film-grain"'));
+assert(src.includes('grainFilter.append(grainNoise,grainMono,grainOpacity,grainBlend);'));
+assert(src.includes('grainEngine?.apply(grainAlpha,values.filmGrain)'));
+assert(src.includes('filters.push("url(#dk-picture-film-grain)")'));
+assert(src.includes('media.style.filter=filters.length?filters.join(" "):"";'));
+assert(src.includes('for(const spec of specs)values[spec.id]=spec.neutral;'));
+assert(src.includes('if(spec.id==="filmGrain"&&!grainEngine)'));
+assert(index.includes("video-grain.js?v=20261201-grain1"));
+assert(index.indexOf("video-grain.js")<index.indexOf("player.js?v="));
+assert(pack.includes('"video-grain.js"'));
+console.log("VLC-style Grain UI, neutral bypass, helper and loader checks: PASS");

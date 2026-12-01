@@ -3029,6 +3029,7 @@
     const key="dk-kinehall.picture.v1";
     const posterizeEngine=window.DKVideoPosterize;
     const gradientEngine=window.DKVideoGradientEdges;
+    const grainEngine=window.DKVideoGrain;
     const specs=[
       {id:"brightness",label:"Brightness",min:0,max:200,step:1,neutral:100,unit:"%"},
       {id:"contrast",label:"Contrast",min:0,max:200,step:1,neutral:100,unit:"%"},
@@ -3044,7 +3045,8 @@
       {id:"invert",label:"Color inversion",min:0,max:100,step:1,neutral:0,unit:"%"},
       {id:"posterize",label:"Posterize color levels",min:0,max:256,step:1,neutral:0,unit:""},
       {id:"edgeMode",label:"Gradient / edge effect",min:0,max:3,step:1,neutral:0,unit:""},
-      {id:"edgeStrength",label:"Edge intensity",min:0,max:100,step:1,neutral:50,unit:"%"}
+      {id:"edgeStrength",label:"Edge intensity",min:0,max:100,step:1,neutral:50,unit:"%"},
+      {id:"filmGrain",label:"Film grain",min:0,max:100,step:1,neutral:0,unit:"%"}
     ];
     const saved=read(key,{})||{},values={},controls=new Map();
     const presetKey="dk-kinehall.picture-presets.v1",perMediaKey="dk-kinehall.picture-per-media.v1";
@@ -3170,8 +3172,30 @@
     edgeComposite.append(edgeBase,edgeOverlay);
     edgeFilter.append(edgeLuma,edgeDilate,edgeErode,edgeDelta,edgeMask,
       edgeBlack,edgeInk,edgeWhite,edgeCartoon,edgeComposite);
+    // VLC's grain-effect counterpart for the existing display filter chain.
+    // No frame readback, decoder changes or file writes; neutral = bypass.
+    const grainFilter=svgNode("filter",{
+      id:"dk-picture-film-grain",x:0,y:0,width:"100%",height:"100%",
+      "color-interpolation-filters":"sRGB"
+    });
+    const grainNoise=svgNode("feTurbulence",{
+      type:"fractalNoise",baseFrequency:.68,numOctaves:2,seed:7,
+      stitchTiles:"stitch",result:"dk-grain-source"
+    });
+    const grainMono=svgNode("feColorMatrix",{
+      in:"dk-grain-source",type:"saturate",values:0,result:"dk-grain-grey"
+    });
+    const grainOpacity=svgNode("feComponentTransfer",{
+      in:"dk-grain-grey",result:"dk-grain-opacity"
+    });
+    const grainAlpha=svgNode("feFuncA",{type:"linear",slope:0,intercept:0});
+    grainOpacity.append(grainAlpha);
+    const grainBlend=svgNode("feBlend",{
+      in:"SourceGraphic",in2:"dk-grain-opacity",mode:"soft-light"
+    });
+    grainFilter.append(grainNoise,grainMono,grainOpacity,grainBlend);
     defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter,
-      posterizeFilter,edgeFilter);svg.append(defs);
+      posterizeFilter,edgeFilter,grainFilter);svg.append(defs);
     document.body.append(svg);
     const section=document.createElement("section");
     section.id="pictureEnhancements";section.className="player-settings-section dk-picture-settings";
@@ -3260,6 +3284,9 @@
         convolution.setAttribute("kernelMatrix",[0,-amount,0,-amount,1+4*amount,-amount,0,-amount,0].join(" "));
         filters.push("url(#dk-picture-sharpness)");
       }
+      if(grainEngine?.apply(grainAlpha,values.filmGrain)){
+        filters.push("url(#dk-picture-film-grain)");
+      }
       // A neutral picture uses no filter at all. Do not alter overlays,
       // controls or artwork, and do not force CPU copies of each video frame.
       media.style.filter=filters.length?filters.join(" "):"";
@@ -3313,6 +3340,9 @@
       if((spec.id==="edgeMode"||spec.id==="edgeStrength")&&!gradientEngine){
         input.disabled=true;input.title="Gradient edge filter unavailable in this build.";
       }
+      if(spec.id==="filmGrain"&&!grainEngine){
+        input.disabled=true;input.title="Film grain effect unavailable in this build.";
+      }
       row.append(label,output,input);section.append(row);
     }
     const reset=document.createElement("button");
@@ -3322,7 +3352,7 @@
       persistPicture();applyPicture();
     });
     const note=document.createElement("p");note.className="helper";
-    note.textContent="Picture adjustments affect playback only, not the original video or exported file. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Color warmth is a display tint, not calibrated white balance.";
+    note.textContent="Picture adjustments affect playback only, not the original video or exported file. Film grain adds a subtle display-only texture and may use extra GPU resources. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Color warmth is a display tint, not calibrated white balance.";
     preset.addEventListener("change",()=>{
       const next=preset.value==="saved"?custom:builtins[preset.value];if(!next)return;
       Object.assign(values,validValues(next));applyPicture();persistPicture();

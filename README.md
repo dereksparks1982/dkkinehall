@@ -30,6 +30,12 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
 
+## VLC gap-fill continuation and Record button correction (2026-11-30)
+
+The rejected VideoLAN replacement remains rolled back: original Kinehall ATSC, codec, tuner, playback and recording systems stay in place. The additional SCTE-35 read-only MPEG-TS cue inspector remains a separate native utility used only by existing Broadcast Diagnostics, with optional native packaging. Compilation on the actual installation and real recording acceptance are still pending.
+
+The existing Player **REC** button remains between Next and Volume. Its desktop styling now uses the exact shared `--dk-control-size` square geometry of the transport controls, with red background in idle/disabled states and brighter red while recording. No recorder logic, source capture, server, queue, or playback engines were replaced. Source-level regression checks are in `desktop/tests/record-control-layout.cjs`. The updated installed app needs a standard update to show the CSS correction.
+
 ## VLC media statistics (2026-11-30)
 
 Player → right-click video → **Media information** now shows a live-updating **Playback statistics** section inside the existing dialog. It reports actual HTMLMediaElement state, current buffer, decoded/presented-frame counters and drops where available, observed output FPS, and streaming bandwidth when the native bridge exposes it. Unsupported values say *Not reported*, never a made-up rate. Counters reset for the next media item; the refresh timer stops when the dialog closes. This extends the existing network-stream overlay rather than duplicating it. Regression file: `desktop/tests/playback-statistics.cjs`. The code is committed to the existing `main` branch; physical playback acceptance on Ubuntu has not been measured.

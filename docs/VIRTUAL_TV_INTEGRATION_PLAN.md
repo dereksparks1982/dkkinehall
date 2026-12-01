@@ -2,6 +2,10 @@
 
 **Source baseline:** December 1, 2026. Work on **main** only. Priority is DVR/Live TV, not VLC parity. This document is the durable technical plan for future thread transitions.
 
+## 1.44.0 station folder foundation
+
+Implemented source for explicit station creation under Videos/Stations/<network>/<station>, Open Folder for filesystem drag/drop, Add Media picker, Rescan Station, folder-based clock scheduling and audio-only MPEG-TS playout with a plain background. Original recordings remain untouched; duplicate filenames are not overwritten. No inserted advertisements. Actual installed playback is unverified. Direct in-app drag/drop, group numbering and station artwork remain pending.
+
 ## Approved My TV commercial-free programming and Radio expansion (2026-12-01)
 
 **Status: planned; documentation only.** Owner reports roughly 35,000 discovered video files. This direction supersedes all earlier My TV advertising proposals.

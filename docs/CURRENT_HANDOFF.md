@@ -9,6 +9,21 @@ Updated 2026-12-01. This file replaces older, superseded handoff instructions. D
 - Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. The existing `dkNavRecordings` destination is visibly named **DVR Center**, with the same route/icon/selection behavior; do not rename the stable code ID. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
 - Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.
 
+## NEWEST SOURCE BUILD: compact Discover, List View, random item #28 (2026-12-01)
+
+User requested to fix the Discover size that covered half of Up Next, provide List View for all Library areas, right-click preferences to see mostly **1980s / early 1990s movies** and favorite genres, then choose and implement one random expansion-backlog item. User said **build** explicitly; `main` has source commits.
+
+- `docs/discover-taste.js`: original local recommendation preference normalizer / chooser. Defaults: 1980–1994, with the 1980s preferred about 75% when both 80s and early-90s candidates exist, and mostly movies. Uses Cinemeta metadata and bounded paginated catalog queries; source can still be unavailable or lack matching years, so avoid claiming perfect suggestions.
+- `docs/library-home.js` / `docs/library-home.css`: consistent **210–265px Discover**, left info/right quick links (external stream sources or local Play/Details/reference links), an explicit **Minimize/Expand** that persists as a 56px strip and stops wasteful background rotation while minimized. Right-click/Shift+F10 opens Tune Discover (era, multiple genres, movie/TV mix). Saved via localStorage. No new account or library file mutation.
+- Cards/List control in Library top bar and compatible list rows for **Home, Movies, TV, individual episodes/seasons, Watchlist, Collections, Continue Watching and Up Next**. Preserve collapse states, click/right-click and watched markers. Live TV adds **Channel List** beside Cards and grid EPG; DVR Center retains its integrated classic job table. `docs/library.html` cache revisions updated.
+- **Random pick from the 28-item expansion backlog: #28, read-only second-screen companion.** First working-source slice: existing home-viewer endpoint `/companion` and read-only API `/api/companion`, reading only sanitized title/play state/rounded progress from a private native snapshot. Existing Player event channel writes snapshot, no new service or playback controls, no future spoilers. Sources: `docs/player.js`, `desktop/library-host.cjs`, `desktop/library-indexer.cjs`. `docs/index.html` Player revision updated. **Remaining** actor/filmography context, time-aware maps, polished e-ink mode and installed acceptance: backlog item #28 is *not fully complete*.
+- Regression `desktop/tests/discover-list-companion.cjs` and updated `desktop/tests/library-sidebar-selected-color.cjs`. README/roadmap/backlog synchronized.
+- **No local update requested** in this step. No new release, branch or GitHub Actions. Source-level checks are not proof of real installed UI.
+
+**Next thread:** Check `docs/ROADMAP.md` top section and current main HEAD, then test 900px-tall Home (Up Next in view), actual right-click preference persistence, list rows and Card toggle, Live TV channel list, optional viewer `http://<existing-viewer-host>:8097/companion` on an authorized device, and idle/paused/playing current-title behavior. Complete any bugs without altering reliable local playback. After owner prioritizes again, resume DVR Center and Live TV reliability (not VLC parity).
+
+---
+
 ## 28-item companion expansion backlog, 2026-12-01
 
 User provided three rounds of media-center companion ideas in an attached pasted search conversation and asked that **all of them be added to the roadmap**. This is a documentation-only request, not authorization to start building 28 new systems. Completed documentation:

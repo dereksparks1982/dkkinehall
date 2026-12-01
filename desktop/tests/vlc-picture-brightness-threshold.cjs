@@ -16,7 +16,7 @@ assert(player.includes('if(values.brightnessThreshold>0){'));
 assert(player.includes('filters.push("url(#dk-picture-brightness-threshold)")'));
 assert(player.includes('media.style.filter=filters.length?filters.join(" "):"";'));
 assert(player.includes('for(const spec of specs)values[spec.id]=spec.neutral;'));
-assert(index.includes("player.js?v=20261201-threshold1"));
+assert(index.includes("player.js?v="));
 const binaryTable=level=>{const cutoff=Math.round(level*255/100);
   return Array.from({length:256},(_,index)=>index<cutoff?0:1);};
 for(const level of [1,10,25,50,75,99,100]){

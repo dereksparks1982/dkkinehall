@@ -10,7 +10,7 @@
 <link rel="icon" href="./icons/favicon.ico?v=faceted" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=faceted">
 <link rel="stylesheet" href="./player.css?v=20261201-window-size1">
-<link rel="stylesheet" href="./library-home.css?v=20261201-browse-switch5">
+<link rel="stylesheet" href="./library-home.css?v=20261201-home-shelves6">
 <script defer src="./jellyfin-artwork.js?v=20261116-1"></script>
 <script defer src="./episode-metadata.js?v=20261127-jellyfin"></script>
 <script defer src="./library-store.js?v=20261129-native-video-audit"></script>
@@ -26,7 +26,7 @@
 <script defer src="./history-shelf-order.js?v=20261130-newest-first"></script>
 <script defer src="./discover-identity.js?v=20261130-owned-identity"></script>
 <script defer src="./discover-taste.js?v=20261201-taste2"></script>
-<script defer src="./library-home.js?v=20261201-browse-switch5"></script>
+<script defer src="./library-home.js?v=20261201-home-shelves6"></script>
 <script defer src="./ui-dismiss.js?v=20261201-window-size1"></script>
 <script defer src="./i18n.js?v=20261130-english-only"></script>
 </head>
@@ -55,11 +55,11 @@
     </div>
     <div id="libraryStatus" class="library-status" role="status" aria-live="polite">Loading saved library…</div>
     <section id="continueSection" class="library-section" aria-label="Continue Watching">
-      <div class="section-heading"><h2>Continue Watching</h2></div>
+      <div class="section-heading"><h2><button type="button" id="continueToggle" class="dk-cinema-shelf-toggle" aria-controls="continueWatching" aria-expanded="true"><span class="dk-shelf-chevron" aria-hidden="true">▾</span><span class="dk-shelf-label">Continue Watching</span></button></h2></div>
       <div id="continueWatching" class="library-continue" aria-live="polite"></div>
     </section>
     <section id="libraryUpNextSection" class="library-section" aria-label="Up Next" hidden>
-      <div class="section-heading"><h2 aria-expanded="false" aria-controls="libraryUpNext"><span id="libraryUpNextChevron" aria-hidden="true">▸</span> <span id="libraryUpNextTitle">Up Next</span></h2></div>
+      <div class="section-heading"><h2><button type="button" id="libraryUpNextToggle" class="dk-cinema-shelf-toggle" aria-controls="libraryUpNext" aria-expanded="false"><span id="libraryUpNextChevron" class="dk-shelf-chevron" aria-hidden="true">▸</span><span id="libraryUpNextTitle" class="dk-shelf-label">Up Next</span></button></h2></div>
       <div id="libraryUpNext" class="library-continue" aria-live="polite" hidden></div>
     </section>
     <section class="library-section" aria-label="Entire Collection">

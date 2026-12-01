@@ -2111,7 +2111,7 @@ function nextLocal(){
  const hero=cinema.hero;hero.replaceChildren();hero.classList.remove("dk-discovery");
  if(r){
   const d=cinemaDetails(r);
-  hero.append(create("span","dk-hero-kicker",p.learned?"Discover: Your Library"),create("h1",null,localized(r,"title",r.title)),create("p","dk-hero-meta",[r.year,d.runtime?d.runtime+say(" min"," мин"):"",...cinemaGenres(r).slice(0,3)].filter(Boolean).join(" · ")),create("p","dk-hero-description",localized(r,"description",d.description)||say("From your personal movie collection.","Из вашей коллекции фильмов.")));
+  hero.append(create("span","dk-hero-kicker","Discover: Your Library"),create("h1",null,localized(r,"title",r.title)),create("p","dk-hero-meta",[r.year,d.runtime?d.runtime+say(" min"," мин"):"",...cinemaGenres(r).slice(0,3)].filter(Boolean).join(" · ")),create("p","dk-hero-description",localized(r,"description",d.description)||say("From your personal movie collection.","Из вашей коллекции фильмов.")));
   const actions=create("div","dk-hero-actions");actions.append(cinemaButton("▶ Play","▶ Смотреть",()=>void openVideo(r)),cinemaButton("Details","Подробнее",()=>{contextRow=r;contextSeries=false;void showMovieDetails();}));hero.append(actions);void paintBackdrop(hero,r,"item");
  }else{hero.append(create("span","dk-hero-kicker","Discover: Your Library"),create("h1",null,say("Welcome to Kinehall","Добро пожаловать в Кинехолл")),create("p",null,say("Add a movie folder to begin.","Добавьте папку с фильмами.")),cinemaButton("Library Management","Управление медиатекой",()=>void openLibraryManagement()));}
  const ticket=featureEpoch;hero.append(cinemaButton("Next suggestion ›","Следующая рекомендация ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));

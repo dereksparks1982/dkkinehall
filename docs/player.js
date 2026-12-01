@@ -5091,6 +5091,12 @@
     return window.DKAudioOutput?.create(context,gain,()=>outputPrefs);
   };
   const explicitStereo=()=>outputPrefs.mode==="headphones"||outputPrefs.mode==="stereo";
+  // VLC-style channel modes are a separate, optional PCM-only mixer stage.
+  // Original is the exact existing graph (including surround and passthrough).
+  const channelModeApi=window.DKAudioChannelMode;
+  const channelModeKey="dk-kinehall.audio-channel-mode.v1";
+  let channelMode=desktopVolume&&channelModeApi?
+    channelModeApi.normalized(read(channelModeKey,"original")):"original";
   const eqKey="dk-kinehall.audio-enhancements.v1";
   const eqFrequencies=[31,62,125,250,500,1000,2000,4000,8000,16000];
   const eqPresets={
@@ -5115,11 +5121,12 @@
     dialogue:desktopVolume&&savedEQ.dialogue===true,dialogueStrength:savedEQ.dialogueStrength==null?50:eqClamp(savedEQ.dialogueStrength,0,100)};
   const eqActive=()=>eq.enabled&&(eq.bands.some(Boolean)||eq.bass!==0||eq.treble!==0||eq.balance!==0);
   const dynamicsActive=()=>Boolean(eq.leveling&&eq.levelStrength||eq.dialogue&&eq.dialogueStrength);
-  const audioEffectsActive=()=>eqActive()||dynamicsActive()||eq.frequencyProfile!=="off";
+  const audioEffectsActive=()=>eqActive()||dynamicsActive()||eq.frequencyProfile!=="off"||
+    channelMode!=="original"&&!!channelModeApi;
   const createAudioEffects=(context,input,output=context.destination)=>{
     // Allocate filters lazily, keep the normal gain stage for 0–200%
     // independent, and use a direct connection for neutral settings.
-    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[];
+    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[],channelStage=null;
     const nodes=()=>{
       if(filters)return;
       const make=(type,frequency)=>{
@@ -5147,6 +5154,7 @@
     const reconnect=next=>{
       if(next===route)return;
       input.disconnect();
+      channelStage?.disconnect();channelStage=null;
       for(const node of [...(filters||[]),headroom,panner,...(voiceFilters||[]),compressor,makeup,...frequencyNodes])if(node)node.disconnect();
       frequencyNodes=frequencyProfiles[eq.frequencyProfile].map(([type,hz])=>{const node=context.createBiquadFilter();node.type=type;node.frequency.value=Math.min(hz,context.sampleRate*.45);node.Q.value=.707;return node;});
       let tail=input;
@@ -5159,6 +5167,10 @@
       if(eq.dialogue&&eq.dialogueStrength)for(const node of voiceFilters)append(node);
       if(eq.leveling&&eq.levelStrength){append(compressor);append(makeup);}
       if(eqActive()&&eq.balance!==0&&panner)append(panner);
+      if(channelMode!=="original"&&channelModeApi){
+        channelStage=channelModeApi.create(context,channelMode);
+        if(channelStage){tail.connect(channelStage.input);tail=channelStage.output;}
+      }
       tail.connect(output);route=next;
     };
     const apply=()=>{
@@ -5202,7 +5214,7 @@
         // range compression, not measured integrated loudness normalization.
         makeup.gain.value=Math.pow(10,2*strength/20);
       }
-      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile].join(":"));
+      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile,channelMode].join(":"));
     };
     try{apply();}catch(error){
       try{input.disconnect();input.connect(output);route="direct";}catch(_){}
@@ -5599,6 +5611,31 @@
         finally{digitalOpening=false;updateDigitalButton();if(wasPlaying&&current()===item&&item.playbackEpoch===epoch&&!state.stopped)void media.play().catch(()=>{});void digitalTick();}
       });
       section.append(hdmiTitle,hdmiDevice,hdmiRefresh,hdmiToggle,hdmiHelp,hdmiInfo);updateDigitalButton();
+    }
+    // Use the existing Audio panel and graph, not a second decoder/source.
+    if(channelModeApi){
+      const modeLabel=document.createElement("label");modeLabel.htmlFor="dkStereoChannelMode";
+      modeLabel.textContent="Stereo channel mode";
+      const modeSelectChannels=document.createElement("select");
+      modeSelectChannels.id="dkStereoChannelMode";
+      for(const [id,title] of [
+        ["original","Original (unchanged)"],["stereo","Stereo"],
+        ["mono","Mono (mix left + right)"],["left","Left to both speakers"],
+        ["right","Right to both speakers"],["reverse","Reverse stereo"]
+      ]){
+        const option=document.createElement("option");option.value=id;option.textContent=title;
+        modeSelectChannels.append(option);
+      }
+      modeSelectChannels.value=channelMode;
+      const noteChannels=document.createElement("p");noteChannels.className="helper";
+      noteChannels.textContent="For decoded audio only. Original preserves surround. Compressed HDMI passthrough and independent audio decoders may not support this setting.";
+      section.append(modeLabel,modeSelectChannels,noteChannels);
+      modeSelectChannels.addEventListener("change",()=>{
+        const previous=channelMode;
+        channelMode=channelModeApi.normalized(modeSelectChannels.value);
+        try{applyAudioSettings();write(channelModeKey,channelMode);}
+        catch(_){channelMode=previous;modeSelectChannels.value=previous;status("Stereo channel mode unavailable for this output.");}
+      });
     }
     const title=document.createElement("strong");title.textContent="Audio enhancements";section.append(title);
     const enable=document.createElement("input");enable.type="checkbox";enable.id="audioEnhancementsEnabled";

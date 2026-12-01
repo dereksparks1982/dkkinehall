@@ -6389,6 +6389,25 @@
       for(const b of [hdmiRefresh,hdmiToggle]){b.type="button";b.className="btn small";}
       hdmiRefresh.textContent=local("Find digital outputs","Найти цифровые выходы");
       const updateDigitalButton=()=>{hdmiToggle.textContent=digitalLink?local("Return to decoded audio","Вернуться к декодированному звуку"):local("Start compressed audio","Включить сжатый звук");hdmiToggle.disabled=digitalOpening||(!digitalLink&&!hdmiDevice.value);hdmiDevice.disabled=!!digitalLink||digitalOpening;};
+
+      const explainDigitalRoute=async()=>{
+        if(!hdmiDevice.value||!rawCodecBridge.digitalRoute)return;
+        const chosen=hdmiDevice.value,item=current();if(!item?.file)return;
+        try{
+          const source=await localCodecBridge.probe(item.file),track=source?.audioTracks?.[digitalIndex()];
+          if(chosen!==hdmiDevice.value||item!==current()||!track)return;
+          const codec=track.codec==="dts"&&/DTS.HD|DTS:X|DTS Express/i.test(track.profile||"")?"dts-hd":track.codec;
+          const result=await rawCodecBridge.digitalRoute(chosen,codec);
+          if(chosen!==hdmiDevice.value||item!==current()||digitalLink)return;
+          hdmiInfo.textContent=result.status==="advertised"?
+            local("Receiver advertises ","Приёмник заявляет ")+result.codec+
+              local("; native playback must still negotiate the actual output.","; фактический вывод ещё должен быть согласован."):
+            ["disconnected","unsupported"].includes(result.status)?
+              local("Digital output cannot start: ","Цифровой вывод не может быть включён: ")+result.reason:
+              local("Receiver capability unverified; native output negotiation is required.","Совместимость приёмника не подтверждена; требуется согласование нативного вывода.");
+        }catch(_){if(chosen===hdmiDevice.value&&!digitalLink)hdmiInfo.textContent=local("Receiver check unavailable; decoded audio is unaffected.","Проверка приёмника недоступна; декодированный звук не затронут.");}
+      };
+
       digitalNotice=msg=>{hdmiInfo.textContent=msg;updateDigitalButton();};
       hdmiRefresh.addEventListener("click",async()=>{
         hdmiRefresh.disabled=true;try{
@@ -6397,9 +6416,9 @@
           const remembered=read(digitalDeviceKey,"");
           if(list.includes(remembered))hdmiDevice.value=remembered;
           hdmiInfo.textContent=list.length?local("Select a connected receiver.","Выберите подключённый приёмник."):local("No supported digital output or native runtime found.","Поддерживаемые цифровые выходы или нативная среда не найдены.");
-        }catch(_){hdmiInfo.textContent=local("Digital outputs unavailable.","Цифровые выходы недоступны.");}finally{hdmiRefresh.disabled=false;updateDigitalButton();}
+        }catch(_){hdmiInfo.textContent=local("Digital outputs unavailable.","Цифровые выходы недоступны.");}finally{hdmiRefresh.disabled=false;updateDigitalButton();if(hdmiDevice.value)void explainDigitalRoute();}
       });
-      hdmiDevice.addEventListener("change",()=>{if(hdmiDevice.value)write(digitalDeviceKey,hdmiDevice.value);updateDigitalButton();});
+      hdmiDevice.addEventListener("change",()=>{if(hdmiDevice.value)write(digitalDeviceKey,hdmiDevice.value);updateDigitalButton();void explainDigitalRoute();});
       hdmiToggle.addEventListener("click",async()=>{
         if(digitalOpening)return;
         if(digitalLink){await digitalEnd();return;}
@@ -6413,8 +6432,8 @@
           digitalLink={...result,item,epoch,index,volume:volumePercent};
           digitalWaiting=false;applyVolume();
           digitalPoll=setInterval(()=>void digitalTick(),250);
-          digitalNotice(local("Compressed output: ","Сжатый звуковой поток: ")+result.format);
-        }catch(_){digitalNotice(local("Compressed output unavailable; decoded audio retained.","Сжатый вывод недоступен; сохранён декодированный звук."));}
+          digitalNotice(local("Compressed output: ","Сжатый звуковой поток: ")+result.format+(result.receiver==="advertised"&&result.receiverName?" · "+result.receiverName:""));
+        }catch(error){const reason=String(error?.message||"").replace(/[\r\n\t]/g," ").slice(0,140);digitalNotice(local("Compressed output unavailable; decoded audio retained.","Сжатый вывод недоступен; сохранён декодированный звук.")+(reason?" "+reason:""));}
         finally{digitalOpening=false;updateDigitalButton();if(wasPlaying&&current()===item&&item.playbackEpoch===epoch&&!state.stopped)void media.play().catch(()=>{});void digitalTick();}
       });
       section.append(hdmiTitle,hdmiDevice,hdmiRefresh,hdmiToggle,hdmiHelp,hdmiInfo);updateDigitalButton();

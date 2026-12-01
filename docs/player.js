@@ -8403,7 +8403,7 @@
           window.DKLibraryBridge):
         await window.DKLibraryStore.openFile(row,{requestPermission:true});
 
-      addFiles([selected.file],[selected.handle],queueOnly?"queue":"open",{
+      addFiles([selected.file],[selected.handle],queueOnly?"queue":"play-now",{
         libraryId:id,libraryPosition:savedPosition,libraryDuration:row.duration||0,libraryHistoryReset:!!(row.completed||row.watchResetAt),
         episodeTitle:row.episodeTitle||"",metadataFilename,
         nativeSrc:selected.src||null

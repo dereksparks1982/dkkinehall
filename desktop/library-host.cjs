@@ -6014,6 +6014,16 @@ function install(originalWindow,originalPlayer){
     return grantLiveChannel(id);
   });
   ensureDVR();
+  // Separate local-only virtual playout service. The original Live TV tuner, DVR
+  // and Player bridges remain the sole owners of their existing routes.
+  const virtualTV=new (require("./virtual-tv.cjs").VirtualTV)({
+    app,getSources:getLibrarySources,inSource
+  });
+  app.once("before-quit",()=>virtualTV.close());
+  ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
+    if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
+    return virtualTV.handle(String(action),value);
+  });
   ipcMain.handle("dk-live-tv:check",(event,url,force)=>{
     if(!allowed(event)||activePage!=="library")throw Error("TV check rejected");return checkTV(url,force===true);
   });

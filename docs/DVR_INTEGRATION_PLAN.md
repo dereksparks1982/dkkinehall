@@ -1,5 +1,19 @@
 # DK Kinehall DVR Center implementation
 
+## Unified Classic DVR Center contract, December 1 2026
+
+**Owner instruction:** One single desktop-style interface inspired by the older µTorrent Classic, combining **P2P magnets/torrents, yt-dlp videos, live antenna/IPTV/virtual-TV recordings, scheduled TV programmes and completed recordings**. Do not make separate download managers or duplicate recording queues. Retain the existing Kinehall colors, original Player, and native backend engines. One navigation entry named **DVR Center** on a single line; every sidebar navigation button has identical dimensions.
+
+**UI architecture:** compact input/actions toolbar; left category tree (All, Active, Scheduled, Completed, Paused/Errors, optionally source groups); central sortable job table (Name, Type, Progress, Status, Size, Down, Up, ETA, Seeds/Peers, Time); draggable splitter; lower details pane with General, Files, Peers, Trackers, Recording, Activity; footer totals and connected-engine indicators. Keyboard accessible, no card-wall, no gratuitous popups. Sort and selection are presentation state, not changes to queue order. Preserve per-job P2P file priorities, seeding controls, trackers, live recordings and series rules in relevant detail tabs.
+
+**Data contract:** merge existing `DKLibraryBridge.dvrCenter("status")` and `liveTvDVR("status")` into one renderer table. Each item has a stable `kind`, `id`, `state`, `name`, `bytes`, `progress` and destination. Engine-specific actions route through their original native IPC; do not reinterpret TV recording as pause/resume or pretend yt-dlp has peer metadata. A shared selected recording folder already exists. Include TV series rules in the inspector rather than a competing workspace. User-owned output files must not be deleted by removing jobs. Original queue processes stay native.
+
+**Acceptance requirements:** existing magnets/yt-dlp launch and resume; metadata/waiting states; P2P peers/tracker info and file-priority controls; scheduled, active, cancelled and completed TV recording rows; table sort, row selection, splitter resizing, toolbar state and keyboard navigation; no HTML injection from file names; engine errors remain visible. Show unknown speeds/size/ETA as dashes, not fake zeros. During ongoing refresh, preserve selected job and active text inputs. Avoid resetting the bottom pane on each 3-second poll. No new separate binary, branch, cloud account, paid subscription or GitHub Actions.
+
+**Boundaries for this build:** a unified *interface* and task model do not magically provide unimplemented recorder features. The current legacy TV scheduler only schedules supported IPTV URL programmes, while antenna recording and virtual-channel programme DVR need additional native integrations. Existing Player screen recording is not yet a schedulable DVR job. Do not label them completed until connected to this job list with real status and callbacks. Full on-device download/recording acceptance remains to be done.
+
+---
+
 **Owner priority changed 2026-12-01: DVR work now takes precedence. VLC parity remains shelved.** Live TV and DVR are different destinations, each with its own screen. This supersedes the older sequencing below.
 
 ## Built in source
@@ -66,4 +80,4 @@ Current **Kinehall** already implements screen/window recording in `docs/player.
 
 Don't publicize a release as nearly complete until playback, conversion, subtitles, DVR, imports, missing optical/network/audio capabilities and Linux packaging meet a consolidated installed acceptance gate. Release to a wider audience only when the owner is satisfied with reliability; keep public support and feature requests manageable. No GitHub Actions, one `main` branch, no experimental/dev release, no gratuitous version increments. Document technical gaps in docs, not README.
 
-**Next action today:** Continue closing VLC parity gaps. Do **not** migrate P2P/yt-dlp yet; the button label change is independent of backend integration.
+**Current next action:** Complete the one-window DVR table and recording integrations, verify the physical Ubuntu build, then address the outstanding antenna, virtual-channel and screen-capture job adapters. VLC parity remains shelved.

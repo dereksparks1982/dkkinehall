@@ -145,10 +145,45 @@
     if(!cues.length)throw Error("No readable TTML subtitle cues");
     return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
   }
+  // VLC parity: synchronized LRC lyrics, including multiple tags per line
+  // and optional millisecond offset. Lyrics are converted to plain-text cues.
+  function lrcToVTT(text){
+    const lines=text.split("\n"),cues=[];
+    const offsetTag=/^\s*\[offset:([+-]?\d+)\]\s*$/i;
+    let offset=0,order=0;
+    for(const line of lines){
+      const found=offsetTag.exec(line);
+      if(found)offset=Math.max(-600000,Math.min(600000,Number(found[1])))/1000;
+    }
+    for(const line of lines){
+      const tag=/\[(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?\]/g;
+      const markers=[...line.matchAll(tag)];
+      if(!markers.length)continue;
+      const body=line.replace(tag,"").replace(/<\d{1,3}:[0-5]\d(?:[.:]\d{1,3})?>/g,"").trim();
+      if(!body)continue;
+      const safe=body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      for(const m of markers){
+        const fraction=m[3]||"0";
+        const start=Math.max(0,Number(m[1])*60+Number(m[2])+Number(fraction.padEnd(3,"0"))/1000+offset);
+        if(Number.isFinite(start))cues.push({start,order:order++,body:safe});
+      }
+    }
+    if(!cues.length)throw Error("No readable synchronized LRC lyrics");
+    cues.sort((a,b)=>a.start-b.start||a.order-b.order);
+    const result=[];
+    for(let i=0;i<cues.length;i++){
+      const cue=cues[i];let next=i+1;
+      while(next<cues.length&&cues[next].start<=cue.start)next++;
+      const end=Math.min(next<cues.length?cues[next].start:Infinity,cue.start+8);
+      result.push(stamp(cue.start)+" --> "+stamp(Math.max(end,cue.start+.1))+"\n"+cue.body);
+    }
+    return "WEBVTT\n\n"+result.join("\n\n")+"\n";
+  }
   function toWebVTT(input, filename, options={}) {
     const text = clean(input);
     if(/\.(ass|ssa)$/i.test(filename))return assToVTT(text);
     if(/\.sbv$/i.test(filename))return sbvToVTT(text);
+    if(/\.lrc$/i.test(filename))return lrcToVTT(text);
     if(/\.(ttml|dfxp|xml)$/i.test(filename))return ttmlToVTT(text);
     if(/\.(sub|smi|sami|mpl|mpl2)$/i.test(filename))return legacyToVTT(text,filename,options.fps);
     if (/\.vtt$/i.test(filename)) {
@@ -170,5 +205,5 @@
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");
   }
-  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,decodeBytes};
+  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,lrcToVTT,decodeBytes};
 });

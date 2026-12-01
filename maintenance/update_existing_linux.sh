@@ -117,7 +117,7 @@ else
 fi
 
 # Abort before touching the installed player if the source is incomplete.
-for resource in index.html player.js player.css button-sound.js mkv-tracks.js \
+for resource in index.html player.js player.css playback-statistics.js button-sound.js mkv-tracks.js \
                 mkv-subtitles.js pgs-subtitles.js vobsub.js i18n.js \
                 library.html library-home.js discover-identity.js library-home.css library-store.js \
                 native-file.js live-tv.js live-tv.css library-collections.js segment-skip.js audio-output.js assets/channel_logos/manifest.json; do

@@ -1665,3 +1665,16 @@ html.dk-standalone .library-shell.dk-cinema>main.dk-dvr-active>:not(#dkDvrCenter
 html.dk-standalone .library-shell.dk-cinema>main.dk-studio-active>:not(#dkStudio){
  display:none!important;
 }
+
+/* Embedded Studio: keep approved three-pane editor layout, just stretch it to
+ * the area alongside the existing sidebar and beneath the application topbar. */
+html.dk-standalone main.dk-studio-active>#dkStudio[open].dk-studio-dialog.dk-studio-page{
+ box-sizing:border-box;display:flex;position:relative;inset:auto;
+ flex:1 1 auto;align-self:stretch;
+ width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;
+ margin:0;padding:0;overflow:hidden;
+ border-radius:5px;border:1px solid #6b819c;box-shadow:none;
+}
+html.dk-standalone main.dk-studio-active #dkStudio .dk-studio-layout{
+ flex:1 1 auto;min-height:0;height:auto;
+}

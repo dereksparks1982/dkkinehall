@@ -1,3 +1,7 @@
+### 2026-12-01: VLC parity resumed, HDMI receiver validation (development 1.31.0)
+
+Owner resumed VLC work and directed the next active parity build. Added source-preserving Linux ELD HDMI format compatibility and digital-audio receiver disconnect recovery to the existing native mpv IEC61937 pipeline. Selected device capability appears in the Player Audio settings and known incompatibilities return to the original decoded PCM output. Source: `desktop/digital-audio-route.cjs`, `desktop/codec-host.cjs`, `desktop/codec-preload.cjs`, `docs/player.js`; original Linux packaging: `maintenance/codec_bundle.py`, `maintenance/sync_original_runtime.py`. Regression fixtures: `desktop/tests/vlc-digital-receiver.cjs`. Previous multi-feature DVR/Live TV/Discover/Library/companion commits are included in the corrected **1.31.0 development version**. No physical receiver or bundle-license acceptance yet, `release_ready=false`; tag publication deferred to authorized updater/release tagging.
+
 ### DVR transfer queue reliability
 
 Pausing an active torrent now saves fast-resume state and releases its worker slot, then resumes through DK Media Plus's real restore API. DVR up/down moves the persistent job order, avoiding a no-op libtorrent command in each independent per-job process. Live and DVR remain separate screens.

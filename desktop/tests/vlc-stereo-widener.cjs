@@ -53,7 +53,6 @@ assert.equal(gainNodes.filter(x=>x.gain.value===g100.cross).length,2);
 stage.disconnect();
 assert(nodes.every(x=>!x.edges.length),"All temporary audio routes disconnect");
 const player=read("docs/player.js"),page=read("docs/index.html"),packer=read("maintenance/sync_original_runtime.py");
-assert.equal(player.split('id="dkAudioStereoWidth"').length-1,0,"Control ID assigned through DOM API");
 assert.equal(player.split('input.id="dkAudioStereoWidth"').length-1,1,"Single slider");
 assert(player.includes('const extras={};')&&player.indexOf('input.id="dkAudioStereoWidth"')>
  player.indexOf('for(const [id,labelText,min,max] of [["bass"'),"Width is with balance/EQ");

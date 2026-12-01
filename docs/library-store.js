@@ -474,7 +474,12 @@ async function ingestNative(scan){
   if(!scan||!Array.isArray(scan.items))
     throw new Error("Invalid native library scan");
   if(Array.isArray(scan.sources))await applyNativeScope(scan.sources);
-  const existing=(await entries()).filter(row=>row.source==="native");
+  // A scoped scan must never mark the other category's unseen files missing.
+  // Match the assigned source root, not the guessed movie/TV classification.
+  const scopeRoots=Array.isArray(scan.scopeRoots)?scan.scopeRoots.filter(root=>typeof root==="string"&&root.startsWith("/")):null;
+  const existing=(await entries()).filter(row=>row.source==="native"&&
+    (!scopeRoots||scopeRoots.some(root=>row.nativeRoot===root||
+      typeof row.nativePath==="string"&&row.nativePath.startsWith(root+"/"))));
   const old=new Map(existing.map(row=>[row.id,row]));
   const rejected=new Set(Array.isArray(scan.rejected)?scan.rejected.filter(id=>/^native:[a-f0-9]{64}$/.test(id)):[]);
   const seen=new Set(),changes=[];

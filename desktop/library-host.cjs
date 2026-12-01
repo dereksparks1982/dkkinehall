@@ -6691,24 +6691,32 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||scanPromise)throw Error("Library source request rejected");
     return saveLibrarySources(getLibrarySources().filter(r=>r.id!==id));
   });
-  ipcMain.handle("dk-library:discover",async(event,manual=false)=>{
-    if(!allowed(event))throw Error("Native discovery rejected");
+  ipcMain.handle("dk-library:discover",async(event,manual=false,kind=null)=>{
+    if(!allowed(event)||kind!==null&&kind!=="movie"&&kind!=="tv")throw Error("Native discovery rejected");
     if(scanPromise)return scanPromise;
     const sources=getLibrarySources().slice();
-    if(!sources.length)return {items:[],sources,roots:[],rejected:[],errors:[],complete:true,partial:false,cancelled:false,found:0};
+    const selected=kind?sources.filter(source=>source.kind===kind):sources;
+    if(!selected.length)return {items:[],sources,scopeRoots:kind?[]:null,roots:[],rejected:[],errors:[],complete:true,partial:false,cancelled:false,found:0};
     scanController=new AbortController();
     scanPromise=(async()=>{
-      const roots=[],errors=[];for(const source of sources){try{if(await fs.promises.realpath(source.path)!==source.path)throw Error("Folder changed");roots.push(source.path);}catch(_){errors.push({path:source.path,operation:"open-directory",code:"SOURCE_UNAVAILABLE"});}}
-      const result=await native.discover({testRoots:roots,
-      manual:Boolean(manual),signal:scanController.signal,probe:probeAvailable?probeLibraryVideo:null,
-      onProgress:p=>{
-        if(home&&!home.isDestroyed())
-          home.webContents.send("dk-library:scan-progress",p);
+      const roots=[],errors=[];
+      for(const source of selected){
+        try{if(await fs.promises.realpath(source.path)!==source.path)throw Error("Folder changed");roots.push(source.path);}
+        catch(_){errors.push({path:source.path,operation:"open-directory",code:"SOURCE_UNAVAILABLE"});}
       }
-    });
-      const byRoot=new Map(sources.map(r=>[r.path,r]));
+      const result=await native.discover({testRoots:roots,
+        manual:Boolean(manual),signal:scanController.signal,probe:probeAvailable?probeLibraryVideo:null,
+        onProgress:p=>{
+          if(home&&!home.isDestroyed())home.webContents.send("dk-library:scan-progress",p);
+        }
+      });
+      const byRoot=new Map(selected.map(source=>[source.path,source]));
       result.items=result.items.filter(file=>byRoot.has(file.root)).map(file=>({...file,category:byRoot.get(file.root).kind,sourceId:byRoot.get(file.root).id}));
-      return {...result,sources,errors:[...errors,...result.errors],complete:result.complete&&!errors.length,partial:result.partial||!!errors.length};
+      // Persist the complete folder registry; reconcile missing files only
+      // within this collection's scanned roots, never across collections.
+      return {...result,sources,scopeRoots:kind?selected.map(source=>source.path):null,
+        errors:[...errors,...result.errors],complete:result.complete&&!errors.length,
+        partial:result.partial||!!errors.length};
     })();
     try{return await scanPromise;}
     finally{scanPromise=null;scanController=null;}

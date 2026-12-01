@@ -1538,7 +1538,8 @@ function showScanIssues(errors){
     list.append(fragment);
   };
 }
-async function scan(manual=false){
+async function scan(manual=false,scopeKind=null){
+  if(scopeKind!==null&&!["movie","tv"].includes(scopeKind))return;
   if(maintaining)return;
   if(scanning){
     controller?.abort();
@@ -1546,6 +1547,7 @@ async function scan(manual=false){
     return;
   }
   scanning=true;controller=new AbortController();
+  if(cinema?.rescan)cinema.rescan.disabled=true;
   if(nativeBridge)showScanIssues([]);
   if(nativeBridge?.internalPages)void nativeBridge.setScanState(true).catch(()=>{});
   $("scanLibrary").textContent=say("Stop Scan","Остановить");
@@ -1555,12 +1557,17 @@ async function scan(manual=false){
     if(nativeBridge){
       assignedSources=await nativeBridge.librarySources();
       await store.applyNativeScope(assignedSources);
-      if(!assignedSources.length){await render();status("Add a Movies or TV Shows folder before scanning.","Добавьте папку фильмов или сериалов перед проверкой.");return;}
+      const selectedSources=scopeKind?assignedSources.filter(source=>source.kind===scopeKind):assignedSources;
+      if(!selectedSources.length){
+        await render();
+        status(scopeKind==="tv"?"Add a TV Shows folder before rescanning.":scopeKind==="movie"?"Add a Movies folder before rescanning.":"Add a Movies or TV Shows folder before scanning.");
+        return;
+      }
       stopListening=nativeBridge.onScanProgress(progress=>{
         status("Scanning assigned folders: "+progress.found+" videos found…",
           "Проверка выбранных папок: найдено видео "+progress.found+"…");
       });
-      const discovered=await nativeBridge.discover(manual);
+      const discovered=await nativeBridge.discover(manual,scopeKind);
       // Disconnected sources are not empty folders: never mark their records missing.
       if(nativeBridge.sourceStatuses){
        try{await refreshSourceConnectivity();if([...sourceConnectivity.values()].some(connected=>!connected))discovered.complete=false;}
@@ -1574,7 +1581,11 @@ async function scan(manual=false){
       // Publish the filesystem catalog before optional online enrichment.
       if(!cancelled&&(manual||counts.added||counts.updated||counts.missing||merged))await render();
       if(!cancelled&&manual&&navigator.onLine){
-        const candidates=(await store.entries()).filter(row=>row.source==="native"&&!store.excludedDiscovery(row)&&!row.missing&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&(row.kind==="tv"&&!Number(row.episode)||row.kind==="movie"&&window.DKMediaMetadata?.parseFilename(row.filename)?.type==="episode"));
+        const selectedRoots=scopeKind?new Set(selectedSources.map(source=>source.path)):null;
+        const candidates=(await store.entries()).filter(row=>row.source==="native"&&
+          (!selectedRoots||selectedRoots.has(row.nativeRoot))&&
+          !store.excludedDiscovery(row)&&!row.missing&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&
+          (row.kind==="tv"&&!Number(row.episode)||row.kind==="movie"&&window.DKMediaMetadata?.parseFilename(row.filename)?.type==="episode"));
         for(let i=0;i<candidates.length&&!controller.signal.aborted&&navigator.onLine;i++){
           status("Checking media categories: "+(i+1)+" / "+candidates.length,"Проверка категорий: "+(i+1)+" / "+candidates.length);
           try{await verifyMediaCategory(candidates[i]);}catch(_){}
@@ -1597,12 +1608,19 @@ async function scan(manual=false){
         (cancelled?" Найденные видео сохранены.":""),errors.length>0);
       return;
     }
-    const results=await store.scanAll({
-      manual,signal:controller.signal,
-      onProgress:progress=>status(
-        "Scanning "+progress.folder+": "+progress.visits+" checked…",
-        "Проверка "+progress.folder+": "+progress.visits+" файлов…")
-    });
+    const configured=await store.folders();
+    const selectedFolders=scopeKind?configured.filter(folder=>folder.category===scopeKind||folder.category==="both"):configured;
+    if(!selectedFolders.length){status("Add a "+(scopeKind==="tv"?"TV Shows":"Movies")+" folder before rescanning.");return;}
+    const results=[];
+    for(const folder of selectedFolders){
+      if(controller.signal.aborted)break;
+      results.push(await store.scanFolder(folder,{
+        manual,signal:controller.signal,
+        onProgress:progress=>status(
+          "Scanning "+progress.folder+": "+progress.visits+" checked…",
+          "Проверка "+progress.folder+": "+progress.visits+" файлов…")
+      }));
+    }
     const counts=results.reduce((result,row)=>{
       result.added+=row.added||0;
       result.updated+=row.updated||0;
@@ -1633,6 +1651,7 @@ async function scan(manual=false){
     if(nativeBridge?.internalPages)void nativeBridge.setScanState(false).catch(()=>{});
     $("scanLibrary").textContent=say("Scan Library","Проверить медиатеку");
     $("scanLibrary").setAttribute("aria-pressed","false");
+    if(cinema?.rescan)cinema.rescan.disabled=false;
   }
 }
 async function openLibraryManagement(){
@@ -2928,8 +2947,13 @@ function setupCinema(){
  bottom.prepend(viewSwitch);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
- // Single entry point directly beside the Movies/TV collection heading.
- $("collectionTitle").closest(".section-heading").append(addFolder);
+ // Both actions appear beside each other, only on Movies and TV pages.
+ const rescan=cinemaButton("Rescan Movies","Rescan Movies",()=>{
+  if(!scanning&&!maintaining)void scan(true,mode);
+ },"btn dk-cinema-rescan");
+ rescan.id="dkCinemaRescan";rescan.hidden=true;
+ rescan.setAttribute("aria-label","Rescan Movies folders");
+ $("collectionTitle").closest(".section-heading").append(addFolder,rescan);
  const discoverSection=create("section","library-section dk-discover-section");discoverSection.id="dkDiscoverSection";
  const discoverHeading=create("div","section-heading dk-discover-heading");
  const discoverH2=create("h2"),discoverToggle=cinemaButton("Discover","Discover",()=>{
@@ -2988,7 +3012,7 @@ function setupCinema(){
  },{passive:false});}
  main.insertBefore(discoverSection,$("libraryStatus"));discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitch,addFolder,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitch,addFolder,rescan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -3013,7 +3037,13 @@ function syncCinema(){
  n.filters.hidden=live||collections||(home&&!homeSearchOpen);
  if(home&&!live)decorateDiscover();
  n.addFolder.hidden=home||watch||collections||live;
- if(!n.addFolder.hidden)n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");
+ n.rescan.hidden=n.addFolder.hidden||studioOpen;
+ n.rescan.disabled=scanning||maintaining;
+ if(!n.addFolder.hidden){
+  n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");
+  n.rescan.textContent=mode==="tv"?"Rescan TV":"Rescan Movies";
+  n.rescan.setAttribute("aria-label",mode==="tv"?"Rescan TV Shows folders":"Rescan Movies folders");
+ }
  $("continueSection").hidden=!home||live;
  $("libraryUpNextSection").hidden=!home||live;
  if(home&&!live)applyHomeShelfFolds();

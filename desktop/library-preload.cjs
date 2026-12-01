@@ -180,7 +180,7 @@ const nativeLibrary=Object.freeze({
   sourceStatuses:()=>libIpc.invoke("dk-library:source-statuses"),
   addLibrarySource:(kind,language)=>libIpc.invoke("dk-library:add-source",String(kind),String(language)),
   removeLibrarySource:id=>libIpc.invoke("dk-library:remove-source",String(id)),
-  discover:manual=>libIpc.invoke("dk-library:discover",Boolean(manual)),
+  discover:(manual,kind=null)=>libIpc.invoke("dk-library:discover",Boolean(manual),kind||null),
   cancelScan:()=>libIpc.invoke("dk-library:cancel-scan"),
   nativeOpen:(id,filePath)=>libIpc.invoke("dk-library:native-open",
     String(id),String(filePath)),

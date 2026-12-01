@@ -1716,3 +1716,9 @@ html.dk-standalone .dk-cinema-collapsed #dkCinemaSidebar .dk-library-view-switch
 html.dk-standalone #dkCinemaSidebar .dk-cinema-bottom #dkSidebarServer{
  width:100%!important;min-width:0!important;margin-top:2px;
 }
+
+/* Adjacent collection rescans share the existing Add Folder action row. */
+.dk-cinema #dkCinemaCollection>.section-heading .dk-cinema-rescan{
+ flex:0 0 auto;min-height:32px;padding:5px 12px;margin-left:0;white-space:nowrap;
+}
+.dk-cinema #dkCinemaRescan[hidden]{display:none!important}

@@ -2,6 +2,10 @@
 **Source checkpoint: 2026-11-30 | Status: PARTIALLY BUILT; INSTALLED ACCEPTANCE PENDING**
 
 ## Latest source implementation
+- Title identity matching is now separated into `docs/discover-identity.js`. Same-title movie remakes with different known years are not wrongly excluded; partially owned TV series are recognized by their series name, and Unicode title normalization is supported.
+- Subscription preferences update source display order immediately, using only local storage. The provider search list still does **not** represent verified title-level availability.
+- Regression checks cover identity matching, source ordering, subtitle conversions and script loading: `node desktop/tests/discover-caption-reliability.cjs`.
+
 - Existing Home banner now cycles owned movies, external movies, and external TV-series recommendations with the exact labels **Discover: Your Library** and **Discover: Outside Suggestion**.
 - Streaming service buttons are explicitly **Search**, not verified "Watch" offers. Disney+ is the initially selected subscription; add/remove "My service" preferences are stored locally and selected services sort first.
 - The Pirate Bay, 1337x, and context-dependent Nyaa/Internet Archive searches appear below streaming services. No claim of listing availability or automated download is made.
@@ -20,7 +24,7 @@ Use **one current Home hero**, not separate recommendation pages. Alternate:
 
 For unowned titles, show **current regional streaming-provider options first** and **The Pirate Bay / 1337x and other relevant index search links immediately below** them, still inside the same featured card. A site-search link is distinct from a confirmed stream offer. The Pirate Bay and 1337x are primary candidates; Nyaa is an anime-relevant option. Original isoHunt is closed, so do not send users to an unverified similarly named site. Do not link to unverified TorrentGalaxy proxies. Preserve the existing backdrop, card geometry and Next suggestion button.
 
-## Existing code: planned, unchanged
+## Existing code and implementation points
 
 - `docs/library-home.js`: `nextLocal()`, `nextSuggestion()`, `rotateFeature()`, `discoveryRows()`, `discover()`, `profile()`, `pickMovie()`, `paintBackdrop()`, `cinemaButton()`.
 - `docs/library-store.js`: indexed native library and persistent identity.

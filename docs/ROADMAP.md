@@ -1,3 +1,18 @@
+## Approved My TV commercial-free programming and Radio expansion (2026-12-01)
+
+**Status: planned; documentation only.** Owner reports roughly 35,000 discovered video files. This direction supersedes all earlier My TV advertising proposals.
+
+- No inserted commercials whatsoever: remove commercial sourcing, ad breaks, era-matched ads and advertising placeholders from My TV. Play owned programmes back-to-back. Preserve original content, including fictional adverts, DJs, comedy and talk segments already embedded in authorised game-radio recordings; never insert those as separate ads into other programming.
+- Authentic television variety: independent 24-hour clock schedules; rotate across the entire eligible collection without arbitrary title limits; avoid repeats until other suitable titles have aired where practical; alternate series while maintaining per-series episode order; occasional themed blocks and franchise marathons; seasonal Holiday priority; avoid simultaneous duplicate programmes when alternatives exist; accurate Now/Next and EPG; seamless transitions and bounded recovery. Never fill empty channels with unrelated media.
+- Universal local Radio engine within My TV, not a separate application: assign folders containing authorised audio or video recordings; Add Radio Folder, Rescan Radio, Radio filter, station management, automatic folder-based station discovery and stable numbering. Support game/station subfolders, multiple recordings per station, continuous clock-based tuning, independent schedules, guide integration, station artwork, optional audio visualisation or vintage radio display, audio-only playback with station identity. Preserve existing Player and all television/custom channels. No bundled copyrighted soundtracks, scraping requirement, internet dependency or subscriptions.
+- GTA coverage: every station from every game for which the owner supplies recordings, including GTA III, Vice City, San Andreas, Liberty City Stories, Vice City Stories, IV and expansions, V/Online and other games. Examples: Flash FM, V-Rock, Emotion 98.3, Wave 103, Fever 105, K-DST, K-Rose, Radio X, K-JAH, Los Santos Radio, West Coast Classics, Chatterbox FM, VCPR and WCTR. Examples are not a verified exhaustive station inventory.
+- Mafia coverage: Mafia (1930s jazz/swing/big bands), Mafia II (1940s–1950s crooners, rhythm and blues and early rock and roll), Mafia III (1960s soul, blues, Motown and rock). Allow individual in-game stations and soundtrack-based mixes. Use period-inspired original vector station marks, optionally user-supplied artwork.
+- Personal radio: music by era, Golden Age Radio (1920s–1930s), Wartime Radio (1940s), Rock 'n' Roll Radio (1950s), Soul & Revolution (1960s), 1980s and early 1990s mixes, vintage BBC/American broadcasts, radio dramas and comedy, all from authorised local recordings.
+- Proposed numbering (adjustable, not a hard capacity limit): 1–99 TV presets; 100–149 GTA III; 150–199 Vice City; 200–249 San Andreas; 250–299 Liberty City Stories; 300–349 Vice City Stories; 350–399 GTA IV/expansions; 400–499 GTA V/Online; 500–549 other GTA; 600–649 Mafia; 550–599 and 650–899 personal radio; 901+ existing custom TV. Preserve existing IDs/numbers, allow collision-free overflow and user renumbering. Remove fixed 128-station count ceiling with scalable scheduling, bounded work/concurrency and paged management instead; do not promise unlimited tested capacity.
+- Implementation order: (1) remove My TV advertising scaffolding and improve rotation, (2) radio source registry/discovery and audio-only playout, (3) persistent station numbering, guide and artwork, (4) era/game grouping and visualisation, (5) large-library and transition acceptance. Keep prior large-library optimisation and broadcaster recovery tasks active.
+
+---
+
 ## 1.43.0 Incremental collection rendering (2026-12-01)
 
 Replace the 700-collection display ceiling with 72-collection batches and a Show more control displaying loaded and total counts. Existing artwork, collection details, context menus, and layout are retained. Stale batch callbacks are rejected after a new render. This is incremental rendering rather than full DOM virtualization; previously loaded cards remain mounted. Installed runtime and performance verification remain pending.
@@ -249,7 +264,7 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 - [ ] 10. Hyperion-compatible ambient bias lighting.
 
 ### Round 2: Integrated media center (9)
-- [ ] 11. ErsatzTV / dizqueTV-style 24/7 virtual networks, clock EPG, network branding and auto commercials (foundation present, installed acceptance open; **modern ads default, retro only for classic channels**).
+- [ ] 11. ErsatzTV / dizqueTV-style 24/7 virtual networks, clock EPG, network branding and commercial-free programming (foundation present, installed acceptance open; no inserted ads).
 - [ ] 12. Threadfin-style merged IPTV/antenna/virtual M3U + XMLTV aggregator (partial existing Live TV sources).
 - [ ] 13. ARM-style automated DVD / Blu-ray / CD ingestion, with permitted-disc handling.
 - [ ] 14. NFC/RFID physical media cards (TapTo-style).
@@ -282,7 +297,7 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 
 **The user directed a large Live TV / DVR integration; VLC parity remains shelved.** Current source has a virtual-channel clock/EPG + local FFmpeg playout foundation, integrated via the existing Player's guarded network proxy and existing Live TV guide. There is no verified modern-ad auto-sourcing, no completed virtual-channel DVR adapter and no fully combined Threadfin-style IPTV export yet. **Do not misrepresent those gaps.**
 
-**Current design contract:** Live TV owns antenna/IPTV/virtual channels and EPG. Separate DVR owns TV recordings, yt-dlp downloads, DK Media Plus P2P. Virtual channels are clock-based, not ordinary user-started playlists. Ordinary networks should eventually receive *automatically sourced current commercials*, while explicitly classic networks may use period-appropriate spots. User will NOT manually provide ads. Commercial source permissions and actual feeds must be established before implementation claims.
+**Current design contract:** Live TV owns antenna/IPTV/virtual channels and EPG. Separate DVR owns TV recordings, yt-dlp downloads, DK Media Plus P2P. Virtual channels are clock-based, not ordinary user-started playlists. All My TV networks must be commercial-free; earlier ad-sourcing plans are cancelled. Original fictional ads embedded in authorised radio recordings remain intact.
 
 **Recent UI requirements committed:** The Home sidebar button turns WHITE when Home is selected and BLUE when not; all other navigation behaves likewise, while Player remains RED. Every rotating Discover suggestion now uses the same generous fixed-height card, with a separately scrollable text/links region and anchored Next suggestion button. Keep those regressions closed.
 

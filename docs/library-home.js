@@ -2605,7 +2605,12 @@ function openStudio(workspace="video"){
   left.replaceChildren(create("h3",null,say("Projects","Проекты")));b(left,"New project","Новый проект",make);
   for(const p of projects.filter(p=>p.kind===kind).sort((a,b)=>(b.updated||0)-(a.updated||0))){const node=b(left,p.name,p.name,()=>{selected=p.id;selectedClip=-1;render();});node.setAttribute("aria-pressed",String(p.id===selected));}
   const importLabel=create("label","dk-studio-field",say("Import project","Импорт проекта")),picker=create("input","field");picker.type="file";picker.accept=".json,application/json";importLabel.append(picker);left.append(importLabel);
-  picker.onchange=async()=>{try{const file=picker.files[0];if(!file)return;const p=JSON.parse(await file.text());if(!p||typeof p.name!=="string"||!studioTypes.some(t=>t[0]===p.kind))throw Error("Invalid project");const assets=Array.isArray(p.assets)?p.assets.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.size)&&x.size>=0).map(x=>({name:x.name,size:x.size,track:String(x.track||"")})):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets:assets.map(a=>({...a,id:crypto.randomUUID?.()||String(Date.now())+Math.random()})),options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;selectedClip=-1;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
+  picker.onchange=async()=>{try{const file=picker.files[0];if(!file)return;const p=JSON.parse(await file.text());if(!p||typeof p.name!=="string"||!studioTypes.some(t=>t[0]===p.kind))throw Error("Invalid project");const assets=Array.isArray(p.assets)?p.assets.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.size)&&x.size>=0).slice(0,1000).map(x=>({
+ name:x.name.slice(0,240),size:x.size,track:["video","audio","subtitle"].includes(x.track)?x.track:"video",
+ in:Number.isFinite(x.in)&&x.in>=0&&x.in<86400?x.in:0,
+ out:Number.isFinite(x.out)&&x.out>0&&x.out<86400?x.out:null,
+ duration:Number.isFinite(x.duration)&&x.duration>0&&x.duration<86400?x.duration:null
+})):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets:assets.map(a=>({...a,id:crypto.randomUUID?.()||String(Date.now())+Math.random()})),options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;selectedClip=-1;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
   const t=studioTypes.find(t=>t[0]===kind);
   const pageTitle=kind==="video"?videoPages.find(([id])=>id===studioView)?.[1]||"Edit":say(t[1],t[2]);
   body.replaceChildren(create("h3",null,kind==="video"?pageTitle+" Workspace":say(t[1],t[2])),
@@ -2636,10 +2641,18 @@ function openStudio(workspace="video"){
   if(kind==="video"){
    const viewer=create("section","dk-studio-viewer");
    const chosen=p.assets?.[selectedClip],src=chosen?.id&&previewUrls.get(chosen.id);
+   let previewMedia=null;
    viewer.append(create("span","dk-studio-viewer-label",src?"SOURCE VIEWER":"SOURCE VIEWER · NO CLIP LOADED"));
    if(src){
     const media=create("video","dk-studio-preview-video");media.controls=true;media.preload="metadata";media.src=src;
+    previewMedia=media;
     media.setAttribute("aria-label","Preview "+chosen.name);viewer.append(media);
+    media.addEventListener("loadedmetadata",()=>{
+     if(!Number.isFinite(media.duration)||media.duration<=0)return;
+     const duration=Math.min(86399.9,media.duration);
+     if(chosen.duration!==duration){chosen.duration=duration;save();}
+     if(Number.isFinite(chosen.in)&&chosen.in>0&&chosen.in<duration)media.currentTime=chosen.in;
+    });
    }else{
     viewer.append(create("div","dk-studio-viewer-empty",chosen?
      "Saved references do not include video bytes. Add this file again to preview it in this session.":
@@ -2654,6 +2667,11 @@ function openStudio(workspace="video"){
     for(const [index,asset] of (p.assets||[]).entries()){
      if((asset.track||"video")!==lane)continue;
      const clip=b(clips,asset.name,asset.name,()=>{selectedClip=index;render();});
+     const inAt=Number(asset.in)||0,outAt=Number(asset.out);
+     if(inAt>0||Number.isFinite(outAt)&&outAt>inAt){
+      clip.append(create("small","dk-studio-clip-range",
+       " "+inAt.toFixed(1)+"s → "+(Number.isFinite(outAt)&&outAt>inAt?outAt.toFixed(1)+"s":"end")));
+     }
      clip.classList.add("dk-studio-timeline-clip");
      clip.dataset.track=lane;clip.setAttribute("aria-pressed",String(selectedClip===index));
      clip.title=asset.name+" · Select to inspect"+(previewUrls.has(asset.id)?" and preview":"");
@@ -2673,6 +2691,64 @@ function openStudio(workspace="video"){
     trackSelect.value=selectedAsset.track||"video";
     trackSelect.addEventListener("change",()=>{selectedAsset.track=trackSelect.value;save();render();});
     trackLabel.append(trackSelect);inspector.append(trackLabel);
+    const relink=create("label","dk-studio-field","Relink source file for this session");
+    const relinkInput=create("input","field");relinkInput.type="file";relinkInput.accept="video/*,audio/*";
+    relink.append(relinkInput);inspector.append(relink);
+    relinkInput.addEventListener("change",()=>{
+     const file=relinkInput.files?.[0];if(!file)return;
+     if(file.name!==selectedAsset.name||file.size!==selectedAsset.size){
+      if(!confirm("This is a different media file. Replace the source reference?"))return;
+      selectedAsset.name=file.name;selectedAsset.size=file.size;
+      selectedAsset.in=0;selectedAsset.out=null;selectedAsset.duration=null;
+     }
+     const previous=previewUrls.get(selectedAsset.id);if(previous)URL.revokeObjectURL(previous);
+     previewUrls.set(selectedAsset.id,URL.createObjectURL(file));
+     save();render();
+    });
+    const trim=create("div","dk-studio-trim-range");
+    const inLabel=create("label","dk-studio-field","In (seconds)"),outLabel=create("label","dk-studio-field","Out (seconds)");
+    const inInput=create("input"),outInput=create("input");
+    for(const input of [inInput,outInput]){input.type="number";input.min="0";input.max="86399.9";input.step="0.1";}
+    inInput.value=String(Number.isFinite(selectedAsset.in)?selectedAsset.in:0);
+    outInput.value=Number.isFinite(selectedAsset.out)&&selectedAsset.out>0?String(selectedAsset.out):"";
+    outInput.placeholder="End of source";
+    inLabel.append(inInput);outLabel.append(outInput);trim.append(inLabel,outLabel);
+    const setRange=()=>{
+     const start=Number(inInput.value),end=outInput.value===""?null:Number(outInput.value);
+     const duration=Number.isFinite(selectedAsset.duration)?selectedAsset.duration:null;
+     if(!Number.isFinite(start)||start<0||start>=86400||
+        end!==null&&(!Number.isFinite(end)||end<=start||end>=86400)||
+        duration!==null&&(start>=duration||end!==null&&end>duration)){
+      message.textContent="Invalid In/Out range. Out must be after In and within the source duration.";return false;
+     }
+     selectedAsset.in=Math.round(start*10)/10;
+     selectedAsset.out=end===null?null:Math.round(end*10)/10;
+     save();return true;
+    };
+    inInput.addEventListener("change",setRange);outInput.addEventListener("change",setRange);
+    const editRange=create("div","dk-studio-clip-controls");
+    b(editRange,"Mark In","Mark In",()=>{
+     if(!previewMedia)return;inInput.value=previewMedia.currentTime.toFixed(1);if(setRange())message.textContent="In point saved.";
+    });
+    b(editRange,"Mark Out","Mark Out",()=>{
+     if(!previewMedia)return;outInput.value=previewMedia.currentTime.toFixed(1);if(setRange())message.textContent="Out point saved.";
+    });
+    b(editRange,"Preview range","Preview range",()=>{
+     if(!previewMedia||!setRange())return;
+     const begin=selectedAsset.in||0,end=selectedAsset.out;
+     previewMedia.currentTime=begin;previewMedia.play().catch(()=>{message.textContent="Cannot preview this source format.";});
+     const watchRange=()=>{
+      if(Number.isFinite(end)&&previewMedia.currentTime>=end){
+       previewMedia.pause();previewMedia.removeEventListener("timeupdate",watchRange);
+      }
+     };
+     previewMedia.addEventListener("timeupdate",watchRange,{signal:undefined});
+     previewMedia.addEventListener("pause",()=>previewMedia.removeEventListener("timeupdate",watchRange),{once:true});
+    });
+    b(editRange,"Clear range","Clear range",()=>{
+     inInput.value="0";outInput.value="";if(setRange())message.textContent="Range cleared.";
+    });
+    inspector.append(trim,editRange);
     const clipControls=create("div","dk-studio-clip-controls");
     const move=direction=>{
      const destination=selectedClip+direction;

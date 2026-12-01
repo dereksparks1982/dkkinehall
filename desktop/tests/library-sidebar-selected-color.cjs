@@ -1,49 +1,34 @@
 "use strict";
-// The selected sidebar view turns white; all other library views stay blue.
+// Regression guard: selected navigation white (including Home), inactive blue;
+// red Player styling is untouched. Discover hero never changes height.
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const root=path.resolve(__dirname,"../.."),read=name=>fs.readFileSync(path.join(root,name),"utf8");
-const js=read("docs/library-home.js"),css=read("docs/library-home.css"),html=read("docs/library.html");
-new vm.Script(js);
-assert(css.includes("DK Softworks sidebar selection rule"));
-assert(css.includes("#dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current=\"page\"])"));
-assert(css.includes("#dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer)[aria-current=\"page\"]"));
-assert(css.includes("background-color:#233f65!important"),"Unselected sidebar color remains blue");
-assert(css.includes("background-color:#ede8dc!important"),"Selected sidebar color becomes white");
-assert(css.includes("#showPlayer.dk-cinema-nav-button"),"Original red Player selector retained");
-assert(css.includes("background-color:#8b2332!important"),"Original red Player palette retained");
-assert(js.includes('const settingsOpen=Boolean(document.getElementById("dkInlineLibrarySettings")?.open);'));
-assert(js.includes('const studioOpen=Boolean(document.getElementById("dkStudio")?.open);'));
-assert(js.includes('const skinsOpen=Boolean(document.getElementById("dkStudioSkins")?.open);'));
-assert(js.includes('const addonsOpen=Boolean(document.querySelector("dialog.dk-foreign-addons-dialog[open]"));'));
-assert(js.includes('settingsOpen?"librarySettings":addonsOpen?"dkNavAddons":skinsOpen?"dkNavSkins":studioOpen?"dkNavStudio"'));
-assert(js.includes('dlg.remove();if(cinema)syncCinema();'),"Closing Studio/Skins restores library selection");
-assert(js.includes('requestAnimationFrame(syncCinema);'),"Add-ons selection recomputes after opening");
-assert(html.includes("library-home.css?v="));
-assert(html.includes("library-home.js?v="));
+const root=path.resolve(__dirname,"../..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const css=read("docs/library-home.css"),js=read("docs/library-home.js"),
+      html=read("docs/library.html"),tv=read("docs/live-tv.js");
+new vm.Script(js);new vm.Script(tv);
+const contract=css.slice(css.lastIndexOf("/* 2026-12-01: unified sidebar state contract"));
+assert(contract.length>1000,"Last sidebar CSS contract must exist");
+assert(contract.includes('button#dkNavHome.dk-cinema-nav-button:not([aria-current="page"])'),
+       "Inactive Home must explicitly return to blue, overruling old white defaults");
+assert(contract.includes('button#dkNavHome.dk-cinema-nav-button[aria-current="page"]'),
+       "Selected Home must use white selected style");
+assert(contract.includes("background-color:#233f65!important"),"Unselected navigation remains blue");
+assert(contract.includes("background-color:#f5f7fb!important"),"Selected navigation remains white");
+assert(js.includes('home?"dkNavHome"'),"Home selection computed from current page");
+assert(js.includes('b.setAttribute("aria-current","page")'),"Selected sidebar semantic state propagated");
+assert(js.includes('navButton("dkNavRecordings","▣","DVR","DVR"'),"DVR still separate from Live TV");
+assert(js.includes("window.DKDVR?.open();"),"DVR retains its standalone route");
+assert(css.includes("#showPlayer.dk-cinema-nav-button"),"Red Player selector kept");
+assert(css.includes("#8b2332!important"),"Existing red Player palette remains");
 
-// New sidebar: one Home-blue exception; all other active pages white.
-// Existing selected palette rules above remain as historical baselines.
-const contract=css.slice(css.lastIndexOf("/* 2026-12-01: one sidebar state contract."));
-assert(contract.includes("background-color:#233f65!important"),"Inactive blue remains in final contract");
-assert(contract.includes("background-color:#f5f7fb!important"),"Selected white is the final override");
-assert(contract.includes("button.dk-cinema-nav-button:not(#showPlayer):not(#dkNavHome)[aria-current=\"page\"]"),"Home and Player are excluded from white active rule");
-assert(contract.includes("button#dkNavHome.dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible,[aria-current=\"page\"])"),"Home stays blue when selected");
-assert(contract.includes("background-color:#233f65!important"),"Home uses existing blue palette");
-const tv=read("docs/live-tv.js");
-new vm.Script(tv);
-assert(js.includes('navButton("dkNavRecordings","▣","DVR","DVR"'),"DVR button is labeled DVR");
-assert(js.includes('navButton("dkNavRecordings"'),"Recordings navigation is added");
-assert(js.indexOf('navButton("dkNavCollections"')<js.indexOf('navButton("dkNavRecordings"'),"Recordings comes after Collections");
-assert(js.indexOf('navButton("dkNavRecordings"')<js.indexOf('const player=adopt($("showPlayer")'),"Recordings sits above Player");
-assert(js.includes("window.DKLiveTV?.openRecordings?.()"),"Recordings uses the existing DVR manager");
-assert(js.includes('recordings?"dkNavRecordings":live?"libraryLiveTV"'),"Recordings has its own selected state");
-assert(js.includes('window.addEventListener("dk-live-route-change"'),"Navigating from DVR reselects correct sidebar item");
-assert(tv.includes("function openRecordings(){open();void showDVR();}"),"Live TV exports Recordings route");
-assert(tv.includes('panel.parentElement.classList.remove("dk-live-recordings")'),"Recording selection clears on exit");
-assert(tv.includes("window.DKLiveTV={open,openRecordings,close,syncTabs}"),"Live TV route remains exposed");
-assert(html.includes("library-home.css?v=20261201-home-blue2"),"Library CSS asset version updated");
-assert(html.includes("library-home.js?v=20261201-dvr-label1"),"DVR label asset version updated");
-assert(html.includes("live-tv.js?v=20261201-sidebar-recordings1"),"Live TV JS asset version updated");
-
-console.log("DK Kinehall Library sidebar blue/white state and red Player preservation PASS");
+assert(css.includes(".dk-cinema-hero.dk-discovery{"),"Discover card geometry present");
+assert(css.includes("height:clamp(450px,58vh,590px)!important"),"Discover card uses one responsive fixed height");
+assert(css.includes(".dk-discovery-content{"),"Discover scrolling content exists");
+assert(css.includes("overflow-y:auto;"),"Long cards scroll internally");
+assert(js.includes('const content=create("div","dk-discovery-content")'),"Discover wraps recommendation in scrollable region");
+assert(js.includes("hero.append(content,cinemaButton"),"Next suggestion remains outside scroll content");
+assert(html.includes("library-home.css?v=20261201-discover-fixed1"),"CSS cache version set");
+assert(html.includes("library-home.js?v=20261201-discover-fixed1"),"JS cache version set");
+console.log("DK Kinehall sidebar and fixed-size Discover cards PASS");

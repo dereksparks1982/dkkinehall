@@ -587,8 +587,8 @@ async function fetchGuide(value,manual=false){
 async function autoGuide(force=false){
  if(!active)return;
  if(guideLoading){guideFollowup=true;return;}
- const counts=new Map();for(const raw of [...imported,...directory,...saved,...localChannels]){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
- const chosen=country||directoryCountry;
+ const counts=new Map();for(const raw of [...builtinRows.us,...builtinRows.free,...builtinRows.state,...imported,...directory,...saved,...localChannels]){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
+ const chosen=mode==="us"?"US":country||(mode==="world"?directoryCountry:"");
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
  const localGuide=mode==="antenna"&&localChannels.length>0;
  const localSources=isWichitaAntenna()?["https://vcicio.github.io/US-EPG/states/KS.xml.gz",...localBroadcastGuideSources]:localBroadcastGuideSources;

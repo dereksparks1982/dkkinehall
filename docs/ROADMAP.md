@@ -1,3 +1,9 @@
+## 1.43.0 Incremental collection rendering (2026-12-01)
+
+Replace the 700-collection display ceiling with 72-collection batches and a Show more control displaying loaded and total counts. Existing artwork, collection details, context menus, and layout are retained. Stale batch callbacks are rejected after a new render. This is incremental rendering rather than full DOM virtualization; previously loaded cards remain mounted. Installed runtime and performance verification remain pending.
+
+---
+
 ## 1.42.0 Viewport-aware library artwork (2026-12-01)
 
 Defer regular card artwork and associated metadata requests until cards approach the visible viewport (350px prefetch margin). Existing bounded artwork workers, navigation, paging and card/list layouts are retained. Disconnect observers on full render; browsers without IntersectionObserver retain the existing queue. This is an incremental rendering optimisation, not full DOM virtualization. Installed verification and benchmarks remain pending.

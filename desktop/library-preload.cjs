@@ -30,6 +30,7 @@ const nativeLibrary=Object.freeze({
   liveTvDVR:(action,value=null)=>libIpc.invoke("dk-live-tv:dvr",String(action),value),
   virtualTV:(action,value=null)=>libIpc.invoke("dk-live-tv:virtual",String(action),value),
   dvrCenter:(action,value=null)=>libIpc.invoke("dk-dvr:center",String(action),value),
+  dvrPlay:id=>libIpc.invoke("dk-dvr:play",String(id)),
   onDVRIncoming:callback=>subscribe("dk-dvr:incoming",callback),
   onDVRChanged:callback=>subscribe("dk-dvr:changed",callback),
   liveTvBuffer:(action,token)=>libIpc.invoke("dk-live-tv:buffer",String(action),String(token)),

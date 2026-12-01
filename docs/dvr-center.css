@@ -337,3 +337,42 @@ html.dk-standalone main.dk-dvr-active>.dk-dvr-center[data-dvr-user-size="true"]{
 html.dk-standalone main.dk-dvr-active>.dk-dvr-center :is(.dk-dvr-header,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-footer){
  flex-shrink:0;
 }
+
+/* Full-size DVR controls, aligned with the application's navigation scale.
+ * Preserve the resizable inspector and scrolling transfer table. */
+html.dk-standalone main.dk-dvr-active>.dk-dvr-center{
+ font-size:17px;gap:7px; padding:7px;
+}
+html.dk-standalone .dk-dvr-center .dk-dvr-heading h2{font-size:24px}
+html.dk-standalone .dk-dvr-center :is(.dk-dvr-heading span,.dk-dvr-summary,.dk-dvr-footer){font-size:15px}
+html.dk-standalone .dk-dvr-center .dk-dvr-header{min-height:48px;padding:8px 12px;flex-wrap:wrap}
+html.dk-standalone .dk-dvr-center :is(.dk-dvr-toolbar,.dk-dvr-controls){gap:7px;padding:7px}
+html.dk-standalone .dk-dvr-center .dk-dvr-button{
+ font-size:16px;min-height:44px;padding:9px 13px;box-sizing:border-box;
+}
+html.dk-standalone .dk-dvr-center :is(.dk-dvr-address,.dk-dvr-quality,.dk-dvr-number,.dk-dvr-file-priority,.dk-dvr-stream-choice,.dk-dvr-label-input,.dk-dvr-tracker-controls input,.dk-dvr-rss input[type="url"],.dk-dvr-rss input[type="text"]){
+ font-size:16px;min-height:44px;box-sizing:border-box;
+}
+html.dk-standalone .dk-dvr-center .dk-dvr-address{flex:1 1 300px}
+html.dk-standalone .dk-dvr-center .dk-dvr-quality{max-width:110px}
+html.dk-standalone .dk-dvr-center .dk-dvr-workspace{grid-template-columns:clamp(155px,19%,230px) minmax(0,1fr)}
+html.dk-standalone .dk-dvr-center .dk-dvr-groups{gap:5px;padding:9px 6px}
+html.dk-standalone .dk-dvr-center .dk-dvr-groups h3{font-size:15px}
+html.dk-standalone .dk-dvr-center .dk-dvr-group.dk-dvr-button{font-size:16px;min-height:44px;padding:8px 9px;flex-shrink:0}
+html.dk-standalone .dk-dvr-center .dk-dvr-table{font-size:16px;min-width:1320px}
+html.dk-standalone .dk-dvr-center .dk-dvr-table th{height:43px}
+html.dk-standalone .dk-dvr-center .dk-dvr-table th .dk-dvr-sort{font-size:15px;height:42px;padding:8px}
+html.dk-standalone .dk-dvr-center .dk-dvr-cell{height:49px;padding:9px}
+html.dk-standalone .dk-dvr-center .dk-dvr-empty{font-size:16px}
+html.dk-standalone .dk-dvr-center .dk-dvr-inspector-head{min-height:36px}
+html.dk-standalone .dk-dvr-center .dk-dvr-inspector-head strong{font-size:16px}
+html.dk-standalone .dk-dvr-center .dk-dvr-inspector-tabs .dk-dvr-button{font-size:15px;min-height:42px;flex-shrink:0}
+html.dk-standalone .dk-dvr-center :is(.dk-dvr-settings h4,.dk-dvr-series h4,.dk-dvr-rss h4,.dk-dvr-speed-history h4,.dk-dvr-label-header,.dk-dvr-rss-feed-name,.dk-dvr-rss-item,.dk-dvr-speed-legend,.dk-dvr-schedule-note,.dk-dvr-schedule-time,.dk-dvr-schedule-day,.dk-dvr-rss-autodownload){font-size:15px}
+html.dk-standalone .dk-dvr-center .dk-dvr-footer{min-height:44px;padding:8px 112px 8px 10px;box-sizing:border-box}
+html.dk-standalone .dk-dvr-center button.dk-dvr-size-reset{width:59px;min-width:59px;height:40px;min-height:40px;right:53px;bottom:10px;font-size:15px}
+html.dk-standalone .dk-dvr-center button.dk-dvr-size-grip{width:40px;min-width:40px;height:40px;min-height:40px;right:9px;bottom:10px;font-size:23px}
+@media(max-width:650px){
+ html.dk-standalone .dk-dvr-center .dk-dvr-workspace{grid-template-columns:135px minmax(0,1fr)}
+ html.dk-standalone .dk-dvr-center .dk-dvr-group.dk-dvr-button{font-size:14px}
+ html.dk-standalone .dk-dvr-center .dk-dvr-heading span{display:none}
+}

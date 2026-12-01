@@ -39,6 +39,7 @@ class CodecBundle:
             self.sources/"digital-audio-route.cjs",
             self.sources/"sequence-source.cjs",
             self.sources/"bluray-navigation.cjs",
+            self.sources/"subtitle-sidecar.cjs",
             self.bundle/"bin/ffmpeg",
             self.bundle/"bin/ffprobe",
             self.bundle/"digital-audio/bin/mpv",
@@ -69,6 +70,7 @@ class CodecBundle:
                 self.sources/"digital-audio-route.cjs",
             "resources/app/desktop/sequence-source.cjs":self.sources/"sequence-source.cjs",
             "resources/app/desktop/bluray-navigation.cjs":self.sources/"bluray-navigation.cjs",
+            "resources/app/desktop/subtitle-sidecar.cjs":self.sources/"subtitle-sidecar.cjs",
         }
         for p in sorted(self.bundle.rglob("*")):
             if not p.is_file() or p.is_symlink():continue
@@ -149,6 +151,7 @@ class InstalledCodecBundle(CodecBundle):
             APP_PREFIX+"desktop/digital-audio-route.cjs":self.sources/"digital-audio-route.cjs",
             APP_PREFIX+"desktop/sequence-source.cjs":self.sources/"sequence-source.cjs",
             APP_PREFIX+"desktop/bluray-navigation.cjs":self.sources/"bluray-navigation.cjs",
+            APP_PREFIX+"desktop/subtitle-sidecar.cjs":self.sources/"subtitle-sidecar.cjs",
         }
         for source in self.extra.values():
             if not source.is_file():

@@ -2341,12 +2341,11 @@ function install(win,contents=win?.webContents) {
     if(windowRef&&!windowRef.isDestroyed()&&windowRef!==win)
       throw new Error("A native decoder is already attached to another player");
     windowRef=win;
-    startScheduledBroadcastWorker();
+    try{startScheduledBroadcastWorker();}catch(error){console.warn("DK Kinehall broadcast startup:",error.message);}
     win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
     return;
   }
   installed=true;windowRef=win;
-  startScheduledBroadcastWorker();
   ipcMain.handle("dk-codec:export",async(event,language)=>{
     if(!onlyWindow(event))throw Error("Rejected export request");
     await exportVideo(windowRef,language==="ru"?"ru":"en");
@@ -2464,6 +2463,8 @@ function install(win,contents=win?.webContents) {
   });
   win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
   app.once("before-quit",()=>{closeDigital();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
+  // Scheduled broadcasting is optional; do not let startup failure prevent codec IPC registration.
+  try{startScheduledBroadcastWorker();}catch(error){console.warn("DK Kinehall broadcast startup:",error.message);}
 }
 module.exports={install,startScheduledBroadcastWorker};
 if(workerMode)runBroadcastWorker();

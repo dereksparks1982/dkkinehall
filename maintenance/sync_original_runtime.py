@@ -254,6 +254,10 @@ def sync(root, codec_source=None):
                 assert archive.extractfile("./resources/app/desktop/codec-source.cjs").read()
                 assert archive.extractfile("./resources/app/desktop/digital-audio-route.cjs").read() == codec_bundle.extra["resources/app/desktop/digital-audio-route.cjs"].read_bytes()
                 assert archive.extractfile("./resources/app/desktop/bluray-navigation.cjs").read()
+                # Validate the complete native JS payload, not only the host.
+                for name, source in codec_bundle.extra.items():
+                    if name.startswith("resources/app/desktop/") and name.endswith(".cjs"):
+                        assert archive.extractfile("./"+name).read() == source.read_bytes(), name
                 assert archive.extractfile("./resources/app/bin/ffmpeg").read(4) == b"\x7fELF"
                 assert archive.extractfile("./resources/app/bin/ffprobe").read(4) == b"\x7fELF"
                 if any(name.startswith(DIGITAL_PREFIX) for name in codec_bundle.extra):

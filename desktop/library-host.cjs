@@ -770,7 +770,7 @@ function rewriteHLS(text,base,entry,token,port){
     const url=new URL(raw,base);
     if(!["http:","https:"].includes(url.protocol)||url.username||url.password||url.hash||url.href.length>4096)throw Error("Unsafe HLS URL");
     const ext=/\.(m3u8|m3u|ts|m4s|mp4|aac|ac3|mp3|vtt|webvtt|key|m4a|cmfv|cmfa)$/i.exec(url.pathname)?.[1]?.toLowerCase();
-    const suffix=kind==="playlist"?"m3u8":kind==="key"?"key":kind==="init"?(ext||"mp4"):(ext||"ts");
+    const suffix=kind==="playlist"?"m3u8":kind==="key"?"key":kind==="init"?(ext||"mp4"):(ext||(/#EXT-X-MAP:/i.test(text)?"m4s":"ts"));
     const adaptive=kind==="playlist"&&entry.adaptive?.masterURL===url.href?entry.adaptive:null;
     const key=adaptive?"adaptive "+adaptive.id:kind+" "+url.href+(sequence!==null?" seq="+sequence:"");
     let id=entry.partKeys.get(key);
@@ -1249,7 +1249,7 @@ async function serveNetwork(req,res){
     if(resource)entry.lastResourceAt=Date.now();
     const suppliedMime=String(reply.headers["content-type"]||"").split(";")[0].trim().toLowerCase();
     const mime=suppliedMime||(/\.m3u8?$/i.test(url.pathname)?"application/vnd.apple.mpegurl":/\.ts$/i.test(url.pathname)?"video/mp2t":resource?"application/octet-stream":"");
-    const manifest=hlsMime(mime)||resource?.kind==="playlist"||/\.m3u8?$/i.test(url.pathname)||(!resource&&mime==="text/plain");
+    const manifest=hlsMime(mime)||resource?.kind==="playlist"||/\.m3u8?$/i.test(url.pathname)||(!resource&&(entry.hls||mime==="text/plain"));
     const headers={"Content-Type":mime||"application/octet-stream","Access-Control-Allow-Origin":"null","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
     if(manifest){
       if(req.method==="HEAD"){reply.destroy();res.writeHead(200,{...headers,"Content-Type":"application/vnd.apple.mpegurl"});return res.end();}

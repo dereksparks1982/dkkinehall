@@ -261,8 +261,8 @@ function paintWatchedCard(card,row,series=false){
   mark.title=series?(done?say("Mark Entire Series as Unwatched","Отметить весь сериал непросмотренным"):say("Mark Entire Series as Watched","Отметить весь сериал просмотренным")):(done?say("Mark as Unwatched","Отметить непросмотренным"):say("Mark as Watched","Отметить просмотренным"));
   mark.setAttribute("aria-label",mark.title);
   let bar=box.querySelector(".library-progress");
-  const value=series?count:currentProgress(row),duration=series?rows.length:Number(row.duration)||0;
-  if(!done&&(series?count>0:value>2)){
+  const value=series?count+rows.filter(x=>!x.completed&&currentProgress(x)>2).reduce((n,x)=>n+Math.min(.99,currentProgress(x)/Math.max(1,Number(x.duration)||currentProgress(x))),0):currentProgress(row),duration=series?rows.length:Number(row.duration)||0;
+  if(!done&&(series?value>0:value>2)){
     if(!bar){bar=create("span","library-progress");bar.append(create("span"));box.append(bar);}
     bar.firstElementChild.style.width=duration>0?Math.max(3,Math.min(100,100*value/duration))+"%":"10%";
   }else bar?.remove();
@@ -270,6 +270,38 @@ function paintWatchedCard(card,row,series=false){
     const detail=card.querySelector(".library-card-detail");
     if(detail)detail.textContent=say(count+" of "+rows.length+" watched","Просмотрено "+count+" из "+rows.length);
   }
+}
+// Catalogue matches are possible duplicates, never automatic deletions.
+let lastDuplicateNotice="";
+async function showMediaDuplicates(){
+ const rows=(await store.entries()).filter(x=>x.source==="native"&&!x.missing&&!x.unavailable&&!store.excludedDiscovery(x));
+ const groups=new Map();
+ for(const row of rows){
+   const title=seriesKey(row.kind==="tv"?row.series:row.title);
+   if(!title)continue;
+   const episode=seriesKey(row.episodeTitle);
+   const code=Number(row.episode)>0?String(row.season)+":"+row.episode:"";
+   const keys=row.kind==="tv"?[...(code?["tv:"+title+":"+code]:[]),...(episode?["title:"+title+":"+episode]:[])]:["movie:"+title+":"+(row.year||"")];
+   for(const key of keys){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+ }
+ const matches=[],seen=new Set();
+ for(const group of groups.values()){
+   const distinct=[...new Map(group.map(x=>[x.nativePath,x])).values()];
+   if(distinct.length<2)continue;
+   const key=distinct.map(x=>x.id).sort().join("|");if(seen.has(key))continue;seen.add(key);matches.push(distinct);
+ }
+ if(!matches.length)return;
+ const signature=[...seen].sort().join("\n");if(signature===lastDuplicateNotice)return;lastDuplicateNotice=signature;
+ const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list");
+ const close=create("button","btn","Keep files / Close");close.type="button";close.addEventListener("click",()=>dialog.close());
+ dialog.append(create("h2",null,"Possible duplicate videos"),create("p","helper",matches.length+" matching groups. Review alternate editions and copies. No physical files have been changed."),list,close);
+ for(const group of matches){
+   const section=create("section","dk-duplicate-group"),first=group[0];
+   section.append(create("strong",null,first.kind==="tv"?first.series+" · "+(first.episodeTitle||formatCode(first)):first.title));
+   for(const row of group){section.append(create("p",null,row.nativePath+" ("+Math.round(row.size/1048576)+" MB)"));}
+   list.append(section);
+ }
+ document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function refreshSeasonWatched(){
   const count=$("seasonWatchedCount");
@@ -554,7 +586,7 @@ async function findArtwork(row,id,series=false,force=false){
     if(row.kind==="tv"&&!series&&
        typeof result?.title==="string"&&result.title.trim()&&
        typeof store.updateMetadata==="function"){
-      await store.updateMetadata(row.id,{episodeTitle:result.title.trim().slice(0,180)})
+      await store.updateMetadata(row.id,{episodeTitle:result.title.trim().slice(0,180),episodeDetails:result.details||undefined})
         .catch(()=>{});
     }
     if(row.kind==="movie"&&result?.title&&(!movieResult||!movieResult.details?.description))await saveMovieResult(row,result);
@@ -1638,6 +1670,7 @@ async function scan(manual=false,scopeKind=null){
       cancelled=cancelled||controller.signal.aborted;
       if(manual||counts.added||counts.updated||counts.missing||merged)await render();
       else scheduleHistoryRefresh();
+      if(!cancelled&&(manual||counts.added))await showMediaDuplicates();
       const errors=Array.isArray(discovered.errors)?discovered.errors:[];
       showScanIssues(errors);
       status((cancelled?"Scan stopped. ":discovered.partial?"Scan finished with errors. ":"Scan complete. ")+

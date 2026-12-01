@@ -1842,3 +1842,11 @@ html.dk-standalone body #dkCinemaSidebar #dkSidebarServerLight{
 html.dk-standalone body #dkCinemaSidebar #dkSidebarServer .dk-cinema-nav-label{order:1}
 html.dk-standalone body .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServerLight{margin:0!important}
 @media(max-width:620px){html.dk-standalone body #dkCinemaSidebar #dkSidebarServerLight{margin:0!important}}
+
+/* Visible gold viewing progress on all movie and television artwork. */
+html.dk-standalone .library-card .library-progress,.dk-cinema .library-progress{height:8px!important;background:#111820!important;z-index:5!important;box-shadow:0 -1px 3px #0009;pointer-events:none}
+.library-progress>span{background:#ffd700!important;box-shadow:0 0 4px #ffd70077}
+.dk-duplicate-dialog{width:min(850px,90vw);max-height:85vh;overflow:auto}
+.dk-duplicate-list{max-height:58vh;overflow:auto;padding:6px}
+.dk-duplicate-group{padding:10px 8px;border-bottom:1px solid #7893ad}
+.dk-duplicate-group p{font-size:14px;overflow-wrap:anywhere;margin:5px 0}

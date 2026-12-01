@@ -30,7 +30,7 @@
    const text=cleanTitle(name);
    // A technical tag or release year before an apparent episode code is not a TV identifier.
    const technical=/(?:^|\s)(?:19\d{2}|20\d{2}|2160p|1080p|720p|480p|4k|uhd|bluray|web[ -]?dl|webrip|x26[45]|h26[45])(?=\s|$)/i;
-   let tv=/(?:^|[\s-])(?:s(\d{1,2})[\s-]*e(\d{1,3})|(\d{1,2})[\s-]*x[\s-]*(\d{1,3}))(?=$|[\s-])/i.exec(text);
+   let tv=/(?:^|[\s-])(?:s(\d{1,4})[\s-]*e(\d{1,3})|(\d{1,2})[\s-]*x[\s-]*(\d{1,3}))(?=$|[\s-])/i.exec(text);
    if(tv&&tv[3]&&technical.test(text.slice(0,tv.index)))tv=null;
    if(/^in the grey(?:\s|$)/i.test(text))tv=null;
    if(tv){
@@ -46,7 +46,7 @@
        .replace(/^[\s:–—-]+/,"")
        .replace(/(?:^|\s)(?:2160p|1080p|720p|480p|4k|uhd|hdr10?|bluray|blu ray|brrip|dvdrip|web[\s-]?rip|web[\s-]?dl|h26[45]|x26[45]|hevc|av1|aac|ac3|ddp|dts|remux|repack|proper)(?:\b.*)?$/i,"")
        .replace(/[\s:–—-]+$/,"").trim();
-     if(series.length>=2&&season<=99&&episode>=1&&episode<=999)
+     if(series.length>=2&&(season<=99||season>=1900&&season<=2099)&&episode>=1&&episode<=999)
        return {type:"episode",series,season,episode,year,
          ...(episodeTitle?{episodeTitle:episodeTitle.slice(0,140)}:{})};
      return null;
@@ -91,6 +91,10 @@
    const entries=(Array.isArray(values)?values:[]).filter(x=>x?.show&&
      typeof x.show.name==="string"&&Number.isSafeInteger(x.show.id));
    const exact=entries.filter(x=>normalize(x.show.name)===norm);
+   if(["popeye the sailor","popeye"].includes(norm)&&(!info.year||Number(info.year)===1933)){
+     const original=entries.find(x=>x.show.id===6496);
+     if(original)return original.show;
+   }
    // Jellyfin-style robust normalization: "Butt-Head", "Butthead" and
    // "Butt.Head" should be one candidate, not three unrelated TV shows.
    const collapsed=entries.filter(x=>compact(x.show.name)===compact(norm));
@@ -294,7 +298,7 @@
    async function tvEpisode(info){
      const key=normalize(info.series)+":"+(info.year||"");
      if(!searchTV.has(key)){
-       searchTV.set(key,request(TV+"/search/shows?q="+encodeURIComponent(info.series))
+       searchTV.set(key,request(TV+"/search/shows?q="+encodeURIComponent(["popeye the sailor","popeye"].includes(normalize(info.series))?"Popeye":info.series))
          .then(list=>findShow(info,list)));
      }
      let show=await searchTV.get(key);
@@ -313,14 +317,20 @@
      if(!episodesTV.has(show.id))
        episodesTV.set(show.id,request(TV+"/shows/"+show.id+"/episodes"));
      const episodes=await episodesTV.get(show.id);
-     const episode=(Array.isArray(episodes)?episodes:[]).find(x=>
-       x&&x.season===info.season&&x.number===info.episode);
+     const rows=Array.isArray(episodes)?episodes:[];
+     let episode=rows.find(x=>x&&x.season===info.season&&x.number===info.episode);
+     if(show.id===6496){
+       const title=normalize(info.episodeTitle),season=info.season>=1&&info.season<=26?1932+info.season:info.season;
+       const matches=title?rows.filter(x=>normalize(x.name)===title):[];
+       const numbered=rows.find(x=>x.season===season&&x.number===info.episode);
+       episode=matches.length===1?matches[0]:numbered&&(!title||normalize(numbered.name)===title)?numbered:null;
+     }
      // The show's own art is a safe fallback if an episode still is absent
      // or an episode list cannot be retrieved. Never fabricate an image.
      const series=allowedImage(show.image?.medium||show.image?.original,"TVmaze");
      if(!episode&&!series)return null;
      const still=allowedImage(episode?.image?.medium||episode?.image?.original,"TVmaze");
-     return {still,series,title:episode?.name||"",show:show.name||"",
+     return {still,series,title:episode?.name||"",show:show.name||"",details:episode?{description:String(episode.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim(),runtime:episode.runtime||null}:null,
        provider:"TVmaze",credit:allowedCredit(episode?.url||show.url,"TVmaze")||
          "https://www.tvmaze.com"};
    }
@@ -476,7 +486,7 @@
        return null;
      }
      const tv=await tvEpisode(info);
-     if(tv?.still)return choose({...tv,type:"episode"});
+     if(tv?.still||tv?.series&&["popeye the sailor","popeye"].includes(normalize(info.series)))return choose({...tv,type:"episode"});
      if(token()){
        const tm=await tmdbEpisode(info);
        if(tm?.still)return choose({...tm,type:"episode"});
@@ -525,6 +535,16 @@
        return tv?.title?{kind:"tv",title:info.series,series:info.series,season:info.season,episode:info.episode,episodeTitle:tv.title,year:info.year,provider:tv.provider}:null;
      }
      const query=info.title, norm=normalize(query);
+     if(["popeye the sailor","popeye"].includes(normalize(seriesHint))){
+       const clean=query.replace(/^v\d+\s*d\d+\s*[-: ]*/i,"");
+       const show=findShow({series:"Popeye",year:1933},await request(TV+"/search/shows?q=Popeye"));
+       if(show?.id===6496){
+         if(!episodesTV.has(show.id))episodesTV.set(show.id,request(TV+"/shows/"+show.id+"/episodes"));
+         const list=await episodesTV.get(show.id);
+         const matches=(Array.isArray(list)?list:[]).filter(x=>normalize(x.name)===normalize(clean)&&x.season>=1933&&Number.isInteger(x.number));
+         if(matches.length===1){const ep=matches[0];return {kind:"tv",title:seriesHint,series:seriesHint,season:ep.season-1932,episode:ep.number,episodeTitle:ep.name,year:null,provider:"TVmaze"};}
+       }
+     }
      const exactYear=value=>!info.year||Number(String(value||"").slice(0,4))===info.year;
      const [movies,shows,titleShows]=await Promise.all([
        request(CINEMETA+"/catalog/movie/top/search="+encodeURIComponent(query)+".json"),

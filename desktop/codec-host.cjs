@@ -983,6 +983,7 @@ async function probe(localPath) {
     if(transport==="http"&&/\.m3u8$/.test(file)&&caps&&!caps.hls)throw Error("Bundled decoder lacks HLS support");
     if(caps&&!caps.http)throw Error("Bundled decoder lacks HTTP support");
     if(/timed out/i.test(msg))throw Error("TV stream timed out");
+    if(transport==="http"){const detail=msg.replace(/https?:\/\/[^\s\x27\x22]+/g,"[stream]").replace(/[\x00-\x1f\x7f]+/g," ").trim().slice(0,150);throw Error("TV stream could not be decoded"+(detail?": "+detail:""));}
     throw Error("TV stream could not be decoded");
   }
   const json=JSON.parse(stdout);

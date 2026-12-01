@@ -420,7 +420,7 @@ function classifyAssigned(file){
  }
  if(file.category==="tv"&&info.kind!=="tv"){
   const parts=String(file.relative||file.filename).split("/"),series=(parts.length>1?parts[0]:info.title).replace(/[._]+/g," ").trim();
-  return {kind:"tv",title:series,series,season:0,episode:0,episodeTitle:info.title,year:null};
+  return {kind:"tv",title:series,series,season:0,episode:0,episodeTitle:info.title.replace(/^v\d+\s*d\d+\s*[-: ]*/i,""),year:null};
  }
  return info;
 }

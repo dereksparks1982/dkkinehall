@@ -2222,27 +2222,24 @@ html.dk-standalone dialog.dk-sizeable-menu{
 html.dk-standalone dialog.dk-sizeable-menu>.dk-menu-size-actions{
  position:sticky;bottom:0;z-index:8;grid-column:1/-1;
  display:flex;justify-content:flex-end;gap:4px;
- width:max-content;max-width:100%;margin:12px -4px -4px auto;padding:4px;
- background:#111d2be8;border:1px solid #465976;border-radius:6px;
- box-sizing:border-box;
+ width:max-content;max-width:100%;margin:12px 0 0 auto;padding:0;
 }
 html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions button{
  display:grid;place-items:center;flex:none;margin:0;
- width:31px;height:27px;min-width:31px;min-height:27px;
- padding:0;border-radius:4px;box-shadow:none;line-height:1;
+ width:25px;height:25px;min-width:25px;min-height:25px;
+ padding:0;box-sizing:border-box;border-radius:4px;box-shadow:none;line-height:1;transform:none;
 }
-html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions .dk-menu-size-reset{
- width:44px;background:#8b2332;color:white;border:1px solid #ad4f60;
- font-size:11px;font-weight:700;cursor:pointer;
+html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions .dk-player-reset{
+ background:#8b2332;color:#fff;border:1px solid #8b2332;
+ font-size:20px;font-weight:700;cursor:pointer;
 }
-html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions .dk-menu-size-grip{
+html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions .dk-player-resize{
  background:#f5f7fb;color:#17243b;border:1px solid #647fa9;
- font-size:19px;cursor:nwse-resize;touch-action:none;user-select:none;
+ font-size:16px;cursor:nwse-resize;touch-action:none;user-select:none;
 }
-html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions button:focus-visible{
- outline:2px solid white;outline-offset:1px;
+html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions button:is(:hover,:focus-visible){
+ outline:2px solid currentColor;outline-offset:-4px;
 }
-
 
 /* Session-only sleep timer inside the existing Player Settings group. */
 .dk-sleep-settings{

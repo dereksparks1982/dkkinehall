@@ -5613,7 +5613,7 @@
       section.append(hdmiTitle,hdmiDevice,hdmiRefresh,hdmiToggle,hdmiHelp,hdmiInfo);updateDigitalButton();
     }
     // Use the existing Audio panel and graph, not a second decoder/source.
-    if(channelModeApi){
+    if(desktopVolume&&channelModeApi){
       const modeLabel=document.createElement("label");modeLabel.htmlFor="dkStereoChannelMode";
       modeLabel.textContent="Stereo channel mode";
       const modeSelectChannels=document.createElement("select");

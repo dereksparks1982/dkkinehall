@@ -59,3 +59,7 @@ The standalone updater imports the original 101 BMP channel logos from DK Media 
 The Linux ATSC scanner and broadcast guide implementation in `desktop/dvb/tuner_backend.cpp` and `.hpp` are carried over from DK Media Plus commit `6b99ca5244cbbc5d24a104e033b9106e649782be`, retaining its original source and project stewardship. The new CLI bridge is Kinehall-specific.
 
 World TV optionally retrieves IPTV-ORG public playlists (https://github.com/iptv-org/iptv) and free regional XMLTV files from EPGShare01 (https://epgshare01.online/). Channel logos and broadcasts are provided by their respective owners; no rights to redistribute them are asserted. Sources are accessed on demand rather than bundled.
+
+## DVR engines
+
+The P2P engine and localhost stream server under `desktop/dvr/` are ported from DK Softworks' original [DK Media Plus](https://github.com/dereksparks1982/dkmediaplus) source at `6b99ca5244cbbc5d24a104e033b9106e649782be`. The optional helper links to libtorrent-rasterbar, whose separate license terms and library dependencies apply. The updater downloads a checksum-verified official yt-dlp standalone executable when available; yt-dlp and its bundled dependencies retain their upstream licenses. No libtorrent binary is stored in the Git tree.

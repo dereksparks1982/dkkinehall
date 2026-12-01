@@ -331,13 +331,7 @@ function pumpLogos(){
   }).catch(()=>{if(job.alternate&&job.alternate!==job.url&&job.generation===logoGeneration)logoQueue.push({...job,url:job.alternate,alternate:null});}).finally(()=>{logoBusy--;pumpLogos();});
  }
 }
-function clearWork(){
- workspace.replaceChildren();
- if(panel?.parentElement?.classList.contains("dk-live-recordings")){
-  panel.parentElement.classList.remove("dk-live-recordings");
-  window.dispatchEvent(new Event("dk-live-route-change"));
- }
-}
+function clearWork(){workspace.replaceChildren();}
 function makeInput(type,en,russian){const input=el("input","dk-live-input");input.type=type;input.placeholder=tr(en,russian);input.setAttribute("aria-label",tr(en,russian));return input;}
 function showAll(){mode="all";country="";render();}
 async function loadLineup(value){
@@ -675,13 +669,13 @@ function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id
 function open(){
  window.DKDVR?.close();
  init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");
- if(panel.parentElement.classList.contains("dk-live-recordings"))clearWork();
+ 
  syncTabs();
  if(mode==="us")showUS();else{render();ensureBuiltins();}
  void restoreGuide();void enrichCatalog();clearInterval(guideRefreshTimer);
  guideRefreshTimer=setInterval(()=>{if(active){render();void autoGuide();}},5*60*1000);
 }
 
-function close(){if(!active)return;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active","dk-live-recordings");$("libraryLiveTV")?.setAttribute("aria-selected","false");}
+function close(){if(!active)return;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");}
 window.DKLiveTV={open,close,syncTabs};
 })();

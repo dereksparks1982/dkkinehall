@@ -109,6 +109,7 @@ def sync(root, codec_source=None):
                 "mkv-subtitles.js","pgs-subtitles.js","vobsub.js",
                 "queue-autoplay.js","folder-access.js","i18n.js",
                 "library.html","library-home.css","library-home.js",
+                "dvr-center.js","dvr-center.css",
                 "library-store.js","native-file.js","images/tricolour-mosaic.png",
                 "button-sound.js","assets/sound/button-click.wav",
                 "icons/dk-media-player-512.png","icons/dk-media-player-128.png","icons/favicon.ico",
@@ -173,9 +174,11 @@ def sync(root, codec_source=None):
                 elif entry.isfile() and name in (
                         "resources/app/desktop/library-host.cjs",
                         "resources/app/desktop/library-indexer.cjs",
-                        "resources/app/desktop/xmltv-guide-slice.cjs"):
+                        "resources/app/desktop/xmltv-guide-slice.cjs",
+                        "resources/app/desktop/dvr-center.cjs"):
                     data = (library_bundle.host if name.endswith("library-host.cjs")
                             else library_bundle.guide_slice if name.endswith("xmltv-guide-slice.cjs")
+                            else library_bundle.dvr_center if name.endswith("dvr-center.cjs")
                             else library_bundle.indexer).read_bytes()
                     entry.size = len(data)
                     after.addfile(entry, io.BytesIO(data))
@@ -235,6 +238,7 @@ def sync(root, codec_source=None):
             assert archive.extractfile("./resources/app/desktop/library-host.cjs").read()
             assert archive.extractfile("./resources/app/desktop/library-indexer.cjs").read()
             assert archive.extractfile("./resources/app/desktop/xmltv-guide-slice.cjs").read()
+            assert archive.extractfile("./resources/app/desktop/dvr-center.cjs").read() == library_bundle.dvr_center.read_bytes()
             assert archive.extractfile("./electron").read(1)
             if codec_bundle.enabled:
                 assert b'codec-host.cjs' in archive.extractfile(

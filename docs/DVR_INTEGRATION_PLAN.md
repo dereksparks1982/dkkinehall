@@ -8,7 +8,7 @@
 - Original TV scheduler and series rules are reused through `liveTvDVR`; new downloads are persisted independently by `desktop/dvr-center.cjs`.
 - yt-dlp uses direct spawned processes, bounded progress capture, restartable `.part` downloads, configurable folder and quality options. The Linux updater installs the official checksum-verified standalone yt-dlp binary if network allows.
 - Linux magnet protocol .desktop registration forwards external URIs to the original Kinehall process, which queues transfers and navigates to DVR, not qBittorrent.
-- Real original DK Media Plus libtorrent engine source must be shipped in `desktop/dvr/` with a small IPC helper. The updater compiles it when libtorrent headers/links are present; if missing the DVR reports P2P unavailable, never fakes transfers.
+- The four original DK Media Plus libtorrent engine and loopback preview source files are now imported in `desktop/dvr/` with a bounded Kinehall native IPC helper. The updater compiles it only with real libtorrent headers and libraries. If absent, DVR correctly reports P2P unavailable; no stub pretends to transfer.
 - Removing a download job never deletes the user's media. DVR uses the same selected recording folder as the existing TV scheduler; app/player decoding is unchanged.
 
 ## Remaining work and acceptance

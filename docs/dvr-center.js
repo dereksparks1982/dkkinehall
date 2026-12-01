@@ -92,7 +92,25 @@
      }else p.append(make("p","","Waiting for torrent metadata."));
      const commands=make("div","dk-dvr-actions");
      commands.append(jobButton("Reannounce","reannounce",{id:job.id}),jobButton("Recheck","recheck",{id:job.id}),jobButton("Move up","queue-up",{id:job.id}),jobButton("Move down","queue-down",{id:job.id}));
-     p.append(commands);
+     commands.append(button("Trackers",async()=>{
+      const answer=await call("trackers",{id:job.id});if(!answer)return;
+      const view=make("div","dk-dvr-trackers");view.append(make("h3","","Trackers"));
+      for(const tracker of (answer.trackers||[]).slice(0,120))view.append(make("p","",String(tracker.url||"")+" · "+String(tracker.message||"")));
+      p.querySelector(".dk-dvr-trackers")?.remove();p.append(view);
+     }));
+     commands.append(button("Local preview URL",async()=>{
+      const answer=await call("stream-start",{id:job.id});
+      if(answer?.url){p.querySelector(".dk-dvr-preview")?.remove();p.append(make("p","dk-dvr-hint dk-dvr-preview",answer.url));}
+     }));
+     const settingRow=make("div","dk-dvr-actions");
+     const field=label=>{const input=make("input","dk-dvr-quality");input.type="number";input.min="0";input.max="1000000";input.placeholder=label;input.setAttribute("aria-label",label);input.style.maxWidth="140px";return input;};
+     const down=field("↓ KiB/s"),up=field("↑ KiB/s"),ratio=field("Seed ratio"),minutes=field("Seed minutes");
+     settingRow.append(down,up,button("Save speed limits",async()=>{
+      await call("speed-limits",{id:job.id,down:down.value,up:up.value});void draw();
+     }),ratio,minutes,button("Save seed rules",async()=>{
+      await call("seed-rules",{id:job.id,ratio:ratio.value,minutes:minutes.value});void draw();
+     }));
+     p.append(commands,settingRow);
      row.append(p);
     }
     list.append(row);

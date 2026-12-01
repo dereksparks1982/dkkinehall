@@ -135,7 +135,7 @@ class DVRCenter{
  pump(){
   if(this.stopping)return;
   const tools=this.tools();
-  const activeYT=[...this.processes.values()].length,activeP2P=this.peers.size;
+  const activeYT=this.processes.size,activeP2P=this.peers.size;
   let y=activeYT,p=activeP2P;
   for(const job of this.jobs){
    if(job.state!=="queued")continue;
@@ -148,7 +148,7 @@ class DVRCenter{
   const quality=job.quality==="best"?"bv*+ba/b": "bv*[height<="+job.quality+"]+ba/b[height<="+job.quality+"]";
   const args=["--ignore-config","--newline","--continue","--no-playlist","--no-overwrites",
     "--progress-template","download:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s",
-    "--print","after_move:filepath","-P",folder,"-o","%(title).160B [%(id)s].%(ext)s",
+    "--print","after_move:filepath","--no-simulate","-P",folder,"-o","%(title).160B [%(id)s].%(ext)s",
     "-f",quality,"--merge-output-format","mkv","--",job.url];
   const ffmpeg=path.join(this.app.getAppPath(),"bin","ffmpeg");
   if(executable(ffmpeg))args.splice(args.length-2,0,"--ffmpeg-location",path.dirname(ffmpeg));
@@ -182,13 +182,14 @@ class DVRCenter{
  }
  async launchP2P(job,bin){
   const folder=this.destination();
-  const peer=new PeerProcess(bin,job,this.base,()=>{this.peers.delete(job.id);if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();}});
+  const peer=new PeerProcess(bin,job,this.base,()=>{if(this.peers.get(job.id)!==peer)return;this.peers.delete(job.id);clearInterval(peer.timer);if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();}});
   this.peers.set(job.id,peer);
   job.state="getting-metadata";job.error="";this.changed();
   try{
    const restored=fs.existsSync(peer.resumeFile);
-   const result=restored?await peer.request("restore"):
-      await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);
+   let result;
+   if(restored){try{result=await peer.request("restore");}catch(_){result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);}}
+   else result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);
    if(!result.ok)throw Error(result.error||"Could not start P2P");
    job.state="downloading";this.changed();
    const timer=setInterval(async()=>{
@@ -198,7 +199,8 @@ class DVRCenter{
      job.name=String(st.name||job.name).slice(0,200);job.progress=Math.max(0,Math.min(100,Number(st.progress||0)*100));
      job.downloaded=Number(st.downloaded)||0;job.total=Number(st.total)||0;job.speed=Number(st.download_rate)||0;
      job.uploadSpeed=Number(st.upload_rate)||0;job.ratio=Number(st.share_ratio)||0;job.peers=Number(st.peers)||0;
-     job.seeds=Number(st.seeds)||0;job.state=st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
+     job.seeds=Number(st.seeds)||0;
+     if(job.state!=="paused")job.state=st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
      if(st.error)job.error=cleanError(st.error);
      if(Array.isArray(row.files))job.files=row.files.slice(0,300);
      this.changed();
@@ -223,14 +225,14 @@ class DVRCenter{
    job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.changed();this.pump();return this.list();
   }
   if(action==="pause"){
-   if(peer){await peer.request("pause");clearInterval(peer.timer);job.state="paused";job.speed=0;}
+   if(peer){await peer.request("pause");job.state="paused";job.speed=0;}
    else if(child){job.state="paused";child.kill("SIGINT");}
    else if(job.state==="queued")job.state="paused";
    else throw Error("Job cannot be paused");
    this.changed();this.pump();return this.list();
   }
   if(["resume","retry"].includes(action)){
-   if(peer&&!peer.closed){await peer.request("resume");job.state="downloading";const old=peer;clearInterval(old.timer);this.peers.delete(job.id);old.shutdown();}
+   if(peer&&!peer.closed){await peer.request("resume");job.state="downloading";job.error="";this.changed();return this.list();}
    if(child)throw Error("Download is already active");
    if(!["paused","failed","cancelled","queued","downloading"].includes(job.state))throw Error("Job cannot be restarted");
    job.state="queued";job.error="";this.changed();this.pump();return this.list();

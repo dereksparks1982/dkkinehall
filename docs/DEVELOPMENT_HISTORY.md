@@ -1,3 +1,7 @@
+### 2026-12-01: DVR native P2P engine import and routing hardening
+
+Committed the real original DK Media Plus P2P engine and loopback preview source (commit `6b99ca5244cbbc5d24a104e033b9106e649782be`). Added Kinehall IPC helper, corrected the original runtime synchronizer to replace the DVR host on every local update, fixed P2P resume/paused polling, improved sidebar navigation history, and exposed file priorities, trackers, seeding and rate limits in the dedicated DVR page. Physical native compilation, yt-dlp and magnet association remain pending installed acceptance. VLC parity is shelved by owner request.
+
 ## 2026-12-01: Dedicated DVR Center workstream
 
 Owner changed priority to a proper TiVo-style DVR, separate from Live TV. Implemented dedicated DVR page, persistent downloads coordination, yt-dlp job launch, saved magnet/torrent ingress, optional helper provisioning, original TV schedule presentation, and Linux magnet-handler registration. Preserved existing decoder, channel guide and tuner/scheduler. Native libtorrent helper is a real dependency; must not claim tested until installed. Details: `docs/DVR_INTEGRATION_PLAN.md`.

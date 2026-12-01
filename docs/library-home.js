@@ -1064,7 +1064,7 @@ async function openVideo(row){
 }
 function switchMode(value){
   homePage=null;
-  window.DKLiveTV?.close();
+  window.DKLiveTV?.close();window.DKDVR?.close();
   if(mode!==(value==="tv"?"tv":"movie"))collectionFilter={kind:"",value:"",query:"",saved:false};
   mode=value==="tv"?"tv":"movie";
   selectedSeries=null;selectedSeason=null;visibleCount=72;
@@ -1072,8 +1072,8 @@ function switchMode(value){
   void render().then(recordNavigation);
 }
 let restoringNavigation=false,lastLibraryRoute=null;
-const navView=()=>({mode,series:selectedSeries,season:selectedSeason,homePage,collectionBrowseId,live:!!cinema?.main.classList.contains("dk-live-active"),homeFilters:{...homeFilters},collectionFilter:{...collectionFilter},watchedFilter,visibleCount,scroll:window.scrollY});
-const routeKey=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live]);
+const navView=()=>({mode,series:selectedSeries,season:selectedSeason,homePage,collectionBrowseId,live:!!cinema?.main.classList.contains("dk-live-active"),dvr:!!cinema?.main.classList.contains("dk-dvr-active"),homeFilters:{...homeFilters},collectionFilter:{...collectionFilter},watchedFilter,visibleCount,scroll:window.scrollY});
+const routeKey=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live,v.dvr]);
 const navStates=new Map();
 function recordNavigation(){
  if(restoringNavigation||!nativeBridge?.recordNavigation)return;
@@ -2922,7 +2922,8 @@ function connect(){
       const local=navStates.get(routeKey(value)),v=local||value;
       mode=v.mode;homePage=v.homePage??null;selectedSeries=v.series;selectedSeason=v.season;collectionBrowseId=v.collectionBrowseId||null;
       homeFilters={...homeFilters,...v.homeFilters};collectionFilter={kind:"",value:"",query:"",saved:false,...v.collectionFilter};watchedFilter=v.watchedFilter||"";visibleCount=v.visibleCount||72;
-      if(v.live)window.DKLiveTV?.open();else window.DKLiveTV?.close();window.DKDVR?.close();
+      if(v.dvr){window.DKLiveTV?.close();window.DKDVR?.open();}
+      else{window.DKDVR?.close();if(v.live)window.DKLiveTV?.open();else window.DKLiveTV?.close();}
       lastLibraryRoute=routeKey(v);
       void render().finally(()=>{window.scrollTo(0,v.scroll||0);restoringNavigation=false;});
     });

@@ -842,8 +842,10 @@ html.dk-standalone body:has(.library-shell) #libraryStatus.error.dk-status-leavi
  * All non-Player navigation uses white only when the selected page is active;
  * blue for all unselected pages. Player keeps its original red appearance. */
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]),
-html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]):is(:hover,:focus,:active,:focus-visible){
-  background-image:none!important;background-color:#233f65!important;
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]):is(:hover,:focus,:active,:focus-visible),
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button:not([aria-current="page"]),
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button:not([aria-current="page"]):is(:hover,:focus,:active,:focus-visible){
+  background-image:none!important;border-image:none!important;background-color:#233f65!important;
   color:#f5f7fb!important;border:1px solid #597391!important;
   text-shadow:none!important;box-shadow:none!important;
 }
@@ -851,7 +853,7 @@ html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.d
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer)[aria-current="page"]:is(:hover,:focus,:active,:focus-visible),
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button[aria-current="page"],
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button[aria-current="page"]:is(:hover,:focus,:active,:focus-visible){
-  background-image:none!important;background-color:#f5f7fb!important;
+  background-image:none!important;border-image:none!important;background-color:#f5f7fb!important;
   color:#17243b!important;border:1px solid #c7c3ba!important;
   text-shadow:none!important;box-shadow:none!important;
   outline:2px solid #fff!important;outline-offset:-3px!important;

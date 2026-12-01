@@ -2113,6 +2113,20 @@ html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon
   box-shadow:none!important;
 }
 
+/* VLC marquee text is a sibling to the local logo, never an edit to
+   subtitle text, the media stream or the player controls. */
+.screen > #dkVideoMarqueeOverlay{
+  position:absolute;z-index:2;display:inline-block;pointer-events:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-weight:750;line-height:1.3;
+  text-shadow:0 2px 4px #000,0 0 7px #000;
+}
+.screen > #dkVideoMarqueeOverlay[hidden]{display:none!important}
+.dk-video-logo-settings > strong:not(:first-child){
+  padding-top:8px;border-top:1px solid var(--line);
+}
+
 /* VLC-style local logo overlay, attached only to the existing video surface.
    Keep subtitles, transport controls, menus and mouse events unobstructed. */
 .screen > #dkVideoLogoOverlay{

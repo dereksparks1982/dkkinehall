@@ -1,4 +1,24 @@
-## RESIZABLE WINDOWS AND MENUS (source, 2026-12-01)\n\nThe DVR Centre now has a Player-style drag-resize arrow and Reset button, with saved per-user dimensions and keyboard resizing. Most large standalone modal dialog windows (including Library and Studio) receive the same controls using the existing central dismissal manager; smaller confirmations are deliberately unchanged. Modal boundaries are viewport-limited and scrollable rather than clipped. Implemented in `docs/dvr-center.js`, `docs/dvr-center.css`, `docs/ui-dismiss.js`, and `docs/player.css`, with both page assets refreshed. Source committed; real installed visual acceptance still open.\n\n---\n\n## VLC parity resumed: digital audio receiver routing (1.31.0 development, 2026-12-01)
+## Latest Home + Discover design (1.32.0 development, 2026-12-01)
+
+**Implemented on `main` (source; local visual acceptance pending):**
+- Home shows Discover, Continue Watching and Up Next. The extra Your Movies/Your TV Shows shelf is not displayed or built on Home. Movies and TV remain accessible through their navigation views.
+- Discover has a heading above its artwork card with the same chevron collapse button as other sections. The prior separate Minimize and Tune Suggestions buttons are removed from the card. The existing local minimize preference now controls the section chevron.
+- The card keeps cinematic backdrop rotation and only brief title/year/genre/description. **Left-click or Enter/Space** opens a movable and scrollable watch/search window with external sources, service management and reference links; locally owned movies also provide Kinehall Play and Details. External links are searches, not verified streaming availability.
+- **Right-click or Context Menu key** on Discover opens existing decade, multi-genre, and movie/TV suggestion preferences. The discreet next-suggestion arrow remains on the card and does not open the details window.
+- Movie, series and shelf watched controls remain the original independent click handlers and accessibility state, but now render as **bright yellow folded corners with no circle or checkmark**. Their state is represented by yellow intensity and `aria-pressed`.
+- Asset revisions in `docs/library.html` updated; `docs/library-home.js`, `docs/library-home.css` changed. Native library host and release metadata now report development **1.32.0**. No codec replacement, new branch, release certification, or claim of installed success.
+
+**Remaining acceptance:** Check layout in the installed 900px-ish Ubuntu Home window, right-click preferences, open/drag/close/watch-link dialog, watched toggling on Movies and Continue/Up Next, and the standalone updater end-to-end. Continue the existing VLC and classic µTorrent parity work after this UI acceptance; do not confuse them with completion of these UI features.
+
+---
+
+## RESIZABLE WINDOWS AND MENUS (source, 2026-12-01)
+
+The DVR Centre now has a Player-style drag-resize arrow and Reset button, with saved per-user dimensions and keyboard resizing. Most large standalone modal dialog windows (including Library and Studio) receive the same controls using the existing central dismissal manager; smaller confirmations are deliberately unchanged. Modal boundaries are viewport-limited and scrollable rather than clipped. Implemented in `docs/dvr-center.js`, `docs/dvr-center.css`, `docs/ui-dismiss.js`, and `docs/player.css`, with both page assets refreshed. Source committed; real installed visual acceptance still open.
+
+---
+
+## VLC parity resumed: digital audio receiver routing (1.31.0 development, 2026-12-01)
 
 **Owner explicitly resumed VLC-parity builds.** Resume the queued **ACTIVE digital audio passthrough** work, not the unrelated deferred DVR additions. Kinehall's original Player and native mpv IEC61937 path remain unchanged. Added an original, testable policy module `desktop/digital-audio-route.cjs` to check the selected ALSA HDMI card against current Linux ELD-advertised AC-3, E-AC-3, DTS, DTS-HD or TrueHD support where the receiver can be uniquely identified. Unambiguous missing/disconnected/incompatible receivers are rejected before bitstream startup; ambiguous routes and standard IEC958/S/PDIF remain capability-unverified rather than falsely declared unsupported. Runtime still requires mpv's `current-ao=alsa` and the appropriate SPDIF audio-out format.
 

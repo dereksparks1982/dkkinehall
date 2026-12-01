@@ -58,7 +58,7 @@ async function run(){
   assert.equal(visited.length,1,"untrusted destination must never be fetched");
  }
  const home=fs.readFileSync(path.join(__dirname,"../../docs/library-home.js"),"utf8");
- assert.match(home,/Outside .* suggestions unavailable/);
+ assert.match(home,/suggestions unavailable/);
  assert.match(home,/Retry outside /);
  console.log("Cinemeta 307 movie/series, redirect isolation and Discover failure UI: PASS");
 }

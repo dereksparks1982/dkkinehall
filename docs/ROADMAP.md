@@ -3,6 +3,12 @@
 Updated 2026-11-30. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
 
+## VLC stereo channel modes (source build, 2026-11-30)
+
+Player → Audio settings now offers **Original, Stereo, Mono, Left, Right, Reverse Stereo** for the supported decoded PCM output path. Original remains the neutral default and does not alter the pre-existing multichannel audio graph, device routing, 0–200% gain, EQ, audio delay, recording, or player. The new `docs/audio-channel-mode.js` creates a separate channel matrix only when a non-original mode is selected. This is an audio output option, not a second audio decoder. Compressed HDMI bitstream passthrough and independent MKV/native audio output paths may bypass the PCM matrix; these still require dedicated parity work. The current choice is saved locally. Actual speaker-channel verification and all output backends require installed Ubuntu acceptance. Regression: `node desktop/tests/vlc-stereo-mode.cjs`.
+
+**Parity is still open:** playable formats/codecs, interactive DVD/Blu-ray menus, native digital audio, some stream transports and their acceptance are not all verified. Do not count this isolated PCM channel-mode addition as full VLC parity.
+
 ## Owner correction: preserve all existing code, add only missing VLC components (2026-11-30)
 
 **Rejected work reverted:** The unauthorized replacement of Kinehall's original ATSC PAT/PMT parser with VideoLAN biTStream was rolled back in commit `04f1f8faea7ddbd36ac321fa7a27a9b01081e31c`. That restore also removed the replacement's files, native build changes and documentation. No previously working decoder, menu, player, tuner, queue or library component is to be replaced without explicit owner permission.

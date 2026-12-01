@@ -1,3 +1,9 @@
+## 1.39.0 Large-library My TV scheduling (2026-12-01)
+
+Precompute per-channel deterministic ordering hashes once per item rather than per sort comparison; index path positions and programme overlap intervals to avoid scanning entire pools or unrelated programme histories. Retain existing schedule ordering, conflict avoidance, channel eligibility and fallback behavior. Owner reports over 21,000 indexed videos; no measured performance or installed runtime claim. Further catalog I/O and UI virtualization work remains pending.
+
+---
+
 ## 1.38.0 My TV and Discover (2026-12-01)
 
 Added offline vector station marks for all twenty presets in the shared card/list/guide renderer. Discover preferences now open from a top-right hamburger button instead of right-clicking. My TV retries up to three failed media selections, temporarily excludes failing files for five minutes, and recomputes schedules; source files are untouched. Runtime verification, full broadcaster diagnosis and release tagging remain outstanding.

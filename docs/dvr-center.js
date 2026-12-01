@@ -1,4 +1,4 @@
-/* DK Kinehall DVR Center, single classic desktop transfer workspace.
+/* DK Kinehall DVR Centre, single classic desktop transfer workspace.
  * Renderer merges already-existing yt-dlp/P2P and TV-DVR snapshots.
  * Original native recording, transfer and playback engines are untouched.
  */
@@ -112,9 +112,9 @@
  }
  function init(){
   if(panel)return;
-  panel=el("section","dk-dvr-center");panel.id="dkDvrCenter";panel.hidden=true;panel.setAttribute("aria-label","DVR Center");
+  panel=el("section","dk-dvr-center");panel.id="dkDvrCenter";panel.hidden=true;panel.setAttribute("aria-label","DVR Centre");
   const headline=el("header","dk-dvr-header");
-  const title=el("div","dk-dvr-heading");title.append(el("h2","","DVR Center"),el("span","","Downloads · P2P · TV recordings"));
+  const title=el("div","dk-dvr-heading");title.append(el("h2","","DVR Centre"),el("span","","Downloads · P2P · TV recordings"));
   summary=el("div","dk-dvr-summary");headline.append(title,summary);
   const tools=el("div","dk-dvr-toolbar");
   address=el("input","dk-dvr-address");address.id="dkDvrAddress";address.type="text";address.maxLength=8192;

@@ -2363,7 +2363,7 @@ function studioDialog(id,en,ru){
  close.classList.add("dk-ui-close");close.dataset.dkDialogClose="true";
  close.setAttribute("aria-label",say("Close","Закрыть"));close.title=close.getAttribute("aria-label");
  header.append(title,close);dlg.append(header);document.body.append(dlg);
- dlg.addEventListener("close",()=>dlg.remove());dlg.showModal();return dlg;
+ dlg.addEventListener("close",()=>{dlg.remove();if(cinema)syncCinema();});dlg.showModal();if(cinema)syncCinema();return dlg;
 }
 async function launchLibraryTool(kind,dlg){
  try{await nativeBridge.openMediaTool(kind);dlg?.close();}catch(_){status("Could not open media tool.","Не удалось открыть инструмент.",true);}
@@ -2574,7 +2574,10 @@ function syncCinema(){
   n.titleCount.textContent=String(mode==="tv"?uniqueSeries(titles).length:titles.length);
  }
  const settingsOpen=Boolean(document.getElementById("dkInlineLibrarySettings")?.open);
- const selected=settingsOpen?"librarySettings":live?"libraryLiveTV":home&&homeSearchOpen?"dkNavSearch":home?"dkNavHome":watch?"dkNavWatch":collections?"dkNavCollections":mode==="tv"?"tabTV":collectionFilter.kind==="collection"?"dkNavCollections":"tabMovies";
+ const studioOpen=Boolean(document.getElementById("dkStudio")?.open);
+ const skinsOpen=Boolean(document.getElementById("dkStudioSkins")?.open);
+ const addonsOpen=Boolean(document.querySelector("dialog.dk-foreign-addons-dialog[open]"));
+ const selected=settingsOpen?"librarySettings":addonsOpen?"dkNavAddons":skinsOpen?"dkNavSkins":studioOpen?"dkNavStudio":live?"libraryLiveTV":home&&homeSearchOpen?"dkNavSearch":home?"dkNavHome":watch?"dkNavWatch":collections?"dkNavCollections":mode==="tv"?"tabTV":collectionFilter.kind==="collection"?"dkNavCollections":"tabMovies";
  for(const b of n.side.querySelectorAll(".dk-cinema-nav-button")){const label=say(b.dataset.en,b.dataset.ru);const span=b.querySelector(".dk-cinema-nav-label");if(span)span.textContent=label;b.title=label;b.setAttribute("aria-label",label);if(b.id===selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");if(b.hasAttribute("aria-selected"))b.setAttribute("aria-selected",String(b.id===selected));}
  const shortcut=$("dkSidebarServer");if(shortcut){shortcut.querySelector(".dk-cinema-nav-label").textContent=say("Server","Сервер");if(jfLast)paintJellyfinState(jfLast);else shortcut.setAttribute("aria-label",say("Server Settings","Настройки сервера"));}
  n.collapse.setAttribute("aria-label",say("Toggle sidebar","Свернуть или развернуть меню"));

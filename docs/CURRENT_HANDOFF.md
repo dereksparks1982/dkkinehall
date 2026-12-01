@@ -2,7 +2,23 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
-## UI SIZE CONTROLS (2026-12-01, committed source)\n\nDVR Centre now has a Player-style bottom-right white Resize arrow and red Reset button. Pointer or keyboard arrows resize the workspace; viewport-clamped width and workspace height persist locally, Reset restores the default. Bigger standalone modal dialogs (such as Studio and Library) now receive equivalent Resize/Reset controls through existing `docs/ui-dismiss.js`, while compact confirmations are left unchanged. Dialog dimensions are clamped to the viewport and their content remains scrollable rather than clipped. Sources: `docs/dvr-center.js`, `docs/dvr-center.css`, `docs/ui-dismiss.js`, `docs/player.css`, `docs/index.html`, `docs/library.html`. This is source-only; installed-UI acceptance remains open. No new build branch, release tag or engine replacement.\n\n---\n\n## LATEST: VLC parity resumed, digital passthrough safety (development 1.31.0, 2026-12-01)
+## CURRENT BUILD: Discover + yellow watched corners + section dividers (1.32.0, 2026-12-01)
+
+**Source committed to `main`, local visual acceptance pending.** Home shows Discover, Continue Watching, and Up Next, separated by subtle full-width silver-blue lines. The standalone Movie/TV collection and Watchlist shelf sections use the same dividers. Your Movies/Your TV Shows do not reappear on Home.
+
+Discover has a separate heading and collapse chevron matching other Home sections. The card shows cinematic artwork, title/year/genres and a short description without the former on-card Minimize, Tune Suggestions, or source-link panels. Left-click/Enter opens the movable watch/search dialog; right-click/Context Menu opens decade, genre and movie/TV preferences. The small Next arrow is separate. All existing watched buttons retain their original toggle handling and accessibility state but render as bright yellow folded corners without a circle or checkmark.
+
+Changed: `docs/library-home.js`, `docs/library-home.css`, `docs/library.html`, `README.md`, `desktop/library-host.cjs`, `maintenance/release-gate.json`, `docs/ROADMAP.md`. **Development version 1.32.0**, `release_ready=false`; player/codec pipeline unchanged. The earlier update preflight false positive for Live TV's intentional list layout was fixed in `maintenance/library_bundle.py` (`b015996`). Local installer and on-screen acceptance remain unverified until updater output is received. VLC and classic µTorrent parity remain unfinished and separate work.
+
+---
+
+## UI SIZE CONTROLS (2026-12-01, committed source)
+
+DVR Centre now has a Player-style bottom-right white Resize arrow and red Reset button. Pointer or keyboard arrows resize the workspace; viewport-clamped width and workspace height persist locally, Reset restores the default. Bigger standalone modal dialogs (such as Studio and Library) now receive equivalent Resize/Reset controls through existing `docs/ui-dismiss.js`, while compact confirmations are left unchanged. Dialog dimensions are clamped to the viewport and their content remains scrollable rather than clipped. Sources: `docs/dvr-center.js`, `docs/dvr-center.css`, `docs/ui-dismiss.js`, `docs/player.css`, `docs/index.html`, `docs/library.html`. This is source-only; installed-UI acceptance remains open. No new build branch, release tag or engine replacement.
+
+---
+
+## LATEST: VLC parity resumed, digital passthrough safety (development 1.31.0, 2026-12-01)
 
 The user's newest direction was **"build whatever is next for vlcparity"**. This supersedes the older handoff's "VLC parity shelved" priority. The active owner-approved VLC queue at `docs/ROADMAP.md` identifies **compressed HDMI/IEC958 digital audio passthrough** as the current feature. Existing Kinehall native mpv/FFmpeg and decoded PCM paths are preserved; **do not begin queued HDR/DVD/Blu-ray items until digital audio reaches an accepted state or the owner changes priority**.
 
@@ -18,7 +34,7 @@ The user's newest direction was **"build whatever is next for vlcparity"**. This
 
 ## Active owner directions
 - Repository: https://github.com/dereksparks1982/dkkinehall ; **single main branch**, no GitHub Actions, no experimental release branch. User says **build** to authorize changes. Do not supply local-update commands unless requested. No gratuitous version bump.
-- **Current priority (latest owner request): resume VLC parity, with native digital audio passthrough active.** Earlier DVR/Live TV priority is historical, not deleted. Preserve the reliable Player, indexer, tuner and existing P2P/yt-dlp DVR.
+- **Current priority:** accept 1.32.0 Discover/corners/dividers on the installed Home screen, then resume missing VLC and classic µTorrent parity via additive, vetted components. Preserve the reliable Player, indexer, tuner and existing P2P/yt-dlp DVR.
 - **Virtual television networks**: always advancing clock-based movies/episodes; central Live TV EPG. Normal channels get *modern/current* commercials so user can stay informed. Only retro-specific channels get era-matched commercials. Commercial insertion/source discovery must be automatic, not manual. Current code has scheduling foundation but NO automatic ad content feed.
 - Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. The existing `dkNavRecordings` destination is visibly named **DVR Centre**, with the same route/icon/selection behavior; do not rename the stable code ID. Discover stays compact (210–265px, or 56px minimized), including right-side details and the fixed Next suggestion control; preserve Cards/List browsing.
 - Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.

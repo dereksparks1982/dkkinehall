@@ -249,6 +249,7 @@ function paintWatchedCard(card,row,series=false){
   if(!box)return;
   const rows=series?seriesRows(row):[row],count=rows.filter(x=>x.completed).length;
   const done=rows.length>0&&count===rows.length;
+  box.classList.toggle("dk-completed-corner",done);
   let mark=box.querySelector(".dk-watched-mark");
   if(!mark){
     mark=create("button","dk-watched-mark");mark.type="button";

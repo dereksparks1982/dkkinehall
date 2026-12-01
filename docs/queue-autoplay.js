@@ -9,14 +9,15 @@
 })(typeof window !== "undefined" ? window : globalThis, function() {
   "use strict";
   function plan(mode, currentIndex, queueLength, playing) {
-    if (!["open", "queue", "restore"].includes(mode)) {
+    if (!["open", "queue", "restore", "play-now"].includes(mode)) {
       throw new TypeError("Unknown file-open mode");
     }
     const hasCurrent = currentIndex >= 0 && currentIndex < queueLength;
-    const startNow = mode === "open" && !playing;
+    const startNow = mode === "play-now" || (mode === "open" && !playing);
     const restorePaused = mode === "restore" && !hasCurrent;
     // New Up Next entries always go immediately after the active item.
-    // Opening an item never interrupts a movie already playing. A restore
+    // Explicit Library Play always starts now; Open elsewhere preserves its
+    // previous noninterrupting behavior. A restore
     // without a current item remains paused, as before.
     const insertAt = mode==="restore"&&hasCurrent ? queueLength :
       hasCurrent ? currentIndex+1 : 0;

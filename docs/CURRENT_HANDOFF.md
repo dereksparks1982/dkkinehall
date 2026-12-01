@@ -9,6 +9,20 @@ Updated 2026-12-01. This file replaces older, superseded handoff instructions. D
 - Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. The existing `dkNavRecordings` destination is visibly named **DVR Center**, with the same route/icon/selection behavior; do not rename the stable code ID. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
 - Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.
 
+## Live TV reliability repair, 2026-12-01
+
+Owner supplied screenshots showing: failed public channels (BBC Food/Buzzr), failed newly created local virtual network even while its guide showed The Americans/Dr No, absent World TV / antenna guide content, a large upper-left network error toast overlapping live replay buttons.
+
+Committed on main:
+- docs/player.css: smaller upper-left notice, live replay controls moved to upper RIGHT of video, separated from notice. docs/index.html cache bust.
+- desktop/virtual-tv.cjs: FFmpeg and FFprobe now receive bundled Linux library path, start of stream returns 200 only when video bytes exist; encoder failures signal 503. Media duration probes now asynchronous with max two workers, not main-thread synchronous.
+- desktop/codec-host.cjs, docs/player.js and desktop/library-host.cjs: dedicated virtual transport with explicit MPEG-TS demux and native decoding; existing player and other transports remain intact. No support promised for recording virtual channels yet.
+- desktop/library-host.cjs: bounded public live source preflight before opening Player; try source alternates if the first stream is denied/dead and carry a reason back to the Live TV screen. Does not bypass geo-blocking/DRM or make third-party offline streams work.
+- docs/live-tv.js: public provider M3U EPG URLs captured; EPG source chosen using actual country from US/Free/World directories; bounded, streamed XMLTV extraction for matching channels; Wichita/KS locally scoped fallback when actual scanned call-sign lineup matches; improved ATSC channel aliases and user-visible unavailable-source reason.
+- desktop/tests/live-tv-stream-repair.cjs and live-tv-reliability.cjs cover source wiring. docs/index.html and docs/library.html cache versions updated.
+
+**Honest status:** source commits only. Existing Ubuntu installation, Hauppauge HVR-955Q tuning, upstream BBC Food/Buzzr authorization/reachability, channel-to-EPG association and actual codec playback have NOT been verified by this chat. Do not claim full TV guide coverage or all third-party IPTV channels are playable. Plex's own EPG provider can differ from public XMLTV sources; its guide working is not proof an unconnected free EPG provider serves the same schedule. On-device verification is the next real acceptance gate. No forced user login or third-party Plex dependency.
+
 ## Current committed source
 - DVR Center separate from Live TV. docs/dvr-center.js + desktop/dvr-center.cjs implement yt-dlp saved jobs and optional real native DK Media Plus libtorrent P2P helper. Original TV DVR remains independent. See docs/DVR_INTEGRATION_PLAN.md for precise acceptance gaps.
 - Virtual TV: desktop/virtual-tv.cjs is a new isolated local source clock/EPG/MPEG-TS service. desktop/library-host.cjs and desktop/library-preload.cjs wire guarded virtual channel IDs through current Player without opening arbitrary localhost streams. docs/live-tv.js and docs/live-tv.css add a Virtual TV channel manager and existing-guide integration. docs/library.html revisioned.

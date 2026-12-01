@@ -2947,7 +2947,8 @@ function connect(){
     $("scanLibrary").before(button);
     button.addEventListener("click",async()=>{
       try{await nativeBridge.showPlayer();}
-      catch(_){status("Could not open the video player.","Не удалось открыть окно проигрывателя.",true);}
+      catch(error){console.error("[DK Kinehall] Player button launch failed:",error);
+        status("Could not open the video player. Please try again.","Не удалось открыть проигрыватель. Повторите попытку.",true);}
     });
   }
   if(nativeBridge?.openSharedSettings&&nativeBridge?.changeSharedSetting){

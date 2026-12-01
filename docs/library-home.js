@@ -283,7 +283,8 @@ function paintWatchedCard(card,row,series=false){
 }
 // Catalogue matches are possible duplicates, never automatic deletions.
 let lastDuplicateNotice="";
-async function showMediaDuplicates(){
+async function showMediaDuplicates(force=false){
+ if(scanning&&force||maintaining&&force){status("Stop the current library operation first.","Stop the current library operation first.",true);return;}
  const rows=(await store.entries()).filter(x=>x.source==="native"&&!x.missing&&!x.unavailable&&!store.excludedDiscovery(x));
  const groups=new Map();
  for(const row of rows){
@@ -300,8 +301,8 @@ async function showMediaDuplicates(){
    if(distinct.length<2)continue;
    const key=distinct.map(x=>x.id).sort().join("|");if(seen.has(key))continue;seen.add(key);matches.push(distinct);
  }
- if(!matches.length)return;
- const signature=[...seen].sort().join("\n");if(signature===lastDuplicateNotice)return;lastDuplicateNotice=signature;
+ if(!matches.length){if(force)status("No possible duplicates found.","No possible duplicates found.");return;}
+ const signature=[...seen].sort().join("\n");if(!force&&signature===lastDuplicateNotice)return;lastDuplicateNotice=signature;
  const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list");
  const close=create("button","btn","Close");close.type="button";close.onclick=()=>dialog.close();
  const notice=create("p","helper",matches.length+" possible duplicate groups. Matching titles or sizes do not prove identical content. Select files individually.");
@@ -3834,6 +3835,7 @@ function connect(){
       if(id==="recording"&&nativeBridge.screenRecordSources)toolButton(say("Media Recording","Запись медиа"),launch("screen-recording"));
       if(id==="extensions"&&nativeBridge.luaExtension)toolButton(say("Add-ons Manager","Менеджер дополнений"),()=>{dlg.close();window.DKOpenForeignAddons?.((url,name)=>nativeBridge.luaExtension("addons-play",{url,name}));});
       if(id==="maintenance"){
+        toolButton("Duplicate Manager",()=>{dlg.close();void showMediaDuplicates(true);});
         toolButton(say("Refresh Metadata","Обновить метаданные"),()=>{dlg.close();void libraryMaintenance("refresh");});
         if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
       }

@@ -301,7 +301,7 @@ async function localArtwork(id,filePath,{series=false,kind="movie"}={}){
   }
   return null;
 }
-async function deleteVideo(id,filePath,{dialog,shell,window}={}){
+async function deleteVideo(id,filePath,{dialog,shell,window,trashOnly=false}={}){
   if(!dialog||!shell)throw Error("Desktop confirmation is required");
   const {target}=await checkVideo(id,filePath);
   const prompt=await dialog.showMessageBox(window,{
@@ -309,11 +309,11 @@ async function deleteVideo(id,filePath,{dialog,shell,window}={}){
     title:"Delete video from disk",
     message:"Delete this video from your device?",
     detail:target+"\n\nThis changes your actual filesystem, not just the library.",
-    buttons:["Cancel","Move to Trash","Delete Permanently"],
+    buttons:trashOnly?["Cancel","Move to Trash"]:["Cancel","Move to Trash","Delete Permanently"],
     defaultId:0,cancelId:0,noLink:true
   });
   if(prompt.response===0)return {deleted:false,cancelled:true};
-  if(prompt.response===2){
+  if(prompt.response===2&&!trashOnly){
     const final=await dialog.showMessageBox(window,{
       type:"warning",title:"Permanently delete video?",
       message:"Permanently delete this file?",

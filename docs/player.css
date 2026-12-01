@@ -2138,3 +2138,19 @@ html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon
 .dk-video-logo-settings > .inline-buttons{justify-content:flex-start}
 .dk-video-logo-settings > select{max-width:100%;min-width:0}
 .dk-video-logo-settings .dk-picture-adjustment{margin:2px 0}
+
+
+/* Large, legible standalone Player notifications, matching Library errors.
+   Keep original upper-left placement and existing short fade behavior. */
+html.dk-standalone .dk-resizable-panel>.info-status.dk-notice-visible{
+  box-sizing:border-box!important;
+  max-width:calc(100% - 24px)!important;
+  padding:14px 18px!important;
+  border:2px solid #f5f7fb!important;
+  border-radius:10px!important;
+  background:#101827f5!important;color:#fff!important;
+  box-shadow:0 10px 30px #000d!important;
+  font-size:clamp(20px,2vw,27px)!important;
+  font-weight:750!important;line-height:1.3!important;
+  text-shadow:none!important;overflow-wrap:anywhere!important;
+}

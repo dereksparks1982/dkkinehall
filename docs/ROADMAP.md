@@ -1,4 +1,4 @@
-## VLC parity resumed: digital audio receiver routing (1.31.0 development, 2026-12-01)
+## RESIZABLE WINDOWS AND MENUS (source, 2026-12-01)\n\nThe DVR Centre now has a Player-style drag-resize arrow and Reset button, with saved per-user dimensions and keyboard resizing. Most large standalone modal dialog windows (including Library and Studio) receive the same controls using the existing central dismissal manager; smaller confirmations are deliberately unchanged. Modal boundaries are viewport-limited and scrollable rather than clipped. Implemented in `docs/dvr-center.js`, `docs/dvr-center.css`, `docs/ui-dismiss.js`, and `docs/player.css`, with both page assets refreshed. Source committed; real installed visual acceptance still open.\n\n---\n\n## VLC parity resumed: digital audio receiver routing (1.31.0 development, 2026-12-01)
 
 **Owner explicitly resumed VLC-parity builds.** Resume the queued **ACTIVE digital audio passthrough** work, not the unrelated deferred DVR additions. Kinehall's original Player and native mpv IEC61937 path remain unchanged. Added an original, testable policy module `desktop/digital-audio-route.cjs` to check the selected ALSA HDMI card against current Linux ELD-advertised AC-3, E-AC-3, DTS, DTS-HD or TrueHD support where the receiver can be uniquely identified. Unambiguous missing/disconnected/incompatible receivers are rejected before bitstream startup; ambiguous routes and standard IEC958/S/PDIF remain capability-unverified rather than falsely declared unsupported. Runtime still requires mpv's `current-ao=alsa` and the appropriate SPDIF audio-out format.
 
@@ -12,7 +12,7 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 
 **User-directed build:** Discover was too tall and hid half of Up Next. Now the Home hero has a consistent responsive **210–265px** height (instead of 450–590px), with a two-column layout: left-side title/metadata/story and right-side streaming references or owned-item Play/Details/IMDb/Wikipedia. A **Minimize/Expand** button collapses it to a 56px strip; this state persists, and automatic suggestion rotation stops while minimized. **Right-click (or keyboard context menu) on Discover** opens *Tune Discover*: preferred decade/range, multiple genres, and movie/TV balance. Default suggestions favor the **1980s 75% versus early 1990–94 25%** when both match; an external catalog pagination strategy retrieves older candidates. The choices stay local and do not alter the owned library. Source: `docs/discover-taste.js`, `docs/library-home.js`, `docs/library-home.css`.
 
-**Library alternate view:** Cards/List toggle in Library top bar. One locally persisted choice applies to Home shelves, Movies, TV, Watchlist, Collections, TV season/episodes, Continue Watching, and Up Next; preserve original actions/artwork and never reopen hidden/collapsed shelves. Live TV has its own persisted Channel List / Cards / EPG grid toggle with logos, Now/Next and Watch/Schedule actions; the DVR Center remains its compact job table. Source: `docs/library-home.js`, `docs/library-home.css`, `docs/live-tv.js`, `docs/live-tv.css`. Both HTML entry points have revised asset versions. **Source committed, on-device layout acceptance not yet verified.**
+**Library alternate view:** Cards/List toggle in Library top bar. One locally persisted choice applies to Home shelves, Movies, TV, Watchlist, Collections, TV season/episodes, Continue Watching, and Up Next; preserve original actions/artwork and never reopen hidden/collapsed shelves. Live TV has its own persisted Channel List / Cards / EPG grid toggle with logos, Now/Next and Watch/Schedule actions; the DVR Centre remains its compact job table. Source: `docs/library-home.js`, `docs/library-home.css`, `docs/live-tv.js`, `docs/live-tv.css`. Both HTML entry points have revised asset versions. **Source committed, on-device layout acceptance not yet verified.**
 
 **Randomly selected backlog feature #28:** A practical first slice of the second-screen concept is now source-implemented. Existing optional home viewer serves **`/companion`** and **`/api/companion`** showing only the current Player title/state/rounded position/duration (read-only, no control, no future-scene/episode spoilers, no extra server). The native Player snapshot writes to a private local JSON file, and the viewer reads only those sanitized fields. Sources: `docs/player.js`, `desktop/library-host.cjs`, `desktop/library-indexer.cjs`. **Remaining item #28 work**: optional actor/filmography credits, timestamp-aware notes/maps, richer e-ink layouts and real tablet acceptance. Those are not claimed complete; the backlog checkbox remains unchecked.
 
@@ -20,9 +20,9 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 
 ---
 
-## BUILT IN SOURCE: Unified DVR Center, December 1 2026
+## BUILT IN SOURCE: Unified DVR Centre, December 1 2026
 
-**Source committed to main; installation acceptance still pending.** Owner requested a **single compact desktop-style DVR interface** for P2P torrents, magnets, yt-dlp downloads, and Live TV scheduled/active/completed recordings, patterned on older µTorrent Classic. One sortable table, compact toolbar, categories, draggable bottom inspector for General / Files / Peers / Trackers / Recording / Activity, live totals/status footer. The engines remain independent and supported actions route to existing P2P, yt-dlp and Live TV IPC. No new app or backend replacement. **Sidebar: DVR Center stays one line; all navigation buttons equal size.**
+**Source committed to main; installation acceptance still pending.** Owner requested a **single compact desktop-style DVR interface** for P2P torrents, magnets, yt-dlp downloads, and Live TV scheduled/active/completed recordings, patterned on older µTorrent Classic. One sortable table, compact toolbar, categories, draggable bottom inspector for General / Files / Peers / Trackers / Recording / Activity, live totals/status footer. The engines remain independent and supported actions route to existing P2P, yt-dlp and Live TV IPC. No new app or backend replacement. **Sidebar: DVR Centre stays one line; all navigation buttons equal size.**
 
 **Implementation paths:** docs/dvr-center.js, docs/dvr-center.css, docs/library-home.css, desktop/library-host.cjs (TV history-only removal), desktop/tests/dvr-unified-workspace.cjs and desktop/tests/library-sidebar-selected-color.cjs. README and current handoff updated. Existing Player unaffected. User applies the original maintenance/update_existing_linux.sh to the installed app. This is a single renderer workspace, not a new transfer backend.
 
@@ -32,7 +32,7 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 
 ## Future companion systems: 28-item inventory (owner-supplied, 2026-12-01)
 
-**All three rounds of the owner's pasted media-center ideas are retained here, with full design notes, status, dependencies and safety/privacy boundaries in [MEDIA_CENTER_EXPANSION_BACKLOG.md](MEDIA_CENTER_EXPANSION_BACKLOG.md).** These are **future candidates**, not permission to implement or claims that each exists today. The 28 count refers to proposed *ideas*, even where an existing Kinehall subsystem provides a starting point. **DVR Center and Live TV reliability stay first.**
+**All three rounds of the owner's pasted media-center ideas are retained here, with full design notes, status, dependencies and safety/privacy boundaries in [MEDIA_CENTER_EXPANSION_BACKLOG.md](MEDIA_CENTER_EXPANSION_BACKLOG.md).** These are **future candidates**, not permission to implement or claims that each exists today. The 28 count refers to proposed *ideas*, even where an existing Kinehall subsystem provides a starting point. **DVR Centre and Live TV reliability stay first.**
 
 ### Round 1: Practical companions (10)
 - [ ] 1. Library and metadata automation, Sonarr / Radarr / Lidarr compatibility.
@@ -68,7 +68,7 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 - [ ] 27. Consent-based USB/SD sneakernet archive exchange.
 - [ ] 28. Tablet/e-ink second-screen spoiler-aware companion with synced credits, maps and notes. **Read-only current-title/progress starter built; future metadata and e-ink work open.**
 
-**Next gate before any of these:** finish and physically verify the one-window DVR Center, native P2P/yt-dlp status, virtual TV playback, antenna/IPTV guide and actual DVR recordings. Experimental integrations require explicit owner selection and should not start themselves. No new account, silent media sharing, unexpected disk copying or media deletion. The detailed backlog is the handoff-safe source of truth for these ideas.
+**Next gate before any of these:** finish and physically verify the one-window DVR Centre, native P2P/yt-dlp status, virtual TV playback, antenna/IPTV guide and actual DVR recordings. Experimental integrations require explicit owner selection and should not start themselves. No new account, silent media sharing, unexpected disk copying or media deletion. The detailed backlog is the handoff-safe source of truth for these ideas.
 
 ---
 
@@ -88,7 +88,7 @@ Native `desktop/codec-host.cjs` checks the same identified receiver periodically
 
 ---
 
-## PRIORITY SHIFT 2026-12-01: DVR Center first
+## PRIORITY SHIFT 2026-12-01: DVR Centre first
 
 Owner explicitly shelved VLC parity and approved a distinct, TiVo-style DVR center. Live TV is a separate screen for watching and scheduling, not a container for DVR. The new DVR UI, transfer queue, Linux magnet integration, yt-dlp provisioning and real DK Media Plus P2P adaptation are the active workstream. Finish packaging and installed acceptance, persistent jobs, P2P controls, completed media inspection, and recording rules before returning to VLC work. Do not replace working playback code. See `docs/DVR_INTEGRATION_PLAN.md`.
 

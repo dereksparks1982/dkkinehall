@@ -5421,7 +5421,20 @@ function showPage(page,remember=true){
   else home.webContents.focus();
   return true;
 }
+// Navigation requests can arrive together from Home, Up Next and the
+// Player button. Serialize them across *the entire view load*, not merely
+// loadFile(): otherwise the second request can dispose a not-yet-ready
+// WebContentsView or lose its selected episode before initialization.
+let playerOpenQueue=Promise.resolve();
 async function openPlayer(id,external=false,settingsOnly=false){
+  const next=playerOpenQueue.catch(()=>{}).then(()=>
+    openPlayerUnlocked(id,external,settingsOnly));
+  // Do not poison the queue if one file or view fails. The next request
+  // must still be allowed to restore the original Player.
+  playerOpenQueue=next.catch(()=>{});
+  return next;
+}
+async function openPlayerUnlocked(id,external=false,settingsOnly=false){
   if(!home||home.isDestroyed())throw Error("Library window was closed");
   const nav=id===null&&!external;
   if(!nav&&(typeof id!=="string"||id.length<1||id.length>500||id.includes("\0")))

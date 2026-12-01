@@ -2072,3 +2072,43 @@ html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVide
   min-width:0;
   letter-spacing:-.4px;
 }
+
+
+/* State-dependent Imperial Cinema player buttons. Keep existing playback logic.
+   updateButtons controls is-playing and is-muted from the real player state. */
+html.dk-standalone body:has(#media) .screen .controls .transport #playPause.icon-btn:not(.is-playing),
+html.dk-standalone body:has(#media) .screen .controls .transport #playPause.icon-btn:not(.is-playing):is(:hover,:focus-visible,:active) {
+  background-image:none!important;
+  background-color:#ede8dc!important;
+  border-color:#c7c3ba!important;
+  color:#141c29!important;
+  text-shadow:none!important;
+  box-shadow:none!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .transport #playPause.icon-btn.is-playing,
+html.dk-standalone body:has(#media) .screen .controls .transport #playPause.icon-btn.is-playing:is(:hover,:focus-visible,:active) {
+  background-image:none!important;
+  background-color:#8b2332!important;
+  border-color:#a44b56!important;
+  color:#f2efe8!important;
+  text-shadow:none!important;
+  box-shadow:none!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon-btn:not(.is-muted),
+html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon-btn:not(.is-muted):is(:hover,:focus-visible,:active) {
+  background-image:none!important;
+  background-color:#ede8dc!important;
+  border-color:#c7c3ba!important;
+  color:#141c29!important;
+  text-shadow:none!important;
+  box-shadow:none!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted,
+html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted:is(:hover,:focus-visible,:active) {
+  background-image:none!important;
+  background-color:#8b2332!important;
+  border-color:#a44b56!important;
+  color:#f2efe8!important;
+  text-shadow:none!important;
+  box-shadow:none!important;
+}

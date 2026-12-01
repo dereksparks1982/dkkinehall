@@ -9,7 +9,7 @@ Extend the **existing Home hero/banner**. Do not add another discovery page, ext
 2. **Unowned movie**: discovery title with current regional streaming choices.
 3. **Unowned TV series**: discovery title at **series level**, not an arbitrary episode.
 
-The single banner keeps the current dimensions, backdrop, typography, **Next suggestion ›**, and usual hover/focus/visibility pause. The source list appears within the same title details experience. For an unowned title, **normal streaming providers appear first, and torrent/index search links immediately underneath** in the same **Where to watch / Other sources** area. Do not open an extra source window inside Kinehall.
+The single banner keeps the current dimensions, backdrop, typography, **Next suggestion ›**, and usual hover/focus/visibility pause. The source links appear in one continuously visible **Where to Watch** list. Streaming, archival, and applicable community-index links share the same row/container, without a collapsed **Other sources** section. Selected services sort first; link presence is not a verified title availability claim. Do not open an extra source window inside Kinehall.
 
 Do **not** treat a torrent search link as a verified way to watch, and do **not** claim streaming availability without a provider result. This is primarily a discovery and outbound link feature, not an integrated download client.
 
@@ -68,11 +68,9 @@ WHERE TO WATCH
   Streaming: [Netflix · Subscription] [...]
              [Tubi · Free with ads] [...]
              [Apple TV · Rent] [...]         (only verified provider offers)
-  Services (six default shortcuts): [Disney+] [Paramount+] [Netflix]
-                                   [Prime Video] [Hulu] [Tubi]
-  ▸ Other sources (collapsed by default)
-    On expand: [Internet Archive] [Library of Congress]
-               [Nyaa] (anime-related only) [The Pirate Bay]
+  One visible source list (wraps as needed):
+    [Disney+] [Paramount+] [Netflix] [Prime Video] [Hulu] [Tubi]
+    [Internet Archive] [Library of Congress] [Nyaa (if anime)] [The Pirate Bay]
   More information: [IMDb] [Wikipedia] (direct IMDb ID or search)
 ```
 
@@ -95,7 +93,7 @@ Do not promise live title-level service links until a feed actually supplies the
 
 ## External index/search source registry
 
-**Under** the normal streaming choices, in one **collapsed-by-default** `Other sources` group. These are outbound searches, not automatic torrents, magnet handlers, downloads or a claim that the selected title is available.
+**Alongside** streaming shortcuts, in the same always-visible `Where to Watch` source list. These are outbound searches, not automatic torrents, magnet handlers, downloads or a claim that the selected title is available.
 
 | Source | URL to verify/allowlist | Status / inclusion |
 | --- | --- | --- |

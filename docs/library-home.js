@@ -2210,18 +2210,26 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
  const query=[title,year].filter(Boolean).join(" ").slice(0,150);
  const list=create("div","dk-discovery-watch-links");
  list.append(create("strong",null,"Where to Watch"));
- list.append(create("p","dk-discovery-source-hint","Service links only · Title availability not verified"));
+ list.append(create("p","dk-discovery-source-hint","Source links · Title availability not verified"));
  const stream=create("div","dk-discovery-source-row");
  const subscribed=subscribedServices();
  const make=(name,url)=>{
   const anchor=create("a","dk-discovery-source-chip",name);
   anchor.href=url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
  };
+ const anime=(genres||[]).some(g=>/animation|anime/i.test(String(g)));
+ const extraLinks=discoverySources.filter(source=>!source.anime||anime)
+  .map(source=>[source.name,source.origin+source.path(query)]);
+ // One unpartitioned source list: subscribed services first, followed by
+ // regular service shortcuts and all applicable archival/community searches.
  const renderServices=()=>{
   const available=discoveryServiceCatalog.filter(service=>service.basic||subscribed.has(service.name));
   const pairs=available.map(service=>[service.name,service]);
   const ordered=discoveryIdentity?.prioritizeServices(pairs,[...subscribed])||pairs;
-  stream.replaceChildren(...ordered.map(([,service])=>make(service.name,service.url(title))));
+  stream.replaceChildren(
+   ...ordered.map(([,service])=>make(service.name,service.url(title))),
+   ...extraLinks.map(([name,url])=>make(name,url))
+  );
  };
  renderServices();
  const controls=create("div","dk-discovery-service-controls");
@@ -2255,28 +2263,7 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
  };
  document.addEventListener("pointerdown",outside);
  discoveryServicePickerCleanup=()=>document.removeEventListener("pointerdown",outside);
- // Optional sources are intentionally hidden until the viewer asks for them.
- // The existing streaming providers remain visible and ranked first.
- const otherBody=create("div","dk-discovery-other-body");
- otherBody.hidden=true;
- const otherLabel=cinemaButton("Other sources ▸","Other sources ▸",()=>{
-  const open=otherBody.hidden;
-  otherBody.hidden=!open;
-  otherLabel.textContent=open?"Other sources ▾":"Other sources ▸";
-  otherLabel.setAttribute("aria-expanded",String(open));
- },"dk-discovery-service-action dk-discovery-other-toggle");
- otherLabel.setAttribute("aria-expanded","false");
- otherLabel.setAttribute("aria-controls","dkDiscoveryOtherBody");
- otherBody.id="dkDiscoveryOtherBody";
- otherBody.append(create("p","dk-discovery-source-hint","Public archives first · Community indexes last · No title availability verified"));
- const others=create("div","dk-discovery-source-row");
- const anime=(genres||[]).some(g=>/animation|anime/i.test(String(g)));
- for(const source of discoverySources){
-  if(source.anime&&!anime)continue;
-  others.append(make(source.name,source.origin+source.path(query)));
- }
- otherBody.append(others);
- list.append(otherLabel,otherBody,cinemaReferenceLinks(title,year,kind,imdbId));return list;
+ list.append(cinemaReferenceLinks(title,year,kind,imdbId));return list;
 }
 async function discover(ticket,kind="movie"){
  if(ticket!==featureEpoch||homePage!=="home"||externalBusy)return;

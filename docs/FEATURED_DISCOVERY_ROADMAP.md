@@ -78,8 +78,8 @@ Status **not started; provider access needs verification**.
 
 Status **not started**.
 
-- Within the **same banner's** Where to watch list, append a compact `Other sources` row immediately after ordinary streaming offers. Not a new hero, separate page, navigation section or intrusive dialog.
-- **Other sources** is minimized by default with an accessible toggle. When expanded, show searches of **Internet Archive** and **Library of Congress** before applicable **Nyaa** and **The Pirate Bay**. Remove 1337x because of the owner's reported popups and poor matching. Demonoid is excluded until its current operator/domain can be confidently identified. No source asserts rights, title availability, or a verified watch offer.
+- Within the **same banner's** Where to Watch list, append archive and community index shortcuts directly after streaming links in the **same visible row/container**. No `Other sources` group, accordion, page, menu or separate panel.
+- **Current owner direction:** One visible, continuous source list. Streaming shortcuts, Internet Archive, Library of Congress, applicable Nyaa and The Pirate Bay links share the same row; there is no collapsed **Other sources** toggle or second heading. Selected services sort first. Remove 1337x because of reported popups and poor matching; Demonoid remains excluded until its current identity is confirmed. No link asserts rights, title availability, or a verified offer.
 - Optional: Nyaa for anime-relevant titles; Internet Archive for archive/public-domain material. No arbitrary mirrors, redirects, URL concatenation or embedded third-party web views.
 - Do not automatically show `isoHunt`: original site terminated in 2013, and newer clones cannot be assumed authentic or safe. Revisit only after a verified target exists; record review date.
 - Exclude TorrentGalaxy and RARBG clones unless the operator/current identity can be verified in a separate source audit.

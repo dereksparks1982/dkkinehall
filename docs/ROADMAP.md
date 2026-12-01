@@ -1,5 +1,9 @@
 ## BUILD PRIORITY AND HANDOFF: Virtual TV + DVR (2026-12-01)
 
+**2026-12-01 Live TV reliability batch:** Owner reported black BBC Food/Buzzr and virtual stream, absent external/antenna EPG, oversized Player notification and overlapping live controls. Main-branch fixes now include upper-right replay controls and compact notices; bundled FFmpeg environment, virtual MPEG-TS native Player path and async duration probes; bounded IPTV source preflight + alternate lookup; streamed channel-targeted XMLTV extraction, provider guide URLs and conditional Wichita/KS EPG aliases. Tests in desktop/tests/live-tv-stream-repair.cjs. **Do not call hardware/channel acceptance complete** until the installed Ubuntu app, tuner and third-party endpoints are checked. Details in docs/VIRTUAL_TV_INTEGRATION_PLAN.md and docs/CURRENT_HANDOFF.md. Plex's own guide backend is not automatically available in Kinehall.
+
+
+
 **The user directed a large Live TV / DVR integration; VLC parity remains shelved.** Current source has a virtual-channel clock/EPG + local FFmpeg playout foundation, integrated via the existing Player's guarded network proxy and existing Live TV guide. There is no verified modern-ad auto-sourcing, no completed virtual-channel DVR adapter and no fully combined Threadfin-style IPTV export yet. **Do not misrepresent those gaps.**
 
 **Current design contract:** Live TV owns antenna/IPTV/virtual channels and EPG. Separate DVR owns TV recordings, yt-dlp downloads, DK Media Plus P2P. Virtual channels are clock-based, not ordinary user-started playlists. Ordinary networks should eventually receive *automatically sourced current commercials*, while explicitly classic networks may use period-appropriate spots. User will NOT manually provide ads. Commercial source permissions and actual feeds must be established before implementation claims.

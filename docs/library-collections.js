@@ -5,15 +5,18 @@ if(!window.DKLibraryBridge?.internalPages)return;
 const key="dk-kinehall.library.watchlist.v1",norm=s=>String(s??"").normalize("NFKC").trim().toLocaleLowerCase();
 const words=v=>Array.isArray(v)?v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):[];
 let saved=new Set();
-try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))saved=new Set(v.filter(x=>typeof x==="string").slice(0,20000));}catch(_){}
+function reloadFavorites(){try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))saved=new Set(v.filter(x=>typeof x==="string"));}catch(_){}}
+reloadFavorites();
 const seriesId=r=>"series:"+norm(r.series||r.title);
-const id=r=>r.kind==="tv"?seriesId(r):"movie:"+r.id;
-function toggle(row){
- const k=id(row),next=new Set(saved);
- if(next.has(k))next.delete(k);else{if(next.size>=20000)return false;next.add(k);}
- try{localStorage.setItem(key,JSON.stringify([...next]));saved=next;return true;}catch(_){return false;}
+const id=(r,scope)=>r.kind==="tv"?(scope==="episode"?"episode:"+r.id:seriesId(r)):"movie:"+r.id;
+function toggle(row,scope){
+ if(!row?.id)return false;
+ reloadFavorites();const k=id(row,scope),next=new Set(saved);
+ if(next.has(k))next.delete(k);else next.add(k);
+ try{localStorage.setItem(key,JSON.stringify([...next]));saved=next;window.dispatchEvent(new Event("dk-favorites-changed"));return true;}catch(_){return false;}
 }
-const has=row=>saved.has(id(row));
+const has=(row,scope)=>saved.has(id(row,scope));
+window.addEventListener("storage",event=>{if(event.key===key){reloadFavorites();window.dispatchEvent(new Event("dk-favorites-changed"));}});
 const customKey="dk-kinehall.library.collections.v1";
 let custom={groups:[],editions:{}};
 try{const x=JSON.parse(localStorage.getItem(customKey)||"null");if(x&&Array.isArray(x.groups)&&x.editions&&typeof x.editions==="object")custom={groups:x.groups.filter(g=>g&&typeof g.name==="string"&&Array.isArray(g.members)).slice(0,200),editions:x.editions};}catch(_){}
@@ -23,6 +26,7 @@ let automatic=[],localAutomatic=[],excluded={};
 try{const data=JSON.parse(localStorage.getItem(autoKey)||"[]");if(Array.isArray(data))automatic=data.slice(0,500);}catch(_){}
 try{const data=JSON.parse(localStorage.getItem(excludedKey)||"{}");if(data&&typeof data==="object"&&!Array.isArray(data))excluded=data;}catch(_){}
 function reload(){
+ reloadFavorites();
  try{const x=JSON.parse(localStorage.getItem(customKey)||'null');custom=x&&Array.isArray(x.groups)&&x.editions?{groups:x.groups,editions:x.editions}:{groups:[],editions:{}};}catch(_){}
  try{const x=JSON.parse(localStorage.getItem(autoKey)||'[]');automatic=Array.isArray(x)?x:[];}catch(_){}
  try{const x=JSON.parse(localStorage.getItem(excludedKey)||'{}');excluded=x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch(_){}
@@ -136,10 +140,10 @@ function options(rows,kind){
 function filter(rows,kind,value,query,onlySaved){
  const q=norm(query),v=norm(value);
  return rows.filter(row=>{
-  if(onlySaved&&!has(row))return false;
+  if(onlySaved&&!has(row)&&!(row.kind==="tv"&&has(row,"episode")))return false;
   if(kind&&v&&!values(row,kind).some(x=>norm(x)===v))return false;
   return !q||[row.title,row.series,row.episodeTitle,row.filename,...words(row.movieDetails?.cast),...words(row.movieDetails?.directors),...words(row.movieDetails?.genres)].some(x=>norm(x).includes(q));
  });
 }
-window.DKCollections=Object.freeze({has,toggle,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+window.DKCollections=Object.freeze({has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

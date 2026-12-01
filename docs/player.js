@@ -5103,6 +5103,13 @@
   const stereoWidenKey="dk-kinehall.stereo-width.v1";
   let stereoWidth=desktopVolume&&stereoWidenApi?
     stereoWidenApi.clamp(read(stereoWidenKey,0)):0;
+  // VLC-style room spatialization shares the existing Audio Enhancements
+  // controls and is strictly optional. No additional output/source node
+  // exists while this setting is disabled.
+  const roomSpatialApi=window.DKRoomSpatializer;
+  const roomSpatialKey="dk-kinehall.room-spatializer.v1";
+  const roomSpatial=desktopVolume&&roomSpatialApi?
+    roomSpatialApi.normalize(read(roomSpatialKey,{})):null;
   const eqKey="dk-kinehall.audio-enhancements.v1";
   const eqFrequencies=[31,62,125,250,500,1000,2000,4000,8000,16000];
   const eqPresets={
@@ -5128,11 +5135,12 @@
   const eqActive=()=>eq.enabled&&(eq.bands.some(Boolean)||eq.bass!==0||eq.treble!==0||eq.balance!==0);
   const dynamicsActive=()=>Boolean(eq.leveling&&eq.levelStrength||eq.dialogue&&eq.dialogueStrength);
   const audioEffectsActive=()=>eqActive()||dynamicsActive()||eq.frequencyProfile!=="off"||
-    channelMode!=="original"&&!!channelModeApi||stereoWidth>0&&!!stereoWidenApi;
+    channelMode!=="original"&&!!channelModeApi||stereoWidth>0&&!!stereoWidenApi||
+    roomSpatial?.enabled===true;
   const createAudioEffects=(context,input,output=context.destination)=>{
     // Allocate filters lazily, keep the normal gain stage for 0–200%
     // independent, and use a direct connection for neutral settings.
-    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[],channelStage=null,widenStage=null;
+    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[],channelStage=null,widenStage=null,roomStage=null;
     const nodes=()=>{
       if(filters)return;
       const make=(type,frequency)=>{
@@ -5162,6 +5170,7 @@
       input.disconnect();
       channelStage?.disconnect();channelStage=null;
       widenStage?.disconnect();widenStage=null;
+      roomStage?.disconnect();roomStage=null;
       for(const node of [...(filters||[]),headroom,panner,...(voiceFilters||[]),compressor,makeup,...frequencyNodes])if(node)node.disconnect();
       frequencyNodes=frequencyProfiles[eq.frequencyProfile].map(([type,hz])=>{const node=context.createBiquadFilter();node.type=type;node.frequency.value=Math.min(hz,context.sampleRate*.45);node.Q.value=.707;return node;});
       let tail=input;
@@ -5177,6 +5186,10 @@
       if(stereoWidth>0&&stereoWidenApi){
         widenStage=stereoWidenApi.create(context,stereoWidth);
         if(widenStage){tail.connect(widenStage.input);tail=widenStage.output;}
+      }
+      if(roomSpatial?.enabled&&roomSpatialApi){
+        roomStage=roomSpatialApi.create(context,roomSpatial);
+        if(roomStage){tail.connect(roomStage.input);tail=roomStage.output;}
       }
       if(channelMode!=="original"&&channelModeApi){
         channelStage=channelModeApi.create(context,channelMode);
@@ -5225,8 +5238,9 @@
         // range compression, not measured integrated loudness normalization.
         makeup.gain.value=Math.pow(10,2*strength/20);
       }
-      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile,channelMode,stereoWidth>0?"widen":""].join(":"));
+      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile,channelMode,stereoWidth>0?"widen":"",roomSpatial?.enabled?"room":""].join(":"));
       widenStage?.update(stereoWidth);
+      roomStage?.update(roomSpatial);
     };
     try{apply();}catch(error){
       try{input.disconnect();input.connect(output);route="direct";}catch(_){}
@@ -5689,6 +5703,45 @@
       });
       input.addEventListener("change",()=>write(stereoWidenKey,stereoWidth));
     }
+    // Room spatializer is grouped inline with the existing EQ/stereo controls,
+    // not promoted to another category, modal, or audio settings menu.
+    let roomSpatialControls=null;
+    if(roomSpatialApi&&roomSpatial){
+      const enabled=document.createElement("input");enabled.type="checkbox";
+      enabled.id="dkAudioRoomSpatializer";
+      const enabledLabel=document.createElement("label");
+      enabledLabel.append(enabled,document.createTextNode("Room spatializer"));
+      section.append(enabledLabel);
+      const inputs={};
+      for(const [key,labelText] of [
+        ["size","Room size"],["width","Room width"],["wet","Wet level"],
+        ["dry","Dry level"],["damp","Damping"]
+      ]){
+        const row=document.createElement("div");row.className="dk-picture-adjustment";
+        const label=document.createElement("label"),input=document.createElement("input");
+        const value=document.createElement("output");
+        input.id="dkAudioRoom"+key.charAt(0).toUpperCase()+key.slice(1);
+        input.type="range";input.min="0";input.max="100";input.step="5";
+        input.setAttribute("aria-label","Room spatializer "+labelText);
+        label.htmlFor=input.id;label.textContent=labelText;value.htmlFor=input.id;
+        row.append(label,value,input);section.append(row);
+        inputs[key]={input,value};
+        input.addEventListener("input",()=>{
+          roomSpatial[key]=roomSpatialApi.clamp(input.value);
+          applyAudioSettings();
+        });
+        input.addEventListener("change",()=>write(roomSpatialKey,roomSpatial));
+      }
+      const note=document.createElement("p");note.className="helper";
+      note.textContent="Adds a subtle room echo to decoded audio only. May downmix surround. Compressed HDMI output and separate decoders are unchanged.";
+      section.append(note);
+      roomSpatialControls={enabled,inputs};
+      enabled.addEventListener("change",()=>{
+        roomSpatial.enabled=enabled.checked;
+        applyAudioSettings();
+        write(roomSpatialKey,roomSpatial);
+      });
+    }
     const headroom=document.createElement("input");headroom.type="checkbox";
     const headroomLabel=document.createElement("label");headroomLabel.append(headroom,document.createTextNode("Automatic EQ headroom"));section.append(headroomLabel);
     const dynamicsTitle=document.createElement("strong");dynamicsTitle.textContent="Volume leveling and dialogue";section.append(dynamicsTitle);
@@ -5744,6 +5797,14 @@
         stereoWidthControl.input.value=String(stereoWidth);
         stereoWidthControl.value.textContent=stereoWidth===0?"Off":stereoWidth+"%";
       }
+      if(roomSpatialControls){
+        roomSpatialControls.enabled.checked=roomSpatial.enabled;
+        for(const [key,entry] of Object.entries(roomSpatialControls.inputs)){
+          entry.input.value=String(roomSpatial[key]);
+          entry.input.disabled=!roomSpatial.enabled;
+          entry.value.textContent=String(roomSpatial[key])+"%";
+        }
+      }
       applyVolume();
       try{
         volumeAudioGraph?.effects?.apply();volumeAudioGraph?.output?.apply();mkvAudio?.applyEffects?.();
@@ -5780,6 +5841,7 @@
       Object.assign(eq,{frequencyProfile:"off",enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50});
       vizMode="off";write(vizKey,vizMode);stopViz();
       stereoWidth=0;write(stereoWidenKey,0);
+      if(roomSpatial){Object.assign(roomSpatial,roomSpatialApi.normalize({}));write(roomSpatialKey,roomSpatial);}
       applyAudioSettings();write(eqKey,eq);
     });
     byId("playerSettingsPanel").append(section);

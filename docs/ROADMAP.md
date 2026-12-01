@@ -1,3 +1,12 @@
+## Collection-only Rescan Movies and Rescan TV (2026-12-01)
+
+- **Movies page:** The **Rescan Movies** button sits immediately next to **Add Folder** in the collection's existing action row.
+- **TV Shows page:** The **Rescan TV** button occupies the same position, with no redundant top-bar button. Neither button appears on Home, Watchlist, Collections, Live TV, Studio or DVR.
+- Both reuse the existing manual, cancellable library scanner. The standalone IPC bridge accepts an optional movie/TV source kind and searches only corresponding assigned roots, keeping the shared source registry unchanged. The IndexedDB ingest restricts missing-file reconciliation to those roots; it never marks the other collection unavailable merely because that collection wasn't scanned. Disconnected sources and cancelled scans keep their previous safeguards. Browser fallback scans the matching saved folder category.
+- Buttons disable while a scan or maintenance operation is active. Existing metadata verification for the scanned roots and viewing-history preservation are retained. The top-level Scan Library action still scans all assigned folders.
+- JavaScript syntax, source checks and an isolated ingestion fixture confirm that TV-only rescan cannot mark movies missing (and vice versa), that a scan with zero roots changes nothing, and that incomplete scans do not mark items missing. Native Ubuntu UI/drive runtime verification remains outstanding.
+
+---
 ## Three built-in Virtual TV channels from local media (2026-12-01)
 
 Three starter channels now seed once in the persisted local virtual-TV service: **1 All** (all indexed Movies/TV), **2 Cartoons** (animation-genre films and recognized cartoon shows including Looney Tunes, Merrie Melodies and South Park), **3 Classics** (indexed movies/episodes released before 2000, including the 1980s and 1990s). Release-year folders supply a fallback year for vintage shorts. The existing custom channel form still creates 901+ networks; no saved custom networks are deleted or overwritten.

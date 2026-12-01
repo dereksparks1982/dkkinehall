@@ -387,7 +387,7 @@ class VirtualTV{
     // has not yet provided a release year.
     const folderYear=Number(path.basename(path.dirname(actual)));
     const year=Number(r.year)||(Number.isInteger(folderYear)&&folderYear>=1900&&folderYear<=2099?folderYear:0);
-    seen.add(r.nativePath);result.push({path:actual,mtime:check.mtime,kind:r.kind,
+    seen.add(r.nativePath);result.push({id:typeof r.id==="string"?r.id:"",path:actual,mtime:check.mtime,kind:r.kind,
      title:safeText(r.episodeTitle||r.title||path.basename(actual),200),
      series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year,
      genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[],description:safeText(r.description,1800),keywords:Array.isArray(r.keywords)?r.keywords.filter(x=>typeof x==="string").slice(0,20):[]});
@@ -479,6 +479,8 @@ class VirtualTV{
   }).finally(()=>{this.listening=null;});
   return this.listening;
  }
+ programme(channel,point){return point?{channel:channel.name,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
+ currentProgramme(token){const clients=[...this.clients].filter(c=>c.token===token&&!c.stopped&&c.programme);return clients.at(-1)?.programme||null;}
  async status(){
   const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
 
@@ -488,7 +490,7 @@ class VirtualTV{
    if(!items.length)continue;
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
      guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,
-     estimated:items.some(x=>x.estimated),current:current?.title||""});
+     estimated:items.some(x=>x.estimated),current:current?.title||"",programme:this.programme(c,current)});
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
 
@@ -549,7 +551,7 @@ class VirtualTV{
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
   const initial=this.schedule(this.catalog(),Math.floor(Date.now()/1000));
   if(!initial.pools.get(channel.id)?.length)return res.writeHead(503).end("Channel has no media");
-  const client={res,child:null,stopped:false};this.clients.add(client);
+  const client={res,child:null,stopped:false,token:/^[a-f0-9]{48}$/.test(String(req.headers["x-dk-virtual-token"]||""))?req.headers["x-dk-virtual-token"]:"",programme:null};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
   // or missing codec libraries must produce 503, not a blank playable channel.
   let startedOutput=false,failed=false,previousStart=null,retryTimer=null,retries=0;
@@ -594,6 +596,7 @@ class VirtualTV{
    child.stderr.on("data",value=>{stderr=(stderr+value).slice(-1600);});
    child.stdout.on("data",buf=>{
     if(client.stopped||res.destroyed)return;
+    if(!produced)client.programme=this.programme(channel,point);
     produced=true;clearTimeout(startup);
      if(!startedOutput){startedOutput=true;
      res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});

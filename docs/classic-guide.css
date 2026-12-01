@@ -57,13 +57,37 @@
 .dk-classic-rows{max-height:calc(100vh - 330px);min-height:150px}
 @media(max-height:650px){.dk-classic-rows{max-height:340px}}
 
-/* Uniform medium-sized My TV rows; short slots cannot inflate the whole row. */
-.dk-classic-row.dk-classic-local{height:78px;min-height:78px;max-height:78px;box-sizing:border-box;grid-template-rows:minmax(0,1fr);overflow:hidden}
-.dk-classic-local .dk-classic-station{min-height:0;gap:8px;padding:6px;overflow:hidden}
-.dk-classic-local .dk-classic-logo{width:60px;height:48px;flex:none}
-.dk-classic-local .dk-classic-number{width:2.1em;font-size:17px}
-.dk-classic-local .dk-classic-station-name{font-size:16px;line-height:1.15;white-space:normal;overflow-wrap:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.dk-classic-local .dk-classic-slotlist{min-height:0;height:100%;align-items:stretch;overflow:hidden}
-.dk-classic-local .dk-classic-cell{height:100%;min-height:0;max-height:100%;font-size:13px;line-height:1.2;padding:5px;overflow:hidden;overflow-wrap:normal;word-break:normal;white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;text-overflow:ellipsis}
-.dk-classic-local.dk-classic-off-air .dk-classic-cell{color:#b7c3d2;background:#18273c;font-style:italic}
-@media(max-width:760px){.dk-classic-local .dk-classic-logo{width:40px;height:32px}.dk-classic-local .dk-classic-station-name{font-size:13px}.dk-classic-local .dk-classic-number{font-size:13px;width:auto}}
+/* Large, uniform satellite guide for every TV and radio source.
+ * Header and station rows share the same responsive column geometry. */
+.dk-classic-guide{container-type:inline-size;--dk-station-column:clamp(270px,36%,420px);--dk-guide-row:116px;--dk-guide-logo-w:120px;--dk-guide-logo-h:90px}
+.dk-classic-times{grid-template-columns:var(--dk-station-column) repeat(4,minmax(0,1fr))}
+.dk-classic-row,.dk-classic-row.dk-classic-local{grid-template-columns:var(--dk-station-column) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:var(--dk-guide-row);min-height:var(--dk-guide-row);max-height:var(--dk-guide-row);box-sizing:border-box;overflow:hidden}
+.dk-classic-station{min-height:0;gap:10px;padding:8px;overflow:hidden}
+.dk-classic-logo{width:var(--dk-guide-logo-w);height:var(--dk-guide-logo-h);flex:none;border-radius:6px;font-size:18px}
+.dk-classic-logo svg,.dk-classic-logo img{width:100%;height:100%;object-fit:contain}
+.dk-classic-number{width:2.25em;flex:none;font-size:20px;font-weight:800}
+.dk-classic-station-name{font-size:20px;font-weight:750;line-height:1.18;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.dk-classic-slotlist{min-height:0;height:100%;align-items:stretch;overflow:hidden}
+.dk-classic-cell{height:100%;min-height:0;max-height:100%;font-size:18px;line-height:1.25;font-weight:600;padding:10px;overflow:hidden;overflow-wrap:anywhere;white-space:normal;display:block;text-overflow:ellipsis}
+.dk-classic-row.dk-classic-off-air .dk-classic-cell{color:#e1e9f2;background:#18273c;font-size:20px;font-weight:800;font-style:normal;text-transform:uppercase}
+.dk-classic-date,.dk-classic-hour{font-size:17px;padding:13px 5px}
+.dk-classic-channel-label{font-size:18px}
+.dk-classic-programme-title{font-size:clamp(23px,2.5vw,32px)}
+.dk-classic-programme-time,.dk-classic-description{font-size:16px}
+.dk-live-panel .dk-classic-button{font-size:15px;padding:9px 13px}
+.dk-classic-rows{max-height:calc(100vh - 345px);min-height:var(--dk-guide-row)}
+@container (max-width:850px){
+ .dk-classic-times,.dk-classic-row,.dk-classic-row.dk-classic-local{--dk-station-column:clamp(220px,39%,330px);--dk-guide-row:106px;--dk-guide-logo-w:96px;--dk-guide-logo-h:72px}
+ .dk-classic-station{gap:7px;padding:6px}
+ .dk-classic-number,.dk-classic-station-name{font-size:17px}
+ .dk-classic-cell{font-size:16px;padding:7px}
+ .dk-classic-date,.dk-classic-hour{font-size:14px}
+}
+@container (max-width:530px){
+ .dk-classic-times,.dk-classic-row,.dk-classic-row.dk-classic-local{--dk-station-column:46%;--dk-guide-row:104px;--dk-guide-logo-w:62px;--dk-guide-logo-h:47px}
+ .dk-classic-station{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:2px 5px}
+ .dk-classic-number{grid-column:1/-1;width:auto;font-size:15px}
+ .dk-classic-station-name{font-size:15px}
+ .dk-classic-cell{font-size:14px;padding:4px}
+ .dk-classic-date,.dk-classic-hour{font-size:12px}
+}

@@ -1,3 +1,9 @@
+# DK Kinehall 1.37.0 development build
+
+Enlarged the shared TV/Radio guide to uniform 116px desktop rows, 120 × 90px logos, 20px station names and numbers, 18px programme labels and a wider station column aligned with the time header. Responsive container rules preserve guide geometry in narrower windows. Card and list views now use larger uniform layouts and logos; empty stations show prominent OFF AIR text. No sidebar, playback, media or rotation changes. Installed visual acceptance and packaging remain pending.
+
+---
+
 # DK Kinehall 1.36.0 development build
 
 Eight specialty My TV stations with offline vector icons and local metadata-based rotations: Food, Masterclass, Nature, Science, Travel, Home & Garden, Automotive and Military. Existing Documentary and History are unchanged. One-time migration preserves custom channel numbers and rotations; empty channels show Off Air. Manual and hybrid rotation controls remain available. Source regression fixtures added; installed playback and packaging acceptance remain pending. Release gate remains closed.

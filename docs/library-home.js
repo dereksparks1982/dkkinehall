@@ -2329,25 +2329,27 @@ async function discover(ticket,kind="movie"){
   // owned movies, which made the broken catalog look like failed rotation.
   externalShowing=true;discoveryDisplayId="unavailable:"+kind;
   const hero=cinema.hero;clearBackdrop(hero);hero.replaceChildren();hero.classList.add("dk-discovery");
-  hero.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),
+  const content=create("div","dk-discovery-content");
+  content.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),
    create("h1",null,"Outside "+(kind==="series"?"TV":"movie")+" suggestions unavailable"),
    create("p","dk-hero-description","The outside catalog could not supply a new "+(kind==="series"?"series":"movie")+
     ". Check the internet connection or retry. Your library and playback are unaffected."));
   const actions=create("div","dk-hero-actions");
   actions.append(cinemaButton("Retry outside "+(kind==="series"?"TV":"movies"),"Retry",()=>void discover(ticket,kind)),
    cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
-  hero.append(actions);
+  content.append(actions);hero.append(content);
   featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
   return;
  }
  discovered.add(kind+":"+r.id);if(discovered.size>2000)discovered.clear();externalShowing=true;discoveryDisplayId=kind+":"+r.id;
  const hero=cinema.hero;clearBackdrop(hero);hero.replaceChildren();hero.classList.add("dk-discovery");
  const year=String(r.releaseInfo||r.year||"").slice(0,4),genres=Array.isArray(r.genres)?r.genres:[];
- hero.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),create("h1",null,r.name),
+ const content=create("div","dk-discovery-content");
+ content.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),create("h1",null,r.name),
   create("p","dk-hero-meta",[kind==="series"?"TV Series":"Movie",year,...genres.slice(0,3)].filter(Boolean).join(" · ")),
   create("p","dk-hero-description",typeof r.description==="string"?r.description.slice(0,550):"A title you might enjoy."),
   discoverySearchSources(r.name,genres,year,r.id,kind));
- hero.append(cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
+ hero.append(content,cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
  const display=discoveryDisplayId;
  try{

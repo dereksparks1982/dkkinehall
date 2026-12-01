@@ -327,6 +327,7 @@
   const settings=el("div","dk-dvr-settings");
   const numeric=(label,max=1000000)=>{const input=el("input","dk-dvr-number");input.type="number";input.min="0";input.max=String(max);input.placeholder=label;input.setAttribute("aria-label",label);return input;};
   const down=numeric("Down KiB/s"),up=numeric("Up KiB/s"),ratio=numeric("Seed ratio",10000),minutes=numeric("Seed minutes");
+  down.value=String(job.manualSpeedLimits?.down||0);up.value=String(job.manualSpeedLimits?.up||0);
   const speeds=el("div","dk-dvr-control-line"),seeds=el("div","dk-dvr-control-line");
   speeds.append(down,up,button("Set speeds",()=>void command("speed-limits",{id:job.id,down:down.value,up:up.value})));
   seeds.append(ratio,minutes,button("Set seed rules",()=>void command("seed-rules",{id:job.id,ratio:ratio.value,minutes:minutes.value})));
@@ -337,7 +338,31 @@
   const labelSave=button("Set label",()=>void command("label",{id:job.id,label:label.value}),"dk-dvr-label-action");
   const labelClear=button("Clear label",()=>void command("label",{id:job.id,label:""}),"dk-dvr-label-action");
   labelControls.append(label,labelSave,labelClear);
-  settings.append(el("h4","","P2P controls"),labelControls,speeds,seeds,el("div","dk-dvr-control-line"));
+  const plan=downloads?.schedule||{enabled:false,start:"00:00",end:"06:00",down:0,up:0};
+  const scheduleHeading=el("h4","","Daily bandwidth schedule");
+  const scheduleControls=el("div","dk-dvr-control-line dk-dvr-schedule-controls");
+  const scheduleOn=el("input");scheduleOn.type="checkbox";scheduleOn.checked=plan.enabled===true;
+  scheduleOn.setAttribute("aria-label","Enable daily torrent bandwidth schedule");
+  const enableLabel=el("label","dk-dvr-schedule-enabled");
+  enableLabel.append(scheduleOn,el("span","","Enabled"));
+  const timeField=(text,value)=>{
+   const label=el("label","dk-dvr-schedule-time",text);
+   const input=el("input");input.type="time";input.value=value;input.setAttribute("aria-label",text);
+   label.append(input);return {label,input};
+  };
+  const from=timeField("From",plan.start||"00:00"),until=timeField("Until",plan.end||"06:00");
+  const scheduleDown=numeric("Scheduled down KiB/s"),scheduleUp=numeric("Scheduled up KiB/s");
+  scheduleDown.value=String(plan.down||0);scheduleUp.value=String(plan.up||0);
+  scheduleControls.append(enableLabel,from.label,until.label,scheduleDown,scheduleUp,
+   button("Save schedule",()=>void command("schedule",{
+    enabled:scheduleOn.checked,start:from.input.value,end:until.input.value,
+    down:Number(scheduleDown.value)||0,up:Number(scheduleUp.value)||0
+   }),"dk-dvr-schedule-action"));
+  const scheduleNote=el("p","dk-dvr-muted dk-dvr-schedule-note",
+   (downloads?.scheduleActive?"Scheduled caps active now. ":"Outside scheduled hours. ")+
+   "0 KiB/s means unlimited. Matching start/end means all day; individual torrent limits apply outside the window.");
+  settings.append(el("h4","","P2P controls"),labelControls,speeds,seeds,
+   scheduleHeading,scheduleControls,scheduleNote,el("div","dk-dvr-control-line"));
   const actions=settings.lastChild;
   actions.append(execButton("Reannounce","reannounce",{id:job.id}),execButton("Recheck","recheck",{id:job.id}),
    button("Watch in Player",async()=>{
@@ -353,7 +378,7 @@
    }));
   if(previewLinks.has(job.id))settings.append(el("p","dk-dvr-preview-link",previewLinks.get(job.id)));
   if(!["downloading","seeding","getting-metadata"].includes(job.state))
-   for(const b of settings.querySelectorAll("button"))if(!b.classList.contains("dk-dvr-label-action"))b.disabled=true;
+   for(const b of settings.querySelectorAll("button"))if(!b.classList.contains("dk-dvr-label-action")&&!b.classList.contains("dk-dvr-schedule-action"))b.disabled=true;
   target.append(settings);
  }
  function paintInspector(){

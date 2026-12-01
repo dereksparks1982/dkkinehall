@@ -44,7 +44,7 @@
     "rotate("+o.rotation+"deg) scale("+ (o.flipH?-1:1)+", "+(o.flipV?-1:1)+")":"none";
   // Rotated clipping applied to an unrotated box would cut the wrong
   // edges; the existing screen container clips the final oriented image.
-  const clip=quarter||o.rotation===180?
+  const clip=quarter||o.rotation===180||o.flipH||o.flipV?
     "none":
     "inset("+Math.max(0,-top)+"px "+Math.max(0,left+width-W)+"px "+
       Math.max(0,top+height-H)+"px "+Math.max(0,-left)+"px)";

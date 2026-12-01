@@ -172,6 +172,70 @@ const PRESET_CHANNELS=Object.freeze([
   "kind": "mixed",
   "era": "modern",
   "filter": ""
+ },
+ {
+   "preset": "food",
+   "number": "21",
+   "name": "Food",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "masterclass",
+   "number": "22",
+   "name": "Masterclass",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "nature",
+   "number": "23",
+   "name": "Nature",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "science",
+   "number": "24",
+   "name": "Science",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "travel",
+   "number": "25",
+   "name": "Travel",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "homegarden",
+   "number": "26",
+   "name": "Home & Garden",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "automotive",
+   "number": "27",
+   "name": "Automotive",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
+ },
+ {
+   "preset": "military",
+   "number": "28",
+   "name": "Military",
+   "kind": "mixed",
+   "era": "modern",
+   "filter": ""
  }
 ]);
 const CARTOON_SERIES=/\b(?:looney tunes|merrie melodies|tom and jerry|south park|the simpsons|the smurfs|scooby[ -]?doo|flintstones|jetsons|animaniacs|tiny toon adventures|pinky and the brain|popeye|betty boop|woody woodpecker|ren and stimpy|rugrats|ducktales|garfield|futurama|family guy|american dad|king of the hill|spongebob|batman the animated series)\b/i;
@@ -179,6 +243,7 @@ const isCartoon=item=>Array.isArray(item.genres)&&item.genres.some(g=>/\banimati
  CARTOON_SERIES.test([item.series,item.title,item.path].join(" "));
 
 const genrePatterns={westerns:/\bwestern\b/i,horror:/\bhorror\b/i,scifi:/\b(?:science fiction|sci[ -]?fi)\b/i,comedy:/\bcomedy\b/i,action:/\b(?:action|adventure)\b/i,drama:/\bdrama\b/i,crime:/\b(?:crime|mystery|detective)\b/i,war:/\bwar\b/i,documentary:/\b(?:documentary|documentaries)\b/i,family:/\bfamily\b/i,fantasy:/\bfantasy\b/i,thriller:/\bthriller\b/i,history:/\b(?:history|historical|period drama)\b/i};
+const specialtyPatterns={food:/\b(?:food|cook(?:ing|ery)|culinary|baking|butchery|butcher|cuisine|chef|recipes|barbecue|gastronomy)\b/i,masterclass:/\b(?:master[ -]?class(?:es)?|education(?:al)?|instructional|tutorials?|training courses?|lectures?|workshops?|how[ -]to)\b/i,nature:/\b(?:nature|wildlife|natural history|natural world|planet earth|blue planet|wild animals|ecology)\b/i,science:/\b(?:science|technology|engineering|astronomy|physics|chemistry|biology|scientific|space exploration)\b/i,travel:/\b(?:travel(?:ogue|ling|ing)?|tourism|travel guide|cultural exploration|world travel|road trip)\b/i,homegarden:/\b(?:home and garden|home & garden|gardening|horticulture|home improvement|home renovation|interior design|woodworking|DIY|home restoration)\b/i,automotive:/\b(?:automotive|motoring|motor vehicles|car restoration|car repair|classic cars|car racing|motorsport|top gear|the grand tour)\b/i,military:/\b(?:military|armed forces|military history|world war|battlefield|naval history|military aviation|army history)\b/i};
 const holidayPatterns={
  christmas:/\b(?:christmas|xmas|yuletide|santa claus|christmas eve|grinch|home alone|the polar express|it's a wonderful life|miracle on 34th street|jingle all the way|the santa clause|a christmas carol)\b/i,
  halloween:/\b(?:halloween|hocus pocus|great pumpkin|trick or treat|the nightmare before christmas)\b/i,
@@ -202,6 +267,15 @@ function presetMatches(channel,item){
  if(p==="holiday")return (movie||animated)&&holidays(item).length>0;
  if(p==="80s")return movie&&year>=1980&&year<1990;
  if(p==="90s")return movie&&year>=1990&&year<2000;
+ if(specialtyPatterns[p]){
+  const tags=[...(item.genres||[]),...(item.keywords||[])].join(" ");
+  const titles=[item.title,item.series].join(" ");
+  // Science fiction, fictional crime/war, etc. must not qualify solely through generic genre words.
+  const factual=/\b(?:documentary|documentaries|reality|education|talk|news|instructional|nonfiction|non-fiction)\b/i.test((item.genres||[]).join(" "));
+  const relevant=specialtyPatterns[p];
+  const explicit=(item.genres||[]).some(g=>relevant.test(g)&&!(/\b(?:science fiction|sci[ -]?fi)\b/i.test(g)));
+  return !animated&&(explicit||((factual||!(item.genres||[]).length)&&relevant.test(tags+" "+titles)));
+ }
  return !!genrePatterns[p]?.test((item.genres||[]).join(" "));
 }
 
@@ -327,6 +401,8 @@ class VirtualTV{
     fs.writeFileSync(this.lineupMarker,JSON.stringify({seeded:true,version:2}),{mode:0o600,flag:"wx"});
    }catch(_){/* Missing permissions must not prevent the main app starting. */}
   }
+  const specialtyMarker=path.join(this.base,"specialty-lineup-v1.json");
+  if(!fs.existsSync(specialtyMarker)){try{this.restorePresets(21);fs.mkdirSync(this.base,{recursive:true,mode:0o700});fs.writeFileSync(specialtyMarker,"{}",{mode:0o600,flag:"wx"});}catch(_){}}
   const radioMarker=path.join(this.base,"radio-lineup-v1.json");
   if(!fs.existsSync(radioMarker)){try{this.restorePresets();this.restoreRadioPresets();fs.writeFileSync(radioMarker,"{}",{mode:0o600,flag:"wx"});}catch(_){}}
  }
@@ -345,8 +421,10 @@ class VirtualTV{
   let added=0;const now=Math.floor(Date.now()/1000);
   for(const preset of PRESET_CHANNELS){
    if(Number(preset.number)<minNumber||this.channels.length>=CHANNEL_LIMIT||
-    this.channels.some(c=>c.preset===preset.preset||String(c.number)===preset.number))continue;
-   this.channels.push({...preset,id:randomBytes(8).toString("hex"),anchor:now});
+    this.channels.some(c=>c.preset===preset.preset))continue;
+   let number=Number(preset.number);
+   if(this.channels.some(c=>String(c.number)===String(number))){if(number<21)continue;number=29;while(this.channels.some(c=>String(c.number)===String(number)))number++;}
+   this.channels.push({...preset,number:String(number),id:randomBytes(8).toString("hex"),anchor:now});
    added++;
   }
   if(added)this.persist();

@@ -127,3 +127,7 @@ Read this file first, then docs/CURRENT_HANDOFF.md and docs/DVR_INTEGRATION_PLAN
 File map: desktop/virtual-tv.cjs (clock/playout); desktop/library-host.cjs (trusted routing/DVR); desktop/library-preload.cjs (renderer bridge); docs/live-tv.js / docs/classic-guide.js / docs/live-tv.css (UI + EPG); docs/live-tv-sources.js (public source definitions); docs/library-home.js (viewer catalog and Discover hero); desktop/dvr-center.cjs (DVR transfers); maintenance/library_bundle.py / maintenance/sync_original_runtime.py / maintenance/update_existing_linux.sh (real packaged updater).
 
 Reference projects: https://ersatztv.org/ , https://github.com/vexorian/dizquetv , https://github.com/Threadfin/Threadfin . Reuse compatible ideas with proper licenses, do not transplant competing UIs. One main branch, free distribution goals, no GitHub Actions, no gratuitous version increments, compact public README and one replaceable handoff file.
+
+## 1.36.0 specialty lineup (2026-12-01)
+
+Added channels 21–28: Food, Masterclass, Nature, Science, Travel, Home & Garden, Automotive and Military. Existing Documentary and History remain. Each has original offline vector art, metadata/title matching, and existing manual/hybrid rotations. A one-time migration preserves existing custom numbers, rotations and deleted older presets; if a new channel number is occupied, the new channel receives the next free number at or above 29. Empty pools remain Off Air. Matching is heuristic; manual additions cover missing metadata. Installed acceptance remains pending.

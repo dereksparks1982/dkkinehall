@@ -1,3 +1,9 @@
+# DK Kinehall 1.36.0 development build
+
+Eight specialty My TV stations with offline vector icons and local metadata-based rotations: Food, Masterclass, Nature, Science, Travel, Home & Garden, Automotive and Military. Existing Documentary and History are unchanged. One-time migration preserves custom channel numbers and rotations; empty channels show Off Air. Manual and hybrid rotation controls remain available. Source regression fixtures added; installed playback and packaging acceptance remain pending. Release gate remains closed.
+
+---
+
 # DK Kinehall 1.31.0 development build
 
 A multi-feature development increment following 1.30.0: the compact unified DVR Center, Live TV and virtual-network source work, Card/List browsing, a compact and minimizable Discover with editable decade/genre preferences, and a read-only second-screen companion. Most of these features were committed previously on `main`; version metadata had not been advanced at that time.

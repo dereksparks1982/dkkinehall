@@ -38,8 +38,34 @@ assert(planSchedules(channels,only,{},anchor,anchor+3600)[channels[1].id].length
 console.log("DK My TV independent schedules, conflict avoidance and guide consistency PASS");
 
 const {presetMatches,PRESET_CHANNELS,holidays}=require("../virtual-tv.cjs");
-assert.equal(PRESET_CHANNELS.length,20);
+assert.equal(PRESET_CHANNELS.length,28);
 const p=k=>PRESET_CHANNELS.find(c=>c.preset===k);
 const film={kind:"movie",title:"Stagecoach",year:1939,genres:["Western"]};
 const cartoon={kind:"tv",title:"A Charlie Brown Christmas",year:1965,genres:["Animation"]};
 assert(presetMatches(p("all"),film));assert(!presetMatches(p("all"),cartoon));assert(presetMatches(p("classics"),film));assert(!presetMatches(p("classics"),{...cartoon,kind:"movie"}));assert(presetMatches(p("westerns"),film));assert(presetMatches(p("holiday"),cartoon));assert(!presetMatches(p("holiday"),{kind:"movie",title:"Alien",genres:["Horror"]}));assert(presetMatches(p("scifi"),{kind:"movie",genres:["Science Fiction"]}));
+
+// Specialty station matching, migration and empty/manual rotation behavior.
+assert(presetMatches(p("food"),{kind:"tv",title:"Example",genres:["Cooking"]}));
+assert(presetMatches(p("masterclass"),{kind:"tv",title:"Example",genres:["Education"]}));
+assert(presetMatches(p("nature"),{kind:"tv",title:"Example",genres:["Nature"]}));
+assert(presetMatches(p("science"),{kind:"tv",title:"Example",genres:["Science"]}));
+assert(presetMatches(p("travel"),{kind:"tv",title:"Example",genres:["Travel"]}));
+assert(presetMatches(p("homegarden"),{kind:"tv",title:"Example",genres:["Gardening"]}));
+assert(presetMatches(p("automotive"),{kind:"tv",title:"Example",genres:["Automotive"]}));
+assert(presetMatches(p("military"),{kind:"tv",title:"Example",genres:["Military"]}));
+assert(!presetMatches(p("science"),{kind:"movie",title:"Alien",genres:["Science Fiction"]}));
+assert(!presetMatches(p("food"),{kind:"movie",title:"Chef",genres:["Comedy"]}));
+assert(presetMatches(p("masterclass"),{kind:"tv",title:"Masterclass: Writing",genres:[]}));
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const root=fs.mkdtempSync(path.join(os.tmpdir(),"dk-specialty-"));
+try{
+ const dir=path.join(root,"virtual-tv-v1");fs.mkdirSync(dir);for(const name of ["default-channels-v2.json","radio-lineup-v1.json"])fs.writeFileSync(path.join(dir,name),"{}");
+ const custom={id:"aaaaaaaaaaaaaaaa",name:"My station",number:"21",kind:"mixed",rotation:{mode:"manual",ids:["local"]}};
+ fs.writeFileSync(path.join(dir,"channels.json"),JSON.stringify([custom]));
+ const options={app:{getPath:()=>root},getSources:()=>[],inSource:()=>false};
+ const engine=new VirtualTV(options);assert.deepEqual(engine.channels[0],custom);assert.equal(engine.channels.length,9);assert.equal(new Set(engine.channels.map(c=>c.number)).size,9);
+ const food=engine.channels.find(c=>c.preset==="food");assert.equal(food.number,"29");assert.deepEqual(engine.chosen(food,[]),[]);
+ const film={id:"local",kind:"movie",title:"Unclassified",genres:["Drama"],path:"/example"};assert.deepEqual(engine.chosen({...food,rotation:{mode:"manual",ids:["local"]}},[film]),[film]);
+ fs.writeFileSync(path.join(dir,"channels.json"),JSON.stringify(engine.channels.filter(c=>c.preset!=="food")));assert(!new VirtualTV(options).channels.some(c=>c.preset==="food"));
+}finally{fs.rmSync(root,{recursive:true,force:true});}
+console.log("DK specialty channels, custom rotation and one-time migration PASS");

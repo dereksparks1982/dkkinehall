@@ -249,6 +249,7 @@ def sync(root, codec_source=None):
                 assert archive.extractfile("./resources/app/desktop/codec-host.cjs").read()
                 assert archive.extractfile("./resources/app/desktop/codec-policy.cjs").read()
                 assert archive.extractfile("./resources/app/desktop/codec-source.cjs").read()
+                assert archive.extractfile("./resources/app/desktop/digital-audio-route.cjs").read() == codec_bundle.extra["resources/app/desktop/digital-audio-route.cjs"].read_bytes()
                 assert archive.extractfile("./resources/app/desktop/bluray-navigation.cjs").read()
                 assert archive.extractfile("./resources/app/bin/ffmpeg").read(4) == b"\x7fELF"
                 assert archive.extractfile("./resources/app/bin/ffprobe").read(4) == b"\x7fELF"

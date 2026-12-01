@@ -30,6 +30,8 @@ assert(css.includes(".dk-discovery-content{"),"Discover scrolling content exists
 assert(css.includes("overflow-y:auto;"),"Long cards scroll internally");
 assert(js.includes('const content=create("div","dk-discovery-content")'),"Discover wraps recommendation in scrollable region");
 assert(js.includes("hero.append(content,cinemaButton"),"Next suggestion remains outside scroll content");
-assert(html.includes("library-home.css?v=20261201-discover-fixed1"),"CSS cache version set");
+assert(html.includes("library-home.css?v=20261201-unified-dvr2"),"Sidebar CSS cache revision set");
+assert(css.includes("height:var(--dk-nav-height)!important"),"Sidebar navigation buttons use identical height");
+assert(css.includes("white-space:nowrap!important"),"DVR Center and all navigation labels remain on one line");
 assert(html.includes("library-home.js?v=20261201-dvr-center-label1"),"JS cache version set");
 console.log("DK Kinehall sidebar and fixed-size Discover cards PASS");

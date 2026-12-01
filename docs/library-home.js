@@ -2601,7 +2601,7 @@ function setupCinema(){
  nav.append(navButton("dkNavSearch","⌕","Search","Поиск",()=>{if(main.classList.contains("dk-live-active"))navigateCinema("home");homeSearchOpen=true;if(cinema)syncCinema();requestAnimationFrame(()=>$("dkCinemaSearch").focus());}),navButton("dkNavHome","⌂","Home","Главная",()=>navigateCinema("home")));
  for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
  nav.append(navButton("dkNavWatch","☆","Watchlist","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")),
-  navButton("dkNavRecordings","▣","DVR Center","DVR Center",()=>{
+  navButton("dkNavRecordings","▣","DVR Centre","DVR Centre",()=>{
    homePage=null;homeSearchOpen=false;
    window.DKDVR?.open();
    if(cinema)syncCinema();
@@ -2697,7 +2697,7 @@ function syncCinema(){
  $("continueSection").hidden=!home||live;
  $("libraryUpNextSection").hidden=!home||live;
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
- n.heading.textContent=recordings?say("DVR Center","DVR Center"):live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Watchlist","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
+ n.heading.textContent=recordings?say("DVR Centre","DVR Centre"):live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Watchlist","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
  // Count available library titles, not individual TV episodes. Preserve
  // source records and use the existing series grouping; never mutate data.
  n.titleCount.hidden=home||watch||collections||live;

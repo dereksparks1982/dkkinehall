@@ -2154,3 +2154,34 @@ html.dk-standalone .dk-resizable-panel>.info-status.dk-notice-visible{
   font-weight:750!important;line-height:1.3!important;
   text-shadow:none!important;overflow-wrap:anywhere!important;
 }
+
+
+/* Network Media: favorites, recents and imported playlist controls.
+ * These are sections of the original dialog, not a second window. */
+html.dk-standalone .dk-network-dialog .dk-network-source-group{
+  display:grid;gap:8px;min-width:0;
+  padding:10px;border:1px solid var(--dk-antique,#647fa9);
+  border-radius:10px;background:#10182780;
+}
+html.dk-standalone .dk-network-dialog .dk-network-source-group>strong{
+  font-size:.9rem;color:#f5f7fb;
+}
+html.dk-standalone .dk-network-dialog .dk-network-source-group>input{
+  box-sizing:border-box;width:100%;min-width:0;padding:9px 11px;
+  border:1px solid var(--dk-antique,#647fa9);border-radius:8px;
+  background:#17243b;color:#fff;
+}
+html.dk-standalone .dk-network-dialog .dk-network-source-list{
+  display:grid;gap:5px;max-height:180px;overflow:auto;
+}
+html.dk-standalone .dk-network-dialog .dk-network-source-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;gap:6px;
+}
+html.dk-standalone .dk-network-dialog .dk-network-source-name{
+  color:#f5f7fb;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;min-width:0;
+}
+html.dk-standalone .dk-network-dialog .dk-network-source-row button{
+  padding:6px 9px;white-space:nowrap;
+}

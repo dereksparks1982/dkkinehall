@@ -1,3 +1,24 @@
+## 1.33.0 source build: Home repair, µTorrent slice, VLC slice, DK Studio (2026-12-01)
+
+**Source committed directly on main, not locally accepted yet.** Existing Player, libtorrent engine, recording workflows and original theme resources are retained.
+
+**Home:** A regression in the 1.32.0 redesign had set `n.shelves.hidden=!watch||live` and skipped building movie/TV cards when `home`. This is now corrected so both Movies and TV remain below Discover, Continue Watching and Up Next as users scroll. Discover has a consistent plain collapse heading, a larger borderless 305–410px art-first panel, and the existing right-click taste dialog / left-click watch window. Continue Watching and Up Next now use actual accessible collapse buttons, independently saved. Home list rows are taller, with 17–21px titles and 14–16px details. The Cards/List toggle in browsing views stays beneath filters. No artwork or playback replacement.
+
+**Classic µTorrent parity slice:**
+- Existing DK Media Plus libtorrent-rasterbar helper and localhost range server are retained. `Watch in Player` in DVR opens a running torrent via a new narrow `dk-dvr:play` IPC, with the helper's fixed loopback `/stream` address validated and proxied under an expiring in-session Player token. Range/HEAD seeking is passed through. Switching to Player keeps the P2P job running; DVR UI closes.
+- Per-torrent editable labels (48-char limit) persist in the existing queue store, can be edited even for paused/completed jobs, appear in a sortable column, and provide Labeled/Unlabeled and dynamic saved-label filters.
+- **Not yet parity / acceptance:** no temporary stream-only cache or cleanup, no RSS downloads, no time-based bandwidth scheduler, no comprehensive proxy/connection manager or µTorrent Remote and detailed historical graphs. Native helper, seeking and unsupported codecs need installed acceptance. This is a source-level feature slice, **not a full-parity claim**.
+
+**VLC parity slice:** The existing native/browser audio effects group now supports named, validated ten-band equalizer presets saved per-user with Save/Load/Delete, up to 24 presets. No new menu or decoder. Existing A-B, stats, captions and presets remain. Larger VLC workstreams still open: physical compressed audio output acceptance, interactive authored disc menus, broader streaming transports, HDR output and platform coverage.
+
+**DK Studio:** New responsive three-pane workstation (Media Pool/project list, center source viewer and sequence-reference timeline, right Inspector), with bottom Media/Cut/Edit/Color/Fairlight/Deliver work pages and approved DK palette. Newly selected local video/audio files get temporary in-session object-URL preview; saved projects store names/track metadata only and revoke preview URLs on close. Clips are selectable, assignable to video/audio/subtitle lanes and reorderable. Real trim/join/export, recording and restoration tools remain launched via their existing bridge. **Not a full NLE**: no frame-accurate multitrack rendering, full effects-node processing, actual source relinking, completed disc authoring or DaVinci engine parity.
+
+**Upstream reuse constraints:** Original P2P base remains libtorrent-rasterbar (BSD-3-Clause; https://github.com/arvidn/libtorrent; upstream streaming policy https://www.rasterbar.com/products/libtorrent/streaming.html). VLC/VideoLAN is a capability reference (https://code.videolan.org/videolan/vlc) rather than an unlicensed code import. DaVinci Resolve layout principles are referenced from Blackmagic's published product information; no proprietary assets or application code copied. Do not transplant GPL or proprietary modules without license/redistribution review.
+
+**Next acceptance:** run the standard updater; check Live TV portrait-card preflight, visible scroll-to Movies/TV on Home, shelf collapse, list legibility, running torrent Watch in Player, persistent labels, named EQ, and Studio preview/reorder. `release_ready=false` until real installed acceptance.
+
+---
+
 ## Cards/List browsing controls: bigger, under the filters (1.32.0, 2026-12-01)
 
 **Built in source, not yet visually accepted on installed Ubuntu:** Movies, TV, Watchlist and Collections now place the shared Cards/List switch in its own horizontal row directly **below** the library search/filter bar (or below the hidden filter anchor in Collections). Both buttons are 116px wide and 43px tall with enlarged labels, preserving the existing blue inactive and white active states. Home keeps its existing heading location because the search filter is hidden there by default; this avoids consuming vertical space intended for Continue Watching and Up Next. The same persistent Cards/List preference and click behavior remain. Changes: `docs/library-home.js`, `docs/library-home.css`, and asset versions in `docs/library.html`. No player/codec changes or independent version bump.

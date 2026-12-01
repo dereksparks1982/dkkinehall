@@ -35,7 +35,8 @@ assert(css.includes('#dkCinemaSidebar .dk-library-view-choice'),"Sidebar views s
 assert(css.includes('#dkCinemaSidebar .dk-cinema-bottom #dkSidebarServer'),"Server in sidebar");
 assert(home.includes('const classicPages=await Promise.all([0,100,200,300,400]'),"Broad older-film retry");
 assert(home.includes('discoverTasteApi?.choose(candidates,discoverTaste,new Set())'),"Repeat old film before modern fallback");
-assert(html.includes('library-home.js?v=20261201-vintage-bias18'));
+assert(home.includes('classicRepeat.length&&Math.random()<.97'),"Any year keeps reusing classics after exhausting unseen titles");
+assert(html.includes('library-home.js?v=20261201-vintage-bias19'));
 assert(html.includes('library-home.css?v=20261201-home-sidebar16'));
 assert(html.includes('discover-taste.js?v=20261201-vintage-bias4'));
 console.log("Vintage Discover and icon-only sidebar source contracts PASS");

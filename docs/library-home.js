@@ -2474,8 +2474,15 @@ async function discover(ticket,kind="movie"){
  const indexed=discoveryIdentity?.ownedIndex(all,kind);
  const candidates=indexed?discoveryIdentity.candidates(rows,indexed):[];
  const fresh=candidates.filter(r=>!discovered.has(kind+":"+r.id));
- // Reuse a seen vintage title rather than showing a modern film as fallback.
- const r=(fresh.length&&discoverTasteApi?.choose(fresh,discoverTaste,new Set()))||
+ // A classic that already appeared is preferable to a stream of new modern
+ // titles after exhausting the vintage pool, including in "Any year" mode.
+ const freshPick=fresh.length&&discoverTasteApi?.choose(fresh,discoverTaste,new Set());
+ const classicRepeat=discoverTaste.period==="any"&&freshPick&&
+  discoverTasteApi.year(freshPick)>=2000?candidates.filter(item=>{
+   const y=discoverTasteApi.year(item);return y>=1900&&y<2000;
+  }):[];
+ const r=(classicRepeat.length&&Math.random()<.97?
+   discoverTasteApi?.choose(classicRepeat,discoverTaste,new Set()):freshPick)||
   discoverTasteApi?.choose(candidates,discoverTaste,new Set())||
   (!discoverTasteApi?(fresh[0]||candidates[0]):null);
  if(!r){

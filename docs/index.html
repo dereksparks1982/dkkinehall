@@ -43,6 +43,7 @@
 <script src="./audio-output.js?v=20261127-surround" defer></script>
 <script defer src="./button-sound.js?v=5"></script>
 <script src="./dvd-menu-navigation.js?v=20261130-dvd-browser" defer></script>
+<script src="./playback-statistics.js?v=20261130-vlc-stats" defer></script>
 <script src="./player.js?v=20261130-vlc-lrc" defer></script>
 <script defer src="./ui-dismiss.js?v=20261130-studio-audit"></script>
 <script src="./playback-settings-layer.js?v=20261129-transport-dropdown" defer></script>
@@ -103,7 +104,16 @@
 </div>
 <div id="chapterPicker" class="dk-chapter-picker" role="dialog" aria-label="Select chapters" hidden><div class="dk-chapter-heading"><strong>Chapters</strong><button type="button" id="closeChapters" aria-label="Close chapters" title="Close chapters">×</button></div><div id="chapterEntries" class="dk-chapter-entries"></div></div>
 <div id="playerContextMenu" class="player-context-menu" role="menu" aria-label="Video options" hidden></div>
-<div id="mediaInfo" class="media-info" role="dialog" aria-label="Media information" hidden><button id="closeMediaInfo" type="button" aria-label="Close media information" class="media-info-close">×</button><h2>Media information</h2><dl id="mediaInfoDetails"></dl></div>
+<div id="mediaInfo" class="media-info" role="dialog" aria-label="Media information" hidden>
+  <button id="closeMediaInfo" type="button" aria-label="Close media information" class="media-info-close">×</button>
+  <h2>Media information</h2>
+  <dl id="mediaInfoDetails"></dl>
+  <section id="mediaStats" class="dk-media-stats" aria-labelledby="mediaStatsHeading">
+    <h3 id="mediaStatsHeading">Playback statistics</h3>
+    <dl id="mediaStatsDetails" aria-live="off"></dl>
+    <p class="dk-media-stats-note">Live figures are measured where the playback engine exposes them. Unreported values are not assumed to be zero.</p>
+  </section>
+</div>
 </div>
 <div class="now-playing"><div style="min-width:0"><div class="media-title" id="nowTitle">Nothing playing</div><div class="media-subtitle" id="nowSource">Select media to get started</div></div><span class="badge" id="kindBadge">Ready</span></div>
 <div role="status" aria-live="polite" id="status" class="info-status"></div>

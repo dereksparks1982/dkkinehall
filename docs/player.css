@@ -2018,3 +2018,57 @@ html.dk-standalone .dk-preserve-pitch input{
   width:16px;height:16px;flex:none;accent-color:var(--dk-gold,#d0b27b);
 }
 html.dk-standalone .dk-preserve-pitch input:disabled{opacity:.5}
+
+
+/* Player REC: match the shared transport geometry even though REC is a
+   direct .buttons-row child. The existing Imperial Cinema cascade otherwise
+   paints it blue; keep REC red even while capture is initially disabled. */
+html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVideo.dk-player-record-button {
+  box-sizing:border-box!important;
+  display:inline-flex!important;
+  flex:0 0 var(--dk-control-size)!important;
+  width:var(--dk-control-size)!important;
+  height:var(--dk-control-size)!important;
+  min-width:var(--dk-control-size)!important;
+  min-height:var(--dk-control-size)!important;
+  max-width:var(--dk-control-size)!important;
+  max-height:var(--dk-control-size)!important;
+  padding:0!important;
+  margin:0!important;
+  gap:2px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border-radius:7px!important;
+  background-image:none!important;
+  background-color:#8b2332!important;
+  border:1px solid #a44b56!important;
+  color:#f2efe8!important;
+  text-shadow:none!important;
+  box-shadow:none!important;
+  overflow:hidden;
+}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVideo.dk-player-record-button:disabled {
+  opacity:.75!important;
+  background-color:#8b2332!important;
+  border-color:#a44b56!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVideo.dk-player-record-button[aria-pressed="true"] {
+  opacity:1!important;
+  background-color:#b8273c!important;
+  border-color:#d04a5d!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVideo.dk-player-record-button:not(:disabled):is(:hover,:focus-visible) {
+  background-color:#a72a3b!important;
+  border-color:#d04a5d!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVideo .dk-record-dot {
+  flex:0 0 auto;
+  width:clamp(7px,1.45cqw,13px);
+  height:clamp(7px,1.45cqw,13px);
+  background:#fff!important;
+}
+html.dk-standalone body:has(#media) .screen .controls .buttons-row > #recordVideo .dk-record-time {
+  font-size:clamp(7px,.9cqw,10px);
+  min-width:0;
+  letter-spacing:-.4px;
+}

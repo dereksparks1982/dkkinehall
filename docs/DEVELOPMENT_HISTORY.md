@@ -1,5 +1,11 @@
 # Development history
 
+## 2026-11-30 — first direct VideoLAN component reuse: biTStream
+
+Owner requested that remaining VLC gaps be filled by reusing VLC/VideoLAN upstream components wherever practical, without replacing the existing DK Kinehall Player. Vendored **unmodified VideoLAN biTStream** headers from upstream commit `5bdcdb719b3e09b77f0e4201b67abb070ed561f9` under `desktop/dvb/vendor/bitstream/` and replaced custom PAT/PMT extraction in the current native ATSC transport helper with upstream section/descriptor accessors. Added strict section length/CRC and program validation, updated the native C++ build's include path, replaced old zero-CRC fixtures with generated valid CRC fixtures and negative tests, pinned the vendor files by blob SHA in `desktop/tests/videolan-bitstream.cjs`, and staged the original MIT notice with the helper binary. README, packaging and roadmap now reflect this exact imported slice and the remaining libdvdnav/libbluray/libVLC integration plan in `docs/VIDEOLAN_COMPONENTS.md`.
+
+This is a **source integration on main**, not a new VLC media player, no user-device update and not a claim of completed VLC parity. C++ build and installed Hauppauge antenna playback still need actual execution/acceptance; do not equate source checks with a hardware pass.
+
 ## 2026-11-30 — VLC playback-speed voice pitch preference
 
 Extended the existing Player → Settings → Playback speed control with a **Preserve voice pitch** toggle. Added a small `docs/playback-pitch.js` adapter for the HTMLMediaElement standard and vendor-prefixed pitch-preservation properties; persists the setting locally, reapplies on speed/metadata events and reports unsupported engines rather than claiming DSP capability. `docs/index.html`, `docs/player.js` and `docs/player.css` retain the original single Player and muted UI. Added `desktop/tests/playback-pitch.cjs` and the existing installer validates the new helper. Documented in README and roadmap. Changes go directly to GitHub `main`; no local installation update was requested or performed. Browser/native audio integration and real media acceptance remain to be checked.

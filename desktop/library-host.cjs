@@ -5221,6 +5221,7 @@ function foreignAddonAction(action,arg=""){
 
 const luaEventCapabilities={input:"input-listener",playing:"playing-listener",meta:"meta-listener"};
 let luaPlayerSnapshot=null;
+let luaCompanionLastWrite=0;
 function luaPlayerEventChanges(previous,next){
   if(!previous)return [];
   const inputChanged=previous.input!==next.input;
@@ -5248,6 +5249,22 @@ function luaReceivePlayerSnapshot(data){
   if(!data||!(data.input===null||Number.isSafeInteger(data.input))||
     !Number.isInteger(data.state)||data.state<0||data.state>6||typeof data.meta!=="string")return false;
   const next={input:data.input,state:data.state,meta:data.meta};
+  // Spoiler-safe, read-only second-screen snapshot. Never expose a source path,
+  // future chapter/episode, library inventory, credentials or playback control.
+  // Native Player publishes a rounded progress position every ~5 seconds.
+  try{
+   const values=JSON.parse(data.meta||"[]");
+   const title=data.input!==null&&Array.isArray(values)&&typeof values[0]==="string"?
+     values[0].replace(/[\\x00-\\x1f\\x7f]/g," ").slice(0,180):"";
+   const position=Number.isFinite(data.position)?Math.max(0,Math.min(7*86400,Math.floor(data.position))):0;
+   const duration=Array.isArray(values)&&Number.isFinite(values[2])?Math.max(0,Math.min(7*86400,Math.floor(values[2]))):0;
+   const payload={title,state:data.state,position,duration,updated:Date.now()};
+   const file=path.join(app.getPath("userData"),"viewer-companion-status.json");
+   if(!luaPlayerSnapshot||luaPlayerSnapshot.input!==next.input||luaPlayerSnapshot.state!==next.state||
+     luaPlayerSnapshot.meta!==next.meta||Date.now()-(luaCompanionLastWrite||0)>=4500){
+    jfWrite(file,JSON.stringify(payload));luaCompanionLastWrite=Date.now();
+   }
+  }catch(_){}
   const changes=luaPlayerEventChanges(luaPlayerSnapshot,next);luaPlayerSnapshot=next;
   for(const session of luaExtensions.values()){
     // Dispatch an observed change only after the initial activation completes.

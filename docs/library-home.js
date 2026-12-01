@@ -2127,7 +2127,8 @@ function nextSuggestion(ticket){
 }
 function rotateFeature(ticket){
  if(ticket!==featureEpoch||homePage!=="home")return;
- if(document.hidden||document.querySelector("dialog[open]")||cinema.hero.matches(":hover")||cinema.hero.contains(document.activeElement)){
+ if(document.hidden||document.querySelector("dialog[open]")||cinema.hero.matches(":hover")||
+    (cinema.hero.contains(document.activeElement)&&!document.activeElement?.classList?.contains("dk-hero-next"))){
   featureTimer=setTimeout(()=>rotateFeature(ticket),4000);return;
  }
  nextSuggestion(ticket);
@@ -2213,7 +2214,22 @@ async function discover(ticket,kind="movie"){
  const candidates=indexed?discoveryIdentity.candidates(rows,indexed):[];
  let fresh=candidates.filter(r=>!discovered.has(kind+":"+r.id));if(!fresh.length)fresh=candidates;
  const r=fresh[Math.floor(Math.random()*Math.min(fresh.length,20))];
- if(!r){if(kind==="movie"){featureSlot=2;void discover(ticket,"series");return;}featureSlot=0;nextLocal();return;}
+ if(!r){
+  // Keep a visible outside-category result instead of silently reverting to
+  // owned movies, which made the broken catalog look like failed rotation.
+  externalShowing=true;discoveryDisplayId="unavailable:"+kind;
+  const hero=cinema.hero;clearBackdrop(hero);hero.replaceChildren();hero.classList.add("dk-discovery");
+  hero.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),
+   create("h1",null,"Outside "+(kind==="series"?"TV":"movie")+" suggestions unavailable"),
+   create("p","dk-hero-description","The outside catalog could not supply a new "+(kind==="series"?"series":"movie")+
+    ". Check the internet connection or retry. Your library and playback are unaffected."));
+  const actions=create("div","dk-hero-actions");
+  actions.append(cinemaButton("Retry outside "+(kind==="series"?"TV":"movies"),"Retry",()=>void discover(ticket,kind)),
+   cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
+  hero.append(actions);
+  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
+  return;
+ }
  discovered.add(kind+":"+r.id);if(discovered.size>2000)discovered.clear();externalShowing=true;discoveryDisplayId=kind+":"+r.id;
  const hero=cinema.hero;clearBackdrop(hero);hero.replaceChildren();hero.classList.add("dk-discovery");
  const year=String(r.releaseInfo||r.year||"").slice(0,4),genres=Array.isArray(r.genres)?r.genres:[];

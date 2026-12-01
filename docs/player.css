@@ -2112,3 +2112,15 @@ html.dk-standalone body:has(#media) .screen .controls .extras .volume #mute.icon
   text-shadow:none!important;
   box-shadow:none!important;
 }
+
+/* VLC-style local logo overlay, attached only to the existing video surface.
+   Keep subtitles, transport controls, menus and mouse events unobstructed. */
+.screen > #dkVideoLogoOverlay{
+  position:absolute;z-index:2;display:block;pointer-events:none;user-select:none;
+  object-fit:contain;max-width:none;max-height:none;border:0;
+}
+.screen > #dkVideoLogoOverlay[hidden]{display:none!important}
+.dk-video-logo-settings{display:grid;gap:7px;padding:10px 0;border-top:1px solid var(--line)}
+.dk-video-logo-settings > .inline-buttons{justify-content:flex-start}
+.dk-video-logo-settings > select{max-width:100%;min-width:0}
+.dk-video-logo-settings .dk-picture-adjustment{margin:2px 0}

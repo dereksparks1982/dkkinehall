@@ -136,3 +136,20 @@ html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.lib
 html.dk-standalone .library-shell:has(main.dk-dvr-active) .dk-cinema-title-line{display:none!important}
 html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-bottom:8px}
 @media(max-height:700px){.dk-dvr-workspace{height:calc(100dvh - 215px);min-height:320px}}
+
+/* Keep the two small size buttons above standard DVR button/footer rules. */
+.dk-dvr-center .dk-dvr-footer{padding-right:85px}
+.dk-dvr-center button.dk-dvr-size-reset,
+.dk-dvr-center button.dk-dvr-size-grip{
+ position:absolute;z-index:10;bottom:10px;display:grid;place-items:center;
+ box-sizing:border-box;width:30px;height:27px;min-width:30px;min-height:27px;
+ padding:0;margin:0;border-radius:4px;line-height:1;box-shadow:none;transform:none;
+}
+.dk-dvr-center button.dk-dvr-size-reset{
+ right:44px;color:white;background:#8b2332;border:1px solid #ad4f60;
+ font-size:11px;font-weight:700;cursor:pointer;
+}
+.dk-dvr-center button.dk-dvr-size-grip{
+ right:10px;color:#17243b;background:#f5f7fb;border:1px solid #647fa9;
+ font-size:19px;cursor:nwse-resize;touch-action:none;user-select:none;
+}

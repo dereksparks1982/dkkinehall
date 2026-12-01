@@ -61,6 +61,7 @@ const nativeLibrary=Object.freeze({
   networkRTMPGrant:(url,language)=>libIpc.invoke("dk-network:rtmp-grant",String(url),String(language)),
   networkRTSPGrant:(url,language,mode)=>libIpc.invoke("dk-network:rtsp-grant",String(url),String(language),String(mode)),
   networkSAPDiscover:()=>libIpc.invoke("dk-network:sap-discover"),
+  networkSDPSession:text=>libIpc.invoke("dk-network:sdp-session",String(text)),
   networkDatagramGrant:url=>libIpc.invoke("dk-network:datagram-grant",String(url)),
   networkRelease:token=>libIpc.invoke("dk-network:release",String(token)),
   openRepo:()=>libIpc.invoke("dk-library:open-repo"),

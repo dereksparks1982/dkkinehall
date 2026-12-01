@@ -4303,6 +4303,27 @@
       });
       dlg.append(sapButton);
     }
+    if(bridge.networkSDPSession){
+      const sessionFile=document.createElement("input");
+      sessionFile.type="file";sessionFile.accept=".sdp,application/sdp,text/plain";
+      sessionFile.hidden=true;sessionFile.setAttribute("aria-label","Choose SDP session file");
+      const chooseSession=makeButton("Open SDP session file",()=>{if(!opening)sessionFile.click();});
+      sessionFile.addEventListener("change",async()=>{
+        const file=sessionFile.files?.[0];sessionFile.value="";
+        if(!file||opening)return;
+        if(file.size>8000){say("SDP session file is too large.");return;}
+        const epoch=generation;chooseSession.disabled=true;
+        try{
+          const text=await file.text();
+          const session=await bridge.networkSDPSession(text);
+          if(!dlg.open||epoch!==generation)return;
+          if(!session){say("This SDP does not describe a supported RTP/MPEG-TS multicast session.");return;}
+          void addNetwork(null,session.address,session.name,false,true);
+        }catch(_){if(dlg.open&&epoch===generation)say("Cannot read the SDP session file.");}
+        finally{chooseSession.disabled=false;}
+      });
+      dlg.append(chooseSession,sessionFile);
+    }
     if(bridge.networkRegister)dlg.append(serverURL,manual);
     const mounted=makeButton("Browse mounted share (SMB / NFS)",()=>{
       if(opening)return;

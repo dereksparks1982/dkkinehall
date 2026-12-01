@@ -965,6 +965,16 @@ function sapAnnouncement(packet){
  const address="rtp://"+spec.host+":"+spec.port;
  return {name:name||address,address};
 }
+// Import the same bounded, static-PT33 multicast MPEG-TS SDP sessions that
+// SAP discovery already understands. No new protocol decoder or arbitrary
+// file/URL access is created; invalid/active/credentialed SDP is rejected.
+function importedSDPSession(text){
+ if(typeof text!=="string"||text.length>8000)return null;
+ const payload=Buffer.from(text,"utf8");
+ if(payload.length>8000)return null;
+ const header=Buffer.alloc(8);header[0]=0x20;
+ return sapAnnouncement(Buffer.concat([header,payload]));
+}
 let sapScan=null;
 function discoverSAP(){
  if(sapScan)return sapScan;
@@ -6024,6 +6034,10 @@ function install(originalWindow,originalPlayer){
   });
   ipcMain.handle("dk-network:sap-discover",event=>{
     if(!onlyPlayer(event))throw Error("SAP discovery rejected");return discoverSAP();
+  });
+  ipcMain.handle("dk-network:sdp-session",(event,text)=>{
+    if(!onlyPlayer(event))throw Error("SDP import rejected");
+    return importedSDPSession(text);
   });
   ipcMain.handle("dk-network:datagram-grant",(event,url)=>{
     if(!onlyPlayer(event))throw Error("Datagram request rejected");return grantDatagram(url);

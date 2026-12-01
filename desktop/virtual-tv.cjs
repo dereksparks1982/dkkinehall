@@ -416,6 +416,8 @@ class VirtualTV{
   return this.chosen(channel,catalog).map(item=>({...item,...this.duration(item)}));
  }
  schedule(catalog,now){
+  const nowMs=Date.now();
+  if(this.failedMedia){for(const [file,until] of this.failedMedia)if(until<=nowMs)this.failedMedia.delete(file);catalog=catalog.filter(item=>!this.failedMedia.has(item.path));}
   const pools=new Map(this.channels.map(c=>[c.id,this.items(c,catalog)]));
   // Keep enough history for the guide, plus a stable future schedule.
   const start=Math.floor(now/3600)*3600-2*3600,end=Math.floor(now/3600)*3600+26*3600;
@@ -501,19 +503,26 @@ class VirtualTV{
   const client={res,child:null,stopped:false};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
   // or missing codec libraries must produce 503, not a blank playable channel.
-  let startedOutput=false,failed=false,previousStart=null,retryTimer=null;
+  let startedOutput=false,failed=false,previousStart=null,retryTimer=null,retries=0;
   const fail=reason=>{if(failed||res.destroyed)return;failed=true;
    if(!res.headersSent)res.writeHead(503,{"Content-Type":"text/plain","Cache-Control":"no-store"});
-   if(!res.writableEnded)res.end("My TV channel unavailable: "+reason);};
+   if(!res.writableEnded)res.end(res.headersSent&&startedOutput?undefined:"My TV channel unavailable: "+reason);};
   const stop=()=>{client.stopped=true;clearTimeout(retryTimer);this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
   res.once("close",stop);
+  const recover=(point,reason)=>{
+   if(client.stopped||res.destroyed||failed)return;
+   if(++retries>3)return fail(reason);
+   this.failedMedia??=new Map();this.failedMedia.set(point.path,Date.now()+5*60*1000);
+   this.catalogCache=null;previousStart=null;
+   retryTimer=setTimeout(()=>void playNext().catch(e=>fail(safeText(e.message,220))),150);
+  };
   const playNext=async()=>{
    if(client.stopped||res.destroyed)return;
    const now=Date.now()/1000,{pools,plans}=this.schedule(this.catalog(),Math.floor(now));
    let point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
-   if(!point)return res.end();
+   if(!point)return fail("No available programmes remain in this station");
    if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};const revised=this.schedule(this.catalog(),Math.floor(Date.now()/1000));point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
-   try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!this.getSources().some(root=>this.inSource(root.path,actual))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){this.catalogCache=null;return fail("media drive or file missing");}
+   try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!this.getSources().some(root=>this.inSource(root.path,actual))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){return recover(point,"media drive or file missing");}
    if(point.start===previousStart){
     // Avoid starting the next programme before its advertised airtime.
     // Estimated durations can leave a gap; reconnect rather than show a
@@ -547,12 +556,12 @@ class VirtualTV{
     clearTimeout(startup);
     if(client.stopped||res.destroyed||failed)return;
     if(!produced||code!==0){
-      fail(/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
+      recover(point,/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
      }
-     setImmediate(playNext);
+     retries=0;setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
    });
   };
-  playNext();
+  void playNext().catch(e=>fail(safeText(e.message,220)));
  }
  close(){
   this.closed=true;this.probeQueue.length=0;

@@ -23,7 +23,7 @@
  let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
  let address=null,quality=null,refreshTimer=null,loading=false,acting=false,requestId=0,error="";
  let downloads=null,tv=null,jobs=[],chosen=null,filter="all",tab="general",sortKey="added",sortDirection=-1;
- let detailHeight=250,trackers=new Map(),lastSelection=null;
+ let detailHeight=250,trackers=new Map(),previewLinks=new Map();
  const active=()=>panel&&!panel.hidden;
  const current=()=>jobs.find(x=>byId(x)===chosen)||null;
  function normalizeStatus(data,television){
@@ -243,7 +243,14 @@
   settings.append(el("h4","","P2P controls"),speeds,seeds,el("div","dk-dvr-control-line"));
   const actions=settings.lastChild;
   actions.append(execButton("Reannounce","reannounce",{id:job.id}),execButton("Recheck","recheck",{id:job.id}),
-   execButton("Preview stream","stream-start",{id:job.id}),execButton("Stop preview","stream-stop",{id:job.id}));
+   button("Preview stream",async()=>{
+    const response=await command("stream-start",{id:job.id});
+    if(response?.url){previewLinks.set(job.id,response.url);paintInspector();}
+   }),
+   button("Stop preview",async()=>{
+    await command("stream-stop",{id:job.id});previewLinks.delete(job.id);paintInspector();
+   }));
+  if(previewLinks.has(job.id))settings.append(el("p","dk-dvr-preview-link",previewLinks.get(job.id)));
   if(!["downloading","seeding","getting-metadata"].includes(job.state))for(const b of settings.querySelectorAll("button"))b.disabled=true;
   target.append(settings);
  }

@@ -1,3 +1,9 @@
+## 1.44.0 My TV station folders (2026-12-01)
+
+Source implementation: Create Station in the existing My TV manager creates Videos/Stations/<network>/<station>, with Open Folder (desktop drag/drop), Add Media (native picker, copies without overwriting) and Rescan Station. Radio folder contents feed clock-based schedules and the existing guide; common audio formats use a generated solid-colour video track for MPEG-TS compatibility, video recordings use the existing broadcaster. Remove Station preserves files. Removed obsolete ad-policy labels and data. Radio numbering currently starts at 100 and skips occupied numbers; 128-station ceiling remains. Dedicated in-app drop zone, game-specific number blocks, logos, visualisations, automatic folder discovery and authorised recording source research remain planned. Installed audio playback, packaging and tagging unverified.
+
+---
+
 ## Approved My TV commercial-free programming and Radio expansion (2026-12-01)
 
 **Status: planned; documentation only.** Owner reports roughly 35,000 discovered video files. This direction supersedes all earlier My TV advertising proposals.

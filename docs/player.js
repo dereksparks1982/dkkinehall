@@ -3085,6 +3085,7 @@
     const posterizeEngine=window.DKVideoPosterize;
     const gradientEngine=window.DKVideoGradientEdges;
     const grainEngine=window.DKVideoGrain;
+    const logoEngine=window.DKVideoLogoOverlay;
     const specs=[
       {id:"brightness",label:"Brightness",min:0,max:200,step:1,neutral:100,unit:"%"},
       {id:"contrast",label:"Contrast",min:0,max:200,step:1,neutral:100,unit:"%"},
@@ -3476,10 +3477,133 @@
       }
       row.append(label,output,input);section.append(row);
     }
+    // VLC-style local logo overlay lives inside the original Picture controls.
+    // The chosen image is held only as a session object URL; no source-file
+    // rewriting, decoder swapping, server access or second settings dialog.
+    if(logoEngine){
+      const logoKey="dk-kinehall.picture-logo.v1";
+      const logoSaved=read(logoKey,{})||{};
+      const logoPosition=logoEngine.placements.some(p=>p[0]===logoSaved.position)?logoSaved.position:"top-right";
+      const logoSettings={position:logoPosition,
+        size:Number.isFinite(logoSaved.size)?Math.min(40,Math.max(5,logoSaved.size)):20,
+        opacity:Number.isFinite(logoSaved.opacity)?Math.min(100,Math.max(0,logoSaved.opacity)):85};
+      let logoURL=null,logoSize=null;
+      const logoOverlay=document.createElement("img");
+      logoOverlay.id="dkVideoLogoOverlay";logoOverlay.alt="";
+      logoOverlay.setAttribute("aria-hidden","true");logoOverlay.hidden=true;
+      screen.append(logoOverlay);
+      const row=document.createElement("div");row.className="dk-video-logo-settings";
+      row.dataset.mediaOnly="true";
+      const heading=document.createElement("strong");heading.textContent="Video logo overlay";
+      const logoInput=document.createElement("input");logoInput.type="file";
+      logoInput.id="pictureLogoFile";logoInput.accept="image/png,image/jpeg,image/webp";
+      logoInput.hidden=true;
+      const load=document.createElement("button");load.type="button";
+      load.id="pictureLogoLoad";load.className="btn small";load.textContent="Load image…";
+      const clear=document.createElement("button");clear.type="button";
+      clear.id="pictureLogoClear";clear.className="btn small";clear.textContent="Remove logo";
+      clear.disabled=true;
+      const fileActions=document.createElement("div");fileActions.className="inline-buttons";
+      fileActions.append(load,clear,logoInput);
+      const makeRange=(id,labelText,min,max,initial,unit)=>{
+        const wrap=document.createElement("div");wrap.className="dk-picture-adjustment";
+        const label=document.createElement("label");label.htmlFor=id;label.textContent=labelText;
+        const input=document.createElement("input");input.type="range";
+        input.id=id;input.min=String(min);input.max=String(max);input.step="1";input.value=String(initial);
+        const output=document.createElement("output");output.htmlFor=id;output.textContent=initial+unit;
+        wrap.append(label,output,input);return {wrap,input,output,unit};
+      };
+      const opacity=makeRange("pictureLogoOpacity","Logo opacity",0,100,logoSettings.opacity,"%");
+      const size=makeRange("pictureLogoSize","Logo width",5,40,logoSettings.size,"%");
+      const posLabel=document.createElement("label");posLabel.htmlFor="pictureLogoPosition";
+      posLabel.textContent="Logo position";
+      const pos=document.createElement("select");pos.id="pictureLogoPosition";
+      for(const [value,text] of logoEngine.placements){
+        const option=document.createElement("option");option.value=value;option.textContent=text;pos.append(option);
+      }
+      pos.value=logoSettings.position;
+      const help=document.createElement("p");help.className="helper";
+      help.textContent="PNG, JPEG or WebP up to 5 MiB. Shown on playback only; not burned into saved or recorded media. The image is not saved between sessions.";
+      const renderLogo=()=>{
+        if(!logoURL||!logoSize||!current()||state.stopped||
+          screen.classList.contains("empty")||screen.classList.contains("audio")||
+          !(media.videoWidth>0&&media.videoHeight>0)){
+          logoOverlay.hidden=true;return;
+        }
+        const rect=logoEngine.place({
+          width:screen.clientWidth,height:screen.clientHeight,
+          sourceWidth:media.videoWidth,sourceHeight:media.videoHeight,
+          imageWidth:logoSize.width,imageHeight:logoSize.height,
+          size:logoSettings.size,position:logoSettings.position,
+          fit:getComputedStyle(media).objectFit
+        });
+        if(!rect){logoOverlay.hidden=true;return;}
+        logoOverlay.style.left=rect.left+"px";logoOverlay.style.top=rect.top+"px";
+        logoOverlay.style.width=rect.width+"px";logoOverlay.style.height=rect.height+"px";
+        logoOverlay.style.opacity=String(logoSettings.opacity/100);
+        logoOverlay.hidden=false;
+      };
+      const saveLogoOptions=()=>write(logoKey,logoSettings);
+      const removeLogo=()=>{
+        logoOverlay.hidden=true;logoOverlay.removeAttribute("src");
+        if(logoURL)URL.revokeObjectURL(logoURL);
+        logoURL=null;logoSize=null;logoInput.value="";clear.disabled=true;
+      };
+      load.addEventListener("click",()=>logoInput.click());
+      clear.addEventListener("click",()=>{removeLogo();status("Video logo removed.",true);});
+      logoInput.addEventListener("change",async()=>{
+        const file=logoInput.files?.[0];if(!file)return;
+        if(file.size>5*1024*1024||file.size<=0||
+          !["image/png","image/jpeg","image/webp"].includes(file.type)){
+          logoInput.value="";status("Select a PNG, JPEG or WebP image under 5 MiB.");return;
+        }
+        const url=URL.createObjectURL(file);
+        try{
+          const probe=new Image();probe.src=url;await probe.decode();
+          if(!probe.naturalWidth||!probe.naturalHeight||
+            probe.naturalWidth>8192||probe.naturalHeight>8192)throw Error("Invalid image dimensions");
+          removeLogo();logoURL=url;
+          logoSize={width:probe.naturalWidth,height:probe.naturalHeight};
+          logoOverlay.src=url;clear.disabled=false;renderLogo();
+          status("Video logo loaded for this session.",true);
+        }catch(_){URL.revokeObjectURL(url);status("Could not display this logo image.");}
+        finally{logoInput.value="";}
+      });
+      opacity.input.addEventListener("input",()=>{
+        logoSettings.opacity=Number(opacity.input.value);
+        opacity.output.textContent=logoSettings.opacity+"%";renderLogo();
+      });
+      opacity.input.addEventListener("change",saveLogoOptions);
+      size.input.addEventListener("input",()=>{
+        logoSettings.size=Number(size.input.value);
+        size.output.textContent=logoSettings.size+"%";renderLogo();
+      });
+      size.input.addEventListener("change",saveLogoOptions);
+      pos.addEventListener("change",()=>{
+        logoSettings.position=pos.value;saveLogoOptions();renderLogo();
+      });
+      for(const event of ["loadedmetadata","resize","emptied"]){
+        media.addEventListener(event,renderLogo);
+      }
+      screen.addEventListener("fullscreenchange",renderLogo);
+      window.addEventListener("resize",renderLogo);
+      if(typeof ResizeObserver==="function")new ResizeObserver(renderLogo).observe(screen);
+      window.addEventListener("pagehide",removeLogo,{once:true});
+      // The existing global Reset Picture action also clears the local logo.
+      section.addEventListener("dk-picture-reset",()=>{
+        removeLogo();Object.assign(logoSettings,{position:"top-right",size:20,opacity:85});
+        opacity.input.value="85";opacity.output.textContent="85%";
+        size.input.value="20";size.output.textContent="20%";
+        pos.value="top-right";saveLogoOptions();
+      });
+      row.append(heading,fileActions,posLabel,pos,opacity.wrap,size.wrap,help);
+      section.append(row);
+    }
     const reset=document.createElement("button");
     reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset picture";
     reset.addEventListener("click",()=>{
       for(const spec of specs)values[spec.id]=spec.neutral;
+      section.dispatchEvent(new Event("dk-picture-reset"));
       persistPicture();applyPicture();
     });
     const note=document.createElement("p");note.className="helper";

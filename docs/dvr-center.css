@@ -103,6 +103,7 @@ html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.lib
 .dk-dvr-file-priority{width:95px}
 .dk-dvr-settings,.dk-dvr-series{border-top:1px solid #56708f;padding-top:10px;margin-top:16px}
 .dk-dvr-settings h4,.dk-dvr-series h4{margin:0 0 10px;font-size:13px}
+.dk-dvr-preview-link{padding:6px 8px;color:#d5e9ff;border:1px solid #546b88;background:#0f1a29;border-radius:4px;overflow-wrap:anywhere;user-select:text}
 .dk-dvr-control-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:7px 0}
 .dk-dvr-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
  padding:8px 10px;background:#1d324b;border:1px solid #395472;border-radius:4px;

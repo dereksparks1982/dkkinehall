@@ -81,6 +81,13 @@ class DVRCenter{
   this.app=app;this.dialog=dialog;this.home=home;this.getTVFolder=getTVFolder;this.setTVFolder=setTVFolder;
   this.base=path.join(app.getPath("userData"),"dvr-center-v1");
   this.file=path.join(this.base,"queue.json");this.jobs=[];this.folder="";
+  // Temporary torrents are isolated from permanent downloads.
+  this.streamRoot=path.join(this.base,"stream-cache");
+  fs.mkdirSync(this.streamRoot,{recursive:true,mode:0o700});
+  if(!fs.lstatSync(this.streamRoot).isDirectory())throw Error("Temporary torrent cache is not a directory");
+  this.streamRoot=fs.realpathSync(this.streamRoot);
+  for(const name of fs.readdirSync(this.streamRoot))
+   if(/^[a-f0-9]{24}$/.test(name))this.clearStreamCache(name);
   this.processes=new Map();this.peers=new Map();this.stopping=false;this.dirty=false;
   this.toolDir=path.join(os.homedir(),".local","share","dk-kinehall","tools");
   try{
@@ -101,10 +108,25 @@ class DVRCenter{
   if(!path.isAbsolute(base)||base===path.parse(base).root)throw Error("Choose a DVR recording folder");
   fs.mkdirSync(base,{recursive:true,mode:0o700});return fs.realpathSync(base);
  }
+ streamDestination(job){
+  if(!job?.streamOnly||!/^[a-f0-9]{24}$/.test(job.id))throw Error("Invalid temporary stream job");
+  const dir=path.join(this.streamRoot,job.id);
+  fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  if(!fs.lstatSync(dir).isDirectory()||!fs.realpathSync(dir).startsWith(this.streamRoot+path.sep))
+   throw Error("Unsafe temporary torrent cache path");
+  return dir;
+ }
+ clearStreamCache(id){
+  if(typeof id!=="string"||!/^[a-f0-9]{24}$/.test(id))return false;
+  const dir=path.join(this.streamRoot,id);
+  if(path.dirname(dir)!==this.streamRoot)return false;
+  try{fs.rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:120});return true;}
+  catch(_){return false;} // Retry on next startup if a helper is still exiting.
+ }
  save(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
   const tmp=this.file+"."+process.pid+".tmp";
-  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,jobs:this.jobs},null,2),{mode:0o600});
+  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
   fs.renameSync(tmp,this.file);
  }
  changed(){this.save();if(!this.home?.isDestroyed())this.home.webContents.send("dk-dvr:changed");}
@@ -121,20 +143,24 @@ class DVRCenter{
  add(url,options={}){
   const kind=validMagnet(url)||options.torrentFile?"p2p":validMediaURL(url)?"youtube":null;
   if(!kind)throw Error("Enter a supported video URL, magnet link or torrent file");
-  const previous=this.jobs.find(j=>j.url===url&&["queued","downloading","seeding","paused","getting-metadata"].includes(j.state));
+  const streamOnly=kind==="p2p"&&options?.streamOnly===true;
+  const previous=this.jobs.find(j=>j.url===url&&Boolean(j.streamOnly)===streamOnly&&
+   ["queued","downloading","seeding","paused","getting-metadata"].includes(j.state));
   if(previous)return previous.id;
   if(this.jobs.length>=700)throw Error("DVR list full; remove older jobs");
   const job={id:randomBytes(12).toString("hex"),kind,url,quality:["best","1080","720","480"].includes(options.quality)?options.quality:"best",
    state:"queued",progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":"Online video",
-   added:Date.now(),label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",output:"",error:"",files:[],total:0,downloaded:0};
-  this.destination();this.jobs.push(job);this.changed();this.pump();return job.id;
+   added:Date.now(),streamOnly,label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",
+   output:"",error:"",files:[],total:0,downloaded:0};
+  if(streamOnly)this.streamDestination(job);else this.destination();
+  this.jobs.push(job);this.changed();this.pump();return job.id;
  }
- async pickTorrent(){
+ async pickTorrent(options={}){
   const answer=await this.dialog.showOpenDialog(this.home,{properties:["openFile"],filters:[{name:"Torrent metadata",extensions:["torrent"]}]});
   if(answer.canceled||!answer.filePaths?.[0])return null;
   const file=fs.realpathSync(answer.filePaths[0]),stat=fs.statSync(file);
   if(!stat.isFile()||stat.size>8*1024*1024||!file.toLowerCase().endsWith(".torrent"))throw Error("Invalid torrent file");
-  return this.add(file,{torrentFile:true});
+  return this.add(file,{torrentFile:true,streamOnly:options?.streamOnly===true});
  }
  async selectFolder(){
   const answer=await this.dialog.showOpenDialog(this.home,{properties:["openDirectory","createDirectory"]});
@@ -191,8 +217,15 @@ class DVRCenter{
   });
  }
  async launchP2P(job,bin){
-  const folder=this.destination();
-  const peer=new PeerProcess(bin,job,this.base,()=>{if(this.peers.get(job.id)!==peer)return;this.peers.delete(job.id);clearInterval(peer.timer);if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();}});
+  const folder=job.streamOnly?this.streamDestination(job):this.destination();
+  const peer=new PeerProcess(bin,job,this.base,()=>{
+   if(job.streamOnly)this.clearStreamCache(job.id);
+   if(this.peers.get(job.id)!==peer)return;
+   this.peers.delete(job.id);clearInterval(peer.timer);
+   if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){
+    job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();
+   }
+  });
   this.peers.set(job.id,peer);
   job.state="getting-metadata";job.error="";this.changed();
   try{
@@ -224,7 +257,7 @@ class DVRCenter{
  async handle(action,value){
   if(action==="status")return this.list();
   if(action==="folder")return this.selectFolder();
-  if(action==="torrent-file")return this.pickTorrent();
+  if(action==="torrent-file")return this.pickTorrent(value||{});
   if(action==="add")return this.add(typeof value==="string"?value:value?.url,typeof value==="object"?value:{});
   if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop","label"].includes(action))throw Error("Unknown DVR action");
   const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
@@ -240,11 +273,13 @@ class DVRCenter{
   }
   if(action==="remove"){
    if(peer){try{await peer.request("remove");}catch(_){}clearInterval(peer.timer);peer.shutdown();this.peers.delete(job.id);}
+   else if(job.streamOnly)this.clearStreamCache(job.id);
    if(child)child.kill("SIGINT");
    job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.changed();this.pump();return this.list();
   }
   if(action==="pause"){
    if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);job.state="paused";job.speed=0;}
+   else if(job.streamOnly&&job.state==="queued"){job.state="paused";this.clearStreamCache(job.id);}
    else if(child){job.state="paused";child.kill("SIGINT");}
    else if(job.state==="queued")job.state="paused";
    else throw Error("Job cannot be paused");
@@ -261,9 +296,22 @@ class DVRCenter{
   let args=[];
   if(action==="file-priority")args=[Math.trunc(Number(value.index)||0),Math.min(7,Math.max(0,Math.trunc(Number(value.priority)||0)))];
   if(action==="select-file")args=[Math.trunc(Number(value.index)||0)];
+  if(action==="stream-start"){
+   const files=Array.isArray(job.files)?job.files:[];
+   const chosen=files.find(f=>f.index===job.selectedFileIndex&&f.video)||files
+    .filter(f=>f.video&&Number(f.size)>0)
+    .sort((a,b)=>{
+     const playability=f=>/\.(mp4|webm|m4v)$/i.test(String(f.path||""))?1:0;
+     return playability(b)-playability(a)||Number(b.size)-Number(a.size);
+    })[0];
+   if(!chosen)throw Error("Torrent metadata has no selectable video file");
+   await peer.request("select",Math.trunc(Number(chosen.index)));
+   job.selectedFileIndex=chosen.index;
+  }
   if(action==="speed-limits")args=[Math.max(0,Math.trunc(Number(value.down)||0)),Math.max(0,Math.trunc(Number(value.up)||0))];
   if(action==="seed-rules")args=[Math.max(0,Number(value.ratio)||0),Math.max(0,Math.trunc(Number(value.minutes)||0))];
   const response=await peer.request(map[action],...args);
+  if(action==="select-file")job.selectedFileIndex=args[0];
   if(action==="trackers"||action==="stream-start")return response;
   this.changed();return this.list();
  }

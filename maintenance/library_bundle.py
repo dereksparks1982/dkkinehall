@@ -36,6 +36,8 @@ class LibraryBundle:
         self.assert_portrait_cards()
         self.dvb_binary=None
         self.dvb_temp=None
+        self.scte35_binary=None
+        self.scte35_temp=None
         self.main_count=0
         self.preload_count=0
 
@@ -110,6 +112,7 @@ class LibraryBundle:
             raise RuntimeError("Library Home/player wiring is incomplete")
 
     def prepare_dvb(self):
+        self.prepare_scte35()  # Independent, additive broadcast diagnostic tool.
         source=self.root/"desktop"/"dvb"
         compiler=shutil.which("c++")
         if not compiler:
@@ -125,12 +128,42 @@ class LibraryBundle:
         except (OSError,subprocess.SubprocessError) as exc:
             print("ATSC helper unavailable:",exc)
     def add_dvb(self,archive):
+        self.add_scte35(archive)
         if not self.dvb_binary:return
         data=self.dvb_binary.read_bytes()
         info=tarfile.TarInfo("./resources/app/bin/dk-atsc")
         info.size=len(data);info.mode=0o755
         archive.addfile(info,io.BytesIO(data))
         self.dvb_temp.cleanup()
+    def prepare_scte35(self):
+        """Add a new VideoLAN-backed MPEG-TS cue inspector, without changing the tuner."""
+        compiler=shutil.which("c++")
+        if not compiler:
+            print("SCTE-35 inspector not built: C++ compiler unavailable.")
+            return
+        source=self.root/"desktop"/"broadcast"
+        self.scte35_temp=tempfile.TemporaryDirectory(prefix="dk-scte35-")
+        binary=Path(self.scte35_temp.name)/"dk-scte35"
+        try:
+            subprocess.run([compiler,"-std=c++17","-O2",
+                "-I",str(source/"vendor"),
+                str(source/"scte35-scan.cpp"),"-o",str(binary)],
+                check=True,timeout=180)
+            self.scte35_binary=binary
+        except (OSError,subprocess.SubprocessError) as exc:
+            print("VideoLAN-backed SCTE-35 inspector unavailable:",exc)
+    def add_scte35(self,archive):
+        if not self.scte35_binary:return
+        binary=self.scte35_binary.read_bytes()
+        info=tarfile.TarInfo("./resources/app/bin/dk-scte35")
+        info.size=len(binary);info.mode=0o755
+        archive.addfile(info,io.BytesIO(binary))
+        notice=self.root/"desktop"/"broadcast"/"vendor"/"bitstream"/"COPYING"
+        license_bytes=notice.read_bytes()
+        license_info=tarfile.TarInfo("./resources/app/third-party/VideoLAN-SCTE35-LICENSE.txt")
+        license_info.size=len(license_bytes);license_info.mode=0o644
+        archive.addfile(license_info,io.BytesIO(license_bytes))
+        self.scte35_temp.cleanup()
     def add_host(self,archive,existing):
         for name,source in ((HOST,self.host),(INDEXER,self.indexer),(GUIDE_SLICE,self.guide_slice)):
             if name in existing:continue

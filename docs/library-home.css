@@ -1880,3 +1880,10 @@ html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.sect
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading button.dk-cinema-rescan.dk-scan-running:hover{background:#a52d3f!important;color:#fff!important}
 
 .dk-cinema #dkCinemaCollection>.section-heading .dk-cinema-clear-folder{background:#922f39!important;color:#fff!important}
+
+/* Duplicate review controls */
+.dk-duplicate-copy{padding:8px;margin:7px 0;border:1px solid #465976;border-radius:5px;overflow-wrap:anywhere}
+.dk-duplicate-actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.dk-duplicate-kept{border-color:#78a98e}
+.dk-duplicate-trash{color:#fff!important;background:#8b2332!important}
+.dk-duplicate-group>button{margin:6px 6px 0 0}

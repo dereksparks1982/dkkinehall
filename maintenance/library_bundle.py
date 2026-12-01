@@ -74,8 +74,8 @@ class LibraryBundle:
                         # only the exact opt-in list selector may override the
                         # default portrait card (never regular Cards/EPG).
                         if (name == "live-tv.css" and target == ".dk-live-card"
-                                and re.sub(r"\\s+", "", selector) ==
-                                    ".dk-live-grid.dk-live-list.dk-live-card"
+                                and re.fullmatch(r"\s*\.dk-live-grid\.dk-live-list\s+\.dk-live-card\s*", selector)
+                                is not None
                                 and normalized == "auto"):
                             continue
                         expected = "3/4" if name == "live-tv.css" and target == ".dk-live-card" else "2/3"

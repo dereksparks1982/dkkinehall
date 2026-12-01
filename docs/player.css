@@ -2220,7 +2220,7 @@ html.dk-standalone dialog.dk-sizeable-menu{
  overscroll-behavior:contain;resize:none!important;
 }
 html.dk-standalone dialog.dk-sizeable-menu>.dk-menu-size-actions{
- position:sticky;bottom:0;z-index:8;grid-column:1/-1;
+ position:sticky;bottom:0;top:calc(100% - 25px);z-index:8;grid-column:1/-1;
  display:flex;justify-content:flex-end;gap:4px;
  width:max-content;max-width:100%;margin:12px 0 0 auto;padding:0;
 }

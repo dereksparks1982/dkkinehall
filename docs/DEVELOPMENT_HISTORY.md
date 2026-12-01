@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — VLC playback statistics in existing Player
+
+Implemented live playback statistics inside the existing Media Information dialog, rather than adding another window or playback engine. Player exposes measured position, duration, speed, buffer, decoder readiness, frames and drops when reported, observed FPS, wait/stall counts and optional existing stream bridge rates. Unsupported counters remain visibly unreported. Timer is active only while the dialog is open, with per-media reset and isolated non-blocking stream stats lookup. Added `docs/playback-statistics.js`, updated Player HTML/CSS/script references, required runtime resource check in the existing Linux updater, and `desktop/tests/playback-statistics.cjs`. Committed directly to main. Source and deterministic helper checks pass; installed decoder/UI acceptance has not been performed.
+
 ## 2026-11-30 — 1.30.0
 
 Added Linux DVB transport streaming from an already scanned ATSC 1.0 station, using the original tuner backend and player instead of launching an alternate player. Helper validates saved channels, reads PAT/PMT, attaches selected-program DVB PID filters, and delivers MPEG-TS via stdout. Native host bridges that output to its existing session-scoped loopback proxy, handles tuner release, channel changes and scanner conflicts, and enables Watch Live on Antenna TV cards. Old helpers are detected by a capability check. Added a C++ synthetic PAT/PMT unit-test fixture and Node source regression assertions. Installed Hauppauge HVR-955Q reception and audio verification remain outstanding. No direct local DVB recording yet.

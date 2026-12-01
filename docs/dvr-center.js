@@ -116,6 +116,54 @@
   const headline=el("header","dk-dvr-header");
   const title=el("div","dk-dvr-heading");title.append(el("h2","","DVR Centre"),el("span","","Downloads · P2P · TV recordings"));
   summary=el("div","dk-dvr-summary");headline.append(title,summary);
+  // Match the Player's arrow + Reset interaction without changing the DVR engines.
+  const sizeKey="dk-kinehall.dvr-centre-size.v1";
+  const sizeReset=button("Reset",()=>resetWindowSize(),"dk-dvr-size-reset");
+  sizeReset.setAttribute("aria-label","Reset DVR Centre size");
+  const sizeGrip=button("⇲",()=>{},"dk-dvr-size-grip");
+  sizeGrip.setAttribute("aria-label","Resize DVR Centre");sizeGrip.title="Drag to resize DVR Centre";
+  let workspace=null,draggingSize=null;
+  const fitWidth=w=>Math.max(Math.min(480,panel.parentElement?.clientWidth||480),Math.min(Math.round(w),panel.parentElement?.clientWidth||Math.round(w)));
+  const fitHeight=h=>Math.max(320,Math.min(1600,Math.round(h)));
+  function applyWindowSize(width,height){
+   if(!workspace)return;
+   panel.style.width=fitWidth(width)+"px";
+   workspace.style.height=fitHeight(height)+"px";
+  }
+  function resetWindowSize(){
+   panel.style.removeProperty("width");
+   workspace?.style.removeProperty("height");
+   try{localStorage.removeItem(sizeKey);}catch(_){}
+  }
+  function restoreWindowSize(){
+   try{
+    const saved=JSON.parse(localStorage.getItem(sizeKey)||"null");
+    if(saved&&Number.isFinite(saved.width)&&Number.isFinite(saved.height))
+     applyWindowSize(saved.width,saved.height);
+   }catch(_){}
+  }
+  sizeGrip.addEventListener("pointerdown",event=>{
+   if(event.button!==0||!workspace)return;
+   const bounds=panel.getBoundingClientRect();
+   draggingSize={id:event.pointerId,x:event.clientX,y:event.clientY,width:bounds.width,height:workspace.getBoundingClientRect().height};
+   sizeGrip.setPointerCapture(event.pointerId);event.preventDefault();
+  });
+  sizeGrip.addEventListener("pointermove",event=>{
+   if(!draggingSize||draggingSize.id!==event.pointerId)return;
+   applyWindowSize(draggingSize.width+event.clientX-draggingSize.x,
+    draggingSize.height+event.clientY-draggingSize.y);
+  });
+  const stopSizing=event=>{
+   if(!draggingSize||draggingSize.id!==event.pointerId)return;
+   draggingSize=null;
+   try{localStorage.setItem(sizeKey,JSON.stringify({width:panel.getBoundingClientRect().width,height:workspace.getBoundingClientRect().height}));}catch(_){}
+  };
+  sizeGrip.addEventListener("pointerup",stopSizing);
+  sizeGrip.addEventListener("pointercancel",stopSizing);
+  window.addEventListener("resize",()=>{
+   if(panel?.hidden||!workspace||!panel.style.width)return;
+   panel.style.width=fitWidth(panel.getBoundingClientRect().width)+"px";
+  });
   const tools=el("div","dk-dvr-toolbar");
   address=el("input","dk-dvr-address");address.id="dkDvrAddress";address.type="text";address.maxLength=8192;
   address.placeholder="Paste video URL or magnet link";address.setAttribute("aria-label","Video URL or magnet link");
@@ -130,7 +178,7 @@
   for(const [id,label] of [["start","▶ Start"],["pause","Ⅱ Pause"],["stop","■ Stop"],["remove","✕ Remove"],["queue-up","↑ Priority"],["queue-down","↓ Priority"]]){
    const b=button(label,()=>selectedAction(id));b.dataset.dvrAction=id;controls.append(b);
   }
-  const workspace=el("div","dk-dvr-workspace");
+  workspace=el("div","dk-dvr-workspace");
   sidebar=el("aside","dk-dvr-groups");sidebar.setAttribute("aria-label","DVR job groups");
   sidebar.append(el("h3","","Jobs"));
   for(const [id,label] of categories){const b=button(label,()=>{filter=id;paintGroups();paintTable();paintFooter();},"dk-dvr-group");b.dataset.dvrFilter=id;b.setAttribute("aria-pressed",String(id===filter));sidebar.append(b);}
@@ -159,7 +207,8 @@
   main.append(area,splitter,inspector);workspace.append(sidebar,main);
   footer=el("footer","dk-dvr-footer");
   notice=el("p","dk-dvr-alert");notice.hidden=true;notice.setAttribute("role","alert");
-  panel.append(headline,tools,controls,notice,workspace,footer);
+  panel.append(headline,tools,controls,notice,workspace,footer,sizeReset,sizeGrip);
+  restoreWindowSize();
   $("libraryStatus").after(panel);
   panel.addEventListener("keydown",event=>{
    if(event.target.closest("input,select,textarea,button")||!["ArrowUp","ArrowDown"].includes(event.key))return;

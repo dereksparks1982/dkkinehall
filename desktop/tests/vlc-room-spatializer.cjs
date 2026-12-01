@@ -6,7 +6,7 @@ const fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,"../..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const api=require("../../docs/room-spatializer.js");
-const approximate=(a,b)=>Math.abs(a-b)<1e-8;
+const approx=(a,b)=>Math.abs(a-b)<1e-8;
 assert.deepEqual(api.normalize({}),api.defaults);
 assert.equal(api.normalize({enabled:"true"}).enabled,false,"only explicit true enables effect");
 assert.equal(api.normalize({enabled:true}).enabled,true);

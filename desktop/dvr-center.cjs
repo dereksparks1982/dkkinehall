@@ -265,7 +265,7 @@ class DVRCenter{
  async launchP2P(job,bin){
   const folder=job.streamOnly?this.streamDestination(job):this.destination();
   const peer=new PeerProcess(bin,job,this.base,()=>{
-   if(job.streamOnly)this.clearStreamCache(job.id);
+   if(job.streamOnly&&(!this.peers.has(job.id)||this.peers.get(job.id)===peer))this.clearStreamCache(job.id);
    this.bandwidthApplied.delete(job.id);
    if(this.peers.get(job.id)!==peer)return;
    this.peers.delete(job.id);clearInterval(peer.timer);
@@ -276,7 +276,7 @@ class DVRCenter{
   this.peers.set(job.id,peer);
   job.state="getting-metadata";job.error="";this.changed();
   try{
-   const restored=fs.existsSync(peer.resumeFile);
+   const restored=!job.streamOnly&&fs.existsSync(peer.resumeFile);
    let result;
    if(restored){try{result=await peer.request("restore");}catch(_){result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);}}
    else result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);

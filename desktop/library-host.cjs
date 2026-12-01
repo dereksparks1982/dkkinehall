@@ -3585,7 +3585,7 @@ function approvedCinemetaCatalog(url){
   if(!["v3-cinemeta.strem.io","cinemeta-catalogs.strem.io"].includes(url.hostname))return false;
   const name=url.hostname==="cinemeta-catalogs.strem.io"?url.pathname.replace(/^\/top(?=\/catalog\/)/,""):url.pathname;
   return /^\/catalog\/(?:movie|series)\/top(?:\/genre=(?:Action|Adventure|Animation|Biography|Comedy|Crime|Documentary|Drama|Family|Fantasy|History|Horror|Music|Mystery|Romance|Sci-Fi|Sport|Thriller|War|Western))?\.json$/.test(name)||
-    /^\/catalog\/(?:movie|series)\/top\/search=[A-Za-z0-9%._+~-]{1,180}\.json$/.test(name);
+    /^\/catalog\/(?:movie|series)\/top\/search=[^/]{1,180}\.json$/.test(name);
 }
 function identicalCinemetaPath(a,b){
   const normalize=path=>path.replace(/^\/top(?=\/catalog\/)/,"");

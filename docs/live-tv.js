@@ -103,12 +103,12 @@ function parseDate(s){
  return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/1000-offset*60;
 }
 const antennaGuideAliases=Object.freeze({
- "3.1":["KSNW-DT","KSNW"],"3.2":["KSNW-DT2","T Mundo"],
+ "3.1":["KSNW-DT1","KSNW-DT","KSNW"],"3.2":["KSNW-DT2","T Mundo"],
  "3.3":["KSNW-DT3","ION"],"3.4":["KSNW-DT4","BUSTED"],
- "8.1":["KPTS-DT","KPTS"],"8.2":["KPTS-DT2","Explore"],
+ "8.1":["KPTS-DT1","KPTS-DT","KPTS"],"8.2":["KPTS-DT2","Explore"],
  "8.3":["KPTS-DT3","Create"],"8.4":["KPTS-DT4","KPTSKID"],
- "10.1":["KAKE-DT","KAKE"],"12.1":["KWCH-DT","KWCH"],
- "24.1":["KSAS-DT","KSAS"],"33.1":["KSCW-DT","KSCW"]
+ "10.1":["KAKE-DT1","KAKE-DT","KAKE"],"12.1":["KWCH-DT1","KWCH-DT","KWCH"],
+ "24.1":["KSAS-DT1","KSAS-DT","KSAS"],"33.1":["KSCW-DT1","KSCW-DT","KSCW"]
 });
 const isWichitaAntenna=()=>localChannels.some(row=>/^(?:ksnw|kpts|kake|kwch)/i.test(String(row.name||"")));
 const antennaAliasesFor=row=>isWichitaAntenna()?antennaGuideAliases[row.number]||[]:[];
@@ -154,7 +154,7 @@ async function play(row){
   if(row.kind==="atsc")report(
     /Updated ATSC stream helper/.test(cause)?"Update Kinehall to activate antenna playback.":/permissions|unavailable|device/i.test(cause)?"Hauppauge tuner unavailable or permission denied.":"Cannot tune this antenna channel. Run Scan Antenna and check signal.",
     /Updated ATSC stream helper/.test(cause)?"Обновите Kinehall для просмотра эфирных каналов.":/permissions|unavailable|device/i.test(cause)?"ТВ-тюнер недоступен или нет разрешения.":"Не удалось настроить эфирный канал. Повторите поиск и проверьте сигнал.");
-  else report("Cannot open channel or unsupported stream.","Не удалось открыть канал или поток не поддерживается.");
+  else report((row.kind==="virtual"?"Virtual channel unavailable: ":"Channel unavailable: ")+(cause||"No playable source responded.").slice(0,185),"Канал недоступен. Проверьте источник.");
  }}
  finally{setBusy(false);}
 }
@@ -591,7 +591,8 @@ async function autoGuide(force=false){
  const chosen=country||directoryCountry;
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
  const localGuide=mode==="antenna"&&localChannels.length>0;
- const urls=localGuide?[...new Set([...localBroadcastGuideSources,...guideSources])]:[...new Set([...guideSources,...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,4);
+ const localSources=isWichitaAntenna()?["https://vcicio.github.io/US-EPG/states/KS.xml.gz",...localBroadcastGuideSources]:localBroadcastGuideSources;
+ const urls=localGuide?[...new Set([...localSources,...guideSources])]:[...new Set([...guideSources,...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,4);
  if(!urls.length){if(force)report("Select a supported country or enter a free XMLTV guide URL.","Выберите поддерживаемую страну или введите адрес бесплатной телепрограммы.");return;}
  const rev=serial;for(const url of urls){if(!epoch(rev))break;const success=await fetchGuide(url,force);if(success&&guideTargetRows().every(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)))break;}
 
@@ -625,6 +626,7 @@ async function loadBuiltin(id,force=false){
  builtinLoading.add(id);
  try{
   const data=await bridge.liveTvResource(source.url,"playlist");
+  readGuideHeader(data.text);
   if(/#EXT-X-(?:TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE)/i.test(data.text))throw Error("Media manifest, not a channel list");
   const rows=builtin.decorate(parsePlaylist(data.text,validURL(data.url)||source.url),source);
   if(!rows.length)throw Error("Empty directory");

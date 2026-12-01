@@ -2451,6 +2451,7 @@ async function discover(ticket,kind="movie"){
  const preferred=discoverTaste.genres;
  const genre=preferred.length?preferred[Math.floor(Math.random()*preferred.length)]:
   publicGenres.find(g=>seriesKey(g)===top)||publicGenres.find(g=>local&&cinemaGenres(local).some(x=>seriesKey(x)===seriesKey(g)));
+ const targetEra=discoverTasteApi?.periods?.[discoverTaste.period];
  let rows=[];
  try{
   // Fetch more than the current popular 100 so decade preferences can find
@@ -2459,14 +2460,23 @@ async function discover(ticket,kind="movie"){
   const batches=await Promise.all(pages.map(skip=>discoveryRows(genre,kind,skip).catch(()=>[])));
   rows=batches.flat();
   if(!rows.length&&genre)rows=await discoveryRows(null,kind);
+  // Genre catalog pages can skew contemporary. Search the broader catalog
+  // before falling back to other pre-2000 classics.
+  if(kind==="movie"&&targetEra&&targetEra[1]<2000&&
+   !rows.some(item=>{const y=discoverTasteApi.year(item);return y>=targetEra[0]&&y<=targetEra[1];})){
+   const classicPages=await Promise.all([0,100,200,300,400].map(skip=>discoveryRows(null,kind,skip).catch(()=>[])));
+   rows=rows.concat(...classicPages);
+  }
  }catch(_){} 
  if(ticket!==featureEpoch||homePage!=="home"){externalBusy=false;return;}
  externalBusy=false;
  const indexed=discoveryIdentity?.ownedIndex(all,kind);
  const candidates=indexed?discoveryIdentity.candidates(rows,indexed):[];
  const fresh=candidates.filter(r=>!discovered.has(kind+":"+r.id));
- const r=discoverTasteApi?.choose(fresh.length?fresh:candidates,discoverTaste,new Set())||
-  (fresh.length?fresh:candidates)[0];
+ // Reuse a seen vintage title rather than showing a modern film as fallback.
+ const r=(fresh.length&&discoverTasteApi?.choose(fresh,discoverTaste,new Set()))||
+  discoverTasteApi?.choose(candidates,discoverTaste,new Set())||
+  (!discoverTasteApi?(fresh[0]||candidates[0]):null);
  if(!r){
   // Keep a visible outside-category result instead of silently reverting to
   // owned movies, which made the broken catalog look like failed rotation.

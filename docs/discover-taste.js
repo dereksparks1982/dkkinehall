@@ -27,6 +27,11 @@
   if(range){
    const era=options.filter(r=>{const y=year(r);return y>=range[0]&&y<=range[1];});
    if(era.length)options=era;
+   else if(range[1]<2000){
+    // Never substitute a modern film for an explicitly chosen vintage era.
+    options=options.filter(r=>{const y=year(r);return y>=1900&&y<2000;});
+    if(!options.length)return null;
+   }
   }
   const genresPreferred=options.filter(r=>genreMatch(r,p));
   if(p.genres.length&&genresPreferred.length)options=genresPreferred;

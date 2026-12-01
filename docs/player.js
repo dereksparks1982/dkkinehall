@@ -6795,6 +6795,75 @@
     contextMenu.scrollTop = scrollTop;
     fitContextMenu();
   };
+  // VLC-style Statistics in the original Media Information dialog.
+  // Reading the HTMLMediaElement is safe for both files and network streams;
+  // unavailable decoder counters remain "Not reported", not invented zeros.
+  const playbackStats=window.DKPlaybackStatistics?.createTracker?.()||null;
+  const mediaStatsEntries=[
+    ["State",v=>v.state],
+    ["Position",v=>v.position.toFixed(1)+" s"],
+    ["Duration",v=>v.duration===null?"Live / unknown":v.duration.toFixed(1)+" s"],
+    ["Playback speed",v=>v.speed.toFixed(2)+"×"],
+    ["Video size",v=>v.width&&v.height?v.width+" × "+v.height:"Not reported"],
+    ["Buffered ahead",v=>v.ahead.toFixed(1)+" s"],
+    ["Buffered ranges",v=>String(v.ranges)],
+    ["Buffered total",v=>v.bufferedSeconds.toFixed(1)+" s"],
+    ["Decoder ready state",v=>String(v.readyState)+" / 4"],
+    ["Video frames",v=>v.totalFrames===null?"Not reported":String(v.totalFrames)],
+    ["Dropped frames",v=>v.droppedFrames===null?"Not reported":String(v.droppedFrames)],
+    ["Corrupted frames",v=>v.corruptFrames===null?"Not reported":String(v.corruptFrames)],
+    ["Observed frame rate",v=>v.decodedFps===null?"Not reported":v.decodedFps.toFixed(1)+" fps"],
+    ["Observed stalls",v=>String(v.stalls)],
+    ["Observed waits",v=>String(v.waits)],
+    ["Network throughput",v=>v.measuredBps===null?"Not reported":(v.measuredBps/1e6).toFixed(2)+" Mbps"],
+    ["Selected stream bitrate",v=>v.selectedBitrate===null?"Not reported":(v.selectedBitrate/1e6).toFixed(2)+" Mbps"],
+    ["Segment retries",v=>v.retries===null?"Not reported":String(v.retries)]
+  ];
+  const mediaStatsCells=[];
+  const mediaStatsDetails=byId("mediaStatsDetails");
+  if(mediaStatsDetails&&playbackStats){
+    for(const [label] of mediaStatsEntries){
+      const dt=document.createElement("dt"),dd=document.createElement("dd");
+      dt.textContent=label;dd.textContent="Not reported";
+      mediaStatsDetails.append(dt,dd);mediaStatsCells.push(dd);
+    }
+  }
+  let mediaStatsTimer=null,statsRequestPending=false,lastInfoStreamStats=0;
+  const stopMediaStats=()=>{
+    if(mediaStatsTimer!==null){clearInterval(mediaStatsTimer);mediaStatsTimer=null;}
+  };
+  const refreshMediaStats=()=>{
+    if(infoPanel.hidden||!current()){stopMediaStats();return;}
+    if(!playbackStats)return;
+    const item=current();
+    const stats=playbackStats.sample(media,item,{
+      stopped:state.stopped,
+      streamStats:isStream(item)?streamStats:null
+    });
+    for(let i=0;i<mediaStatsCells.length;i++)
+      mediaStatsCells[i].textContent=mediaStatsEntries[i][1](stats);
+    // The stream overlay has an independent opt-in visibility setting.
+    // Media Information may request the same already-available counters
+    // without enabling a permanent on-picture overlay or restarting media.
+    if(isStream(item)&&streamBridge?.networkStreamStats&&item.networkToken&&
+        !statsRequestPending&&Date.now()-lastInfoStreamStats>=2500){
+      statsRequestPending=true;lastInfoStreamStats=Date.now();
+      Promise.resolve().then(()=>streamBridge.networkStreamStats(item.networkToken))
+        .then(value=>{
+          if(current()===item&&value&&typeof value==="object")
+            streamStats={...(streamStats||{}),...value};
+        }).catch(()=>{}).finally(()=>{statsRequestPending=false;});
+    }
+  };
+  const startMediaStats=()=>{
+    stopMediaStats();refreshMediaStats();
+    if(!infoPanel.hidden)mediaStatsTimer=setInterval(refreshMediaStats,1000);
+  };
+  for(const kind of ["waiting","stalled"])
+    media.addEventListener(kind,()=>{
+      if(current()&&!state.stopped&&!media.paused&&!media.seeking)
+        playbackStats?.record(current(),kind);
+    });
   const openMediaInfo = () => {
     const item = current();
     if (!item) return;
@@ -6842,11 +6911,13 @@
         item.embeddedSubtitles.map(t => (t.name || t.language || "Subtitle") + " (" + t.codec + ")").join(", ") :
         item.mkvInspection === "pending" ? "Scanning…" : "None in inspected header");
     infoPanel.hidden = false;
+    startMediaStats();
     keepControlsVisible();
     byId("closeMediaInfo").focus();
   };
   byId("closeMediaInfo").addEventListener("click", () => {
     infoPanel.hidden = true;
+    stopMediaStats();
     revealControls();
   });
   screen.addEventListener("contextmenu", event => {

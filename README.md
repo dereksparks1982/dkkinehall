@@ -36,6 +36,10 @@ No mandatory account, subscription or internet connection for local playback. On
 
 Separate sources: `docs/sleep-timer.js` and `docs/sleep-timer.css`; `docs/index.html` only loads these resources after the original player. Test: `node desktop/tests/sleep-timer.cjs`. Source inspection was performed, but actual installed/native playback acceptance remains pending.
 
+## Transport icon direction correction (2026-11-30)
+
+The owner's requested transport glyphs now show the **Play triangle while playback is running** and the **Pause symbol while playback is paused or stopped**, for the standalone icon layout and text fallback. This changes only displayed glyphs. Clicking retains the original play/pause action, accessible action labels, and red-while-playing/white-while-paused state colors. Regression guard: `node desktop/tests/player-icon-direction.cjs`. Installed acceptance is pending the normal update.
+
 ## State-colored playback controls (2026-11-30)
 
 The existing Player button colors now reflect their actual states without replacing any player or audio logic. **Play/Pause** is white while paused or stopped and red while playing. **Volume** is white when sound is enabled and red when muted (including zero volume). The existing player JS maintains the state classes and the original muted Imperial Cinema styling applies in all states. Recording remains the corrected red square button. Source checks: `node desktop/tests/player-state-colors.cjs`; installed appearance acceptance remains pending until the existing installation is updated.

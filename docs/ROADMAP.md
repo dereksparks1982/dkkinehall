@@ -1,5 +1,10 @@
 # DK Kinehall master development and acceptance roadmap
 
+## VLC parity: opt-in wave/water picture distortion (2026-12-01)
+
+**Source built on `main`:** Original Player → Picture Enhancements adds **Wave / water distortion (0 = Off)** within the existing settings list, without adding a new menu or changing any existing decoders, selectors, transport controls or playback state. Zero explicitly bypasses the effect. Nonzero values run a bounded 0–18 px SVG turbulence/displacement display filter on the video element only; subtitles, PGS, audio, source bytes, conversions, recordings and the Library remain untouched. The existing global/video/series picture preferences, custom presets and Reset Picture include the new neutral-default slider. The separate pure helper is `docs/video-wave-distortion.js`, with source regression `desktop/tests/vlc-video-wave-effect.cjs`. This is a lightweight visual counterpart to VLC's wave effects, not a claim of native VLC rendering-filter parity. Actual animated-filter performance and visual acceptance on Ubuntu remain open.
+
+
 ## Playback: explicit Library Play versus Add to Queue (2026-12-01)
 
 **Source built on `main`:** When a new Library movie or episode is explicitly played, the original Player now uses a distinct `play-now` queue intent and activates it immediately, even while another item is running. **Add to Queue** retains its noninterrupting behavior; generic file Open and Restore plans are unchanged. A success message for queue insertion no longer masks an explicit playback failure; the original Player now leaves a readable mapped failure notification and logs the underlying error. Player and queue-script cache keys were advanced for local updates. Isolated regression: `desktop/tests/library-play-now.cjs`. Real South Park playback on the user's Ubuntu installation must still be checked after updating; this commit does not certify codecs or hardware.

@@ -1,3 +1,9 @@
+## 1.49.0 Favorites (2026-12-01)
+
+Renamed Watchlist to Favorites while preserving its existing localStorage key and saved movie/series IDs. Added top-left toggle stars to movie, series, episode, Continue Watching and Up Next cards; bottom-right star on Player queue items matched to indexed movies/episodes. Individual episodes have independent favorite identities; Favorites separates Movies, TV Shows and Episodes in collapsible sections. Shared storage-change events update both views; existing context actions and movie detail options use Favorites labels. Non-indexed queue items must be matched to the library before starring. Discover preference integration, identity stability across changed file IDs and installed cross-view verification remain pending. No media modifications. Packaging/tagging unverified.
+
+---
+
 ## 1.48.0 Library Management scoped scanning (2026-12-01)
 
 Replaced the combined Scan Library button inside Library Management with Scan Movies and Scan TV in their respective source groups, between Add Folder and Clear. Each calls the existing manual collection-scoped scanner with its explicit source kind. Empty source groups disable their scan button; active operations prevent overlapping scans. Existing folder assignments, clear controls, history preservation, Reset Entire Library and scan actions elsewhere remain unchanged. Installed UI, compiled packaging and tagging remain unverified.

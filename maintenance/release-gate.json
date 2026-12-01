@@ -35,5 +35,5 @@
   "reason": "Development source is not an accepted, fully verified standalone release. Do not update the installed player.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.34.0"
+  "development_version": "1.35.0"
 }

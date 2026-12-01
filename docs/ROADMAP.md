@@ -1,5 +1,17 @@
 # DK Kinehall master development and acceptance roadmap
 
+## Next phase after VLC parity: DK Kinehall DVR (2026-12-01)
+
+The sidebar button has been renamed **DVR** below Collections. Its existing route remains wired to the functional Live TV recording manager. This is a **label change and planning milestone**, NOT a claim that yt-dlp or the old P2P engine has been imported.
+
+**Owner priority:** Finish and consolidate current VLC parity/native playback work first, then expand DVR into one acquisition/recording center: yt-dlp downloads including supported YouTube URLs, the recovered DK Media Plus libtorrent P2P engine, Kinehall's existing screen/window capture, broadcast/antenna/IPTV DVR, a unified jobs/history view, actual output quality inspection, preview and explicit optional Add to Library. Preserve Kinehall's current playback reliability, single-window layout, privacy and source media. User controls all downloads/transfers, recording paths and imports. No profile tracking or ad telemetry.
+
+**Verified upstream:** `dereksparks1982/dkmediaplus` at `6b99ca5244cbbc5d24a104e033b9106e649782be`, notably `src/p2p_engine.{hpp,cpp}`, `src/p2p_stream_server.{hpp,cpp}`, `src/ytdlp_stream_server.{hpp,cpp}`, `src/youtube_compat.{hpp,cpp}`, `modules-p2p-network.js` and CMake's `libtorrent-rasterbar` linkage. `REDDMEDIA_P2P_STUB` is nonfunctional as a transfer engine; yt-dlp feeder is not a complete file-saving downloader. Use targeted native adapters rather than importing the entire old UI.
+
+**Full planned integration contract:** [DVR_INTEGRATION_PLAN.md](DVR_INTEGRATION_PLAN.md). Treat this linked plan as the source of truth rather than repeating it in multiple roadmaps. Implement only when the VLC parity work is finished/accepted, and keep the existing Live TV recording screen functioning until its job surface is safely unified.
+
+**Public-release preference:** Aim for near-complete reliability before promoting Kinehall publicly; don't create a permanent flood of public feature requests or commit to individual deadlines. Continue on a single `main` branch with no GitHub Actions; acceptance is on the installed standalone application, not only source checks.
+
 ## Sidebar states and Recordings shortcut (2026-12-01)
 
 **Source committed to `main`:** Sidebar Recordings now appears immediately below Collections and above the unchanged red Player button, opening the pre-existing Live TV DVR manager and its recording folder, scheduled and completed jobs, cancellation and series rules. Navigating between Live TV and Recordings updates the selected sidebar destination without adding another recording implementation. Inactive sidebar buttons are blue; selected buttons are white **except Home, which remains blue at all times**; Player retains its current red styling. Expanded, collapsed and narrow layouts share the final state override. The `library-home.js`, `live-tv.js`, and `library-home.css` script/styles are cache-revisioned in `library.html`. Regression contract: `desktop/tests/library-sidebar-selected-color.cjs`. Real installed-UI visual and DVR hardware acceptance is pending.

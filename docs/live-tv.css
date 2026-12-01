@@ -153,3 +153,5 @@ html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-tile[aria-pr
 html.dk-standalone body .dk-live-guidebar{gap:6px;margin:8px 0}
 html.dk-standalone body .dk-live-guidebar h2{font-size:17px;margin-right:auto}
 html.dk-standalone body .dk-live-guidebar .dk-live-small{padding:6px 9px}
+
+.dk-virtual-network-row>strong{font-size:1rem}.dk-station-drop{flex:1 1 100%;min-height:52px;display:grid;place-items:center;border:2px dashed #7798bb;border-radius:7px;color:#edf5ff;background:#17243b;padding:8px;text-align:center;box-sizing:border-box}.dk-station-drop.dk-drop-active{border-color:#edc54e;background:#354b66;color:#fff}.dk-station-drop[data-busy]{opacity:.55;pointer-events:none}

@@ -1247,3 +1247,26 @@ html.dk-standalone body .dk-cinema.dk-library-list-view .library-poster > .dk-wa
 .dk-discover-details-dialog .dk-discovery-source-row{gap:7px;max-height:none;overflow:visible}
 .dk-discover-details-dialog .dk-discovery-source-chip{font-size:.83rem;padding:8px 11px}
 .dk-discover-details-dialog .dk-discovery-service-picker{max-height:170px;overflow:auto}
+
+
+/* Single consistent silver-blue divider across Discover, Continue Watching,
+ * Up Next and the Movies/TV browsing shelves. No extra cards or clipping. */
+html.dk-standalone .dk-cinema-home #continueSection,
+html.dk-standalone .dk-cinema-home #libraryUpNextSection,
+html.dk-standalone .dk-cinema-watch #dkCinemaShelves > .library-section,
+html.dk-standalone .dk-cinema:not(.dk-cinema-home):not(.dk-cinema-watch) #dkCinemaCollection{
+ position:relative;
+}
+html.dk-standalone .dk-cinema-home :is(#continueSection,#libraryUpNextSection)::before,
+html.dk-standalone .dk-cinema-watch #dkCinemaShelves > .library-section::before,
+html.dk-standalone .dk-cinema:not(.dk-cinema-home):not(.dk-cinema-watch) #dkCinemaCollection::before{
+ content:"";display:block;width:100%;height:2px;min-height:2px;
+ background:linear-gradient(90deg,#e3edfccc 0%,#709cd2aa 39%,#d8e5f2a0 70%,transparent 100%);
+ border-radius:999px;box-shadow:0 1px 5px #33578355;
+ margin:0 0 9px;pointer-events:none;
+}
+html.dk-standalone .dk-cinema-home :is(#continueSection,#libraryUpNextSection)[hidden]::before,
+html.dk-standalone .dk-cinema-watch #dkCinemaShelves[hidden] > .library-section::before,
+html.dk-standalone .dk-cinema #dkCinemaCollection[hidden]::before{
+ content:none;
+}

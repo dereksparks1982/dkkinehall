@@ -45,8 +45,13 @@ class Node {
   if(selector==="[data-dvr-action]")return items.filter(x=>x.dataset.dvrAction);
   if(selector==="[data-dvr-filter]")return items.filter(x=>x.dataset.dvrFilter);
   if(selector==="[data-sort]")return items.filter(x=>x.dataset.sort);
-  return items;
+  if(selector==="[data-dvr-custom-label]")return items.filter(x=>x.dataset.dvrCustomLabel);
+  if(selector.startsWith("."))return items.filter(x=>x.className?.split(" ").includes(selector.slice(1)));
+  return [];
  }
+ querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
+ remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(x=>x!==this);}
+ getBoundingClientRect(){return {width:900,height:600};}
  matches(){return false;}
  setPointerCapture(){}
  hasPointerCapture(){return false;}
@@ -74,7 +79,7 @@ const bridge={
  liveTvDVR:async(action,value)=>{calls.push(["tv",action,value]);return action==="status"?tvStatus:{ok:true};},
  onDVRIncoming:()=>{},onDVRChanged:()=>{}
 };
-const window={DKLibraryBridge:bridge,DKLiveTV:{close:()=>{}},dispatchEvent:()=>{}};
+const window={DKLibraryBridge:bridge,DKLiveTV:{close:()=>{}},dispatchEvent:()=>{},addEventListener:()=>{}};
 vm.runInNewContext(src,{window,document,Event:class Event{},setInterval:()=>1,clearInterval:()=>{}},{timeout:5000});
 (async()=>{
  window.DKDVR.open();

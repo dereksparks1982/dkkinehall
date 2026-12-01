@@ -135,6 +135,7 @@ function programBlock(label,translated,p){
  return d;
 }
 async function play(row){
+ if(row.offAir){report("Off Air — no matching media.","Off Air");return;}
  if(busy)return;const rev=serial;setBusy(true);report("Opening channel…","Открытие канала…");
  try{
   let id=row.kind==="atsc"?row.device+"|"+row.number:row.id;
@@ -199,7 +200,7 @@ function render(){
   const card=el("article","dk-live-card"),identity=el("div","dk-live-identity"),art=el("div","dk-live-art"),name=el("div","dk-live-name");
   attachLogo(art,row);
   const channelTitle=el("strong","dk-live-channel-title",row.name);channelTitle.title=row.name;name.append(channelTitle);
-  const location=row.region&&builtin?.states?.[row.region]?flag("US")+" "+builtin.states[row.region]:row.country?flag(row.country)+" "+countryLabel(row.country):row.kind==="url"?tr("Country unknown","Страна неизвестна"):tr("Local tuner","Местный тюнер");
+  const location=row.kind==="virtual"?(row.offAir?"Off Air":row.network||"My TV"):row.region&&builtin?.states?.[row.region]?flag("US")+" "+builtin.states[row.region]:row.country?flag(row.country)+" "+countryLabel(row.country):row.kind==="url"?tr("Country unknown","Страна неизвестна"):tr("Local tuner","Местный тюнер");
   const locationText=[row.number,location].filter(Boolean).join(" · ");
   const countryLine=el("small","dk-live-country",locationText);countryLine.title=locationText;name.append(countryLine);
   const details=[(row.categories||[]).map(categoryName).join(", "),(row.languages||[]).map(languageName).join(", ")].filter(Boolean).join(" · ");
@@ -208,8 +209,8 @@ function render(){
   const star=el("button","dk-live-small dk-live-save");star.type="button";paintSavedStar(star,row);star.addEventListener("click",()=>saveRow(row,star));
   identity.append(art,name,star);
   const {current,next}=guideInfo(row);
-  const info=el("div","dk-live-programs");info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
-  const watch=button("Watch Live","Смотреть",()=>void play(row),"dk-live-small dk-live-watch");
+  const info=el("div","dk-live-programs");if(row.offAir)info.append(el("strong","dk-live-muted","Off Air — no matching media"));else info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
+  const watch=button(row.offAir?"Off Air":"Watch Live","Смотреть",()=>void play(row),"dk-live-small dk-live-watch");watch.disabled=!!row.offAir;
   const actions=el("div","dk-live-card-actions");actions.append(watch,button("Schedule","Расписание",()=>showSchedule(row)));
   const record=button("Record","Запись",()=>showRecord(row));record.disabled=row.kind!=="url";actions.append(record);
   card.append(identity,info,actions);frag.append(card);
@@ -312,7 +313,7 @@ function syncFilters(rows){
 const myTVMarks=[["Movies","#344e73","M4 5h16v14H4z M4 9h16 M8 5v4 M16 5v4 M9 12l5 3-5 3z"],["Cartoons","#986025","M4 5h16v12H9l-5 4z M8 10h1 M15 10h1 M8 13q4 5 8 0"],["Classics","#75664f","M4 7h16v13H4z M4 7l15-4 1 4 M8 7l2 3 M14 6l2 3 M8 15h8"],["Westerns","#925d3b","M3 16q9 5 18 0l-5-3-2-7h-4l-2 7z M8 13h8"],["Holiday","#36705c","M12 3l-6 8h3l-5 6h16l-5-6h3z M12 17v4"],["Horror","#823e49","M5 12a7 7 0 1 1 14 0v4l-3 3H8l-3-3z M8 12h2 M14 12h2 M10 19v-3 M14 19v-3"],["Sci-Fi","#375d87","M3 14q9-7 18 0-9 7-18 0z M8 11a4 4 0 0 1 8 0 M8 19l-2 2 M16 19l2 2"],["Comedy","#976b31","M4 5h16v9q-8 12-16 0z M8 10h1 M15 10h1 M8 14q4 5 8 0"],["Action","#a34d32","M13 3L5 13h6l-1 8 9-12h-7z"],["Drama","#765080","M3 4h12v8q-6 8-12 0z M7 9h1 M11 9h1 M6 13q3 3 6 0 M17 8h4v9q-4 6-8 1"],["Crime","#46596d","M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0z M15 15l6 6"],["War","#626a48","M4 15h16 M6 15v-3a6 6 0 0 1 12 0v3 M3 15v3h18v-3 M9 18v3h6v-3"],["Documentary","#3b7179","M4 7h11v12H4z M15 11l5-3v10l-5-3z M7 4h5"],["Retro TV","#806444","M3 7h18v13H3z M7 3l5 4 5-4 M6 10h10v7H6z M19 11v4"],["Family","#477467","M12 20L4 12a5 5 0 0 1 8-6 5 5 0 0 1 8 6z"],["Fantasy","#68518d","M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z M19 3v4 M17 5h4 M5 17v4 M3 19h4"],["Thriller","#754456","M12 3l9 17H3z M12 9v5 M12 17h.01"],["80s Cinema","#98608b","M3 6h18v12H3z M7 9h10l2 6H5z M9 12h.01 M15 12h.01"],["90s Cinema","#397c84","M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M15 5l3 3"],["History","#766343","M3 8l9-5 9 5z M5 10v8 M10 10v8 M14 10v8 M19 10v8 M3 20h18"]];
 function myTVMark(row){
  if(row.kind!=="virtual")return null;
- const mark=myTVMarks[Number(row.number)-1];
+ const mark=row.radio?[row.name, row.network==="GTA V"?"#426b56":row.network==="GTA Vice City"?"#86517f":"#87653d","M4 9h16v11H4z M4 9l14-5 M8 13h4 M8 16h4 M16 14a2 2 0 1 0 0 4a2 2 0 1 0 0-4"]:myTVMarks.find(m=>m[0]===row.name);
  if(!mark||mark[0]!==row.name)return null;
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 64 48");svg.setAttribute("width","100%");svg.setAttribute("height","100%");svg.setAttribute("aria-hidden","true");
@@ -320,7 +321,7 @@ function myTVMark(row){
  add("rect",{x:1,y:1,width:62,height:46,rx:8,fill:mark[1],stroke:"#ffffff","stroke-opacity":".28"});
  const g=add("g",{transform:"translate(20 3)",fill:"none",stroke:"#fff","stroke-width":"1.6","stroke-linecap":"round","stroke-linejoin":"round"});
  add("path",{d:mark[2]},g);
- const label=add("text",{x:32,y:39,"text-anchor":"middle",fill:"#fff","font-size":mark[0].length>9?7:8,"font-weight":"bold","font-family":"sans-serif"});label.textContent=mark[0].toUpperCase();
+ const label=add("text",{x:32,y:39,"text-anchor":"middle",fill:"#fff","font-size":mark[0].length>9?7:8,"font-weight":"bold","font-family":"sans-serif"});label.textContent=row.radio?"RADIO":mark[0].toUpperCase();
  return svg;
 }
 function attachLogo(art,row){
@@ -706,10 +707,11 @@ function paintVirtualList(){
  for(const channel of virtualState?.channels||[]){
   const row=virtualRows.find(x=>x.id===channel.id),line=el("div","dk-virtual-network-row");
   line.append(el("strong","",channel.number+" · "+channel.name),
-   el("small","dk-live-muted",(row?.count||0)+" indexed titles · "+(channel.kind==="radio"?"Radio · "+channel.network:"Commercial-free")+
+   el("small","dk-live-muted",(row?.offAir?"Off Air · ":(row?.count||0)+" indexed titles · ")+(channel.kind==="radio"?"Radio · "+channel.network:"Commercial-free")+
     (row?.estimated?" · programme times may be approximate":"")));
   if(channel.kind==="radio"){
    const update=async(action,value)=>{try{const state=await bridge.virtualTV(action,value);if(state?.rows){virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();}}catch(e){report(String(e.message||e),"Station action failed");}};
+   const drop=el("div","dk-station-drop","Drop audio or video files here");drop.setAttribute("role","group");drop.setAttribute("aria-label","Import recordings into "+channel.name);drop.addEventListener("dragover",event=>{event.preventDefault();event.stopPropagation();drop.classList.add("dk-drop-active");});drop.addEventListener("dragleave",()=>drop.classList.remove("dk-drop-active"));drop.addEventListener("drop",async event=>{event.preventDefault();event.stopPropagation();drop.classList.remove("dk-drop-active");if(drop.dataset.busy)return;drop.dataset.busy="1";try{const state=await bridge.dropStationMedia(channel.id,Array.from(event.dataTransfer.files));virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();report("Station recordings imported.","Station recordings imported");}catch(e){report(String(e.message||e),"Station import failed");}finally{delete drop.dataset.busy;}});line.append(drop);
    line.append(button("Open Folder","Open Folder",()=>void update("open-station-folder",channel.id)),button("Add Media","Add Media",()=>void update("import-station-media",{id:channel.id})),button("Rescan Station","Rescan Station",()=>void update("status")));
   }
   line.append(button("Remove","Remove",async()=>{
@@ -726,7 +728,7 @@ function showVirtual(){
  const management=el("details","dk-my-tv-management");management.append(el("summary","","Manage My TV channels"));
   const controls=el("div","dk-my-tv-controls");management.append(controls);workspace.append(management);
   controls.append(el("p","dk-live-muted",
-  "Twenty themed starter channels are included, with independent clock schedules. Empty stations stay in management until matching media is indexed. You can create and remove your own networks below."));
+  "TV and radio presets have independent clock schedules. Empty channels appear Off Air. Drop your own authorised recordings into the radio station rows below."));
  const form=el("form","dk-virtual-editor");
  const name=makeInput("text","Network name (e.g. Classic Westerns)","Network name");
  name.maxLength=80;name.required=true;

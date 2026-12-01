@@ -1,3 +1,15 @@
+## BUILT IN SOURCE: Compact Discover, Cards/List browsing and companion starter (2026-12-01)
+
+**User-directed build:** Discover was too tall and hid half of Up Next. Now the Home hero has a consistent responsive **210–265px** height (instead of 450–590px), with a two-column layout: left-side title/metadata/story and right-side streaming references or owned-item Play/Details/IMDb/Wikipedia. A **Minimize/Expand** button collapses it to a 56px strip; this state persists, and automatic suggestion rotation stops while minimized. **Right-click (or keyboard context menu) on Discover** opens *Tune Discover*: preferred decade/range, multiple genres, and movie/TV balance. Default suggestions favor the **1980s 75% versus early 1990–94 25%** when both match; an external catalog pagination strategy retrieves older candidates. The choices stay local and do not alter the owned library. Source: `docs/discover-taste.js`, `docs/library-home.js`, `docs/library-home.css`.
+
+**Library alternate view:** Cards/List toggle in Library top bar. One locally persisted choice applies to Home shelves, Movies, TV, Watchlist, Collections, TV season/episodes, Continue Watching, and Up Next; preserve original actions/artwork and never reopen hidden/collapsed shelves. Live TV has its own persisted Channel List / Cards / EPG grid toggle with logos, Now/Next and Watch/Schedule actions; the DVR Center remains its compact job table. Source: `docs/library-home.js`, `docs/library-home.css`, `docs/live-tv.js`, `docs/live-tv.css`. Both HTML entry points have revised asset versions. **Source committed, on-device layout acceptance not yet verified.**
+
+**Randomly selected backlog feature #28:** A practical first slice of the second-screen concept is now source-implemented. Existing optional home viewer serves **`/companion`** and **`/api/companion`** showing only the current Player title/state/rounded position/duration (read-only, no control, no future-scene/episode spoilers, no extra server). The native Player snapshot writes to a private local JSON file, and the viewer reads only those sanitized fields. Sources: `docs/player.js`, `desktop/library-host.cjs`, `desktop/library-indexer.cjs`. **Remaining item #28 work**: optional actor/filmography credits, timestamp-aware notes/maps, richer e-ink layouts and real tablet acceptance. Those are not claimed complete; the backlog checkbox remains unchecked.
+
+**Regression:** `desktop/tests/discover-list-companion.cjs`, `desktop/tests/library-sidebar-selected-color.cjs`. Do not regress original Player, DVR, Live TV/EPG, selected-white sidebar, red Player button, recordings or 24/7 virtual streams. No automatic local update or version bump was requested in this build.
+
+---
+
 ## BUILT IN SOURCE: Unified DVR Center, December 1 2026
 
 **Source committed to main; installation acceptance still pending.** Owner requested a **single compact desktop-style DVR interface** for P2P torrents, magnets, yt-dlp downloads, and Live TV scheduled/active/completed recordings, patterned on older µTorrent Classic. One sortable table, compact toolbar, categories, draggable bottom inspector for General / Files / Peers / Trackers / Recording / Activity, live totals/status footer. The engines remain independent and supported actions route to existing P2P, yt-dlp and Live TV IPC. No new app or backend replacement. **Sidebar: DVR Center stays one line; all navigation buttons equal size.**
@@ -44,7 +56,7 @@
 - [ ] 25. Whisper / local vision semantic scene, quotation and audio indexing.
 - [ ] 26. PirateBox-style opt-in offline Wi-Fi media portal.
 - [ ] 27. Consent-based USB/SD sneakernet archive exchange.
-- [ ] 28. Tablet/e-ink second-screen spoiler-aware companion with synced credits, maps and notes.
+- [ ] 28. Tablet/e-ink second-screen spoiler-aware companion with synced credits, maps and notes. **Read-only current-title/progress starter built; future metadata and e-ink work open.**
 
 **Next gate before any of these:** finish and physically verify the one-window DVR Center, native P2P/yt-dlp status, virtual TV playback, antenna/IPTV guide and actual DVR recordings. Experimental integrations require explicit owner selection and should not start themselves. No new account, silent media sharing, unexpected disk copying or media deletion. The detailed backlog is the handoff-safe source of truth for these ideas.
 

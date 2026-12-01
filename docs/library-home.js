@@ -15,6 +15,13 @@ const storedMode=()=>{
 };
 let mode=storedMode(),selectedSeries=null,selectedSeason=null;
 let cinema=null,homePage=nativeBridge?.internalPages?"home":null,seriesMetadata=new Map(),homeSearchOpen=false;
+const libraryViewKey="dk-kinehall.library.view.v1";
+let libraryView=(()=>{try{return localStorage.getItem(libraryViewKey)==="list"?"list":"cards";}catch(_){return "cards";}})();
+const discoverTasteApi=window.DKDiscoverTaste;
+const discoverTasteKey="dk-kinehall.discover.taste.v1";
+const discoverMinKey="dk-kinehall.discover.minimized.v1";
+let discoverTaste=(()=>{let v=null;try{v=JSON.parse(localStorage.getItem(discoverTasteKey)||"null");}catch(_){}return discoverTasteApi?.normalize(v)||{period:"80s-early90s",genres:[],movies:4};})();
+let discoverMinimized=(()=>{try{return localStorage.getItem(discoverMinKey)==="1";}catch(_){return false;}})();
 let homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};
 let collectionFilter={kind:"",value:"",query:"",saved:false},collectionTools=null;
 let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
@@ -267,7 +274,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   if(row.kind==="movie"&&window.DKCollections){const version=window.DKCollections.edition(row);if(version)detail.textContent=[row.year,editionName(version)].filter(Boolean).join(" · ");}
   if(row.classificationReview||row.kind==="tv"&&!Number(row.episode)&&!series){detail.textContent=[detail.textContent,say("Check classification","Проверить категорию")].filter(Boolean).join(" · ");}
   card.append(box,title,detail);
-  if(cinema&&homePage==="home"&&!resume&&!next){card.classList.add("dk-cinema-overlay-card");box.append(title);}
+  if(cinema&&homePage==="home"&&libraryView!=="list"&&!resume&&!next){card.classList.add("dk-cinema-overlay-card");box.append(title);}
   if(nativeBridge){
     const open=create("button","dk-library-open-card");
     open.type="button";
@@ -2140,6 +2147,63 @@ let featureId=null,featureTimer=null,featureEpoch=0,externalShowing=false,extern
 let featureSlot=0,discoveryDisplayId=null;
 const discoveryIdentity=window.DKDiscoverIdentity;
 const discoveryCache=new Map(),discovered=new Set();
+function tuneDiscover(){
+ if(!cinema)return;
+ const old=document.getElementById("dkDiscoverTasteDialog");old?.remove();
+ const dialog=create("dialog","dk-discover-taste-dialog");dialog.id="dkDiscoverTasteDialog";
+ const heading=create("h2",null,"Tune Discover");
+ const hint=create("p","dk-discover-taste-hint","Choose the decades and genres you want to see. Suggestions stay outside your own library.");
+ const field=(text,input)=>{const wrap=create("label","dk-discover-taste-field");wrap.append(create("span",null,text),input);return wrap;};
+ const period=create("select");
+ for(const [value,label] of [["80s-early90s","1980–1994 (80s and early 90s)"],["80s","1980s"],["early90s","1990–1994"],["90s","1990s"],["70s","1970s"],["2000s","2000s"],["2010s","2010s"],["recent","2020–present"],["any","Any year"]]){
+  const option=create("option",null,label);option.value=value;period.append(option);
+ }
+ period.value=discoverTaste.period;
+ const frequency=create("select");
+ for(const [value,label] of [[6,"Movies only"],[5,"Almost all movies"],[4,"Mostly movies"],[3,"Movies and some TV"],[2,"Balanced"],[1,"More TV shows"]]){
+  const option=create("option",null,label);option.value=String(value);frequency.append(option);
+ }
+ frequency.value=String(discoverTaste.movies);
+ const choices=create("div","dk-discover-genre-choices"),selected=new Set(discoverTaste.genres);
+ for(const genre of discoverTasteApi?.genres||[]){
+  const label=create("label","dk-discover-genre-option"),check=create("input");check.type="checkbox";check.checked=selected.has(genre);
+  check.addEventListener("change",()=>{if(check.checked)selected.add(genre);else selected.delete(genre);});
+  label.append(check,create("span",null,genre));choices.append(label);
+ }
+ const buttons=create("div","dk-discover-taste-actions");
+ const close=cinemaButton("Cancel","Cancel",()=>dialog.close());
+ const reset=cinemaButton("Reset","Reset",()=>{
+  const defaults=discoverTasteApi?.defaults()||{period:"80s-early90s",genres:[],movies:4};
+  period.value=defaults.period;frequency.value=String(defaults.movies);selected.clear();
+  for(const check of choices.querySelectorAll("input"))check.checked=false;
+ });
+ const save=cinemaButton("Save preferences","Save preferences",()=>{
+  discoverTaste=discoverTasteApi?.normalize({period:period.value,movies:Number(frequency.value),genres:[...selected]})||discoverTaste;
+  try{localStorage.setItem(discoverTasteKey,JSON.stringify(discoverTaste));}catch(_){}
+  discoveryCache.clear();discovered.clear();dialog.close();
+  clearFeature();featureSlot=0;nextLocal();nextSuggestion(featureEpoch);
+ });
+ buttons.append(reset,close,save);
+ dialog.append(heading,hint,field("Preferred years",period),field("Suggestions mix",frequency),create("h3",null,"Favorite genres (leave blank for all)"),choices,buttons);
+ dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+ dialog.addEventListener("close",()=>dialog.remove());
+ document.body.append(dialog);dialog.showModal();
+}
+function decorateDiscover(){
+ if(!cinema||homePage!=="home")return;
+ const hero=cinema.hero;hero.querySelector(".dk-discover-top-controls")?.remove();
+ hero.classList.toggle("dk-discover-minimized",discoverMinimized);
+ const controls=create("div","dk-discover-top-controls");
+ const prefs=cinemaButton("Tune suggestions","Tune suggestions",tuneDiscover,"dk-discover-control");
+ prefs.title="Change Discover decades, genres and movie/TV balance";
+ const mini=cinemaButton(discoverMinimized?"Expand":"Minimize",discoverMinimized?"Expand":"Minimize",()=>{
+  discoverMinimized=!discoverMinimized;
+  try{localStorage.setItem(discoverMinKey,discoverMinimized?"1":"0");}catch(_){}
+  decorateDiscover();
+ },"dk-discover-control");
+ mini.setAttribute("aria-expanded",String(!discoverMinimized));
+ controls.append(prefs,mini);hero.append(controls);
+}
 function profile(){
  const scores=new Map(),seen=new Set();
  for(const r of all){
@@ -2170,13 +2234,14 @@ function nextLocal(){
   hero.append(create("span","dk-hero-kicker","Discover: Your Library"),create("h1",null,localized(r,"title",r.title)),create("p","dk-hero-meta",[r.year,d.runtime?d.runtime+say(" min"," мин"):"",...cinemaGenres(r).slice(0,3)].filter(Boolean).join(" · ")),create("p","dk-hero-description",localized(r,"description",d.description)||say("From your personal movie collection.","Из вашей коллекции фильмов.")));
   const actions=create("div","dk-hero-actions");actions.append(cinemaButton("▶ Play","▶ Смотреть",()=>void openVideo(r)),cinemaButton("Details","Подробнее",()=>{contextRow=r;contextSeries=false;void showMovieDetails();}));hero.append(actions,cinemaReferenceLinks(r.movieTitle||r.title,r.movieYear||r.year,"movie",r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""));void paintBackdrop(hero,r,"item");
  }else{hero.append(create("span","dk-hero-kicker","Discover: Your Library"),create("h1",null,say("Welcome to Kinehall","Добро пожаловать в Кинехолл")),create("p",null,say("Add a movie folder to begin.","Добавьте папку с фильмами.")),cinemaButton("Library Management","Управление медиатекой",()=>void openLibraryManagement()));}
- const ticket=featureEpoch;hero.append(cinemaButton("Next suggestion ›","Следующая рекомендация ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
+ const ticket=featureEpoch;hero.append(cinemaButton("Next suggestion ›","Следующая рекомендация ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));decorateDiscover();
  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
 }
 function nextSuggestion(ticket){
  if(ticket!==featureEpoch||homePage!=="home"||!cinema||externalBusy)return;
- const kind=featureSlot===0?"movie":"series";
- if(featureSlot===2){featureSlot=0;nextLocal();return;}
+ const movies=discoverTaste.movies;
+ if(featureSlot>=movies+1){featureSlot=0;nextLocal();return;}
+ const kind=featureSlot<movies?"movie":"series";
  featureSlot++;
  void discover(ticket,kind);
 }
@@ -2189,10 +2254,11 @@ function rotateFeature(ticket){
  nextSuggestion(ticket);
 }
 const publicGenres=["Action","Adventure","Animation","Biography","Comedy","Crime","Documentary","Drama","Family","Fantasy","History","Horror","Music","Mystery","Romance","Sci-Fi","Sport","Thriller","War","Western"];
-async function discoveryRows(genre,kind="movie"){
- const key=kind+":"+(genre||"top"),cached=discoveryCache.get(key);
+async function discoveryRows(genre,kind="movie",skip=0){
+ const key=kind+":"+(genre||"top")+":"+skip,cached=discoveryCache.get(key);
  if(cached&&Date.now()-cached.time<3600000)return cached.rows;
- const url="https://v3-cinemeta.strem.io/catalog/"+kind+"/top"+(genre?"/genre="+encodeURIComponent(genre):"")+".json";
+ const extras=[...(genre?["genre="+encodeURIComponent(genre)]:[]),...(skip?["skip="+skip]:[])];
+ const url="https://v3-cinemeta.strem.io/catalog/"+kind+"/top"+(extras.length?"/"+extras.join("&"):"")+".json";
  if(!nativeBridge?.metadataRequest)return [];
  const response=await nativeBridge.metadataRequest(url,"json");if(!response.ok)return [];
  const data=JSON.parse(response.text),rows=Array.isArray(data.metas)?data.metas.slice(0,100):[];
@@ -2316,14 +2382,25 @@ async function discover(ticket,kind="movie"){
  if(ticket!==featureEpoch||homePage!=="home"||externalBusy)return;
  clearTimeout(featureTimer);externalBusy=true;externalShowing=false;
  const p=profile(),top=[...p.scores].sort((a,b)=>b[1]-a[1])[0]?.[0],local=all.find(r=>r.id===featureId);
- const genre=publicGenres.find(g=>seriesKey(g)===top)||publicGenres.find(g=>local&&cinemaGenres(local).some(x=>seriesKey(x)===seriesKey(g)));
- let rows=[];try{rows=await discoveryRows(genre,kind);if(!rows.length&&genre)rows=await discoveryRows(null,kind);}catch(_){}
+ const preferred=discoverTaste.genres;
+ const genre=preferred.length?preferred[Math.floor(Math.random()*preferred.length)]:
+  publicGenres.find(g=>seriesKey(g)===top)||publicGenres.find(g=>local&&cinemaGenres(local).some(x=>seriesKey(x)===seriesKey(g)));
+ let rows=[];
+ try{
+  // Fetch more than the current popular 100 so decade preferences can find
+  // older films, not only today's most popular titles. Cache each page.
+  const pages=kind==="movie"&&discoverTaste.period!=="any"?[0,100,200,300,400]:[0,100];
+  const batches=await Promise.all(pages.map(skip=>discoveryRows(genre,kind,skip).catch(()=>[])));
+  rows=batches.flat();
+  if(!rows.length&&genre)rows=await discoveryRows(null,kind);
+ }catch(_){} 
  if(ticket!==featureEpoch||homePage!=="home"){externalBusy=false;return;}
  externalBusy=false;
  const indexed=discoveryIdentity?.ownedIndex(all,kind);
  const candidates=indexed?discoveryIdentity.candidates(rows,indexed):[];
- let fresh=candidates.filter(r=>!discovered.has(kind+":"+r.id));if(!fresh.length)fresh=candidates;
- const r=fresh[Math.floor(Math.random()*Math.min(fresh.length,20))];
+ const fresh=candidates.filter(r=>!discovered.has(kind+":"+r.id));
+ const r=discoverTasteApi?.choose(fresh.length?fresh:candidates,discoverTaste,new Set())||
+  (fresh.length?fresh:candidates)[0];
  if(!r){
   // Keep a visible outside-category result instead of silently reverting to
   // owned movies, which made the broken catalog look like failed rotation.
@@ -2338,7 +2415,7 @@ async function discover(ticket,kind="movie"){
   actions.append(cinemaButton("Retry outside "+(kind==="series"?"TV":"movies"),"Retry",()=>void discover(ticket,kind)));
   content.append(actions);hero.append(content,
    cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
-  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
+  decorateDiscover();featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
   return;
  }
  discovered.add(kind+":"+r.id);if(discovered.size>2000)discovered.clear();externalShowing=true;discoveryDisplayId=kind+":"+r.id;
@@ -2349,7 +2426,7 @@ async function discover(ticket,kind="movie"){
   create("p","dk-hero-meta",[kind==="series"?"TV Series":"Movie",year,...genres.slice(0,3)].filter(Boolean).join(" · ")),
   create("p","dk-hero-description",typeof r.description==="string"?r.description.slice(0,550):"A title you might enjoy."),
   discoverySearchSources(r.name,genres,year,r.id,kind));
- hero.append(content,cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
+ hero.append(content,cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));decorateDiscover();
  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
  const display=discoveryDisplayId;
  try{
@@ -2537,13 +2614,25 @@ function setupCinema(){
  for(const id of ["addLibraryFolder","scanLibrary","libraryEmptyTrash","libraryRefreshMetadata"])$(id)?.classList.add("dk-management-only");
  const heading=create("h1","dk-cinema-heading");
  const titleLine=create("div","dk-cinema-title-line"),titleCount=create("span","dk-cinema-title-count");
+ const viewSwitch=create("div","dk-library-view-switch");viewSwitch.id="dkLibraryViewSwitch";
+ for(const [value,label] of [["cards","▦ Cards"],["list","☷ List"]]){
+  const choice=cinemaButton(label,label,()=>{
+   libraryView=value;try{localStorage.setItem(libraryViewKey,value);}catch(_){}
+   cinema.shell.classList.toggle("dk-library-list-view",value==="list");
+   void render();
+  },"dk-library-view-choice");
+  choice.dataset.view=value;viewSwitch.append(choice);
+ }
  titleCount.hidden=true;titleCount.setAttribute("aria-label","Library title count");
- titleLine.append(heading,titleCount);top.prepend(titleLine);
+ titleLine.append(heading,titleCount,viewSwitch);top.prepend(titleLine);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Single entry point directly beside the Movies/TV collection heading.
  $("collectionTitle").closest(".section-heading").append(addFolder);
  const hero=create("section","dk-cinema-hero");hero.id="dkCinemaHero";hero.hidden=true;hero.setAttribute("aria-live","polite");
+ hero.addEventListener("contextmenu",event=>{if(homePage!=="home")return;event.preventDefault();tuneDiscover();});
+ hero.addEventListener("keydown",event=>{if(homePage==="home"&&(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10")){event.preventDefault();tuneDiscover();}});
+ hero.tabIndex=0;hero.title="Right-click to tune Discover suggestions";
  const filters=create("div","dk-cinema-filters"),input=create("input","select");filters.id="dkCinemaFilters";input.id="dkCinemaSearch";input.type="search";filters.append(input);
  let searchTimer=null;input.addEventListener("input",()=>{homeFilters.query=input.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{visibleCount=72;void render();},180);});
  const controls={};for(const key of ["genre","year","rating","watched","sort"]){const s=create("select","select");s.addEventListener("change",()=>{homeFilters[key]=s.value;visibleCount=72;void render();});controls[key]=s;filters.append(s);}
@@ -2573,7 +2662,7 @@ function setupCinema(){
  },{passive:false});}
  main.insertBefore(hero,$("libraryStatus"));hero.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,addFolder,hero,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitch,addFolder,hero,filters,input,controls,reset,shelves,movies,tv,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -2585,6 +2674,9 @@ function setOptions(key,label,values){
 function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections";
  n.shell.classList.toggle("dk-cinema-home",home&&!live);n.shell.classList.toggle("dk-cinema-watch",watch&&!live);
+ n.shell.classList.toggle("dk-library-list-view",libraryView==="list");
+ n.viewSwitch.hidden=live;
+ for(const b of n.viewSwitch.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===libraryView));
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;
  // Cinema browsing uses its single top filter bar, not a second category/clear row.
  if(collectionTools)collectionTools.bar.hidden=true;

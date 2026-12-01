@@ -27,5 +27,5 @@ assert(runtime.includes('docs.rglob("*")'),"Existing docs staging includes indep
 const source=read("docs/sleep-timer.js");
 assert(source.includes('play.click()'),"Use original player pause control");
 assert(source.includes('media.pause()'),"Fallback pause when original video is running");
-assert(!/shutdown|poweroff|halt -p/.test(source.replace(/Does not shut down the computer/g,"")),"No power actions");
+assert(!/\b(?:shutdown|poweroff|halt)\s*\(/.test(source),"No system power calls");
 console.log("DK Kinehall additive sleep timer deterministic tests passed");

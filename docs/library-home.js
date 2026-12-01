@@ -2539,7 +2539,7 @@ function openStudio(workspace="video"){
  if(existing?.open){existing.dispatchEvent(new CustomEvent("dk-studio-workspace",{detail:initial}));return;}
  const dlg=studioDialog("dkStudio","DK Studio","Студия ДК");if(!dlg)return;
  let projects=studioRead(),kind=initial,selected=null,studioView="edit",selectedClip=-1;
- const previewUrls=new Map();
+ const previewUrls=new Map(),previewFiles=new Map();
  dlg.addEventListener("close",()=>{for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();});
  dlg.addEventListener("dk-studio-workspace",event=>{
   if(!studioTypes.some(t=>t[0]===event.detail))return;
@@ -2702,6 +2702,7 @@ function openStudio(workspace="video"){
       selectedAsset.in=0;selectedAsset.out=null;selectedAsset.duration=null;
      }
      const previous=previewUrls.get(selectedAsset.id);if(previous)URL.revokeObjectURL(previous);
+     previewFiles.set(selectedAsset.id,file);
      previewUrls.set(selectedAsset.id,URL.createObjectURL(file));
      save();render();
     });
@@ -2748,6 +2749,27 @@ function openStudio(workspace="video"){
     b(editRange,"Clear range","Clear range",()=>{
      inInput.value="0";outInput.value="";if(setRange())message.textContent="Range cleared.";
     });
+    // Split only this timeline reference at a real source playhead.
+    // The original source bytes are never trimmed or moved.
+    b(editRange,"Split at playhead","Split at playhead",()=>{
+     if(!previewMedia){message.textContent="Relink the source to split at the playhead.";return;}
+     if(!setRange())return;
+     const point=Math.round(previewMedia.currentTime*10)/10;
+     const start=Number(selectedAsset.in)||0;
+     const end=Number.isFinite(selectedAsset.out)&&selectedAsset.out>start?selectedAsset.out:
+      Number.isFinite(selectedAsset.duration)?selectedAsset.duration:previewMedia.duration;
+     if(!Number.isFinite(point)||!Number.isFinite(end)||point<=start+0.1||point>=end-0.1){
+      message.textContent="Choose a playhead position inside the current In/Out range.";return;
+     }
+     const after={...selectedAsset,id:crypto.randomUUID?.()||String(Date.now())+Math.random(),
+      in:point,out:Number.isFinite(selectedAsset.out)?selectedAsset.out:null};
+     selectedAsset.out=point;
+     p.assets.splice(selectedClip+1,0,after);
+     const file=previewFiles.get(selectedAsset.id);
+     if(file){previewFiles.set(after.id,file);previewUrls.set(after.id,URL.createObjectURL(file));}
+     selectedClip+=1;save();render();
+     message.textContent="Reference split at "+point.toFixed(1)+"s. The source file is unchanged.";
+    });
     inspector.append(trim,editRange);
     const clipControls=create("div","dk-studio-clip-controls");
     const move=direction=>{
@@ -2772,7 +2794,7 @@ function openStudio(workspace="video"){
   files.onchange=()=>{
    const additions=Array.from(files.files).map(f=>{
     const asset={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),name:f.name,size:f.size,track:kind==="audio"?"audio":"video"};
-    if(/^(video|audio)\//.test(f.type))previewUrls.set(asset.id,URL.createObjectURL(f));
+    if(/^(video|audio)\//.test(f.type)){previewFiles.set(asset.id,f);previewUrls.set(asset.id,URL.createObjectURL(f));}
     return asset;
    });
    p.assets=[...(p.assets||[]),...additions];

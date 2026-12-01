@@ -1,142 +1,357 @@
-/* Dedicated DK Kinehall DVR workspace. Live TV does not own this page. */
+/* DK Kinehall DVR Center, single classic desktop transfer workspace.
+ * Renderer merges already-existing yt-dlp/P2P and TV-DVR snapshots.
+ * Original native recording, transfer and playback engines are untouched.
+ */
 (() => {
  "use strict";
  const bridge=window.DKLibraryBridge;
- if(!bridge?.internalPages||!bridge.dvrCenter)return;
+ if(!bridge?.internalPages||!bridge.dvrCenter||!bridge.liveTvDVR)return;
  const $=id=>document.getElementById(id);
- const make=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node;};
- const button=(label,action)=>{const b=make("button","dk-dvr-button",label);b.type="button";b.addEventListener("click",action);return b;};
- let panel=null,body=null,summary=null,filter="all",refresh=null,busy=false,lastError="",detail=new Set();
- const size=n=>{const v=Number(n)||0;return v>=1024*1024*1024?(v/(1024*1024*1024)).toFixed(1)+" GB":v>=1024*1024?(v/(1024*1024)).toFixed(1)+" MB":v>=1024?(v/1024).toFixed(1)+" KB":v+" B";};
- const speed=n=>size(n)+"/s";
- const notify=err=>{lastError=String(err?.message||err).slice(0,260);void draw();};
- const call=async(action,value)=>{try{busy=true;return await bridge.dvrCenter(action,value);}catch(err){notify(err);return null;}finally{busy=false;}};
+ const el=(tag,cls="",value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=String(value);return node;};
+ const button=(label,action,cls="")=>{const node=el("button","dk-dvr-button"+(cls?" "+cls:""),label);node.type="button";node.addEventListener("click",action);return node;};
+ const byId=job=>job.kind+":"+job.id;
+ const fmtBytes=n=>{const v=Number(n);if(!Number.isFinite(v)||v<=0)return "—";return v>=1024**3?(v/1024**3).toFixed(2)+" GB":v>=1024**2?(v/1024**2).toFixed(1)+" MB":v>=1024?(v/1024).toFixed(0)+" KB":Math.round(v)+" B";};
+ const fmtRate=n=>Number(n)>0?fmtBytes(n)+"/s":"—";
+ const fmtTime=n=>{const v=Number(n);if(!Number.isFinite(v)||v<0)return "—";if(v>86400)return Math.floor(v/86400)+"d "+Math.floor(v%86400/3600)+"h";if(v>=3600)return Math.floor(v/3600)+"h "+Math.floor(v%3600/60)+"m";if(v>=60)return Math.floor(v/60)+"m "+Math.floor(v%60)+"s";return Math.round(v)+"s";};
+ const date=n=>Number.isFinite(Number(n))&&Number(n)>0?new Date(Number(n)).toLocaleString():"—";
+ const types={youtube:"yt-dlp",p2p:"P2P",tv:"Live TV"};
+ const columns=[["name","Name"],["kind","Type"],["state","Status"],["progress","Progress"],["total","Size"],["speed","Down"],["uploadSpeed","Up"],["eta","ETA"],["peers","Peers"],["added","Added"]];
+ const categories=[["all","All Jobs"],["active","Active"],["scheduled","Scheduled"],["complete","Completed"],["paused","Paused / Errors"],["p2p","Torrents / Magnets"],["youtube","Online Videos"],["tv","TV Recordings"]];
+ const tabs=[["general","General"],["files","Files"],["peers","Peers"],["trackers","Trackers"],["recording","Recording"],["activity","Activity"]];
+ const statesActive=new Set(["queued","downloading","recording","getting-metadata","seeding"]);
+ const statesError=new Set(["failed","interrupted","missed","cancelled"]);
+ let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
+ let address=null,quality=null,refreshTimer=null,loading=false,acting=false,requestId=0,error="";
+ let downloads=null,tv=null,jobs=[],chosen=null,filter="all",tab="general",sortKey="added",sortDirection=-1;
+ let detailHeight=250,trackers=new Map(),lastSelection=null;
+ const active=()=>panel&&!panel.hidden;
+ const current=()=>jobs.find(x=>byId(x)===chosen)||null;
+ function normalizeStatus(data,television){
+  const out=[];
+  for(const raw of Array.isArray(data?.jobs)?data.jobs:[]){
+   if(!raw||typeof raw.id!=="string")continue;
+   out.push({...raw,kind:raw.kind==="p2p"?"p2p":"youtube",
+    name:String(raw.name||"Untitled download").slice(0,250),
+    state:String(raw.state||"queued"),progress:Math.max(0,Math.min(100,Number(raw.progress)||0)),
+    added:Number(raw.added)||0,total:Number(raw.total)||0,downloaded:Number(raw.downloaded)||0,
+    speed:Number(raw.speed)||0,uploadSpeed:Number(raw.uploadSpeed)||0,peers:Number(raw.peers)||0,
+    eta:Number(raw.eta),output:String(raw.output||"")});
+  }
+  const now=Date.now()/1000;
+  for(const raw of Array.isArray(television?.jobs)?television.jobs:[]){
+   if(!raw||typeof raw.id!=="string")continue;
+   const start=Number(raw.start)||0,end=Number(raw.end)||0;
+   const progress=raw.state==="complete"?100:raw.state==="recording"&&end>start?Math.max(0,Math.min(100,(now-start)/(end-start)*100)):0;
+   out.push({...raw,kind:"tv",name:[raw.name,raw.title].filter(Boolean).join(" · ")||"Television recording",
+    state:String(raw.state||"scheduled"),progress,added:start*1000,
+    downloaded:0,total:0,speed:0,uploadSpeed:0,peers:0,eta:raw.state==="recording"?end-now:raw.state==="scheduled"?start-now:NaN,
+    output:String(raw.file||""),start,end});
+  }
+  return out.slice(0,1500);
+ }
+ function matches(job,key){
+  if(key==="all")return true;
+  if(key==="active")return statesActive.has(job.state);
+  if(key==="scheduled")return job.state==="scheduled";
+  if(key==="complete")return ["complete","seeding"].includes(job.state);
+  if(key==="paused")return job.state==="paused"||statesError.has(job.state);
+  return job.kind===key;
+ }
+ const rank={scheduled:1,queued:2,"getting-metadata":3,downloading:4,recording:5,seeding:6,paused:7,complete:8,failed:9,cancelled:10,interrupted:11,missed:12};
+ const numberValue=(job,key)=>key==="added"?Number(job.added)||0:key==="progress"?Number(job.progress)||0:key==="eta"?Number.isFinite(job.eta)?Number(job.eta):Infinity:key==="total"?Number(job.total)||0:key==="speed"?Number(job.speed)||0:key==="uploadSpeed"?Number(job.uploadSpeed)||0:key==="peers"?Number(job.peers)||0:0;
+ function ordered(){
+  const list=jobs.filter(job=>matches(job,filter));
+  list.sort((a,b)=>{
+   let diff=0;
+   if(["name","kind","state"].includes(sortKey)){
+    const left=sortKey==="state"?String(rank[a.state]||99).padStart(2,"0"):String(a[sortKey]||"");
+    const right=sortKey==="state"?String(rank[b.state]||99).padStart(2,"0"):String(b[sortKey]||"");
+    diff=left.localeCompare(right,undefined,{numeric:true,sensitivity:"base"});
+   }else diff=numberValue(a,sortKey)-numberValue(b,sortKey);
+   return diff*sortDirection||byId(a).localeCompare(byId(b));
+  });return list;
+ }
+ const showError=err=>{error=String(err?.message||err||"DVR request failed").replace(/[\x00-\x1f\x7f]/g," ").slice(0,260);if(notice){notice.hidden=false;notice.textContent=error;}};
+ const command=async(kind,value)=>{if(acting)return null;acting=true;paintToolbar();try{
+   const result=await bridge.dvrCenter(kind,value);
+   error="";if(notice){notice.hidden=true;notice.textContent="";}
+   await draw(true);return result;
+  }catch(err){showError(err);return null;}finally{acting=false;paintToolbar();}
+ };
+ const tvCommand=async(kind,value)=>{if(acting)return null;acting=true;paintToolbar();try{
+   const result=await bridge.liveTvDVR(kind,value);
+   error="";if(notice)notice.hidden=true;
+   await draw(true);return result;
+  }catch(err){showError(err);return null;}finally{acting=false;paintToolbar();}
+ };
+ function selectedAction(action){
+  const job=current();if(!job||acting)return;
+  if(job.kind==="tv"){
+   if(action==="stop"&&["scheduled","recording"].includes(job.state))void tvCommand("cancel",job.id);
+   return;
+  }
+  if(action==="start"&&["paused","failed","queued"].includes(job.state))void command(job.state==="failed"?"retry":"resume",{id:job.id});
+  if(action==="pause"&&statesActive.has(job.state))void command("pause",{id:job.id});
+  if(action==="stop"&&statesActive.has(job.state))void command("pause",{id:job.id});
+  if(action==="remove")void command("remove",{id:job.id});
+  if((action==="queue-up"||action==="queue-down")&&job.kind!=="tv")void command(action,{id:job.id});
+ }
+ function paintToolbar(){
+  if(!panel)return;
+  const job=current(),able=!acting&&!!job,isTV=job?.kind==="tv",live=statesActive.has(job?.state);
+  const enabled={
+   start:able&&!isTV&&["paused","failed","queued"].includes(job.state),
+   pause:able&&!isTV&&live,
+   stop:able&&(isTV?["scheduled","recording"].includes(job.state):live),
+   remove:able&&!isTV,
+   "queue-up":able&&!isTV,
+   "queue-down":able&&!isTV
+  };
+  for(const b of panel.querySelectorAll("[data-dvr-action]"))b.disabled=!enabled[b.dataset.dvrAction];
+ }
  function init(){
   if(panel)return;
-  panel=make("section","dk-dvr-center");panel.id="dkDvrCenter";panel.hidden=true;
-  panel.setAttribute("aria-label","DVR Center");
-  const header=make("header","dk-dvr-header");
-  const words=make("div","dk-dvr-intro");words.append(make("h2","", "DVR Center"),make("p","","Record television, save online videos and manage peer-to-peer transfers without leaving Kinehall."));
-  summary=make("div","dk-dvr-summary");header.append(words,summary);
-  const add=make("div","dk-dvr-add");
-  const address=make("input","dk-dvr-address");address.id="dkDvrAddress";address.type="url";address.inputMode="url";address.placeholder="Paste a YouTube/video URL or magnet link";address.setAttribute("aria-label","Download URL or magnet link");
-  const quality=make("select","dk-dvr-quality");quality.id="dkDvrQuality";
-  for(const [value,label] of [["best","Best quality"],["1080","Up to 1080p"],["720","Up to 720p"],["480","Up to 480p"]]){const option=make("option","",label);option.value=value;quality.append(option);}
-  const queue=async()=>{const url=address.value.trim();if(!url)return;const result=await call("add",{url,quality:quality.value});if(result){address.value="";lastError="";}void draw();};
-  address.addEventListener("keydown",event=>{if(event.key==="Enter")void queue();});
-  add.append(address,quality,button("Add to DVR",queue),button("Open .torrent",async()=>{await call("torrent-file");void draw();}),button("Recording Folder",async()=>{await call("folder");void draw();}));
-  const tabs=make("nav","dk-dvr-tabs");tabs.setAttribute("aria-label","DVR activity");
-  for(const [value,label] of [["all","All Activity"],["active","Downloading / Recording"],["scheduled","Scheduled"],["complete","Completed"],["paused","Paused / Errors"]]){
-   const b=button(label,()=>{filter=value;void draw();});b.dataset.filter=value;tabs.append(b);
+  panel=el("section","dk-dvr-center");panel.id="dkDvrCenter";panel.hidden=true;panel.setAttribute("aria-label","DVR Center");
+  const headline=el("header","dk-dvr-header");
+  const title=el("div","dk-dvr-heading");title.append(el("h2","","DVR Center"),el("span","","Downloads · P2P · TV recordings"));
+  summary=el("div","dk-dvr-summary");headline.append(title,summary);
+  const tools=el("div","dk-dvr-toolbar");
+  address=el("input","dk-dvr-address");address.id="dkDvrAddress";address.type="text";address.maxLength=8192;
+  address.placeholder="Paste video URL or magnet link";address.setAttribute("aria-label","Video URL or magnet link");
+  quality=el("select","dk-dvr-quality");quality.id="dkDvrQuality";quality.setAttribute("aria-label","Download quality");
+  for(const [v,t] of [["best","Best"],["1080","1080p"],["720","720p"],["480","480p"]]){const opt=el("option","",t);opt.value=v;quality.append(opt);}
+  const add=async()=>{const url=address.value.trim();if(!url)return;const result=await command("add",{url,quality:quality.value});if(result)address.value="";};
+  address.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();void add();}});
+  tools.append(address,quality,button("＋ Add",()=>void add()),button("Open .torrent",()=>void command("torrent-file")),button("Recording Folder",()=>void command("folder")),button("TV Guide / Schedule",()=>{
+   $("libraryLiveTV")?.click();
+  }));
+  const controls=el("div","dk-dvr-controls");
+  for(const [id,label] of [["start","▶ Start"],["pause","Ⅱ Pause"],["stop","■ Stop"],["remove","✕ Remove"],["queue-up","↑ Priority"],["queue-down","↓ Priority"]]){
+   const b=button(label,()=>selectedAction(id));b.dataset.dvrAction=id;controls.append(b);
   }
-  body=make("div","dk-dvr-rows");body.setAttribute("aria-live","polite");panel.append(header,add,tabs,body);
+  const workspace=el("div","dk-dvr-workspace");
+  sidebar=el("aside","dk-dvr-groups");sidebar.setAttribute("aria-label","DVR job groups");
+  sidebar.append(el("h3","","Jobs"));
+  for(const [id,label] of categories){const b=button(label,()=>{filter=id;paintGroups();paintTable();paintFooter();},"dk-dvr-group");b.dataset.dvrFilter=id;b.setAttribute("aria-pressed",String(id===filter));sidebar.append(b);}
+  const main=el("div","dk-dvr-main");
+  const area=el("div","dk-dvr-table-area");area.setAttribute("aria-label","All DVR transfers and recordings");
+  const table=el("table","dk-dvr-table"),head=el("thead"),tr=el("tr");
+  for(const [id,label] of columns){
+   const th=el("th");th.scope="col";const b=button(label,()=>{
+    if(sortKey===id)sortDirection=-sortDirection;
+    else{sortKey=id;sortDirection=["added","progress","total","speed","uploadSpeed","peers"].includes(id)?-1:1;}
+    paintTable();
+   },"dk-dvr-sort");b.dataset.sort=id;b.setAttribute("aria-label","Sort by "+label);th.append(b);tr.append(th);
+  }
+  head.append(tr);tbody=el("tbody");table.append(head,tbody);
+  empty=el("p","dk-dvr-empty","No DVR jobs yet. Add a URL, a magnet, a .torrent file, or schedule a programme from Live TV.");
+  area.append(table,empty);
+  const splitter=el("div","dk-dvr-splitter");splitter.setAttribute("role","separator");splitter.setAttribute("aria-label","Resize DVR details pane");splitter.setAttribute("aria-orientation","horizontal");splitter.tabIndex=0;
+  let startY=0,startHeight=0;
+  const changeHeight=height=>{detailHeight=Math.max(160,Math.min(520,height));panel.style.setProperty("--dk-dvr-inspector-height",detailHeight+"px");splitter.setAttribute("aria-valuenow",String(detailHeight));};
+  splitter.setAttribute("aria-valuemin","160");splitter.setAttribute("aria-valuemax","520");
+  splitter.addEventListener("pointerdown",event=>{if(event.button!==0)return;startY=event.clientY;startHeight=detailHeight;splitter.setPointerCapture(event.pointerId);event.preventDefault();});
+  splitter.addEventListener("pointermove",event=>{if(splitter.hasPointerCapture(event.pointerId))changeHeight(startHeight+startY-event.clientY);});
+  splitter.addEventListener("keydown",event=>{if(event.key==="ArrowUp"||event.key==="ArrowDown"){event.preventDefault();changeHeight(detailHeight+(event.key==="ArrowUp"?25:-25));}});
+  changeHeight(detailHeight);
+  inspector=el("section","dk-dvr-inspector");inspector.setAttribute("aria-label","Selected DVR job details");
+  main.append(area,splitter,inspector);workspace.append(sidebar,main);
+  footer=el("footer","dk-dvr-footer");
+  notice=el("p","dk-dvr-alert");notice.hidden=true;notice.setAttribute("role","alert");
+  panel.append(headline,tools,controls,notice,workspace,footer);
   $("libraryStatus").after(panel);
+  panel.addEventListener("keydown",event=>{
+   if(event.target.closest("input,select,textarea,button")||!["ArrowUp","ArrowDown"].includes(event.key))return;
+   const rows=ordered(),at=rows.findIndex(job=>byId(job)===chosen);
+   const next=rows[Math.max(0,Math.min(rows.length-1,at+(event.key==="ArrowDown"?1:-1)))];
+   if(next){event.preventDefault();chosen=byId(next);tab="general";paintTable();paintInspector();}
+  });
+  paintToolbar();paintGroups();paintInspector();
  }
- const isActive=()=>panel&&!panel.hidden;
- const jobButton=(label,action,value)=>{
-  const b=button(label,async()=>{const result=await call(action,value);if(result)lastError="";void draw();});
-  return b;
- };
- async function draw(){
-  if(!isActive()||busy)return;
-   if(panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-peer-options input"))return;
+ function paintGroups(){
+  if(!panel)return;
+  for(const b of sidebar.querySelectorAll("[data-dvr-filter]")){
+   const key=b.dataset.dvrFilter,count=jobs.filter(job=>matches(job,key)).length;
+   const label=categories.find(x=>x[0]===key)?.[1]||key;
+   b.replaceChildren(el("span","",label),el("small","",String(count)));
+   b.setAttribute("aria-pressed",String(filter===key));
+  }
+ }
+ function value(job,key){
+  if(key==="name")return job.name;
+  if(key==="kind")return types[job.kind]||job.kind;
+  if(key==="state")return job.state.replace(/-/g," ");
+  if(key==="progress")return job.progress>0||job.state==="complete"?Math.round(job.progress)+"%":"—";
+  if(key==="total")return fmtBytes(job.total);
+  if(key==="speed")return fmtRate(job.speed);
+  if(key==="uploadSpeed")return job.kind==="p2p"?fmtRate(job.uploadSpeed):"—";
+  if(key==="eta")return fmtTime(job.eta);
+  if(key==="peers")return job.kind==="p2p"?String(job.peers||0):"—";
+  if(key==="added")return date(job.added);
+  return "—";
+ }
+ function paintTable(){
+  if(!tbody)return;
+  const scroll=tbody.closest(".dk-dvr-table-area"),top=scroll?.scrollTop||0,left=scroll?.scrollLeft||0;
+  tbody.replaceChildren();const rows=ordered();
+  empty.hidden=rows.length>0;empty.textContent=jobs.length?"No DVR jobs in this category.":"No DVR jobs yet. Add a URL, magnet, torrent, or schedule from the TV Guide.";
+  for(const job of rows.slice(0,500)){
+   const row=el("tr","dk-dvr-row");row.tabIndex=0;row.dataset.job=byId(job);row.setAttribute("aria-selected",String(chosen===byId(job)));
+   row.addEventListener("click",()=>{if(chosen!==byId(job)){chosen=byId(job);tab="general";trackers.clear();paintTable();paintInspector();}});
+   row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();chosen=byId(job);tab="general";paintTable();paintInspector();}});
+   for(const [key] of columns){
+    const cell=el("td","dk-dvr-cell dk-dvr-cell-"+key);
+    if(key==="name"){cell.append(el("strong","",value(job,key)));cell.title=job.name;}
+    else if(key==="progress"){
+     const meter=el("div","dk-dvr-meter");const fill=el("div","dk-dvr-meter-fill");
+     fill.style.width=job.progress+"%";meter.append(fill);
+     cell.append(meter,el("span","",value(job,key)));
+    }else if(key==="state"){const pill=el("span","dk-dvr-status",value(job,key));pill.dataset.state=job.state;cell.append(pill);}
+    else cell.textContent=value(job,key);
+    row.append(cell);
+   }
+   tbody.append(row);
+  }
+  for(const b of panel.querySelectorAll("[data-sort]")){b.setAttribute("aria-sort",sortKey===b.dataset.sort?(sortDirection===1?"ascending":"descending"):"none");b.textContent=columns.find(x=>x[0]===b.dataset.sort)[1]+(sortKey===b.dataset.sort?(sortDirection===1?" ↑":" ↓"):"");}
+  if(scroll){scroll.scrollTop=top;scroll.scrollLeft=left;}
+  paintToolbar();
+ }
+ function dataField(label,val){
+  const row=el("div","dk-dvr-field");row.append(el("dt","",label),el("dd","",val==null||val===""?"—":String(val)));return row;
+ }
+ function fieldList(rows){const list=el("dl","dk-dvr-fields");for(const [a,b] of rows)list.append(dataField(a,b));return list;}
+ function execButton(label,action,value){return button(label,()=>void command(action,value));}
+ function renderSeries(target){
+  const rules=Array.isArray(tv?.series)?tv.series:[];const container=el("div","dk-dvr-series");
+  container.append(el("h4","","Series recording rules"));
+  if(!rules.length)container.append(el("p","dk-dvr-muted","No series recording rules yet. Schedule one from the Live TV Guide."));
+  for(const rule of rules.slice(0,100)){
+   const line=el("div","dk-dvr-file");
+   line.append(el("span","",String(rule.title||"TV Series")),button("Remove rule",()=>void tvCommand("remove-series",rule)));
+   container.append(line);
+  }
+  target.append(container);
+ }
+ function renderP2PSettings(target,job){
+  const settings=el("div","dk-dvr-settings");
+  const numeric=(label,max=1000000)=>{const input=el("input","dk-dvr-number");input.type="number";input.min="0";input.max=String(max);input.placeholder=label;input.setAttribute("aria-label",label);return input;};
+  const down=numeric("Down KiB/s"),up=numeric("Up KiB/s"),ratio=numeric("Seed ratio",10000),minutes=numeric("Seed minutes");
+  const speeds=el("div","dk-dvr-control-line"),seeds=el("div","dk-dvr-control-line");
+  speeds.append(down,up,button("Set speeds",()=>void command("speed-limits",{id:job.id,down:down.value,up:up.value})));
+  seeds.append(ratio,minutes,button("Set seed rules",()=>void command("seed-rules",{id:job.id,ratio:ratio.value,minutes:minutes.value})));
+  settings.append(el("h4","","P2P controls"),speeds,seeds,el("div","dk-dvr-control-line"));
+  const actions=settings.lastChild;
+  actions.append(execButton("Reannounce","reannounce",{id:job.id}),execButton("Recheck","recheck",{id:job.id}),
+   execButton("Preview stream","stream-start",{id:job.id}),execButton("Stop preview","stream-stop",{id:job.id}));
+  if(!["downloading","seeding","getting-metadata"].includes(job.state))for(const b of settings.querySelectorAll("button"))b.disabled=true;
+  target.append(settings);
+ }
+ function paintInspector(){
+  if(!inspector)return;
+  // Keep user-entered speed/seed settings intact while background status polls.
+  if(inspector.contains(document.activeElement)&&document.activeElement.matches("input,select,textarea"))return;
+  inspector.replaceChildren();
+  const selected=current(),head=el("div","dk-dvr-inspector-head");
+  head.append(el("strong","",selected?.name||"Job details"));
+  const nav=el("nav","dk-dvr-inspector-tabs");nav.setAttribute("aria-label","DVR details tabs");
+  for(const [id,label] of tabs){const b=button(label,()=>{tab=id;paintInspector();});b.dataset.tab=id;b.setAttribute("aria-selected",String(id===tab));nav.append(b);}
+  inspector.append(head,nav);const content=el("div","dk-dvr-inspector-body");inspector.append(content);
+  if(!selected){
+   content.append(el("p","dk-dvr-muted","Select a transfer or recording to inspect details and manage its options."));
+   if(tab==="recording")renderSeries(content);
+   return;
+  }
+  const job=selected;
+  if(tab==="general"){
+   content.append(fieldList([
+    ["Name",job.name],["Source",types[job.kind]||job.kind],["Status",job.state],["Progress",Math.round(job.progress)+"%"],
+    ["Downloaded",fmtBytes(job.downloaded)],["Size",fmtBytes(job.total)],["Download speed",fmtRate(job.speed)],
+    ["Upload speed",job.kind==="p2p"?fmtRate(job.uploadSpeed):"—"],["Added",date(job.added)],
+    ["Destination",job.output||downloads?.folder||tv?.folder||"Not selected"],
+    ["Source address",job.kind==="tv"?job.url:job.url||"—"]
+   ]));
+   if(job.kind==="p2p")renderP2PSettings(content,job);
+  }else if(tab==="files"){
+   if(job.kind==="p2p"){
+    if(!Array.isArray(job.files)||!job.files.length)content.append(el("p","dk-dvr-muted","Waiting for torrent file metadata."));
+    for(const file of (job.files||[]).slice(0,300)){
+     const line=el("div","dk-dvr-file");line.append(el("span","",String(file.path||"File")+" · "+fmtBytes(file.size)));
+     const select=el("select","dk-dvr-file-priority");select.setAttribute("aria-label","Priority for "+String(file.path||"file"));
+     for(const [value,label] of [[0,"Skip"],[4,"Normal"],[7,"High"]]){const opt=el("option","",label);opt.value=String(value);select.append(opt);}
+     if(file.priority!=null)select.value=String(file.priority);
+     select.disabled=!["downloading","getting-metadata","seeding"].includes(job.state);
+     select.addEventListener("change",()=>void command("file-priority",{id:job.id,index:file.index,priority:Number(select.value)}));
+     line.append(select);
+     if(file.video)line.append(execButton("Select for preview","select-file",{id:job.id,index:file.index}));
+     content.append(line);
+    }
+   }else content.append(fieldList([["Output file",job.output||"Not created"],["Folder",downloads?.folder||tv?.folder||"—"]]));
+  }else if(tab==="peers"){
+   if(job.kind!=="p2p")content.append(el("p","dk-dvr-muted","Peer information applies to P2P jobs only."));
+   else content.append(fieldList([["Connected peers",job.peers||0],["Seeds",job.seeds||0],
+    ["Upload",fmtRate(job.uploadSpeed)],["Download",fmtRate(job.speed)],["Share ratio",Number(job.ratio||0).toFixed(2)]]));
+  }else if(tab==="trackers"){
+   if(job.kind!=="p2p")content.append(el("p","dk-dvr-muted","Torrent trackers apply to P2P jobs only."));
+   else{
+    const refresh=button("Refresh trackers",async()=>{
+     const result=await command("trackers",{id:job.id});
+     if(result){trackers.set(byId(job),result);paintInspector();}
+    });refresh.disabled=!["downloading","getting-metadata","seeding"].includes(job.state);content.append(refresh);
+    const rows=trackers.get(byId(job))?.trackers||[];
+    if(!rows.length)content.append(el("p","dk-dvr-muted","No trackers loaded. Use Refresh trackers while the transfer is running."));
+    for(const item of rows.slice(0,120))content.append(dataField(String(item.url||"Tracker"),String(item.message||"")));
+   }
+  }else if(tab==="recording"){
+   if(job.kind==="tv"){
+    content.append(fieldList([["Channel",job.name.split(" · ")[0]],["Programme",job.title||"—"],["Start",date(job.start*1000)],
+     ["End",date(job.end*1000)],["Duration",fmtTime(job.end-job.start)],["Recording file",job.output||"Not recorded yet"],["State",job.state]]));
+    if(["scheduled","recording"].includes(job.state))content.append(button("Cancel scheduled recording",()=>void tvCommand("cancel",job.id)));
+   }else content.append(el("p","dk-dvr-muted","Schedule television recordings from Live TV. yt-dlp and P2P jobs run through their own transfer engines."));
+   renderSeries(content);
+  }else if(tab==="activity"){
+   content.append(fieldList([["Status",job.state],["Source",types[job.kind]||job.kind],["Started / scheduled",date(job.added)],
+    ["Remaining",fmtTime(job.eta)],["Completed",job.state==="complete"?"Yes":"No"]]));
+   if(job.error)content.append(el("p","dk-dvr-alert",job.error));
+   else content.append(el("p","dk-dvr-muted","No error reported by this engine."));
+  }
+ }
+ function paintFooter(){
+  if(!footer)return;
+  const all=jobs.length,activeCount=jobs.filter(j=>statesActive.has(j.state)).length,tvCount=jobs.filter(j=>j.kind==="tv"&&j.state==="recording").length;
+  const down=jobs.reduce((a,j)=>a+(Number(j.speed)||0),0),up=jobs.reduce((a,j)=>a+(Number(j.uploadSpeed)||0),0);
+  footer.replaceChildren(el("span","","Jobs "+all+" · Active "+activeCount+" · Recording "+tvCount),
+   el("span","","↓ "+fmtRate(down)+"    ↑ "+fmtRate(up)),
+   el("span","",(downloads?.engines?.youtube?"yt-dlp ready":"yt-dlp missing")+" · "+(downloads?.engines?.p2p?"P2P ready":"P2P unavailable")));
+ }
+ async function draw(force=false){
+  if(!active()||loading)return;
+  if(!force&&panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-settings input,.dk-dvr-file-priority"))return;
+  const seq=++requestId;loading=true;
   try{
-   const [downloads,tv]=await Promise.all([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);
-   if(!isActive())return;
-   summary.textContent=(downloads.engines.youtube?"yt-dlp ready":"yt-dlp not installed")+" · "+(downloads.engines.p2p?"P2P ready":"P2P helper not installed")+" · "+(downloads.folder||"");
-   body.replaceChildren();
-   const banner=make("p",lastError?"dk-dvr-alert":"dk-dvr-hint",lastError||"Downloads and TV recordings share the selected Recording Folder. Existing files are never deleted when removing a job.");body.append(banner);
-   const tvJobs=Array.isArray(tv.jobs)?tv.jobs.slice().reverse():[];
-   const jobs=downloads.jobs||[];
-   const filterJob=job=>{
-    if(filter==="active")return ["downloading","recording","seeding","queued","getting-metadata"].includes(job.state);
-    if(filter==="scheduled")return job.kind==="tv"&&job.state==="scheduled";
-    if(filter==="complete")return ["complete","seeding"].includes(job.state);
-    if(filter==="paused")return ["paused","failed","cancelled","interrupted","missed"].includes(job.state);
-    return true;
-   };
-   const all=jobs.map(j=>({...j})).concat(tvJobs.map(j=>({...j,kind:"tv",name:j.name+" · "+j.title,added:1000*(j.start||0)}))).filter(filterJob);
-   all.sort((a,b)=>Number(b.added||0)-Number(a.added||0));
-   const list=make("div","dk-dvr-list");body.append(list);
-   if(!all.length)list.append(make("p","dk-dvr-empty",filter==="all"?"No DVR jobs yet. Paste a URL or magnet link above, or schedule something from the Live TV guide.":"No jobs in this view."));
-   for(const job of all.slice(0,200)){
-    const row=make("article","dk-dvr-row");
-    const heading=make("div","dk-dvr-job-heading");heading.append(make("strong","",job.name||"Untitled download"),make("span","dk-dvr-kind",job.kind==="tv"?"TV recording":job.kind==="p2p"?"P2P":"yt-dlp"),make("span","dk-dvr-state",job.state||"Unknown"));
-    row.append(heading);
-    const meter=make("progress","dk-dvr-progress");meter.max=100;meter.value=Math.min(100,Math.max(0,Number(job.progress)||0));if(job.kind!=="tv")row.append(meter);
-    row.append(make("p","dk-dvr-job-detail",job.kind==="tv"?
-       new Date((job.start||0)*1000).toLocaleString():
-       Math.round(Number(job.progress)||0)+"% · "+size(job.downloaded)+" / "+size(job.total)+" · ↓ "+speed(job.speed)+(job.kind==="p2p"?" · ↑ "+speed(job.uploadSpeed)+" · "+(job.peers||0)+" peers · ratio "+(Number(job.ratio)||0).toFixed(2):"")));
-    if(job.error)row.append(make("p","dk-dvr-job-error",job.error));
-    const actions=make("div","dk-dvr-actions");
-    if(job.kind==="tv"){
-     if(["scheduled","recording"].includes(job.state))actions.append(button("Cancel",async()=>{try{await bridge.liveTvDVR("cancel",job.id);void draw();}catch(err){notify(err);}}));
-    }else{
-     if(["downloading","queued","getting-metadata","seeding"].includes(job.state))actions.append(jobButton("Pause","pause",{id:job.id}));
-     if(["paused","failed"].includes(job.state))actions.append(jobButton(job.state==="failed"?"Retry":"Resume",job.state==="failed"?"retry":"resume",{id:job.id}));
-     actions.append(jobButton("Remove from list","remove",{id:job.id}));
-     if(job.kind==="p2p"){
-      const expand=button(detail.has(job.id)?"Hide details":"Files / Peers",()=>{if(detail.has(job.id))detail.delete(job.id);else detail.add(job.id);void draw();});actions.append(expand);
-     }
-    }
-    row.append(actions);
-    if(job.kind==="p2p"&&detail.has(job.id)){
-     const p=make("div","dk-dvr-peer-options");
-     const files=Array.isArray(job.files)?job.files:[];
-     if(files.length){
-      p.append(make("h3","","Torrent files"));
-      for(const file of files.slice(0,100)){
-       const l=make("div","dk-dvr-file");l.append(make("span","",String(file.path||"File")+" · "+size(file.size)));
-       for(const [priority,name] of [[0,"Skip"],[4,"Download"],[7,"High"]])l.append(jobButton(name,"file-priority",{id:job.id,index:file.index,priority}));
-       if(file.video)l.append(jobButton("Select for preview","select-file",{id:job.id,index:file.index}));p.append(l);
-      }
-     }else p.append(make("p","","Waiting for torrent metadata."));
-     const commands=make("div","dk-dvr-actions");
-     commands.append(jobButton("Reannounce","reannounce",{id:job.id}),jobButton("Recheck","recheck",{id:job.id}),jobButton("Move up","queue-up",{id:job.id}),jobButton("Move down","queue-down",{id:job.id}));
-     commands.append(button("Trackers",async()=>{
-      const answer=await call("trackers",{id:job.id});if(!answer)return;
-      const view=make("div","dk-dvr-trackers");view.append(make("h3","","Trackers"));
-      for(const tracker of (answer.trackers||[]).slice(0,120))view.append(make("p","",String(tracker.url||"")+" · "+String(tracker.message||"")));
-      p.querySelector(".dk-dvr-trackers")?.remove();p.append(view);
-     }));
-     commands.append(button("Local preview URL",async()=>{
-      const answer=await call("stream-start",{id:job.id});
-      if(answer?.url){p.querySelector(".dk-dvr-preview")?.remove();p.append(make("p","dk-dvr-hint dk-dvr-preview",answer.url));}
-     }));
-     const settingRow=make("div","dk-dvr-actions");
-     const field=label=>{const input=make("input","dk-dvr-quality");input.type="number";input.min="0";input.max="1000000";input.placeholder=label;input.setAttribute("aria-label",label);input.style.maxWidth="140px";return input;};
-     const down=field("↓ KiB/s"),up=field("↑ KiB/s"),ratio=field("Seed ratio"),minutes=field("Seed minutes");
-     settingRow.append(down,up,button("Save speed limits",async()=>{
-      await call("speed-limits",{id:job.id,down:down.value,up:up.value});void draw();
-     }),ratio,minutes,button("Save seed rules",async()=>{
-      await call("seed-rules",{id:job.id,ratio:ratio.value,minutes:minutes.value});void draw();
-     }));
-     p.append(commands,settingRow);
-     row.append(p);
-    }
-    list.append(row);
-   }
-   if(tv?.series?.length){
-    const rules=make("section","dk-dvr-rules");rules.append(make("h3","","Series recording rules"));
-    for(const rule of tv.series.slice(0,100)){const line=make("div","dk-dvr-file");line.append(make("span","",rule.title||"Series"),button("Remove rule",async()=>{try{await bridge.liveTvDVR("remove-series",rule);void draw();}catch(err){notify(err);}}));rules.append(line);}
-    body.append(rules);
-   }
-   for(const b of panel.querySelectorAll("[data-filter]"))b.setAttribute("aria-current",String(b.dataset.filter===filter));
-  }catch(err){body.replaceChildren(make("p","dk-dvr-alert","DVR unavailable: "+String(err?.message||err).slice(0,240)));}
+   const [nextDownloads,nextTV]=await Promise.all([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);
+   if(!active()||seq!==requestId)return;
+   downloads=nextDownloads||{};tv=nextTV||{};jobs=normalizeStatus(downloads,tv);
+   if(chosen&&!jobs.some(x=>byId(x)===chosen)){chosen=null;tab="general";}
+   const newest=jobs.filter(x=>matches(x,filter));
+   if(!chosen&&newest.length){chosen=byId(newest.sort((a,b)=>b.added-a.added)[0]);}
+   summary.textContent=(downloads.folder||tv.folder||"Choose a recording folder");
+   paintGroups();paintTable();paintInspector();paintFooter();
+  }catch(err){showError(err);}
+  finally{loading=false;}
  }
  function open(){
   init();window.DKLiveTV?.close();
   panel.hidden=false;panel.parentElement.classList.add("dk-dvr-active");
   window.dispatchEvent(new Event("dk-live-route-change"));
-  clearInterval(refresh);refresh=setInterval(()=>{if(isActive())void draw();},3000);
-  void draw();
+  clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(active())void draw();},3000);
+  void draw(true);
  }
  function close(){
-  if(!panel)return;clearInterval(refresh);refresh=null;panel.hidden=true;
+  if(!panel)return;clearInterval(refreshTimer);refreshTimer=null;requestId++;panel.hidden=true;
   panel.parentElement.classList.remove("dk-dvr-active");
   window.dispatchEvent(new Event("dk-live-route-change"));
  }
  bridge.onDVRIncoming?.(()=>open());
- bridge.onDVRChanged?.(()=>{if(isActive())void draw();});
+ bridge.onDVRChanged?.(()=>{if(active())void draw(true);});
  window.DKDVR={open,close};
 })();

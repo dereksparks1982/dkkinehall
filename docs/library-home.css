@@ -898,3 +898,31 @@ html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.d
   .dk-cinema-home .dk-cinema-hero,.dk-cinema-hero.dk-discovery{height:580px!important;min-height:580px!important;max-height:580px!important}
   .dk-cinema-hero.dk-discovery .dk-discovery-content{padding-right:5px}
 }
+
+
+/* Classic DVR Center navigation polish: every sidebar destination shares the
+   same button geometry; expanded labels do not wrap (including DVR Center). */
+@media(min-width:621px){
+ html.dk-standalone .library-shell.dk-cinema:not(.dk-cinema-collapsed){
+   --dk-sidebar-width:clamp(216px,19.5vw,286px)!important;
+ }
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button{
+ box-sizing:border-box!important;display:flex!important;align-items:center!important;
+ justify-content:flex-start!important;flex-wrap:nowrap!important;
+ height:var(--dk-nav-height)!important;min-height:var(--dk-nav-height)!important;
+ max-height:var(--dk-nav-height)!important;white-space:nowrap!important;
+ flex-shrink:0!important;gap:calc(8px / var(--dk-nav-zoom))!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button .dk-cinema-nav-label{
+ font-size:clamp(14px,calc(20px / var(--dk-nav-zoom)),20px)!important;
+ line-height:1.1!important;white-space:nowrap!important;
+ overflow:hidden!important;text-overflow:ellipsis!important;
+ flex:1 1 auto;min-width:0;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button .dk-cinema-nav-icon{
+ flex:0 0 var(--dk-nav-icon)!important;
+}
+html.dk-standalone body:has(.library-shell) .dk-cinema-collapsed #dkCinemaSidebar button.dk-cinema-nav-button{
+ justify-content:center!important;
+}

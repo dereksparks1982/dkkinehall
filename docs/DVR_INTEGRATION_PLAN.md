@@ -6,6 +6,8 @@
 
 **Limitations:** Automatic downloads support valid `magnet:` links only. Feed HTTP(S) .torrent enclosures aren't imported as remote torrent metadata yet; an XML document is not a verified torrent source. RSS is opt-in, does not run with Kinehall closed, and no RSS runtime/network acceptance has been claimed. The existing native torrent engine and Player remain untouched.
 
+**Weekly schedule extension (same 1.34.0 build):** Select any subset of Monday–Sunday inside the existing P2P bandwidth section. A time range crossing midnight continues into the following day based on the selected start day. A matching start/end means all day on the chosen days. Outside selected days/hours Kinehall restores the torrent's saved manual speed caps. No additional schedule window or new torrent engine.
+
 ---
 
 # DK Kinehall DVR Centre implementation

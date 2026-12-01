@@ -38,8 +38,8 @@ assert(css.includes('.dk-library-list-view :is(#libraryCollection,#continueWatch
 assert(css.includes('#continueWatching,#libraryUpNext'),"List mode reaches Continue Watching and Up Next");
 assert(live.includes('listChoice=button("Channel List"'),"Live TV offers list mode");
 assert(liveCss.includes(".dk-live-grid.dk-live-list"),"Live TV list has native rendering");
-assert(html.includes("discover-taste.js?v=20261201-taste2"),"Discover score module is loaded");
-assert(html.includes("library-home.js?v=20261201-compact-list-taste2"),"Library UI revision is updated");
+assert(html.includes("discover-taste.js?v=20261201-vintage-bias3"),"Vintage Discover score module is loaded");
+assert(html.includes("library-home.js?v=20261201-vintage-bias17"),"Library UI revision is updated");
 assert(html.includes("live-tv.js?v=20261201-compact-list1"),"Live TV UI revision is updated");
 assert(viewer.includes('req.url==="/companion"')&&viewer.includes('req.url==="/api/companion"'),"Second screen reuses viewer without another server");
 assert(viewer.includes("script-src 'sha256-"),"Second screen uses hash-restricted script");

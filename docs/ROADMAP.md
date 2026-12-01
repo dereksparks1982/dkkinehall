@@ -1,3 +1,14 @@
+## Approved compact Home navigation and vintage Discover (2026-12-01)
+
+- **Top:** Remove duplicate page-name headings such as Home, Movies, TV, DVR Centre, and Studio. Keep navigation in the existing sidebar, and reclaim the heading height to raise Discover and expose more of Up Next. No changes to artwork/card dimensions or the existing section collapse controls.
+- **Sidebar:** Persisted Cards/List controls are now a compact **icon-only pair** (`▦`/`☷`) above Settings. Accessible labels and hover titles still identify the actions. The Server shortcut is restored **directly under Settings** in the sidebar, preserving its server-status light and Settings → Server behavior.
+- **Discover:** Fix the unintentional modern-movie fallback when the selected vintage era has no catalog matches. The default remains 1980–1994, weighted toward the 1980s; if that era runs out, prefer other pre-2000 classics, not recent releases. Search unfiltered film catalogs when a genre-limited search is overly modern, and allow previously shown vintage suggestions to repeat before using a modern film. If no suitable vintage film exists, show the existing unavailable/retry message rather than falsely claiming a modern title matched. Explicit 2000s/2010s/recent tastes still honor those user choices.
+- **Later build: local profiles:** After the current UI/DVR/Studio work is settled, plan a household profile switcher with a shared media library and **separate watch history, resume progress, watchlist, Up Next and Discover taste preferences**. Migrate existing data into the default profile without losing it. Keep profiles local and optional, **no account, sign-in, pairing, cloud sync or mandatory passwords**; no server/engine replacement. Profile UI, persistence migration, and acceptance tests are **roadmap only, not implemented yet**.
+
+Version **1.35.0** remains the current development version. Native Ubuntu appearance and mixed-library acceptance still require installed testing.
+
+---
+
 ## DK Studio: non-destructive Split at Playhead (2026-12-01)
 
 **Built in source on main**, inside the existing DK Studio In/Out inspector: a selected local source clip can be split at the preview playhead into two adjacent timeline references. Split validates a finite source duration, current In/Out boundaries and minimum clearance from both ends; it preserves the original file and copies only reference metadata. Each side gets its own ID and session object URL from the same selected File, so subsequent relinking can be independent. The updated references save through the existing project store. The original Player, video decoder and media-export tools are unchanged.

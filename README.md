@@ -10,7 +10,7 @@
 
 ## Features
 
-- **Movies and TV:** Browse Home shelves for Continue Watching, Up Next, Movies and TV, or open dedicated collections. Switch between cards and larger, easier-to-read list rows. Bright yellow card corners toggle watched status without checkmarks.
+- **Movies and TV:** Browse Home shelves for Continue Watching, Up Next, Movies and TV, or open dedicated collections. Switch between cards and larger, easier-to-read list rows using the icon-only sidebar controls. Bright yellow card corners toggle watched status without checkmarks.
 - **Local playback:** Play a wide range of modern and older video and audio formats with the available bundled codecs. Support depends on the file and installed runtime.
 - **Player controls:** Chapters, embedded and nearby subtitles, audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat, shuffle and a session-only sleep timer.
 - **Picture and sound:** Picture adjustments, sound-device options and volume up to 200% where supported. The ten-band audio equalizer includes named presets you can save, recall and delete.
@@ -18,7 +18,7 @@
 - **DVR Centre:** TV recordings, yt-dlp downloads and libtorrent P2P transfers in a page-filling Library workspace beside the sidebar, with optional manual resizing when the native helper is installed. Watch a downloading torrent in Player, or select **Stream only (temporary)** for an isolated cache that is discarded when playback ends or after an interrupted session. Includes torrent labels, inline tracker management, a weekday/hour bandwidth schedule, live transfer-speed graphs, and opt-in RSS/Atom feed subscriptions with future-only magnet automation. Full classic µTorrent parity and runtime verification are still pending.
 - **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.
 - **DK Studio:** Three-pane editing workspace embedded in the Library page, with Media Pool, source viewer, sequence-reference timeline, Inspector and editing pages; the sidebar and application bars remain visible. Relink local files, set non-destructive clip In/Out points, split source references at the playhead and preview the chosen range. Native trim, join, conversion and recording tools remain available. Full multitrack rendering is still in development.
-- **Discover:** Artwork-first suggestions with a matching collapse arrow. Click the card for a movable watch/search-options window; right-click to tune decades, genres and the movie/TV mix. External links are searches, not confirmed availability. Home scrolls through Continue Watching, Up Next, Movies and TV.
+- **Discover:** Artwork-first suggestions with a matching collapse arrow. Vintage periods favor 1980s and early-1990s films instead of falling back to modern releases. Click the card for a movable watch/search-options window; right-click to tune decades, genres and the movie/TV mix. External links are searches, not confirmed availability. Home scrolls through Continue Watching, Up Next, Movies and TV.
 - **Optional home viewer:** Browse your library and use a read-only companion display for the currently playing title and progress. Jellyfin integration is also available.
 
 Local playback does **not** require a subscription, an account or an internet connection. Online artwork, streaming and discovery features may use external services.

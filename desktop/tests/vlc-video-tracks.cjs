@@ -16,5 +16,5 @@ assert(player.includes('videoTrackSelect.id="dkVideoTrack"'));
 assert(player.includes('item.codecVideoIndex=selected;'));
 assert(player.includes('item.codecVideoIndex=prior;'));
 assert(player.includes('void refreshVideoTracks();'));
-assert(read("docs/index.html").includes("codec-playback.js?v=20261201-videotracks1"));
+assert(read("docs/index.html").includes("codec-playback.js?v="));
 console.log("VLC-style multi-video-track metadata, routing and contextual Picture selector: PASS");

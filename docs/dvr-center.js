@@ -381,6 +381,45 @@
    for(const b of settings.querySelectorAll("button"))if(!b.classList.contains("dk-dvr-label-action")&&!b.classList.contains("dk-dvr-schedule-action"))b.disabled=true;
   target.append(settings);
  }
+ function renderSpeedGraph(target,job){
+  const samples=(Array.isArray(job.speedHistory)?job.speedHistory:[])
+   .filter(p=>p&&Number.isFinite(p.down)&&Number.isFinite(p.up)&&p.down>=0&&p.up>=0).slice(-120);
+  const block=el("section","dk-dvr-speed-history");
+  block.append(el("h4","","Transfer speed · last 5 minutes"));
+  const legend=el("div","dk-dvr-speed-legend");
+  const latest=samples[samples.length-1]||{};
+  legend.append(el("span","dk-dvr-speed-down","↓ Download "+fmtRate(latest.down||0)),
+   el("span","dk-dvr-speed-up","↑ Upload "+fmtRate(latest.up||0)));
+  block.append(legend);
+  if(!samples.length){block.append(el("p","dk-dvr-muted","Speed history starts when a running torrent reports its first sample."));target.append(block);return;}
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 640 180");svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","Torrent download and upload speeds for the last "+samples.length+" samples");
+  svg.classList.add("dk-dvr-speed-chart");
+  const make=(tag,attrs,text)=>{
+   const node=document.createElementNS(svg.namespaceURI,tag);
+   for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
+   if(text!==undefined)node.textContent=String(text);
+   svg.append(node);return node;
+  };
+  const max=Math.max(1024,...samples.flatMap(p=>[p.down,p.up]));
+  const top=12,bottom=150,left=70,right=630,height=bottom-top;
+  for(const fraction of [0,0.5,1]){
+   const y=bottom-fraction*height;
+   make("line",{x1:left,y1:y,x2:right,y2:y,class:"dk-dvr-speed-grid"});
+   make("text",{x:62,y:y+4,"text-anchor":"end",class:"dk-dvr-speed-tick"},fmtRate(Math.round(max*fraction)));
+  }
+  const points=key=>samples.map((sample,index)=>{
+   const x=left+(right-left)*index/Math.max(1,samples.length-1);
+   const y=bottom-(Math.max(0,sample[key])/max)*height;
+   return x.toFixed(1)+","+y.toFixed(1);
+  }).join(" ");
+  make("polyline",{points:points("down"),class:"dk-dvr-speed-line-down"});
+  make("polyline",{points:points("up"),class:"dk-dvr-speed-line-up"});
+  make("text",{x:left,y:171,class:"dk-dvr-speed-tick"},new Date(samples[0].at).toLocaleTimeString());
+  make("text",{x:right,y:171,"text-anchor":"end",class:"dk-dvr-speed-tick"},"Now");
+  block.append(svg);target.append(block);
+ }
  function paintInspector(){
   if(!inspector)return;
   // Keep user-entered speed/seed settings intact while background status polls.
@@ -448,6 +487,7 @@
     ["Remaining",fmtTime(job.eta)],["Completed",job.state==="complete"?"Yes":"No"]]));
    if(job.error)content.append(el("p","dk-dvr-alert",job.error));
    else content.append(el("p","dk-dvr-muted","No error reported by this engine."));
+   if(job.kind==="p2p")renderSpeedGraph(content,job);
   }
  }
  function paintFooter(){

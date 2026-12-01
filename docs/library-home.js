@@ -277,6 +277,33 @@ function refreshWatchedCards(){
   }
   refreshSeasonWatched();
 }
+// List-view facts come from indexed files and verified metadata; a blank field
+// stays absent rather than becoming a fabricated label or inferred rating.
+function listCardFacts(row,series){
+ const facts=[],year=cinemaYear(row),genres=cinemaGenres(row),rating=cinemaRating(row);
+ if(year>=1900&&year<=2100)facts.push(String(year));
+ if(genres.length)facts.push(genres.slice(0,2).join(" / "));
+ if(Number.isFinite(rating)&&rating>0)facts.push("★ "+rating.toFixed(1)+"/10");
+ if(series&&row.kind==="tv"){
+  const episodes=seriesRows(row).filter(x=>x.kind==="tv"&&!x.missing);
+  const seasons=new Set(episodes.map(x=>Number(x.season)).filter(x=>Number.isInteger(x)&&x>0));
+  if(seasons.size)facts.push(seasons.size+" "+(seasons.size===1?"season":"seasons"));
+  if(episodes.length)facts.push(episodes.length+" "+(episodes.length===1?"episode":"episodes"));
+ }else{
+  if(row.kind==="tv"&&Number(row.episode)>0)facts.push(formatCode(row));
+  const duration=Number(row.duration);
+  if(Number.isFinite(duration)&&duration>=60){
+   const mins=Math.round(duration/60);
+   facts.push(mins>=60?Math.floor(mins/60)+"h "+String(mins%60).padStart(2,"0")+"m":mins+" min");
+  }
+  const match=String(row.filename||"").match(/\.([a-z0-9]{2,6})$/i);
+  if(match)facts.push(match[1].toUpperCase());
+  if(row.missing||row.unavailable)facts.push("Unavailable");
+  else if(row.completed)facts.push("Watched");
+  else if(currentProgress(row)>10)facts.push("In progress");
+ }
+ return facts.slice(0,8);
+}
 function createCard(row,{resume=false,series=false,next=false}={}){
   // Separate native buttons for playback and watched status. A button
   // inside another button is invalid and can trigger the wrong action.
@@ -294,6 +321,15 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   if(row.kind==="movie"&&window.DKCollections){const version=window.DKCollections.edition(row);if(version)detail.textContent=[row.year,editionName(version)].filter(Boolean).join(" · ");}
   if(row.classificationReview||row.kind==="tv"&&!Number(row.episode)&&!series){detail.textContent=[detail.textContent,say("Check classification","Проверить категорию")].filter(Boolean).join(" · ");}
   card.append(box,title,detail);
+  if(cinema&&libraryView==="list"&&!resume&&!next){
+   const facts=listCardFacts(row,series);
+   if(facts.length){
+    const meta=create("span","dk-list-card-facts");
+    for(const fact of facts)meta.append(create("span","dk-list-fact",fact));
+    meta.setAttribute("aria-label","Details: "+facts.join(", "));
+    card.append(meta);
+   }
+  }
   if(cinema&&homePage==="home"&&libraryView!=="list"&&!resume&&!next){card.classList.add("dk-cinema-overlay-card");box.append(title);}
   if(nativeBridge){
     const open=create("button","dk-library-open-card");

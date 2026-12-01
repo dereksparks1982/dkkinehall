@@ -1682,14 +1682,20 @@ html.dk-standalone main.dk-studio-active #dkStudio .dk-studio-layout{
  flex:1 1 auto;min-height:0;height:auto;
 }
 
-/* Reclaim the duplicate page-title row. Navigation already names each page. */
+/* The redundant topbar is gone, not an invisible 8px spacer. All Library
+ * routes (Home, Movies, TV, Live TV, DVR, Studio) start in the first grid row.
+ * The sidebar and fixed 32px app footer are preserved. */
+html.dk-standalone .library-shell.dk-cinema{
+ grid-template-rows:minmax(0,1fr)!important;
+}
 html.dk-standalone .library-shell.dk-cinema>.topbar{
- box-sizing:border-box!important;height:8px!important;min-height:8px!important;
- max-height:8px!important;padding:0!important;margin:0!important;
+ display:none!important;height:0!important;min-height:0!important;
+ max-height:0!important;padding:0!important;margin:0!important;
  border:0!important;overflow:hidden!important;
 }
-html.dk-standalone .library-shell.dk-cinema>.topbar .dk-cinema-title-line,
-html.dk-standalone .library-shell.dk-cinema>.topbar .library-tools{display:none!important}
+html.dk-standalone .library-shell.dk-cinema>main{
+ grid-column:2!important;grid-row:1!important;
+}
 /* The icon-only view switch stays above Settings, Server is below Settings. */
 html.dk-standalone #dkCinemaSidebar .dk-library-view-switch{
  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
@@ -1754,4 +1760,51 @@ html.dk-standalone .library-shell.dk-cinema:has(>main.dk-dvr-active)>.topbar{
 html.dk-standalone .library-shell.dk-cinema>main.dk-dvr-active{
  grid-row:1!important;
  padding:0 clamp(5px,.7vw,10px) 4px!important;
+}
+
+/* Workspaces touch the sidebar/content boundaries without the old inset.
+ * Topbar/8px gap was removed globally above; no changes to media engines. */
+html.dk-standalone .library-shell.dk-cinema>main:is(.dk-dvr-active,.dk-studio-active){
+ grid-row:1!important;margin:0!important;padding:0!important;
+}
+html.dk-standalone main.dk-dvr-active>#dkDvrCenter.dk-dvr-center{
+ margin:0!important;padding:0!important;border-radius:0!important;
+}
+html.dk-standalone main.dk-studio-active>#dkStudio.dk-studio-page{
+ margin:0!important;border-radius:0!important;
+}
+/* Add real library facts to Movies and TV Shows List view without
+ * changing Cards mode, history rows or their existing button surfaces. */
+html.dk-standalone body .dk-cinema.dk-library-list-view
+ :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
+ .library-card:has(>.dk-list-card-facts){
+ grid-template-rows:auto auto minmax(32px,auto)!important;
+ min-height:142px!important;height:auto!important;
+ align-content:center!important;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view
+ :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
+ .library-card:has(>.dk-list-card-facts)>.library-poster{
+ grid-row:1 / span 3!important;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view
+ :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
+ .dk-list-card-facts{
+ grid-column:2!important;grid-row:3!important;align-self:start;
+ display:flex!important;flex-wrap:wrap;align-items:center;
+ gap:4px 9px;min-width:0;width:100%;padding:3px 0 0;
+ color:#cbd9ec;font-size:clamp(12px,1.06vw,14px);
+ line-height:1.35;white-space:normal;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view .dk-list-fact{
+ display:inline-flex;min-width:0;align-items:center;
+ border-right:1px solid #657f9d;padding-right:9px;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view .dk-list-fact:last-child{
+ border-right:0;padding-right:0;
+}
+@media(max-width:760px){
+ html.dk-standalone body .dk-cinema.dk-library-list-view
+ :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
+ .library-card:has(>.dk-list-card-facts){min-height:152px!important}
 }

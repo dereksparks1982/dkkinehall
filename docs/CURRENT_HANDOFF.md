@@ -1,3 +1,11 @@
+## Library top-gap removal + richer Movies/TV list bars (2026-12-01)
+
+- The previously hidden 8px topbar has been removed from the layout rather than leaving an empty grid track. All standalone Library routes use one content grid row; Home, Movies, TV, Live TV, DVR and Studio start at that top edge. DVR/Studio also remove the remaining internal outer insets while preserving the sidebar, OS title bar and fixed application footer.
+- Card sizes from the preceding builds are unchanged. List view now adds a facts row to Movies and TV Shows titles only, including real release year, up to two known genres, verified rating, duration and file extension, or TV season and episode totals from the indexed library. Unavailable/progress labels reflect stored history. Missing fields stay blank, no synthetic years/ratings/runtime.
+- This is a renderer/style change only. No scanner, DVR/recording engine, source files, codec or indexed metadata were modified.
+
+---
+
 ## DVR Centre opening and page-fit repair (2026-12-01)
 
 - Root cause: `open()` called `resetWindowSize()` although that function was defined only inside `init()`, causing a `ReferenceError` before DVR could open. The original reset handler, workspace and size state now share the enclosing DVR module scope and are reused on Open, Reopen and Reset.

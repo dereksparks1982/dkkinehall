@@ -1,6 +1,6 @@
-### 2026-12-01: RSS subscriptions and magnet automation added to DVR Centre
+### 2026-12-01: 1.35.0 RSS subscriptions, magnet automation and weekday bandwidth scheduling
 
-Opt-in RSS/Atom feed subscriptions, safe bounded public-HTTP(S) reader, optional future-only magnet auto-add with title filters, manual magnet queue buttons, 30-minute in-app polling and 20-feed limit. Fixed Electron runtime archive source allowlist and post-build verification to include new `desktop/dvr-rss.cjs`. Integration is source-only pending Ubuntu installation, and remote .torrent enclosures remain unsupported.
+Opt-in RSS/Atom feed subscriptions, safe bounded public-HTTP(S) reader, optional future-only magnet auto-add with title filters, manual magnet queue buttons, 30-minute in-app polling and 20-feed limit. Fixed Electron runtime archive source allowlist and post-build verification to include new `desktop/dvr-rss.cjs`. Weekday-selectable bandwidth caps with overnight handling are included in the same development version. Integration is source-only pending Ubuntu installation, and remote .torrent enclosures remain unsupported.
 
 ### 2026-12-01: 1.34.0 temporary torrent stream cache, bandwidth scheduler/graphs, VLC sleep timer and Studio cuts
 

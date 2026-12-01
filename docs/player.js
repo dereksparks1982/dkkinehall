@@ -1314,6 +1314,7 @@
     updateOrderButtons();
   };
   const updateTime = () => {
+    const live=current()?.networkTransport==="virtual";if(live){const p=current().programme,at=Date.now()/1000,length=p?Math.max(0,p.end-p.start):0,position=p?Math.max(0,Math.min(length,at-p.start)):0;byId("currentTime").textContent=p?time(position):"LIVE";byId("duration").textContent=p?(p.estimated?"~":"")+time(length):"LIVE";byId("seek").disabled=true;byId("rewind10").disabled=true;byId("forward10").disabled=true;byId("seek").value=length?String(Math.round(1000*position/length)):"0";chapterMarkers.replaceChildren();return;}
     const length = playbackDuration();
     const position = playbackSeconds();
     const seekable = Number.isFinite(length) && length > 0;
@@ -1549,6 +1550,11 @@
     renderQueue(); // Only queue DOM changes; media.src and playback remain intact.
     return true;
   };
+  const programmeTitle=p=>p?(p.kind==="tv"?[p.series,p.season&&p.episode?"S"+String(p.season).padStart(2,"0")+"E"+String(p.episode).padStart(2,"0"):"",p.title].filter(Boolean).join(" · "):p.title+(p.year?" ("+p.year+")":"")):"";
+  const programmeOverlay=document.createElement("div");programmeOverlay.className="dk-virtual-now";programmeOverlay.hidden=true;screen.append(programmeOverlay);
+  const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"?item.programme:null;programmeOverlay.hidden=!p||state.stopped;if(!p||state.stopped)return;const name=programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+" · Live TV";byId("nowSource").hidden=false;};
+  let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){const changed=!item.programme||JSON.stringify(p)!==JSON.stringify(item.programme);item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
+  setInterval(()=>void pollProgramme(),1500);
   const paintQueueFavorite=star=>{if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
   const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};
   window.addEventListener("dk-favorites-changed",syncQueueFavorites);
@@ -1594,14 +1600,16 @@
       fallback.textContent = item.audio ? "♫" : "▶";
       artworkBox.append(fallback);
       if(item.kind==="network"&&item.channelArtwork){const image=document.createElement("img");image.alt="";image.loading="lazy";image.src=item.channelArtwork;image.className="dk-channel-queue-logo";fallback.hidden=true;image.addEventListener("error",()=>{image.remove();fallback.hidden=false;},{once:true});artworkBox.append(image);}
+      if(item.programme?.id&&window.DKLibraryStore){void window.DKLibraryStore.artwork(item.programme.id).then(art=>{if(!li.isConnected||!art?.blob)return;const image=document.createElement("img"),url=URL.createObjectURL(art.blob);image.alt="";image.className="dk-channel-queue-logo";image.onload=image.onerror=()=>URL.revokeObjectURL(url);artworkBox.replaceChildren(image);image.src=url;}).catch(()=>{});}
       if (queueHover&&!item.file?.dvdToken&&item.kind!=="network") queueHover.bind(play, item, artworkBox);
       const labels = document.createElement("span");
       labels.className = "queue-item-labels";
       const title = document.createElement("span");
       title.className = "item-title";
-      title.textContent = displayName;
+      title.textContent = item.programme?programmeTitle(item.programme):displayName;
       labels.append(title);
-      if (isEpisode) {
+      if(item.programme){const station=document.createElement("span");station.className="item-meta";station.textContent=item.name+" · Live";labels.append(station);}
+      if (isEpisode&&!item.programme) {
         const source = document.createElement("span");
         source.className = "item-meta";
         source.textContent = episodeCode;
@@ -1703,9 +1711,9 @@
         grip.addEventListener("pointercancel",end);
       });
       li.append(grip,play,remove);
-      if(window.DKCollections&&window.DKLibraryStore&&item.kind==="file"&&!item.audio&&!item.file?.dvdToken){
+      if(window.DKCollections&&window.DKLibraryStore&&(item.kind==="file"&&!item.audio&&!item.file?.dvdToken||item.programme?.id&&["movie","tv"].includes(item.programme.kind))){
         const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.textContent="☆";star.disabled=true;star.title="Finding library entry";star.setAttribute("aria-label",star.title);li.append(star);
-        const catalog=window.DKLibraryStore,entryId=item.libraryId||item.file?.nativeId;
+        const catalog=window.DKLibraryStore,entryId=item.programme?.id||item.libraryId||item.file?.nativeId;
         void (async()=>{let row=entryId?await catalog.item(entryId):null;if(!row&&item.file)row=await catalog.resolvePlaybackEntry?.(item.file,entryId);if(!li.isConnected||!row||!["movie","tv"].includes(row.kind)){if(li.isConnected)star.title="Scan or add this video to the library first";return;}
           star.dkFavoriteRow=row;star.disabled=false;paintQueueFavorite(star);
           star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.toggle(row,"episode"))status("Could not save favorite.");};
@@ -2081,6 +2089,7 @@
     byId("nowSource").textContent = episodeCode +
       (episodeTitle ? " · " + episodeTitle : "");
     byId("nowSource").hidden = !episode;
+    paintProgramme();if(item.networkTransport==="virtual")void pollProgramme();
     // No redundant LOCAL badge or local-device label for selected files.
     byId("kindBadge").hidden = true;
     renderQueue();
@@ -4476,7 +4485,7 @@
       if(!grant?.token||!grant?.src)return;
       deferStartup=false;settingsDetails.open=false;
       const item=makeNetworkItem(grant,payload.name||"Live TV",false);
-      item.channelArtwork=typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;
+      item.channelArtwork=typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;if(grant.transport==="virtual")item.programme=grant.programme||null;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
       // Channel surfing replaces the last antenna programme in Up Next.

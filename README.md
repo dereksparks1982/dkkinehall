@@ -30,6 +30,10 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
 
+## VLC stereo channel modes (source build, 2026-11-30)
+
+Player → Audio settings now offers **Original, Stereo, Mono, Left, Right, Reverse Stereo** for the supported decoded PCM output path. Original remains the neutral default and does not alter the pre-existing multichannel audio graph, device routing, 0–200% gain, EQ, audio delay, recording, or player. The new `docs/audio-channel-mode.js` creates a separate channel matrix only when a non-original mode is selected. This is an audio output option, not a second audio decoder. Compressed HDMI bitstream passthrough and independent MKV/native audio output paths may bypass the PCM matrix; these still require dedicated parity work. The current choice is saved locally. Actual speaker-channel verification and all output backends require installed Ubuntu acceptance. Regression: `node desktop/tests/vlc-stereo-mode.cjs`.
+
 ## Sequential TV autoplay and viewer check-in (2026-11-30)
 
 **Source-built on `main`; the installed Ubuntu application still needs its normal updater.** After an owned TV episode reaches confirmed end-of-file, Kinehall checks the existing library for the next available episode of that same series, including when nothing is manually queued. That episode now **automatically starts after a 10-second Up Next countdown** rather than disappearing after the old 30-second recommendation timer. Manually queued sequential TV episodes use the same 10-second countdown. Existing movie recommendations and unrelated-show suggestions keep their separate manual recommendation behavior; non-TV queued media keep their original transition behavior.

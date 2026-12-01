@@ -326,7 +326,7 @@
   actions.append(execButton("Reannounce","reannounce",{id:job.id}),execButton("Recheck","recheck",{id:job.id}),
    button("Watch in Player",async()=>{
     if(!bridge.dvrPlay){showError("Torrent playback bridge unavailable");return;}
-    try{await bridge.dvrPlay(job.id);}catch(err){showError(err);}
+    try{await bridge.dvrPlay(job.id);close();}catch(err){showError(err);}
    }),
    button("Preview address",async()=>{
     const response=await command("stream-start",{id:job.id});

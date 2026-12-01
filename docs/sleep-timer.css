@@ -1,0 +1,12 @@
+/* Optional sleep timer in the existing Playback dropdown; no layout takeover. */
+html.dk-standalone .dk-sleep-timer,
+.dk-sleep-timer {
+  display:flex;flex-direction:column;align-items:stretch;gap:7px;
+  padding:12px 0 2px;margin-top:12px;
+  border-top:1px solid rgba(180,190,205,.25);
+}
+.dk-sleep-timer-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dk-sleep-timer-row select{min-width:110px;flex:1 1 125px}
+.dk-sleep-timer-row button{flex:0 0 auto}
+.dk-sleep-timer output{display:block;font-variant-numeric:tabular-nums}
+.dk-sleep-timer .helper{font-size:.78rem;line-height:1.4}

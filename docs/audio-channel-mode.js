@@ -53,5 +53,19 @@
       throw error;
     }
   }
-  return Object.freeze({modes,normalized,matrix,create});
+  // The Audio page uses one selector for output layout and channel routing.
+  // This only maps UI choices onto the existing, separately persisted settings.
+  const outputModes=Object.freeze(["auto","headphones","stereo","surround"]);
+  const matrixChoices=Object.freeze(["mono","left","right","reverse"]);
+  function outputSelection(value){
+    if(matrixChoices.includes(value))return {outputMode:"stereo",channelMode:value};
+    if(outputModes.includes(value))return {outputMode:value,channelMode:"original"};
+    return null;
+  }
+  function selectedOutput(outputMode,channelMode){
+    const selected=normalized(channelMode);
+    if(matrixChoices.includes(selected))return selected;
+    return outputModes.includes(outputMode)?outputMode:"auto";
+  }
+  return Object.freeze({modes,normalized,matrix,create,outputSelection,selectedOutput});
 });

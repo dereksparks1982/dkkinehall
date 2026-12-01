@@ -22,6 +22,8 @@ DK Kinehall is a free, offline-first media player from **DK Softworks**, with an
 
 No mandatory account, subscription or internet connection for local playback. Online metadata and internet TV are optional.
 
+**Planned Featured Discovery:** One existing Home banner will rotate through owned movies, unowned movies, and unowned TV series. Its Where to watch area will put verified streaming services first, then external searches such as The Pirate Bay and 1337x immediately underneath. The original isoHunt is defunct, so no unverified mirror is promised. This is **documentation only**, not a feature in the current version. [Design specification](docs/FEATURED_DISCOVERY_SPEC.md) · [Implementation roadmap](docs/FEATURED_DISCOVERY_ROADMAP.md).
+
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
 
 ## Large Live TV source build (2026-11-30)

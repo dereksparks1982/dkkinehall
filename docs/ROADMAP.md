@@ -1,3 +1,9 @@
+## 1.46.0 Movie detail action parity (2026-12-01)
+
+Left-click movie details now include an expanded Movie Options section populated from the same action configuration as the right-click menu. Reuse existing handlers, availability checks and deletion confirmations; retain Play, Add to Queue, Back and movie details. The redundant Movie Details action is omitted because details are already open; Continue Watching and Up Next removal remain specific to their respective shelves. Actions close the detail window before invoking existing handlers so nested dialogs and confirmations remain accessible. Installed UI, packaging and tagging remain unverified.
+
+---
+
 ## 1.45.0 DVR playlist foundation (2026-12-01)
 
 Explicit YouTube playlist URLs now use playlist mode, with dedicated per-job folders, ordered filenames, a persistent download archive, current-item title/index/count and progress, and completed output paths. Ordinary video URLs retain single-video mode, including watch links with a list parameter. Existing two-job concurrency and pause/retry controls retained. Only use for media authorised for downloading. Current UI uses the existing job row; separate per-item queue rows, user-named destination selection and Save to Station remain pending. Runtime yt-dlp behaviour, packaging and tagging unverified.

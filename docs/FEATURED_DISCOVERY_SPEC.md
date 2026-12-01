@@ -68,11 +68,14 @@ WHERE TO WATCH
   Streaming: [Netflix · Subscription] [...]
              [Tubi · Free with ads] [...]
              [Apple TV · Rent] [...]         (only verified provider offers)
-  Other sources: [The Pirate Bay · Search]
-                 [1337x · Search]
-                 [Nyaa · Search]            (anime-related only)
-                 [Internet Archive · Search] (archive/open media)
+  Other sources: [The Pirate Bay]
+                 [1337x]
+                 [Nyaa]            (anime-related only)
+                 [Internet Archive] (archive/open media)
+  More information: [IMDb] [Wikipedia] (direct IMDb ID or search)
 ```
+
+Use a single **My services** button to remove saved provider preferences and a single **Add service** button to select from additional official streaming services. Do not repeat the toggle beside each provider; all outbound source buttons show the provider name alone. IMDb and Wikipedia are additional title-information links for locally owned titles and outside suggestions; do not treat a search result as a verified encyclopedia entry.
 
 For unowned movies/shows, omit the nonexistent Play-in-Kinehall action. Use **Details**, **Watchlist**, and verified outbound **Watch**/provider actions. If a provider has a title deep link, open it; otherwise use the provider's verified landing/search page and say so. The source list is in the same existing banner, with compact rows or a short expandable area if necessary, **not another panel or screen**.
 

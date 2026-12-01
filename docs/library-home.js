@@ -826,6 +826,10 @@ function displayMovieDetails(row){
   add(say("Age rating","Возрастной рейтинг"),data.officialRating);
 
   add(say("Source","Источник"),row.movieProvider==="Cinemeta"?say("Cinemeta","Синемета"):row.movieProvider==="Apple"?say("Apple","Эпл"):row.movieProvider||null);
+  d.querySelector(".dk-title-reference-links")?.remove();
+  const imdbId=row.manualMatch?.providerIds?.Imdb||row.jellyfinIdentity?.providerIds?.Imdb||
+   row.movieDetails?.imdbId||row.jellyfinIdentity?.imdbId||"";
+  list.after(cinemaReferenceLinks(row.movieTitle||row.title,row.movieYear||row.year,"movie",imdbId));
   $("movieDetailsClose").title=say("Close","Закрыть");
   $("movieDetailsClose").setAttribute("aria-label",say("Close","Закрыть"));
   if(!d.open)d.showModal();
@@ -2020,6 +2024,9 @@ async function showTVDetails(row,scope){
   add(say("Age rating","Возрастной рейтинг"),data.details?.officialRating);
 
   if(scope==="item"){add(say("Series","Сериал"),displaySeriesName(row));add(say("Episode","Серия"),formatCode(row));add(say("Format","Формат"),String(row.filename||"").split(".").pop()?.toUpperCase());add(say("Runtime","Продолжительность"),data.details?.runtime?data.details.runtime+say(" min"," мин"):null);if(nativeBridge?.fileInfo)void nativeBridge.fileInfo(row.id,row.nativePath).then(info=>{if(!dialog.open||info?.probeStatus!=="ok")return;const streams=Array.isArray(info.streams)?info.streams:[],v=streams.find(s=>s.codec_type==="video");if(v?.width&&v?.height)add(say("Resolution","Разрешение"),v.width+" × "+v.height);add(say("Audio tracks","Звуковые дорожки"),String(streams.filter(s=>s.codec_type==="audio").length));add(say("Subtitle tracks","Дорожки субтитров"),String(streams.filter(s=>s.codec_type==="subtitle").length));}).catch(()=>{}); }
+  const tvTitle=scope==="item"?displaySeriesName(row):data.title;
+  fields.after(cinemaReferenceLinks(tvTitle,data.year||row.year,"series",
+   data.providerIds?.Imdb||row.manualMatch?.providerIds?.Imdb||row.jellyfinIdentity?.providerIds?.Imdb||""));
   fields.after(personCreditsPanel(dialog,row,scope,data.details?.people));
   message.textContent="";
 }
@@ -2113,7 +2120,7 @@ function nextLocal(){
  if(r){
   const d=cinemaDetails(r);
   hero.append(create("span","dk-hero-kicker","Discover: Your Library"),create("h1",null,localized(r,"title",r.title)),create("p","dk-hero-meta",[r.year,d.runtime?d.runtime+say(" min"," мин"):"",...cinemaGenres(r).slice(0,3)].filter(Boolean).join(" · ")),create("p","dk-hero-description",localized(r,"description",d.description)||say("From your personal movie collection.","Из вашей коллекции фильмов.")));
-  const actions=create("div","dk-hero-actions");actions.append(cinemaButton("▶ Play","▶ Смотреть",()=>void openVideo(r)),cinemaButton("Details","Подробнее",()=>{contextRow=r;contextSeries=false;void showMovieDetails();}));hero.append(actions);void paintBackdrop(hero,r,"item");
+  const actions=create("div","dk-hero-actions");actions.append(cinemaButton("▶ Play","▶ Смотреть",()=>void openVideo(r)),cinemaButton("Details","Подробнее",()=>{contextRow=r;contextSeries=false;void showMovieDetails();}));hero.append(actions,cinemaReferenceLinks(r.movieTitle||r.title,r.movieYear||r.year,"movie",r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""));void paintBackdrop(hero,r,"item");
  }else{hero.append(create("span","dk-hero-kicker","Discover: Your Library"),create("h1",null,say("Welcome to Kinehall","Добро пожаловать в Кинехолл")),create("p",null,say("Add a movie folder to begin.","Добавьте папку с фильмами.")),cinemaButton("Library Management","Управление медиатекой",()=>void openLibraryManagement()));}
  const ticket=featureEpoch;hero.append(cinemaButton("Next suggestion ›","Следующая рекомендация ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
@@ -2149,6 +2156,46 @@ const discoverySources=[
  {name:"Nyaa",origin:"https://nyaa.si",path:q=>"/?f=0&c=0_0&q="+encodeURIComponent(q),anime:true},
  {name:"Internet Archive",origin:"https://archive.org",path:q=>"/search?query="+encodeURIComponent(q),archive:true}
 ];
+
+const discoveryServiceCatalog=[
+ {name:"Disney+",url:title=>"https://www.disneyplus.com/search",basic:true},
+ {name:"Paramount+",url:title=>"https://www.paramountplus.com/search/",basic:true},
+ {name:"Netflix",url:title=>"https://www.netflix.com/search?q="+encodeURIComponent(title),basic:true},
+ {name:"Prime Video",url:title=>"https://www.amazon.com/s?k="+encodeURIComponent(title)+"&i=instant-video",basic:true},
+ {name:"Hulu",url:title=>"https://www.hulu.com/"},
+ {name:"HBO Max",url:title=>"https://www.hbomax.com/"},
+ {name:"Apple TV",url:title=>"https://tv.apple.com/us/search"},
+ {name:"Peacock",url:title=>"https://www.peacocktv.com/"},
+ {name:"Tubi",url:title=>"https://tubitv.com/"},
+ {name:"Pluto TV",url:title=>"https://pluto.tv/"},
+ {name:"Crunchyroll",url:title=>"https://www.crunchyroll.com/"},
+ {name:"The Roku Channel",url:title=>"https://therokuchannel.roku.com/"},
+ {name:"STARZ",url:title=>"https://www.starz.com/"},
+ {name:"BritBox",url:title=>"https://www.britbox.com/"},
+ {name:"MUBI",url:title=>"https://mubi.com/"},
+ {name:"YouTube Movies",url:title=>"https://www.youtube.com/results?search_query="+encodeURIComponent(title+" movie")}
+];
+// IMDb title IDs are linked directly only when supplied by the catalog.
+// Without a reliable ID, both reference sites open an ordinary title search.
+function cinemaReferenceLinks(title,year,kind="movie",imdbId=""){
+ const name=String(title||"").trim().slice(0,200);
+ const links=create("div","dk-title-reference-links");
+ links.setAttribute("aria-label","Title information");
+ if(!name)return links;
+ const id=String(imdbId||"").trim();
+ const imdb=/^tt[0-9]{7,10}$/i.test(id)
+  ?"https://www.imdb.com/title/"+id+"/"
+  :"https://www.imdb.com/find/?q="+encodeURIComponent([name,year].filter(Boolean).join(" "))+"&s=tt";
+ const wiki="https://en.wikipedia.org/wiki/Special:Search?search="+
+  encodeURIComponent([name,year,kind==="series"?"television series":"film"].filter(Boolean).join(" "));
+ for(const [label,url] of [["IMDb",imdb],["Wikipedia",wiki]]){
+  const a=create("a","dk-discovery-source-chip",label);
+  a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.referrerPolicy="no-referrer";
+  a.setAttribute("aria-label","Find "+name+" on "+label);links.append(a);
+ }
+ return links;
+}
+let discoveryServicePickerCleanup=null;
 // Local-only provider preference. Initial Disney+ selection was requested by the owner.
 const discoveryServiceKey="dk-kinehall.discover.subscriptions.v1";
 function subscribedServices(){
@@ -2158,41 +2205,56 @@ function subscribedServices(){
  }catch(_){}
  return new Set(["Disney+"]);
 }
-function discoverySearchSources(title,genres,year){
+function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
  const query=[title,year].filter(Boolean).join(" ").slice(0,150);
  const list=create("div","dk-discovery-watch-links");
  list.append(create("strong",null,"Where to Watch"));
- list.append(create("p","dk-discovery-source-hint","Service searches only · Title availability not verified"));
+ list.append(create("p","dk-discovery-source-hint","Service links only · Title availability not verified"));
  const stream=create("div","dk-discovery-source-row");
- const services=[
-  ["Disney+","https://www.disneyplus.com/search"],
-  ["Paramount+","https://www.paramountplus.com/search/"],
-  ["Netflix","https://www.netflix.com/search?q="+encodeURIComponent(title)],
-  ["Prime Video","https://www.amazon.com/s?k="+encodeURIComponent(title)+"&i=instant-video"]
- ];
  const subscribed=subscribedServices();
- services.splice(0,services.length,...(discoveryIdentity?.prioritizeServices(services,[...subscribed])||services));
  const make=(name,url)=>{
-  const anchor=create("a","dk-discovery-source-chip",name+" · Search");
+  const anchor=create("a","dk-discovery-source-chip",name);
   anchor.href=url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
  };
- for(const [name,url] of services){
-  const group=create("span","dk-discovery-provider");group.dataset.service=name;
-  group.append(make(name,url));
-  const toggle=cinemaButton(subscribed.has(name)?"✓ My service":"+ My service","",()=>{
-   if(subscribed.has(name))subscribed.delete(name);else subscribed.add(name);
-   try{localStorage.setItem(discoveryServiceKey,JSON.stringify([...subscribed]));}catch(_){}
-   toggle.textContent=subscribed.has(name)?"✓ My service":"+ My service";
-   toggle.setAttribute("aria-pressed",subscribed.has(name)?"true":"false");
-   toggle.setAttribute("aria-label",(subscribed.has(name)?"Remove ":"Add ")+name+" subscription preference");
-   const ordered=(discoveryIdentity?.prioritizeServices([...stream.children].map(child=>[child.dataset.service,child]),[...subscribed])||[...stream.children].map(child=>[child.dataset.service,child]));
-   stream.replaceChildren(...ordered.map(pair=>pair[1]));
-  },"dk-discovery-service-toggle");
-  toggle.setAttribute("aria-pressed",subscribed.has(name)?"true":"false");
-  toggle.setAttribute("aria-label",(subscribed.has(name)?"Remove ":"Add ")+name+" subscription preference");
-  group.append(toggle);stream.append(group);
- }
- list.append(stream,create("p","dk-discovery-source-hint","Other sources · Results are not verified watch offers"));
+ const renderServices=()=>{
+  const available=discoveryServiceCatalog.filter(service=>service.basic||subscribed.has(service.name));
+  const pairs=available.map(service=>[service.name,service]);
+  const ordered=discoveryIdentity?.prioritizeServices(pairs,[...subscribed])||pairs;
+  stream.replaceChildren(...ordered.map(([,service])=>make(service.name,service.url(title))));
+ };
+ renderServices();
+ const controls=create("div","dk-discovery-service-controls");
+ const picker=create("div","dk-discovery-service-picker");picker.hidden=true;
+ const save=()=>{try{localStorage.setItem(discoveryServiceKey,JSON.stringify([...subscribed]));}catch(_){}};
+ let mode="";
+ const drawPicker=()=>{
+  picker.replaceChildren();
+  const options=discoveryServiceCatalog.filter(service=>mode==="mine"?subscribed.has(service.name):!subscribed.has(service.name));
+  if(!options.length)picker.append(create("span","dk-discovery-source-hint",mode==="mine"?"No services selected. Use Add service.":"All listed services have been added."));
+  for(const service of options){
+   const button=cinemaButton((mode==="mine"?"Remove ":"+ ")+service.name,"",()=>{
+    if(mode==="mine")subscribed.delete(service.name);else subscribed.add(service.name);
+    save();renderServices();drawPicker();
+   },"dk-discovery-service-choice");
+   button.setAttribute("aria-label",(mode==="mine"?"Remove ":"Add ")+service.name);
+   picker.append(button);
+  }
+ };
+ const togglePicker=nextMode=>{
+  if(mode===nextMode&&!picker.hidden){picker.hidden=true;return;}
+  mode=nextMode;drawPicker();picker.hidden=false;
+ };
+ const mine=cinemaButton("My services","My services",()=>togglePicker("mine"),"dk-discovery-service-action");
+ const add=cinemaButton("Add service","Add service",()=>togglePicker("add"),"dk-discovery-service-action");
+ controls.append(mine,add);list.append(stream,controls,picker);
+ if(discoveryServicePickerCleanup)discoveryServicePickerCleanup();
+ const outside=event=>{
+  if(!list.isConnected){document.removeEventListener("pointerdown",outside);return;}
+  if(!list.contains(event.target))picker.hidden=true;
+ };
+ document.addEventListener("pointerdown",outside);
+ discoveryServicePickerCleanup=()=>document.removeEventListener("pointerdown",outside);
+ list.append(create("p","dk-discovery-source-hint","Other sources · Results are not verified watch offers"));
  const others=create("div","dk-discovery-source-row");
  const anime=(genres||[]).some(g=>/animation|anime/i.test(String(g)));
  const archive=Number(year)>0&&Number(year)<1970;
@@ -2200,7 +2262,7 @@ function discoverySearchSources(title,genres,year){
   if(source.anime&&!anime||source.archive&&!archive)continue;
   others.append(make(source.name,source.origin+source.path(query)));
  }
- list.append(others);return list;
+ list.append(others,cinemaReferenceLinks(title,year,kind,imdbId));return list;
 }
 async function discover(ticket,kind="movie"){
  if(ticket!==featureEpoch||homePage!=="home"||externalBusy)return;
@@ -2236,7 +2298,7 @@ async function discover(ticket,kind="movie"){
  hero.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),create("h1",null,r.name),
   create("p","dk-hero-meta",[kind==="series"?"TV Series":"Movie",year,...genres.slice(0,3)].filter(Boolean).join(" · ")),
   create("p","dk-hero-description",typeof r.description==="string"?r.description.slice(0,550):"A title you might enjoy."),
-  discoverySearchSources(r.name,genres,year));
+  discoverySearchSources(r.name,genres,year,r.id,kind));
  hero.append(cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
  featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
  const display=discoveryDisplayId;

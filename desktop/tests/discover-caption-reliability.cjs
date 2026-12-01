@@ -38,6 +38,18 @@ for(const file of ["docs/discover-identity.js","docs/library-home.js","docs/subt
 const home=fs.readFileSync(path.join(root,"docs/library-home.js"),"utf8");
 assert(home.includes("Discover: Your Library"));
 assert(home.includes("Discover: Outside Suggestion"));
+assert(home.includes('const discoveryServiceCatalog=['));
+assert(home.includes('cinemaButton("My services"'));
+assert(home.includes('cinemaButton("Add service"'));
+assert(home.includes('stream.replaceChildren(...ordered.map'));
+assert(!home.includes('name+" · Search"'));
+assert(!home.includes('dk-discovery-service-toggle");'));
+assert(home.includes('cinemaReferenceLinks(row.movieTitle||row.title'));
+assert(home.includes('discoverySearchSources(r.name,genres,year,r.id,kind)'));
+assert(home.includes('https://www.imdb.com/title/'));
+assert(home.includes('https://en.wikipedia.org/wiki/Special:Search?search='));
+const choices=fs.readFileSync(path.join(root,"docs/library-home.css"),"utf8");
+assert(choices.includes(".dk-discovery-service-picker[hidden]{display:none}"));
 assert(home.includes("discoveryIdentity.candidates(rows,indexed)"));
 const library=fs.readFileSync(path.join(root,"docs/library.html"),"utf8");
 assert(library.indexOf("discover-identity.js")<library.indexOf("library-home.js"));

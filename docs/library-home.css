@@ -769,3 +769,10 @@ html.dk-standalone body:has(.library-shell) .dk-library-settings-heading .dk-ui-
 .dk-discovery-provider{display:inline-flex;align-items:center;gap:3px;max-width:100%;white-space:nowrap}
 .dk-discovery-service-toggle{border:1px solid rgba(245,226,221,.25);border-radius:6px;color:#e0d4d0;background:rgba(18,13,19,.62);padding:5px;font-size:.66rem;min-height:29px;cursor:pointer}
 .dk-discovery-service-toggle:is(:hover,:focus-visible){outline:1px solid #ece2da}
+.dk-discovery-service-controls,.dk-title-reference-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dk-title-reference-links{margin-top:5px}
+.dk-discovery-service-action,.dk-discovery-service-choice{padding:5px 9px;min-height:29px;border:1px solid rgba(245,226,221,.42);border-radius:7px;color:#f5eae6;background:rgba(18,13,19,.72);font-size:.72rem;cursor:pointer}
+.dk-discovery-service-action:is(:hover,:focus-visible),.dk-discovery-service-choice:is(:hover,:focus-visible){outline:1px solid #ece2da;background:rgba(47,34,39,.94)}
+.dk-discovery-service-picker{display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-height:100px;overflow:auto;scrollbar-width:thin}
+.dk-discovery-service-picker[hidden]{display:none}
+.dk-media-detail-actions+.dk-title-reference-links{margin-bottom:8px}

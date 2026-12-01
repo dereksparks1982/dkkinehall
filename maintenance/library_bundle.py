@@ -18,6 +18,7 @@ HOST="resources/app/desktop/library-host.cjs"
 INDEXER="resources/app/desktop/library-indexer.cjs"
 GUIDE_SLICE="resources/app/desktop/xmltv-guide-slice.cjs"
 DVR_CENTER="resources/app/desktop/dvr-center.cjs"
+VIRTUAL_TV="resources/app/desktop/virtual-tv.cjs"
 MARKER=b"/* DK Kinehall library preload start */"
 END=b"/* DK Kinehall library preload end */"
 ORIGINAL=b"void win.loadFile(player);"
@@ -32,7 +33,8 @@ class LibraryBundle:
         self.indexer=self.root/"desktop"/"library-indexer.cjs"
         self.guide_slice=self.root/"desktop"/"xmltv-guide-slice.cjs"
         self.dvr_center=self.root/"desktop"/"dvr-center.cjs"
-        missing=[str(p) for p in (self.host,self.preload,self.indexer,self.guide_slice,self.dvr_center)
+        self.virtual_tv=self.root/"desktop"/"virtual-tv.cjs"
+        missing=[str(p) for p in (self.host,self.preload,self.indexer,self.guide_slice,self.dvr_center,self.virtual_tv)
                  if not p.is_file()]
         if missing:raise RuntimeError("Library Home runtime sources missing: "+", ".join(missing))
         self.assert_portrait_cards()
@@ -167,7 +169,7 @@ class LibraryBundle:
         archive.addfile(license_info,io.BytesIO(license_bytes))
         self.scte35_temp.cleanup()
     def add_host(self,archive,existing):
-        for name,source in ((HOST,self.host),(INDEXER,self.indexer),(GUIDE_SLICE,self.guide_slice),(DVR_CENTER,self.dvr_center)):
+        for name,source in ((HOST,self.host),(INDEXER,self.indexer),(GUIDE_SLICE,self.guide_slice),(DVR_CENTER,self.dvr_center),(VIRTUAL_TV,self.virtual_tv)):
             if name in existing:continue
             content=source.read_bytes()
             info=tarfile.TarInfo("./"+name)

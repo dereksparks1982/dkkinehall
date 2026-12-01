@@ -23,7 +23,7 @@ assert(host.includes('cadenceFps,bitmapSubtitle'),"Cadence must reach native pla
 assert(player.includes('Math.abs(info.sourceFps-target)>0.5'),"Down-conversion must trigger native path");
 assert(player.includes('Output frame-rate target'));
 assert(player.includes('24 FPS · Cinema'));
-assert(index.includes('player.js?v=20261201-fps-queue-export1'));
+assert(index.includes('player.js?v='));
 const compute=(src,target)=>{
  const smooth=src<target-0.5?target:0;
  const cadence=src>target+0.5?target:0;

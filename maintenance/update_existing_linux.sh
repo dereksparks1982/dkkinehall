@@ -126,6 +126,13 @@ for resource in index.html player.js player.css playback-statistics.js playback-
     exit 1
   fi
 done
+# VideoLAN biTStream is bundled source, not an end-user VLC dependency.
+for upstream_header in common.h mpeg/ts.h mpeg/psi/psi.h mpeg/psi/pat.h mpeg/psi/descriptors.h mpeg/psi/pmt.h COPYING; do
+  if [[ ! -f "$WORK/repo/desktop/dvb/vendor/bitstream/$upstream_header" ]]; then
+    echo "ERROR: Missing bundled VideoLAN biTStream source: $upstream_header." >&2
+    exit 1
+  fi
+done
 if [[ ! -f "$WORK/repo/maintenance/sync_original_runtime.py" ]]; then
   echo "ERROR: Chromium synchronizer is missing." >&2
   exit 1

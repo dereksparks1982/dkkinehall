@@ -2239,9 +2239,9 @@ function nextLocal(){
 }
 function nextSuggestion(ticket){
  if(ticket!==featureEpoch||homePage!=="home"||!cinema||externalBusy)return;
- const movies=discoverTaste.movies;
- if(featureSlot>=movies+1){featureSlot=0;nextLocal();return;}
- const kind=featureSlot<movies?"movie":"series";
+ const movies=discoverTaste.movies,onlyMovies=movies===6;
+ if(featureSlot>=(onlyMovies?movies:movies+1)){featureSlot=0;nextLocal();return;}
+ const kind=onlyMovies||featureSlot<movies?"movie":"series";
  featureSlot++;
  void discover(ticket,kind);
 }

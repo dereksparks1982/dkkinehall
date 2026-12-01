@@ -3,6 +3,12 @@
 Updated 2026-11-30. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
 
+## VideoLAN component reuse for remaining VLC parity (2026-11-30)
+
+**Owner directive:** Use VLC/VideoLAN's existing libraries for missing capabilities, not another new player UI or duplicate DK-owned decoders. Preserve the original Kinehall Player, runtime and work already completed. **Source integrated on main:** vendored exact upstream VideoLAN biTStream MPEG PAT/PMT headers (pinned `5bdcdb719b3e09b77f0e4201b67abb070ed561f9`, unchanged MIT notices) replace handwritten channel transport-table parsing in `desktop/dvb/atsc_stream.hpp`, with validated bounds and CRC, compiled into the existing helper. Native parser fixtures now generate valid MPEG CRCs and check malformed sections; build and regression scripts are updated. See [VideoLAN integration ledger](VIDEOLAN_COMPONENTS.md).
+
+**Not claimed:** wholesale VLC import, installed antenna reception, finished DVD/HDMV menus, new libVLC-based decoding backend, or full VLC parity. Priority for further upstream pieces: libdvdnav authored DVD navigation, libbluray HDMV/menu path, further VideoLAN transport tables, missing libVLC-provided protocols/decoders, then persistent streaming/VLM and rendering gaps. Respect independent upstream component dependency and build boundaries; a raw VLC plugin file cannot be dropped into Kinehall without its core. Test actual packaged behavior one capability at a time.
+
 ## VLC parity: pitch-preserving playback speed (2026-11-30)
 
 **Built on the existing `main` branch:** Player → Settings → Playback has a **Preserve voice pitch when changing speed** checkbox next to the original speed selector, enabled by default and stored locally. It changes HTMLMediaElement `preservesPitch` (or the browser's supported prefixed field), with a clear disabled/not-adjustable state for unsupported engines and no extra player, decoder, audio graph, authentication or conversion. Original 0.5×–2× speeds and hotkey paths remain. The choice is reapplied on media metadata and rate changes. Source helper: `docs/playback-pitch.js`, integration: `docs/player.js`, tests: `desktop/tests/playback-pitch.cjs`. Existing Linux main installer checks for the helper resource.

@@ -1,3 +1,9 @@
+## 1.36.0 collection management increment (2026-12-01)
+
+Implemented collection-scoped Clear Movies / Clear TV controls with one confirmation per operation; existing history-preserving catalog reset, assigned roots retained, viewer catalog republished via render. Added independent Forget Folder dialogs with source paths, connectivity and visible indexed counts. Controls are disabled during scans and maintenance. No physical deletion. JavaScript syntax checked; installed UI and server integration acceptance pending. Duplicate Manager, broadcaster regression, Westerns and Holiday remain planned.
+
+---
+
 ## Priority: large-library server acceptance and My TV recovery (2026-12-01)
 
 **Status: planned, not implemented or accepted.** Owner reports approximately 5,000 movies plus a substantial TV collection; two 12 TB external NTFS drives are now mounted read/write at /media/EXT1 10T and /media/EXT2 10T through UUID-based fstab entries. Reboot persistence is configured but not verified; EXT1 had an MFT mirror repair and still requires a complete filesystem check. Avoid write-heavy testing on EXT1 pending that check. Actual volume labels may still differ from desktop display names.

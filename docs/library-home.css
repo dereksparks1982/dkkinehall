@@ -1826,13 +1826,13 @@ html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading{
  justify-content:flex-end;gap:8px;flex-wrap:wrap;
 }
 html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading .dk-library-view-switch{margin-left:0}
-html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan){
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan,.dk-cinema-clear-folder,.dk-cinema-forget-folder){
  box-sizing:border-box!important;width:132px!important;min-width:132px!important;
  height:36px!important;min-height:36px!important;max-height:36px!important;
  margin:0!important;padding:0 8px!important;font-size:13px!important;line-height:1!important;
  display:inline-flex;align-items:center;justify-content:center;
 }
-html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan)[hidden]{display:none!important}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan,.dk-cinema-clear-folder,.dk-cinema-forget-folder)[hidden]{display:none!important}
 
 /* Keep the server lamp in the same leading icon column as the navigation. */
 html.dk-standalone body #dkCinemaSidebar #dkSidebarServerLight{
@@ -1878,3 +1878,5 @@ html.dk-standalone .library-scan-issues summary{color:#fff;font-weight:700}
 /* Keep the adjacent collection scan control usable while scanning. */
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading button.dk-cinema-rescan.dk-scan-running{background:#8b2332!important;color:#fff!important;border-color:#c75a68!important;opacity:1!important;cursor:pointer!important}
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading button.dk-cinema-rescan.dk-scan-running:hover{background:#a52d3f!important;color:#fff!important}
+
+.dk-cinema #dkCinemaCollection>.section-heading .dk-cinema-clear-folder{background:#922f39!important;color:#fff!important}

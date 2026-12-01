@@ -1636,6 +1636,7 @@ function syncScanButton(){
  button.setAttribute("aria-pressed",String(scanning));
  button.classList.toggle("dk-scan-running",scanning);
  button.disabled=maintaining&&!scanning;
+ for(const control of [cinema.clearCollection,cinema.forgetFolder,cinema.addFolder])if(control)control.disabled=scanning||maintaining;
 }
 async function scan(manual=false,scopeKind=null){
   if(scopeKind!==null&&!["movie","tv"].includes(scopeKind))return;
@@ -1760,6 +1761,47 @@ async function scan(manual=false,scopeKind=null){
     $("scanLibrary").setAttribute("aria-pressed","false");
     syncScanButton();
   }
+}
+async function clearCollection(kind){
+ if(!["movie","tv"].includes(kind)||scanning||maintaining||recoveringFile)return;
+ const name=kind==="movie"?"Movies":"TV";
+ if(!confirm("Are you sure you want to clear "+name+"? Video files, assigned folders and viewing history will be kept."))return;
+ maintaining=true;syncScanButton();
+ try{
+  await store.resetNativeLibrary(kind,true);
+  selectedSeries=null;selectedSeason=null;visibleCount=72;artAttempted.clear();titleAttempted.clear();
+  await render();status(name+" cleared. Files and assigned folders unchanged. Scan when ready.");
+ }catch(error){status("Could not clear "+name+": "+error.message,undefined,true);}
+ finally{maintaining=false;syncScanButton();}
+}
+async function forgetCollectionFolders(kind){
+ if(!nativeBridge||scanning||maintaining||recoveringFile)return;
+ const dlg=create("dialog","dk-collection-dialog dk-library-management"),body=create("div","dk-library-management-body"),close=create("button","btn","Close");
+ close.type="button";close.onclick=()=>dlg.close();
+ dlg.append(create("h2",null,kind==="movie"?"Movies folders":"TV Shows folders"),body,close);document.body.append(dlg);
+ dlg.addEventListener("close",()=>dlg.remove(),{once:true});
+ async function draw(){
+  assignedSources=await nativeBridge.librarySources();
+  await refreshSourceConnectivity();
+  body.replaceChildren();
+  const rows=assignedSources.filter(s=>s.kind===kind);
+  if(!rows.length)body.append(create("p","helper","No folders assigned."));
+  for(const source of rows){
+   const line=create("div","dk-library-source-row"),info=create("div"),remove=create("button","btn dk-source-red","Forget");
+   const count=all.filter(row=>row.kind===kind&&(row.sourceId===source.id||row.nativeRoot===source.path||typeof row.nativePath==="string"&&row.nativePath.startsWith(source.path+"/"))).length;
+   const connected=sourceConnectivity.get(source.id);
+   info.append(create("div",null,source.path),create("p","helper",(connected===true?"Connected":connected===false?"Disconnected":"Status unknown")+" · "+count+" visible indexed videos"));
+   remove.type="button";remove.onclick=async()=>{
+    if(scanning||maintaining||recoveringFile)return;
+    if(!confirm("Forget this folder? Original files will not be deleted."))return;
+    maintaining=true;syncScanButton();body.inert=true;close.disabled=true;
+    try{assignedSources=await nativeBridge.removeLibrarySource(source.id);await store.applyNativeScope(assignedSources);await render();await draw();}
+    catch(error){status("Could not forget folder: "+error.message,undefined,true);}
+    finally{maintaining=false;syncScanButton();body.inert=false;close.disabled=false;}
+   };line.append(info,remove);body.append(line);
+  }
+ }
+ try{await draw();dlg.showModal();}catch(error){dlg.remove();status("Could not open folders: "+error.message,undefined,true);}
 }
 async function openLibraryManagement(){
  if(scanning||maintaining||recoveringFile)return status("Stop the current library operation first.","Сначала остановите текущую операцию.",true);
@@ -3074,9 +3116,12 @@ function setupCinema(){
  rescan.id="dkCinemaRescan";rescan.hidden=true;
  rescan.setAttribute("aria-label","Scan Movies folders");
  rescan.setAttribute("aria-pressed","false");
+ const clearCollectionButton=cinemaButton("Clear Movies","Clear Movies",()=>void clearCollection(mode),"btn dk-cinema-clear-folder");
+ const forgetFolder=cinemaButton("Forget Folder","Forget Folder",()=>void forgetCollectionFolders(mode),"btn dk-cinema-forget-folder");
+ clearCollectionButton.hidden=true;forgetFolder.hidden=true;
  const collectionHead=$("collectionTitle").closest(".section-heading");
  const collectionView=makeViewSwitch(collectionViewKey,"Collection",collectionHead.closest(".library-section"));
- collectionHead.append(collectionView,addFolder,rescan);
+ collectionHead.append(collectionView,addFolder,clearCollectionButton,forgetFolder,rescan);
  const discoverSection=create("section","library-section dk-discover-section");discoverSection.id="dkDiscoverSection";
  const discoverHeading=create("div","section-heading dk-discover-heading");
  const discoverH2=create("h2"),discoverToggle=cinemaButton("Discover","Discover",()=>{
@@ -3138,7 +3183,7 @@ function setupCinema(){
  },{passive:false});}
  main.insertBefore(discoverSection,$("libraryStatus"));discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,rescan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,clearCollection:clearCollectionButton,forgetFolder,rescan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -3167,6 +3212,8 @@ function syncCinema(){
  if(home&&!live)decorateDiscover();
  n.addFolder.hidden=home||watch||collections||live;
  n.rescan.hidden=n.addFolder.hidden||studioOpen;
+ n.clearCollection.hidden=n.rescan.hidden;n.forgetFolder.hidden=n.rescan.hidden||!nativeBridge?.removeLibrarySource;
+ n.clearCollection.textContent=mode==="tv"?"Clear TV":"Clear Movies";
  syncScanButton();
  if(!n.addFolder.hidden){
   n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");

@@ -910,7 +910,7 @@ async function probe(localPath) {
   try{
     const args=[
     "-v","error","-show_entries",
-    "format=duration,format_name,start_time:format_tags=title,artist,album:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,color_space,color_transfer,color_primaries,color_range,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic,default:stream_tags=language,title:stream_side_data=side_data_type,max_luminance,min_luminance,max_content,max_average,dv_profile,dv_level,dv_bl_signal_compatibility_id:chapter=start_time,end_time:chapter_tags=title,artist",
+    "format=duration,format_name,start_time:format_tags=title,artist,album,replaygain_track_gain,replaygain_album_gain,replaygain_track_peak,replaygain_album_peak:stream=index,codec_type,codec_name,profile,pix_fmt,width,height,color_space,color_transfer,color_primaries,color_range,field_order,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,duration:stream_disposition=attached_pic,default:stream_tags=language,title,replaygain_track_gain,replaygain_album_gain,replaygain_track_peak,replaygain_album_peak:stream_side_data=side_data_type,max_luminance,min_luminance,max_content,max_average,dv_profile,dv_level,dv_bl_signal_compatibility_id:chapter=start_time,end_time:chapter_tags=title,artist",
     "-show_chapters","-of","json",...(network?(transport==="rtsp"?rtspInputArgs(require("./library-host.cjs").rtspOptions(localPath.token)):transport==="rtmp"?rtmpInputArgs:transport==="rtmps"?rtmpsInputArgs:transport==="dash"?dashInputArgs:transport==="mms"?mmsInputArgs:["ftp","sftp","smb"].includes(transport)?transferInputArgs(transport):[...networkInputArgs,...(["udp","rtp","srt","rist"].includes(transport)?["-f","mpegts"]:[])]):dvd?dvdArgs(dvd):[]),"-i"
     ];
     if(transport==="mms"){
@@ -956,6 +956,17 @@ async function probe(localPath) {
   const cores=typeof os.availableParallelism==="function"?os.availableParallelism():os.cpus().length;
   const autoSmoothing=Boolean(!sequence&&fps&&fps<59.5&&video?.width<=1280&&video?.height<=720&&
     video?.width>0&&video?.height>0&&cores>=8&&os.totalmem()>=7*1024**3);
+  // Return only the four standard ReplayGain tags from selected audio and
+  // container metadata, never arbitrary file tags or decoder arguments.
+  const replayTags=(...sources)=>{
+    const tags={};
+    for(const source of sources)for(const [key,value] of Object.entries(source||{}))
+      if(typeof value==="string")tags[key.toLowerCase()]=value.slice(0,48);
+    return {trackGain:tags.replaygain_track_gain||null,
+      albumGain:tags.replaygain_album_gain||null,
+      trackPeak:tags.replaygain_track_peak||null,
+      albumPeak:tags.replaygain_album_peak||null};
+  };
   return {ready:true,duration:Number.isFinite(seconds)&&seconds>0?seconds:null,
     hasVideo,hasAudio,format:String(json.format?.format_name||"").slice(0,120),
     ...(sequence?{imageSequence:{count:sequence.count,fps:sequence.fps,start:sequence.start}}:{}),
@@ -969,7 +980,9 @@ async function probe(localPath) {
     videoStreamIndex:hasVideo?video.index:null,sourceFps:fps,autoSmoothing,
     width:Number(video?.width)||null,height:Number(video?.height)||null,
     audioCodec:String(streams.find(s=>s.codec_type==="audio")?.codec_name||""),
+    replayGain:replayTags(json.format?.tags),
     audioTracks:streams.filter(s=>s.codec_type==="audio").map((s,index)=>({
+      replayGain:replayTags(json.format?.tags,s.tags),
       index,streamIndex:s.index,codec:String(s.codec_name||""),profile:String(s.profile||"").slice(0,40),default:s.disposition?.default===1,
       channels:Number(s.channels)||null,layout:String(s.channel_layout||"").slice(0,40),sampleRate:Number(s.sample_rate)||null,
       language:String(s.tags?.language||"").slice(0,20),

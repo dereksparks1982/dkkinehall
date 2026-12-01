@@ -147,6 +147,7 @@
   for (const control of [playbackFormatInput,hardwareInput,rememberInput,removeWatchedInput,continuousAudioInput])
     control.addEventListener("change",updatePlaybackSettings);
   const current = () => state.queue[state.current] || null;
+  let refreshReplayGain=()=>{};
   // Additive viewer-presence guard. The original queue, decoder and
   // completed-media accounting remain authoritative.
   const episodeFlow=window.DKEpisodeContinuity?.create(10)||null;
@@ -1999,6 +2000,7 @@
     // Reset stale conversion attempts when revisiting a file or selecting a
     // different format. An old asynchronous remux may not replace a new load.
     item.playbackEpoch = (item.playbackEpoch || 0) + 1;
+    void refreshReplayGain(item);
     item.compatAttempted = false;
     item.codecAttempted = false;
     item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;item.externalStyledFile=null;
@@ -5298,6 +5300,8 @@
   const roomSpatialKey="dk-kinehall.room-spatializer.v1";
   const roomSpatial=desktopVolume&&roomSpatialApi?
     roomSpatialApi.normalize(read(roomSpatialKey,{})):null;
+  const replayGainApi=window.DKReplayGain;
+  let replayGainFactor=1,replayGainItem=null;
   const eqKey="dk-kinehall.audio-enhancements.v1";
   const eqFrequencies=[31,62,125,250,500,1000,2000,4000,8000,16000];
   const eqPresets={
@@ -5319,7 +5323,8 @@
     bass:eqClamp(savedEQ.bass,-12,12),treble:eqClamp(savedEQ.treble,-12,12),
     balance:eqClamp(savedEQ.balance,-100,100),headroom:savedEQ.headroom!==false,
     leveling:desktopVolume&&savedEQ.leveling===true,levelStrength:savedEQ.levelStrength==null?50:eqClamp(savedEQ.levelStrength,0,100),
-    dialogue:desktopVolume&&savedEQ.dialogue===true,dialogueStrength:savedEQ.dialogueStrength==null?50:eqClamp(savedEQ.dialogueStrength,0,100)};
+    dialogue:desktopVolume&&savedEQ.dialogue===true,dialogueStrength:savedEQ.dialogueStrength==null?50:eqClamp(savedEQ.dialogueStrength,0,100),
+    replayGainMode:desktopVolume&&replayGainApi?replayGainApi.mode(savedEQ.replayGainMode):"off"};
   const eqActive=()=>eq.enabled&&(eq.bands.some(Boolean)||eq.bass!==0||eq.treble!==0||eq.balance!==0);
   const dynamicsActive=()=>Boolean(eq.leveling&&eq.levelStrength||eq.dialogue&&eq.dialogueStrength);
   const audioEffectsActive=()=>eqActive()||dynamicsActive()||eq.frequencyProfile!=="off"||
@@ -5637,14 +5642,17 @@
   const applyVolume = () => {
     const externalSelected=Boolean(externalAudioControl?.active());
     const separateAudio=Boolean(mkvAudio?.active());
-    if(!separateAudio&&!externalSelected&&(volumePercent>100||((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
+    if(!separateAudio&&!externalSelected&&(volumePercent>100||replayGainFactor!==1||
+      ((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&current()?.audio))&&current()&&!state.stopped))){
       if(!ensureVolumeBoost()&&volumePercent>100)volumePercent=100;
     }
     syncAudioDelay();
     const center=setVoiceCenter(separateAudio?null:voiceoverCenterFactor());
     const originalLevel=volumePercent/100*(center?1:voiceoverOriginalFactor());
-    media.volume=volumeAudioGraph?1:Math.min(1,originalLevel);
-    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||externalSelected||separateAudio||digitalLink||seamlessHandoff?.next===current()?0:originalLevel;
+    const replayLevel=replayGainItem===current()&&!externalSelected&&!separateAudio&&!digitalLink?
+      originalLevel*replayGainFactor:originalLevel;
+    media.volume=volumeAudioGraph?1:Math.min(1,replayLevel);
+    if(volumeAudioGraph)volumeAudioGraph.gain.gain.value=userMuted||externalSelected||separateAudio||digitalLink||seamlessHandoff?.next===current()?0:replayLevel;
     if(seamlessHandoff)seamlessHandoff.audio.volume=seamlessGain();
     media.muted=externalSelected||separateAudio||userMuted||!!digitalLink||Boolean(seamlessHandoff?.next===current());
     refreshAudioDelayUI();
@@ -5655,6 +5663,23 @@
     volumeSlider.value=String(volumePercent);
     byId("volumeValue").textContent=(userMuted?0:volumePercent)+"%";
     updateButtons();
+  };
+  // Read tagged loudness once per local video, without delaying playback.
+  // Real ReplayGain tags set a bounded gain; absent tags always mean 0 dB.
+  refreshReplayGain=async item=>{
+    replayGainFactor=1;replayGainItem=null;
+    if(current()===item)applyVolume();
+    if(!item?.file||item.file.dvdToken||!replayGainApi||
+       eq.replayGainMode==="off"||!localCodecBridge?.probe)return;
+    const epoch=item.playbackEpoch,mode=eq.replayGainMode;
+    try{
+      const info=await localCodecBridge.probe(item.file);
+      if(current()!==item||state.stopped||item.playbackEpoch!==epoch||eq.replayGainMode!==mode)return;
+      const tags=info.audioTracks?.[item.codecAudioIndex||0]?.replayGain||info.replayGain;
+      const plan=replayGainApi.gain(tags,mode);
+      replayGainItem=item;replayGainFactor=plan.factor;
+      applyVolume();
+    }catch(_){/* No tags or unsupported media leaves the original level. */}
   };
   seamlessGain=()=>userMuted?0:Math.min(1,volumePercent/100);
   seamlessAllowed=()=>!digitalLink&&!externalAudioControl?.active()&&!mkvAudio?.active()&&volumePercent<=100&&
@@ -6003,6 +6028,19 @@
       input.addEventListener("input",()=>{eq[strength]=eqClamp(input.value,0,100);applyAudioSettings();});
       input.addEventListener("change",()=>write(eqKey,eq));
     }
+    const replayLabel=document.createElement("label");replayLabel.htmlFor="dkReplayGainMode";replayLabel.textContent="ReplayGain";
+    const replaySelect=document.createElement("select");replaySelect.id="dkReplayGainMode";
+    for(const [value,text] of [["off","Off"],["track","Track gain"],["album","Album gain"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=text;replaySelect.append(option);
+    }
+    const replayNote=document.createElement("p");replayNote.className="helper";
+    replayNote.textContent="Applies ReplayGain tags when a local file supplies them; it does not scan or change the media. Separate MKV audio and encoded HDMI passthrough remain independent.";
+    replaySelect.disabled=!replayGainApi;replaySelect.value=eq.replayGainMode;
+    replaySelect.addEventListener("change",()=>{
+      eq.replayGainMode=replayGainApi?.mode(replaySelect.value)||"off";
+      write(eqKey,eq);void refreshReplayGain(current());
+    });
+    section.append(replayLabel,replaySelect,replayNote);
     const dynamicsNote=document.createElement("p");dynamicsNote.className="helper";
     dynamicsNote.textContent="Leveling reduces loud-to-quiet differences. Dialogue enhancement emphasizes speech frequencies, not isolated voices. Leveling may downmix surround audio.";
     section.append(dynamicsNote);
@@ -6022,6 +6060,7 @@
     const applyAudioSettings=()=>{
       modeSelect.value=channelModeApi?.selectedOutput(outputPrefs.mode,channelMode)||outputPrefs.mode;protect.checked=outputPrefs.protect;
       enable.checked=eq.enabled;headroom.checked=eq.headroom;frequencySelect.value=eq.frequencyProfile;vizSelect.value=vizMode;
+      replaySelect.value=eq.replayGainMode;
       for(const c of dynamicsControls){c.toggle.checked=eq[c.flag];c.input.value=String(eq[c.strength]);c.input.disabled=!eq[c.flag]||!supportsVolumeBoost;c.output.textContent=eq[c.strength]+"%";}
       const matching=Object.keys(eqPresets).find(name=>eqPresets[name].every((value,index)=>value===eq.bands[index]));
       preset.value=matching||"custom";
@@ -6079,7 +6118,8 @@
     });
     headroom.addEventListener("change",()=>{eq.headroom=headroom.checked;applyAudioSettings();write(eqKey,eq);});
     reset.addEventListener("click",()=>{
-      Object.assign(eq,{frequencyProfile:"off",enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50});
+      Object.assign(eq,{frequencyProfile:"off",enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50,replayGainMode:"off"});
+      void refreshReplayGain(current());
       vizMode="off";write(vizKey,vizMode);stopViz();
       stereoWidth=0;write(stereoWidenKey,0);
       if(roomSpatial){Object.assign(roomSpatial,roomSpatialApi.normalize({}));write(roomSpatialKey,roomSpatial);}

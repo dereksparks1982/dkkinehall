@@ -978,6 +978,18 @@ async function probe(localPath) {
     hdrMetadata:sourceHDRMetadata(video),
     fieldOrder:["progressive","tt","bb","tb","bt"].includes(video?.field_order)?video.field_order:"unknown",
     videoStreamIndex:hasVideo?video.index:null,sourceFps:fps,autoSmoothing,
+    videoTracks:streams.filter(s=>s.codec_type==="video"&&!Number(s.disposition?.attached_pic))
+      .slice(0,16).map((s,index)=>({
+        index,streamIndex:s.index,codec:String(s.codec_name||"").slice(0,60),
+        pixelFormat:String(s.pix_fmt||""),width:Number(s.width)||null,height:Number(s.height)||null,
+        colorTransfer:String(s.color_transfer||""),colorPrimaries:String(s.color_primaries||""),
+        colorSpace:String(s.color_space||""),colorRange:String(s.color_range||""),
+        fieldOrder:["progressive","tt","bb","tb","bt"].includes(s.field_order)?s.field_order:"unknown",
+        sourceFps:frameRate(s.avg_frame_rate)||frameRate(s.r_frame_rate),
+        hdr:s.color_transfer==="smpte2084"?"PQ":s.color_transfer==="arib-std-b67"?"HLG":null,
+        hdrMetadata:sourceHDRMetadata(s),default:s.disposition?.default===1,
+        language:String(s.tags?.language||"").slice(0,20),title:String(s.tags?.title||"").slice(0,100)
+      })),
     width:Number(video?.width)||null,height:Number(video?.height)||null,
     audioCodec:String(streams.find(s=>s.codec_type==="audio")?.codec_name||""),
     replayGain:replayTags(json.format?.tags),
@@ -1330,14 +1342,26 @@ async function spatialAvailable(){
  if(!spatialCapability)spatialCapability=processOutput(binary("ffmpeg"),["-hide_banner","-filters"],8000).then(list=>["v360","stereo3d"].filter(name=>new RegExp("\\b"+name+"\\s+V->V\\b").test(list))).catch(()=>[]);
  return spatialCapability;
 }
-async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=false,deinterlace="off",smoothing="off",subtitleIndex=-1,hardwareEnabled=true,hdrMode="off",restorationMode="off",spatialOptions=null,audioAdvanceMs=0,styledOptions=null) {
-  const info=await probe(localPath);
+async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=false,deinterlace="off",smoothing="off",subtitleIndex=-1,hardwareEnabled=true,hdrMode="off",restorationMode="off",spatialOptions=null,audioAdvanceMs=0,styledOptions=null,videoIndex=0) {
+  const original=await probe(localPath);
+  const ordinal=Number(videoIndex);
+  if(!Number.isInteger(ordinal)||ordinal<0||ordinal>=Math.max(1,original.videoTracks?.length||0))throw Error("Invalid video track selection");
+  const selectedVideo=original.videoTracks?.[ordinal];
+  const info=ordinal===0||!selectedVideo?original:{
+    ...original,videoStreamIndex:selectedVideo.streamIndex,videoCodec:selectedVideo.codec,
+    videoPixelFormat:selectedVideo.pixelFormat,width:selectedVideo.width,height:selectedVideo.height,
+    colorTransfer:selectedVideo.colorTransfer,colorPrimaries:selectedVideo.colorPrimaries,
+    colorSpace:selectedVideo.colorSpace,colorRange:selectedVideo.colorRange,
+    fieldOrder:selectedVideo.fieldOrder,sourceFps:selectedVideo.sourceFps,
+    hdr:selectedVideo.hdr,hdrMetadata:selectedVideo.hdrMetadata
+  };
   const available=await status();
   const dvd=isDVD(localPath)?localPath:null;
   const network=isNetwork(localPath);
   const transport=network?require("./library-host.cjs").networkTransport(localPath.token):null;
   const target=network?await require("./library-host.cjs").resolveNetworkMedia(localPath.token):dvd?(verifyDVD(dvd),discInput(dvd)):selectedFile(localPath);
   const sequence=!network&&!dvd?sequencePlan(target):null;
+  if(ordinal!==0&&(network||dvd||sequence))throw Error("Alternate video tracks require a local regular video");
   const audioAdvance=!network&&!dvd&&!sequence&&info.hasAudio&&info.hasVideo?Math.max(0,Math.min(5000,Math.round(Number(audioAdvanceMs)||0)))/1000:0;
   let bitmapSubtitle=null,styledSubtitle=null;
   const styledTrack=info.subtitleTracks[subtitleIndex];
@@ -1408,11 +1432,11 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   cancelStream();
   const token=crypto.randomBytes(24).toString("hex");
   session={token,path:target,sequence,dvd,network,transport,rtspOptions:transport==="rtsp"?require("./library-host.cjs").rtspOptions(localPath.token):null,networkToken:network?localPath.token:null,position,duration:info.duration,format:selectedFormat,hardware,hardwareMode:hardware?"vaapi-pending":selectedFormat==="mp4"&&copyVideo?"copy":"software",hardwareFallback:false,decoderStalled:false,decodeSpeed:null,
-    encoder:available.h264Encoder,audioOrdinal,audioAdvance,hasVideo:info.hasVideo,hasAudio:info.hasAudio,videoStreamIndex:info.videoStreamIndex,
+    encoder:available.h264Encoder,audioOrdinal,audioAdvance,hasVideo:info.hasVideo,hasAudio:info.hasAudio,videoStreamIndex:info.videoStreamIndex,videoOrdinal:ordinal,
     copyVideo:selectedFormat==="mp4"&&copyVideo,copyAudio,audioOutput,deinterlace:filterMode,deinterlaceFilter:fieldPlan?.expression||null,smoothing:smoothFps,bitmapSubtitle,styledSubtitle,hdrPlan,colourPlan,restoration,spatial,
     process:null,response:null};
   return {...info,position,format:selectedFormat,deinterlace:filterMode||"off",smoothing:smoothFps,hdrToneMapping:hdrPlan?.curve||"off",hdrUnavailable,colourMode:colourPlan?.mode||"off",colourUnavailable,restorationMode:restoration?.mode||"off",restorationUnavailable,spatialMode:spatial?.mode||"off",spatialUnavailable,
-    copyVideo:session.copyVideo,copyAudio:session.copyAudio,outputAudioChannels:info.hasAudio?audioOutput.channels:0,
+    selectedVideoTrack:ordinal,copyVideo:session.copyVideo,copyAudio:session.copyAudio,outputAudioChannels:info.hasAudio?audioOutput.channels:0,
     url:"http://"+BIND_ADDRESS+":"+port+"/media/"+token};
 }
 // Independent outbound media transmission. Local playback and Jellyfin are unchanged.
@@ -2370,12 +2394,12 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event)||!session||!(session.network?session.networkToken===token:session.token===token))return null;
     return {hardware:session.hardwareMode,hardwareFallback:session.hardwareFallback,decoderStalled:session.decoderStalled,speed:session.decodeSpeed};
   });
-  ipcMain.handle("dk-codec:start",async(event,localPath,offset,format,audioIndex,frameStep,deinterlace,smoothing,subtitleIndex=-1,hardwareEnabled=true,hdrMode="off",restorationMode="off",spatialOptions=null,audioAdvanceMs=0,styledOptions=null)=>{
+  ipcMain.handle("dk-codec:start",async(event,localPath,offset,format,audioIndex,frameStep,deinterlace,smoothing,subtitleIndex=-1,hardwareEnabled=true,hdrMode="off",restorationMode="off",spatialOptions=null,audioAdvanceMs=0,styledOptions=null,videoIndex=0)=>{
     if(!onlyWindow(event))throw new Error("Rejected media request");
     const style=styledOptions&&typeof styledOptions==="object"?{delay:Number(styledOptions.delay),rate:Number(styledOptions.rate),external:subtitleIndex===-2?await resolveSource(styledOptions.external,checkVideo):null}:null;
     return start(await resolvePlaybackSource(localPath),
       offset,format,audioIndex,frameStep===true,deinterlaceModes.includes(deinterlace)?deinterlace:"off",
-      ["auto","60","120"].includes(smoothing)?smoothing:"off",Number.isInteger(subtitleIndex)?subtitleIndex:-1,hardwareEnabled!==false,hdrModes.includes(hdrMode)?hdrMode:"off",restorationModes.includes(restorationMode)?restorationMode:"off",spatialOptions&&typeof spatialOptions==="object"?{mode:spatialOptions.mode,yaw:spatialOptions.yaw,pitch:spatialOptions.pitch,fov:spatialOptions.fov}:null,audioAdvanceMs,style);
+      ["auto","60","120"].includes(smoothing)?smoothing:"off",Number.isInteger(subtitleIndex)?subtitleIndex:-1,hardwareEnabled!==false,hdrModes.includes(hdrMode)?hdrMode:"off",restorationModes.includes(restorationMode)?restorationMode:"off",spatialOptions&&typeof spatialOptions==="object"?{mode:spatialOptions.mode,yaw:spatialOptions.yaw,pitch:spatialOptions.pitch,fov:spatialOptions.fov}:null,audioAdvanceMs,style,Number.isInteger(videoIndex)?videoIndex:0);
   });
   ipcMain.handle("dk-codec:stop",async event=>{
     if(!onlyWindow(event))return;

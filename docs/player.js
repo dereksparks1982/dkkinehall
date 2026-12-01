@@ -2004,7 +2004,7 @@
     item.compatAttempted = false;
     item.codecAttempted = false;
     item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;item.externalStyledFile=null;
-    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
+    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.codecVideoIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
     item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
     item.nativeAlternateAttempted = false;
@@ -3235,6 +3235,58 @@
     const section=document.createElement("section");
     section.id="pictureEnhancements";section.className="player-settings-section dk-picture-settings";
     const title=document.createElement("strong");title.textContent="Picture enhancements";section.append(title);
+    // A multi-video-track file stays in the same player and queue; switching
+    // selects another source stream in the existing native FFmpeg renderer.
+    const videoTrackRow=document.createElement("div");
+    videoTrackRow.className="dk-picture-adjustment";
+    const videoTrackLabel=document.createElement("label");
+    videoTrackLabel.htmlFor="dkVideoTrack";videoTrackLabel.textContent="Video track";
+    const videoTrackSelect=document.createElement("select");
+    videoTrackSelect.id="dkVideoTrack";
+    const videoTrackNote=document.createElement("p");videoTrackNote.className="helper";
+    videoTrackNote.textContent="Select another video stream from a local file, if available. Playback stays in this window.";
+    const refreshVideoTracks=async()=>{
+      const item=current(),epoch=item?.playbackEpoch;
+      videoTrackRow.hidden=!item?.file||!!item.file.dvdToken||item.kind!=="file"||state.stopped;
+      if(videoTrackRow.hidden||!localCodecBridge?.probe)return;
+      try{
+        const info=await localCodecBridge.probe(item.file);
+        if(current()!==item||item.playbackEpoch!==epoch||state.stopped)return;
+        const tracks=info.videoTracks||[];
+        videoTrackSelect.replaceChildren(...tracks.map((track,index)=>{
+          const option=document.createElement("option");
+          option.value=String(index);
+          option.textContent=(index+1)+": "+(track.title||track.codec.toUpperCase()||"Video")+
+            (track.width&&track.height?" ("+track.width+" × "+track.height+")":"");
+          return option;
+        }));
+        videoTrackRow.hidden=tracks.length<2;
+        videoTrackSelect.value=String(item.codecVideoIndex||0);
+        if(videoTrackSelect.selectedIndex<0)videoTrackSelect.value="0";
+      }catch(_){videoTrackRow.hidden=true;}
+    };
+    videoTrackSelect.addEventListener("change",async()=>{
+      const item=current(),selected=Number(videoTrackSelect.value);
+      if(!item||!item.file||item.file.dvdToken||state.stopped||!codecPlayback||
+         !Number.isInteger(selected)||selected<0||selected>=16)return;
+      const prior=item.codecVideoIndex||0;
+      if(selected===prior)return;
+      videoTrackSelect.disabled=true;
+      const at=playbackSeconds(),playing=!media.paused;
+      item.codecVideoIndex=selected;
+      let changed=false;
+      try{changed=await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);}
+      catch(_){}
+      if(current()===item&&!changed){
+        item.codecVideoIndex=prior;
+        status("That video track could not be opened. Restoring original picture.");
+        try{await codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0);}catch(_){}
+      }
+      if(current()===item){videoTrackSelect.value=String(item.codecVideoIndex||0);videoTrackSelect.disabled=false;}
+    });
+    videoTrackRow.append(videoTrackLabel,videoTrackSelect);
+    section.append(videoTrackRow,videoTrackNote);
+    media.addEventListener("loadedmetadata",()=>void refreshVideoTracks());
     const presetLabel=document.createElement("label");presetLabel.htmlFor="picturePreset";presetLabel.textContent="Picture preset";
     const preset=document.createElement("select");preset.id="picturePreset";
     const refreshPreset=()=>{
@@ -3405,6 +3457,7 @@
     section.append(reset,note);
     byId("playerSettingsPanel").append(section);
     refreshPictureProfile=applyMediaProfile;
+    void refreshVideoTracks();
     beginDefaultPicture=()=>{Object.assign(values,defaultValues);applyPicture();};
     endDefaultPicture=applyMediaProfile;
     byId("languageSelect").addEventListener("change",()=>{delete preset.dataset.signature;queueMicrotask(()=>{refreshPreset();["All videos (default)","This video only","This TV series"].forEach((label,i)=>scopeSelect.options[i].textContent=window.DKLocale?.t(label)||label);});});

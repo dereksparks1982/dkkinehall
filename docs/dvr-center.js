@@ -39,6 +39,7 @@
  };
  async function draw(){
   if(!isActive()||busy)return;
+   if(panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-peer-options input"))return;
   try{
    const [downloads,tv]=await Promise.all([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);
    if(!isActive())return;
@@ -72,7 +73,7 @@
      if(["scheduled","recording"].includes(job.state))actions.append(button("Cancel",async()=>{try{await bridge.liveTvDVR("cancel",job.id);void draw();}catch(err){notify(err);}}));
     }else{
      if(["downloading","queued","getting-metadata","seeding"].includes(job.state))actions.append(jobButton("Pause","pause",{id:job.id}));
-     if(["paused","failed"].includes(job.state))actions.append(jobButton("Resume","resume",{id:job.id}));
+     if(["paused","failed"].includes(job.state))actions.append(jobButton(job.state==="failed"?"Retry":"Resume",job.state==="failed"?"retry":"resume",{id:job.id}));
      actions.append(jobButton("Remove from list","remove",{id:job.id}));
      if(job.kind==="p2p"){
       const expand=button(detail.has(job.id)?"Hide details":"Files / Peers",()=>{if(detail.has(job.id))detail.delete(job.id);else detail.add(job.id);void draw();});actions.append(expand);

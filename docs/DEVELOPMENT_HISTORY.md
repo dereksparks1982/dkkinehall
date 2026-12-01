@@ -1,3 +1,7 @@
+### DVR transfer queue reliability
+
+Pausing an active torrent now saves fast-resume state and releases its worker slot, then resumes through DK Media Plus's real restore API. DVR up/down moves the persistent job order, avoiding a no-op libtorrent command in each independent per-job process. Live and DVR remain separate screens.
+
 ### 2026-12-01: DVR native P2P engine import and routing hardening
 
 Committed the real original DK Media Plus P2P engine and loopback preview source (commit `6b99ca5244cbbc5d24a104e033b9106e649782be`). Added Kinehall IPC helper, corrected the original runtime synchronizer to replace the DVR host on every local update, fixed P2P resume/paused polling, improved sidebar navigation history, and exposed file priorities, trackers, seeding and rate limits in the dedicated DVR page. Physical native compilation, yt-dlp and magnet association remain pending installed acceptance. VLC parity is shelved by owner request.

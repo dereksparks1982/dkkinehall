@@ -200,7 +200,7 @@ class DVRCenter{
      job.downloaded=Number(st.downloaded)||0;job.total=Number(st.total)||0;job.speed=Number(st.download_rate)||0;
      job.uploadSpeed=Number(st.upload_rate)||0;job.ratio=Number(st.share_ratio)||0;job.peers=Number(st.peers)||0;
      job.seeds=Number(st.seeds)||0;
-     if(job.state!=="paused")job.state=st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
+     if(job.state!=="paused")job.state=st.paused?"paused":st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
      if(st.error)job.error=cleanError(st.error);
      if(Array.isArray(row.files))job.files=row.files.slice(0,300);
      this.changed();
@@ -219,13 +219,18 @@ class DVRCenter{
   if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop"].includes(action))throw Error("Unknown DVR action");
   const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
   const peer=this.peers.get(job.id),child=this.processes.get(job.id);
+  if(action==="queue-up"||action==="queue-down"){
+   const idx=this.jobs.indexOf(job),other=idx+(action==="queue-up"?-1:1);
+   if(other>=0&&other<this.jobs.length){this.jobs.splice(idx,1);this.jobs.splice(other,0,job);this.changed();}
+   this.pump();return this.list();
+  }
   if(action==="remove"){
    if(peer){try{await peer.request("remove");}catch(_){}clearInterval(peer.timer);peer.shutdown();this.peers.delete(job.id);}
    if(child)child.kill("SIGINT");
    job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.changed();this.pump();return this.list();
   }
   if(action==="pause"){
-   if(peer){await peer.request("pause");job.state="paused";job.speed=0;}
+   if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);job.state="paused";job.speed=0;}
    else if(child){job.state="paused";child.kill("SIGINT");}
    else if(job.state==="queued")job.state="paused";
    else throw Error("Job cannot be paused");

@@ -2008,3 +2008,13 @@ html.dk-standalone .subtitle-sync-controls{flex-wrap:wrap;}
 @media(max-width:380px) {
   .media-info .dk-media-stats dl { gap:5px 9px; font-size:.76rem; }
 }
+
+/* Preserve voice pitch: reuse existing Playback category and muted styling. */
+html.dk-standalone .player-settings-section .dk-preserve-pitch{
+  display:flex;align-items:center;gap:9px;
+  margin:7px 0 4px;line-height:1.35;
+}
+html.dk-standalone .dk-preserve-pitch input{
+  width:16px;height:16px;flex:none;accent-color:var(--dk-gold,#d0b27b);
+}
+html.dk-standalone .dk-preserve-pitch input:disabled{opacity:.5}

@@ -5,7 +5,7 @@
 const fs=require("node:fs");
 const path=require("node:path");
 const http=require("node:http");
-const {spawn,spawnSync}=require("node:child_process");
+const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
 const CHANNEL_LIMIT=32,MEDIA_LIMIT=600,CLIENT_LIMIT=4;
 const escapeXML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
@@ -36,6 +36,7 @@ class VirtualTV{
   this.base=path.join(app.getPath("userData"),"virtual-tv-v1");
   this.file=path.join(this.base,"channels.json");this.durationFile=path.join(this.base,"durations.json");
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
+  this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;
   try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
  }
@@ -85,16 +86,30 @@ class VirtualTV{
  duration(item){
   const existing=this.durations[item.path];
   if(existing&&existing.mtime===item.mtime&&existing.seconds>0)return {seconds:existing.seconds,estimated:false};
-  const probe=this.probeBudget>0?this.executable("ffprobe"):"";
-  if(probe)this.probeBudget--;
-  if(probe){
-   const result=spawnSync(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],{encoding:"utf8",timeout:1200,maxBuffer:32768,env:this.codecEnv(probe)});
-   const seconds=Math.ceil(Number(result.stdout?.trim()));
-   if(result.status===0&&Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600){
-    this.durations[item.path]={mtime:item.mtime,seconds};this.durationsDirty=true;return {seconds,estimated:false};
-   }
+  // Never spawnSync from Electron's main process: repeated 1200ms probes
+  // made live tuning and EPG refresh block for many seconds.
+  if(!this.closed&&!this.probeQueued.has(item.path)&&this.probeQueue.length<128){
+   this.probeQueued.add(item.path);this.probeQueue.push(item);this.pumpProbes();
   }
   return {seconds:item.kind==="movie"?7200:1800,estimated:true};
+ }
+ pumpProbes(){
+  while(!this.closed&&this.probeActive<2&&this.probeQueue.length){
+   const item=this.probeQueue.shift(),probe=this.executable("ffprobe");
+   if(!probe){this.probeQueued.delete(item.path);return;}
+   this.probeActive++;
+   execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],
+    {encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(error,stdout)=>{
+      if(!this.closed&&!error){
+       const seconds=Math.ceil(Number(String(stdout||"").trim()));
+       if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600&&this.durations[item.path]?.mtime!==item.mtime){
+        this.durations[item.path]={mtime:item.mtime,seconds};
+        try{this.persist();}catch(_){}
+       }
+      }
+      this.probeQueued.delete(item.path);this.probeActive--;this.pumpProbes();
+    });
+  }
  }
  items(channel,catalog){
   return this.chosen(channel,catalog).map(item=>({...item,...this.duration(item)}));
@@ -111,7 +126,7 @@ class VirtualTV{
  }
  async status(){
   const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
-  this.probeBudget=10;this.durationsDirty=false;
+
   const rows=[],programs=[];
   for(const c of this.channels){
    const items=this.items(c,catalog),current=findItem(items,c.anchor,now);
@@ -120,7 +135,7 @@ class VirtualTV{
      estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
    programs.push(["dk-virtual-"+c.id,guide(items,c.anchor,now-3600,now+24*3600)]);
   }
-  if(this.durationsDirty)this.persist();
+
   return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,
    m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
    note:"Automatic commercial sourcing is not yet connected. No invented advertisements."};
@@ -215,6 +230,7 @@ class VirtualTV{
   playNext();
  }
  close(){
+  this.closed=true;this.probeQueue.length=0;
   for(const client of this.clients){client.stopped=true;client.child?.kill("SIGTERM");client.res.destroy();}
   this.clients.clear();this.server?.close();this.server=null;
  }

@@ -3414,11 +3414,11 @@ function connect(){
       const right=create("span","dk-footer-right"),ru=create("a",null,"RU"),symbol=create("span",null,"☭");
       ru.href="http://government.ru/en/";
       ru.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRU().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
-      symbol.setAttribute("aria-hidden","true");right.append(ru,symbol,link);
+      symbol.setAttribute("aria-hidden","true");
       const left=create("span","dk-footer-left"),company=create("a","dk-repo-link","DK Softworks"),leftSymbol=create("span",null,"☭");
       company.href="https://github.com/dereksparks1982";
       company.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openSoftworks().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
-      leftSymbol.setAttribute("aria-hidden","true");left.append(brand,leftSymbol,company);footer.append(left,right);
+      leftSymbol.setAttribute("aria-hidden","true");left.append(brand,leftSymbol,link);right.append(company,symbol,ru);footer.append(left,right);
       document.querySelector(".library-shell>main")?.after(footer);
     }
     const labels=()=>{$("scanLibrary").textContent=say(scanning?"Stop Scan":"Scan Library",scanning?"Остановить":"Проверить медиатеку");$("movieDetailsAction").textContent=say("Movie Details","О фильме");$("refreshMovieMetadata").textContent=say("Refresh Metadata","Обновить метаданные");};

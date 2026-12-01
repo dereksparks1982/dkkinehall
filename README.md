@@ -51,6 +51,8 @@ Detailed implementation notes and work in progress are kept in the project docum
 
 ## Project information
 
+The standalone Player and Library footers group DK Kinehall with ACP on the left, and DK Softworks with RU on the right.
+
 - [Linux installation and updates](docs/PORTABLE_LINUX.md)
 - [Roadmap and feature status](docs/ROADMAP.md)
 - [Development history](docs/DEVELOPMENT_HISTORY.md)

@@ -2894,7 +2894,7 @@
       const left=document.createElement("span"),company=document.createElement("a"),leftSymbol=document.createElement("span");
       left.className="dk-footer-left";company.className="dk-repo-link";company.href="https://github.com/dereksparks1982";company.textContent="DK Softworks";
       company.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openSoftworks().catch(()=>status("Could not open external website."));});
-      leftSymbol.textContent="☭";leftSymbol.setAttribute("aria-hidden","true");left.append(brand,leftSymbol,company);
+      leftSymbol.textContent="☭";leftSymbol.setAttribute("aria-hidden","true");left.append(brand,leftSymbol,link);
       link.href="https://acp.us/";link.textContent="ACP";
       link.addEventListener("click",event=>{
         event.preventDefault();
@@ -2903,7 +2903,7 @@
       const right=document.createElement("span"),ru=document.createElement("a"),symbol=document.createElement("span");
       right.className="dk-footer-right";ru.textContent="RU";ru.href="http://government.ru/en/";
       ru.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openRU().catch(()=>status("Could not open external website."));});
-      symbol.textContent="☭";symbol.setAttribute("aria-hidden","true");right.append(ru,symbol,link);
+      symbol.textContent="☭";symbol.setAttribute("aria-hidden","true");right.append(company,symbol,ru);
       footer.replaceChildren(left,right);
     }
     const bridge=window.DKLibraryBridge;

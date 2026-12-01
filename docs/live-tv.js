@@ -146,7 +146,7 @@ async function play(row){
   const localArt=logo(row),logoURL=validURL(row.logo||"");
   const art=localArt?"./assets/channel_logos/builtin/"+encodeURIComponent(localArt):logoCache.get(logoURL)||"";
   const alternates=row.kind==="url"&&row.guideId?[...new Set([...builtinRows.us,...builtinRows.state,...builtinRows.free,...imported,...directory].filter(x=>x.guideId===row.guideId&&x.url!==row.url&&validURL(x.url)).map(x=>x.url))].slice(0,2):[];
-  await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":"url",(row.kind==="url"||row.kind==="virtual")?row.url:id,row.name,art,alternates,row.httpHeaders||null);
+  await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":row.kind==="virtual"?"virtual":"url",row.kind==="url"?row.url:id,row.name,art,alternates,row.httpHeaders||null);
   recent=[{...row,id:row.kind==="virtual"?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
   report("Channel sent to Player.","Канал открыт в проигрывателе.");
  }catch(error){if(epoch(rev)){

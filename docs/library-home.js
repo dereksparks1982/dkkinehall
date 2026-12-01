@@ -303,14 +303,40 @@ async function showMediaDuplicates(){
  if(!matches.length)return;
  const signature=[...seen].sort().join("\n");if(signature===lastDuplicateNotice)return;lastDuplicateNotice=signature;
  const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list");
- const close=create("button","btn","Keep files / Close");close.type="button";close.addEventListener("click",()=>dialog.close());
- dialog.append(create("h2",null,"Possible duplicate videos"),create("p","helper",matches.length+" matching groups. Review alternate editions and copies. No physical files have been changed."),list,close);
- for(const group of matches){
-   const section=create("section","dk-duplicate-group"),first=group[0];
-   section.append(create("strong",null,first.kind==="tv"?first.series+" · "+(first.episodeTitle||formatCode(first)):first.title));
-   for(const row of group){section.append(create("p",null,row.nativePath+" ("+Math.round(row.size/1048576)+" MB)"));}
+ const close=create("button","btn","Close");close.type="button";close.onclick=()=>dialog.close();
+ const notice=create("p","helper",matches.length+" possible duplicate groups. Matching titles or sizes do not prove identical content. Select files individually.");
+ const message=create("p","helper");message.setAttribute("role","status");
+ dialog.append(create("h2",null,"Duplicate Manager"),notice,list,message,close);
+ const resolved=new Set(),removed=new Set(),kept=new Set();let busy=false;
+ const paint=()=>{
+  list.replaceChildren();
+  for(const group of matches){
+   const remaining=group.filter(row=>!removed.has(row.id));if(remaining.length<2||resolved.has(group))continue;
+   const section=create("section","dk-duplicate-group"),first=remaining[0];
+   section.append(create("strong",null,first.kind==="tv"?first.series+" · "+formatCode(first)+" · "+(first.episodeTitle||""):first.title));
+   for(const row of remaining){
+    const entry=create("div","dk-duplicate-copy"),facts=create("p","helper",Math.round(row.size/1048576)+" MB · "+String(row.filename||row.nativePath).split(".").pop().toUpperCase());
+    if(kept.has(row.id))entry.classList.add("dk-duplicate-kept");entry.append(create("p",null,row.nativePath),facts);
+    const controls=create("div","dk-duplicate-actions");
+    const action=(label,fn)=>{const b=create("button","btn small",label);b.type="button";b.onclick=fn;controls.append(b);return b;};
+    action("Play",()=>{if(!busy){dialog.close();void openVideo(row);}});
+    action("Show in Folder",async()=>{try{await nativeBridge.showInFolder(row.id,row.nativePath);}catch(e){message.textContent=String(e.message||e);}});
+    action("File Information",async()=>{try{const info=await nativeBridge.fileInfo(row.id,row.nativePath);const v=info?.streams?.find(x=>x.codec_type==="video");facts.textContent+=v?.width&&v?.height?" · "+v.width+" × "+v.height+" · "+(v.codec_name||""):" · Resolution unavailable";}catch(e){message.textContent=String(e.message||e);}});
+    action("Keep",()=>{message.textContent="Keeping this copy. Select other copies individually or Keep All / Skip.";kept.add(row.id);entry.classList.add("dk-duplicate-kept");trash.disabled=true;});
+    const trash=action("Move to Trash",async()=>{
+     if(busy||entry.classList.contains("dk-duplicate-kept"))return;
+     busy=true;for(const b of list.querySelectorAll("button"))b.disabled=true;
+     try{const result=await nativeBridge.deleteVideo(row.id,row.nativePath,true);if(result?.deleted){removed.add(row.id);await store.removeEntry(row.id);await render();message.textContent="Selected copy moved to Trash.";}}
+     catch(e){message.textContent="Could not trash file: "+String(e.message||e);}
+     finally{busy=false;if(dialog.open)paint();}
+    });trash.classList.add("dk-duplicate-trash");trash.disabled=kept.has(row.id);entry.append(controls);section.append(entry);
+   }
+   for(const label of ["Keep All","Skip Group"]){const b=create("button","btn small",label);b.type="button";b.onclick=()=>{if(!busy){resolved.add(group);paint();}};section.append(b);}
    list.append(section);
- }
+  }
+  if(!list.children.length)list.append(create("p","helper","No remaining groups in this review."));
+ };
+ paint();
  document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function refreshSeasonWatched(){

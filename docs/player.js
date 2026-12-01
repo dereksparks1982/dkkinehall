@@ -5622,6 +5622,38 @@
     showVolumeOverlay();
   });
   byId("rate").addEventListener("change", event => { media.playbackRate = Number(event.target.value); });
+  // VLC-style playback speed pitch preservation. Keep this tied to the
+  // existing media element; never add a second decoder or change playback rate.
+  const pitchAdapter=window.DKPlaybackPitch;
+  const pitchToggle=byId("dkPreservePitch"),pitchNote=byId("dkPreservePitchNote");
+  const pitchPreferenceKey="dk-kinehall.playback-preserves-pitch.v1";
+  let preservePitch=read(pitchPreferenceKey,true)!==false;
+  const refreshPitchPreference=()=>{
+    if(!pitchToggle||!pitchAdapter)return;
+    const result=pitchAdapter.apply(media,preservePitch);
+    pitchToggle.disabled=!result.supported;
+    pitchToggle.checked=result.supported&&result.applied?preservePitch:result.enabled??preservePitch;
+    if(pitchNote)pitchNote.textContent=!result.supported?
+      "Pitch correction cannot be configured by this playback engine.":
+      !result.applied?"Pitch correction is not adjustable on this media output.":
+      preservePitch?"Preserve the original voice pitch when changing speed, where supported. Separate MKV or digital audio may behave differently.":
+      "Let audio pitch rise or fall with the playback speed, where supported.";
+    pitchToggle.title=pitchToggle.disabled?"The current playback engine cannot change pitch preservation":"";
+  };
+  pitchToggle?.addEventListener("change",()=>{
+    if(!pitchAdapter)return;
+    const requested=pitchToggle.checked;
+    const result=pitchAdapter.apply(media,requested);
+    if(result.applied){
+      preservePitch=requested;
+      write(pitchPreferenceKey,preservePitch);
+    }
+    refreshPitchPreference();
+  });
+  media.addEventListener("loadedmetadata",refreshPitchPreference);
+  media.addEventListener("ratechange",refreshPitchPreference);
+  refreshPitchPreference();
+
   if(window.DKLibraryBridge?.internalPages){
     // Exact Lucide 0.456.0 artwork from the approved mockup. ISC: docs/LUCIDE-LICENSE.txt.
     const summary=settingsDetails?.querySelector("summary");

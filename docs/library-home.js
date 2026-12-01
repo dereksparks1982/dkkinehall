@@ -1670,6 +1670,70 @@ async function render(){
       "Добавьте локальную папку.");
   pumpArtwork();
 }
+// Scan reports live independently of temporary Home notifications.
+const scanHistoryKey="dk-kinehall.library.scan-history.v1";
+let scanReports=(()=>{try{const saved=JSON.parse(localStorage.getItem(scanHistoryKey)||"[]");return Array.isArray(saved)?saved.filter(r=>r&&typeof r.id==="string"&&Array.isArray(r.errors)).slice(0,25):[];}catch(_){return [];}})();
+function persistScanReports(){
+ try{localStorage.setItem(scanHistoryKey,JSON.stringify(scanReports));return true;}
+ catch(_){return false;}
+}
+function saveScanReport(report){
+ const issues=Array.isArray(report.errors)?report.errors:[],kept=[];
+ let bytes=0;for(const issue of issues){const row={path:String(issue.path||""),operation:String(issue.operation||""),code:String(issue.code||"UNKNOWN")};const cost=JSON.stringify(row).length*2;if(bytes+cost>1400000)break;bytes+=cost;kept.push(row);}
+ const record={...report,id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),time:Date.now(),errors:kept,issueCount:issues.length};
+ scanReports.unshift(record);scanReports=scanReports.slice(0,25);
+ while(scanReports.length>1&&JSON.stringify(scanReports).length>1800000)scanReports.pop();
+ if(!persistScanReports())record.storageWarning=true;
+ return record;
+}
+function scanReportSummary(r){
+ return (r.cancelled?"Scan stopped. ":r.failed?"Scan failed. ":r.partial?"Scan finished with errors. ":"Scan complete. ")+
+  (r.found||0)+" videos found. "+(r.added||0)+" added, "+(r.updated||0)+" updated, "+(r.missing||0)+" unavailable. "+(r.merged||0)+" duplicate records merged. "+(r.issueCount||0)+" issues.";
+}
+function scanIssueLabel(issue){
+ return (issue.operation==="open-directory"?"Open folder":issue.operation==="read-directory"?"Read folder":"Inspect video")+": "+issue.path+" ("+(issue.code==="UNVERIFIED_VIDEO"?"Video format could not be verified":issue.code)+")";
+}
+function openScanHistory(latest=false){
+ const dlg=create("dialog","dk-collection-dialog dk-library-management dk-scan-history"),header=create("h2",null,"Scan History"),nav=create("div","dk-scan-history-nav"),body=create("div","dk-library-management-body"),feedback=create("p","helper"),selector=create("select","dk-scan-history-select");
+ const b=(label,fn)=>{const x=create("button","btn",label);x.type="button";x.onclick=fn;return x;};
+ let selected=scanReports[0]?.id||"",busy=false;
+ function options(){selector.replaceChildren();for(const r of scanReports){const o=create("option",null,new Date(r.time).toLocaleString()+" · "+(r.scope==="movie"?"Movies":r.scope==="tv"?"TV Shows":r.scope==="retry"?"Failed file retry":"Library")+" · "+(r.issueCount||0)+" issues");o.value=r.id;selector.append(o);}if(!scanReports.some(r=>r.id===selected))selected=scanReports[0]?.id||"";selector.value=selected;}
+ async function inspect(action,issues){
+  if(busy||scanning||maintaining)return;
+  if(!nativeBridge?.scanIssueAction){feedback.textContent="Native file tools are unavailable.";return;}
+  busy=true;maintaining=true;syncScanButton();body.inert=true;nav.inert=true;
+  try{
+   const files=[...new Set(issues.map(i=>i.path).filter(Boolean))],allResults=[],errors=[],items=[];
+   feedback.textContent="Checking "+files.length+" selected file(s)…";
+   for(let i=0;i<files.length;i+=100){const result=await nativeBridge.scanIssueAction(action,files.slice(i,i+100));allResults.push(...result.results);errors.push(...result.errors);items.push(...result.items);}
+   if(action==="retry"){
+    const counts=await store.ingestNative({items,complete:false,rejected:[]});
+    const r=saveScanReport({...counts,scope:"retry",merged:0,partial:errors.length>0,cancelled:false,errors});
+    selected=r.id;await render();options();draw();
+    feedback.textContent=allResults.filter(x=>x.verified).length+" verified; "+errors.length+" still have issues. Original scan report retained.";
+   }else feedback.textContent=allResults.map(x=>x.path+" — "+(x.verified?(action==="reveal"?"Opened folder":"Video verified"):x.code)).join("\n");
+  }catch(e){feedback.textContent=String(e.message||e);}finally{busy=false;maintaining=false;body.inert=false;nav.inert=false;syncScanButton();}
+ }
+ function draw(){
+  body.replaceChildren();const r=scanReports.find(x=>x.id===selected);
+  if(!r){body.append(create("p","helper","No saved scans yet. Future scan results will be retained here."));return;}
+  body.append(create("strong",null,scanReportSummary(r)));
+  if(r.message)body.append(create("p","helper",r.message));
+  if(r.storageWarning)body.append(create("p","helper","Report is available this session; persistent storage could not be written."));
+  if(r.issueCount>r.errors.length)body.append(create("p","helper","Report exceeded storage limit; showing "+r.errors.length+" of "+r.issueCount+" issues."));
+  const failed=r.errors.filter(i=>i.operation==="inspect-video"&&i.path);
+  if(failed.length)body.append(b("Retry Failed Files",()=>void inspect("retry",failed)));
+  for(const issue of r.errors){
+   const row=create("div","dk-scan-history-issue"),label=b(scanIssueLabel(issue),()=>void inspect("reveal",[issue]));label.classList.add("dk-scan-history-path");row.append(label,b("Go to File",()=>void inspect("reveal",[issue])));
+   if(issue.operation==="inspect-video")row.append(b("Inspect Video",()=>void inspect("inspect",[issue])),b("Retry",()=>void inspect("retry",[issue])));
+   body.append(row);
+  }
+ }
+ selector.onchange=()=>{selected=selector.value;feedback.textContent="";draw();};
+ nav.append(selector,b("View Last Scan",()=>{selected=scanReports[0]?.id||"";options();draw();}),b("Clear History",()=>{if(!scanReports.length||!confirm("Clear saved scan reports? Media files and viewing history will not change."))return;scanReports=[];persistScanReports();selected="";options();draw();}));
+ const close=b("Close",()=>dlg.close());dlg.append(header,nav,body,feedback,close);document.body.append(dlg);dlg.addEventListener("close",()=>dlg.remove(),{once:true});
+ options();draw();dlg.showModal();
+}
 function showScanIssues(errors){
   let details=$("nativeScanIssues");
   if(!details){
@@ -1695,7 +1759,7 @@ function showScanIssues(errors){
         issue.operation==="read-directory"?say("Read folder","Чтение папки"):say("Inspect video","Проверка видео");
       const code=issue.code==="UNVERIFIED_VIDEO"?say("Video format could not be verified","Не удалось проверить формат видео"):
         String(issue.code||"UNKNOWN");
-      fragment.append(create("li",null,operation+": "+String(issue.path||"")+" ("+code+")"));
+      const li=create("li"),link=create("button","btn dk-scan-history-path",operation+": "+String(issue.path||"")+" ("+code+")");link.type="button";link.onclick=()=>openScanHistory(true);li.append(link);fragment.append(li);
     }
     list.append(fragment);
   };
@@ -1775,6 +1839,7 @@ async function scan(manual=false,scopeKind=null){
       else scheduleHistoryRefresh();
       if(!cancelled&&(manual||counts.added))await showMediaDuplicates();
       const errors=Array.isArray(discovered.errors)?discovered.errors:[];
+      saveScanReport({...counts,scope:scopeKind||"all",merged,cancelled,partial:!!discovered.partial,errors});
       showScanIssues(errors);
       status((cancelled?"Scan stopped. ":discovered.partial?"Scan finished with errors. ":"Scan complete. ")+
         counts.found+" videos found. "+counts.added+" added, "+counts.updated+" updated, "+
@@ -1811,6 +1876,7 @@ async function scan(manual=false,scopeKind=null){
     },{added:0,updated:0,missing:0,permissions:0,partial:0});
     await render();
     const partial=counts.partial+counts.permissions;
+    saveScanReport({...counts,scope:scopeKind||"all",merged:0,partial:!!partial,cancelled:controller.signal.aborted,errors:[]});
     status((partial?"Scan incomplete: ":"Scan finished: ")+
       counts.added+" added, "+counts.updated+" updated, "+
       counts.missing+" unavailable."+
@@ -1823,6 +1889,7 @@ async function scan(manual=false,scopeKind=null){
       (counts.partial?" Есть ошибки чтения или достигнут предел проверки.":""),
       partial>0);
   }catch(error){
+    saveScanReport({scope:scopeKind||"all",failed:!controller.signal.aborted,cancelled:controller.signal.aborted,partial:true,errors:[],message:String(error.message||error)});
     status(controller.signal.aborted?"Scan stopped.":"Scan failed: "+error.message,
       controller.signal.aborted?"Проверка остановлена.":"Ошибка проверки.",true);
   }finally{
@@ -1900,6 +1967,7 @@ async function openLibraryManagement(){
  function draw(){
   body.replaceChildren();
   body.append(create("p","helper",say("Device-wide discovery disabled. Only assigned folders are scanned, on request.","Поиск по всему устройству отключён. Проверяются только выбранные папки по запросу.")));
+  const history=create("button","btn","Scan History"),last=create("button","btn","View Last Scan");history.type=last.type="button";history.onclick=()=>{dlg.close();openScanHistory();};last.onclick=()=>{dlg.close();openScanHistory(true);};body.append(last,history);
   const keep=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=preserve;check.addEventListener("change",()=>{preserve=check.checked;});keep.append(check,create("span",null,say("Keep viewing history when clearing","Сохранять историю просмотров при очистке")));body.append(keep);
   for(const [kind,en,ru] of [["movie","Movies","Фильмы"],["tv","TV Shows","Сериалы"]]){
    const group=create("section","dk-library-source-group "+kind);group.append(create("strong",null,say(en,ru)));

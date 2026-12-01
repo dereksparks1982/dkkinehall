@@ -6676,14 +6676,14 @@ function install(originalWindow,originalPlayer){
   const probeBin=path.join(app.getAppPath(),"bin","ffprobe");
   let probeAvailable=false;
   try{fs.accessSync(probeBin,fs.constants.X_OK);probeAvailable=true;}catch(_){}
-  const probeLibraryVideo=(file,signal)=>new Promise(resolve=>{
+  const probeLibraryVideo=(file,signal,timeoutMs=2500)=>new Promise(resolve=>{
     let child;try{child=spawn(probeBin,["-v","error","-select_streams","v","-show_entries","stream=codec_type:stream_disposition=attached_pic:format=duration","-of","json","-i",file],{
       shell:false,stdio:["ignore","pipe","ignore"],env:{...process.env,LD_LIBRARY_PATH:path.join(app.getAppPath(),"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")}
     });}catch(_){resolve(null);return;}
     let done=false,output="";
     const finish=result=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener("abort",abort);resolve(result);};
     const abort=()=>{child.kill("SIGKILL");finish(null);};
-    const timer=setTimeout(abort,2500);
+    const timer=setTimeout(abort,timeoutMs);
     signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)abort();
     child.stdout.on("data",chunk=>{output+=chunk;if(output.length>65536)abort();});
     child.on("error",()=>finish(null));
@@ -6745,6 +6745,33 @@ function install(originalWindow,originalPlayer){
     })();
     try{return await scanPromise;}
     finally{scanPromise=null;scanController=null;}
+  });
+  let scanIssueBusy=false;
+  ipcMain.handle("dk-library:scan-issue-action",async(event,action,paths)=>{
+    if(!allowed(event)||activePage!=="library"||!["reveal","inspect","retry"].includes(action)||scanPromise||scanIssueBusy)throw Error("Scan issue action unavailable");
+    if(!Array.isArray(paths)||!paths.length||paths.length>100||paths.some(p=>typeof p!=="string"||!path.isAbsolute(p)||p.length>4096))throw Error("Invalid scan issue paths");
+    const sources=getLibrarySources(),items=[],errors=[],results=[];
+    scanIssueBusy=true;
+    try{
+      for(const file of [...new Set(paths)]){
+        try{
+          const target=path.resolve(file),source=sources.find(s=>s.path===target||inSource(s.path,target));
+          if(!source||!sourceMounted(source))throw Error("Assigned source is disconnected or removed");
+          if(await fs.promises.realpath(target)!==target)throw Error("File path changed");
+          if(action==="reveal"){
+            const stat=await fs.promises.lstat(target);
+            if(stat.isSymbolicLink())throw Error("Symbolic links are not supported");
+            if(stat.isDirectory()){const error=await shell.openPath(target);if(error)throw Error(error);}else shell.showItemInFolder(target);
+            results.push({path:target,verified:true});continue;
+          }
+          const result=await native.retryScanVideo(target,source.path,probeAvailable?(p,s)=>probeLibraryVideo(p,s,15000):null);
+          results.push({path:target,verified:result.verified,code:result.code||"VERIFIED"});
+          if(result.verified&&action==="retry")items.push({...result.item,category:source.kind,sourceId:source.id});
+          if(!result.verified)errors.push({path:target,operation:"inspect-video",code:result.code});
+        }catch(e){const code=String(e.code||e.message||"UNVERIFIED_VIDEO").slice(0,200);errors.push({path:file,operation:"inspect-video",code});results.push({path:file,verified:false,code});}
+      }
+      return {items,errors,results,complete:false,scopeRoots:sources.map(s=>s.path)};
+    }finally{scanIssueBusy=false;}
   });
   ipcMain.handle("dk-library:cancel-scan",event=>{
     if(!allowed(event))throw Error("Scan cancellation rejected");

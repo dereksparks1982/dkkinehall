@@ -1,3 +1,9 @@
+# DK Kinehall 1.55.0 development build
+
+Persistent Scan History and View Last Scan under Library Management, clickable issue paths, Go to File, Inspect Video, targeted retry and confirmed Clear History. Recent reports persist in bounded local storage, with a separate retry report and no unrelated missing-file reconciliation. Previously discarded reports are not retroactively recovered. Source changes committed; installed acceptance and tag publication pending.
+
+---
+
 # DK Kinehall 1.54.0 development build
 
 Automatic My Radio station-folder detection and network-parent sorting, with a ten-second scan, 60-second modification-age safeguard, no overwrite or source deletion, persistent import receipts, and revision-based guide refresh. Existing station folders, rotation, artwork and playback engine retained. Unmatched files stay where they are. Source regression fixtures added; installed acceptance and tagging pending.

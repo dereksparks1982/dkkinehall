@@ -29,14 +29,14 @@ function excludedPath(filePath){
   return /^(?:av1|apv|cardimageurl|compiler[._ -]?depend)$/i.test(stem);
 }
 const verificationCache=new Map();
-async function inspectCandidate(file,stat,signal,probe){
+async function inspectCandidate(file,stat,signal,probe,force=false){
   const flic=/\.(fli|flc|flx)$/i.test(file);
   const quicktime=/\.(mov|qt)$/i.test(file);
   const roq=/\.roq$/i.test(file),red=/\.r3d$/i.test(file);
   const legacy=/\.(?:flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|h261|obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2|mod|mxg|bmv|gdv|hnm|tmv|ipu)$/i.test(file);
   if(excludedPath(file)||stat.size<(flic?128:quicktime||roq||red||legacy?8:1024*1024))return false;
   const key=JSON.stringify([file,stat.size,stat.mtimeMs,!!probe]);
-  if(verificationCache.has(key))return verificationCache.get(key);
+  if(!force&&verificationCache.has(key))return verificationCache.get(key);
   // Reject obvious source/text masquerading as transport-stream video.
   const handle=await fsp.open(file,"r");
   let bytes;
@@ -224,6 +224,19 @@ async function discover({manual=false,signal,onProgress=()=>{},testRoots=null,pr
     partial:cancelled||errors.length>0,cancelled,errors,
     found:items.length,visits,folders,skipped:errors.length,elapsedMs:Date.now()-start};
 }
+// Retry precisely one failed video, without walking its containing directory.
+async function retryScanVideo(filePath,root,probe){
+ const target=path.resolve(filePath);
+ if(!containment(root,target)||!VIDEO.test(target)||excludedPath(target))throw Error("File is outside the assigned video source");
+ const {stat}=await checkVideo(fileIdentity(target),target);
+ if(await fsp.realpath(target)!==target)throw Error("Video path changed");
+ const verified=await inspectCandidate(target,stat,null,probe,true);
+ const after=await fsp.stat(target);
+ if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs)throw Error("File changed during verification");
+ if(verified!==true)return {verified:false,code:verified===false?"NOT_VIDEO":"UNVERIFIED_VIDEO"};
+ let mounts=[];try{mounts=await mountedPaths();}catch(_){}
+ return {verified:true,item:{id:fileIdentity(target),nativePath:target,filename:path.basename(target),relative:path.relative(root,target).split(path.sep).join("/"),size:stat.size,modified:stat.mtimeMs,fileNode:stat.ino?String(stat.dev)+":"+String(stat.ino):null,root,volumeIdentity:mountFor(mounts,target)?.identity||null}};
+}
 // Non-destructive availability check, independent of Empty Trash.
 async function playbackAvailability(id,filePath){
  try{await checkVideo(id,filePath);return true;}catch(_){return false;}
@@ -331,7 +344,7 @@ async function deleteVideo(id,filePath,{dialog,shell,window,trashOnly=false}={})
   return {deleted:true,method:"trash"};
 }
 module.exports={
-  discover,openVideo,readRange,localArtwork,deleteVideo,
+  discover,retryScanVideo,openVideo,readRange,localArtwork,deleteVideo,
   fileIdentity,checkVideo,rootPath,setSelectedRoots,chooseLocalPoster,checkCatalogPaths,playbackAvailability,relocationCandidate
 };
 

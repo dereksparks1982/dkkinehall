@@ -2381,6 +2381,12 @@ function decorateDiscover(){
  if(!cinema||homePage!=="home")return;
  const {hero,discoverToggle,discoverChevron}=cinema;
  hero.querySelector(".dk-discover-top-controls")?.remove();
+ if(!hero.querySelector(".dk-discover-menu")){
+  const menu=cinemaButton("☰","☰",()=>tuneDiscover(),"btn dk-discover-menu");
+  menu.title="Discover suggestion preferences";menu.setAttribute("aria-label","Discover suggestion preferences");
+  Object.assign(menu.style,{position:"absolute",top:"10px",right:"10px",zIndex:"5",width:"36px",height:"34px",minHeight:"34px",padding:"0",display:"grid",placeItems:"center",fontSize:"20px",lineHeight:"1",background:"#233f65",color:"#fff",border:"1px solid #597391",borderRadius:"6px"});
+  hero.append(menu);
+ }
  hero.classList.remove("dk-discover-minimized");
  hero.hidden=discoverMinimized;
  discoverToggle.setAttribute("aria-expanded",String(!discoverMinimized));
@@ -3137,9 +3143,7 @@ function setupCinema(){
  hero.addEventListener("keydown",event=>{
   if(homePage==="home"&&event.target===hero&&(event.key==="Enter"||event.key===" ")){event.preventDefault();openDiscoverDetails();}
  });
- hero.addEventListener("contextmenu",event=>{if(homePage!=="home")return;event.preventDefault();tuneDiscover();});
- hero.addEventListener("keydown",event=>{if(homePage==="home"&&(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10")){event.preventDefault();tuneDiscover();}});
- hero.tabIndex=0;hero.title="Click for watch options; right-click to tune suggestions";
+ hero.tabIndex=0;hero.title="Click for watch options; use the top-right menu for suggestion preferences";
  const filters=create("div","dk-cinema-filters"),input=create("input","select");filters.id="dkCinemaFilters";input.id="dkCinemaSearch";input.type="search";filters.append(input);
  let searchTimer=null;input.addEventListener("input",()=>{homeFilters.query=input.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{visibleCount=72;void render();},180);});
  const controls={};for(const key of ["genre","year","rating","watched","sort"]){const s=create("select","select");s.addEventListener("change",()=>{homeFilters[key]=s.value;visibleCount=72;void render();});controls[key]=s;filters.append(s);}

@@ -88,7 +88,7 @@ class DVRCenter{
   this.streamRoot=fs.realpathSync(this.streamRoot);
   for(const name of fs.readdirSync(this.streamRoot))
    if(/^[a-f0-9]{24}$/.test(name))this.clearStreamCache(name);
-  this.processes=new Map();this.peers=new Map();this.bandwidthApplied=new Map();
+  this.processes=new Map();this.peers=new Map();this.bandwidthApplied=new Map();this.speedHistory=new Map();
   this.schedule={enabled:false,start:"00:00",end:"06:00",down:0,up:0};
   this.stopping=false;this.dirty=false;
   this.toolDir=path.join(os.homedir(),".local","share","dk-kinehall","tools");
@@ -155,6 +155,17 @@ class DVRCenter{
    if(this.bandwidthApplied.get(job.id)===state)this.bandwidthApplied.delete(job.id);
   });
  }
+ recordSpeed(job){
+  if(job.kind!=="p2p")return;
+  let samples=this.speedHistory.get(job.id);
+  if(!samples){
+   if(this.speedHistory.size>=32)this.speedHistory.delete(this.speedHistory.keys().next().value);
+   samples=[];this.speedHistory.set(job.id,samples);
+  }
+  samples.push({at:Date.now(),down:Math.max(0,Math.trunc(Number(job.speed)||0)),
+   up:Math.max(0,Math.trunc(Number(job.uploadSpeed)||0))});
+  if(samples.length>120)samples.shift();
+ }
  save(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
   const tmp=this.file+"."+process.pid+".tmp";
@@ -169,7 +180,7 @@ class DVRCenter{
  }
  list(){
   return {folder:this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR"),
-   jobs:this.jobs.slice().reverse().map(j=>({...j,files:Array.isArray(j.files)?j.files.slice(0,300):[]})),
+   jobs:this.jobs.slice().reverse().map(j=>({...j,files:Array.isArray(j.files)?j.files.slice(0,300):[],speedHistory:j.kind==="p2p"?this.speedHistory.get(j.id)||[]:[]})),
    engines:{youtube:this.tools().youtube,p2p:this.tools().p2p},
    schedule:this.schedule,scheduleActive:this.scheduledNow(),
    active:this.processes.size+this.peers.size};
@@ -282,7 +293,7 @@ class DVRCenter{
      if(job.state!=="paused")job.state=st.paused?"paused":st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
      if(st.error)job.error=cleanError(st.error);
      if(Array.isArray(row.files))job.files=row.files.slice(0,300);
-     this.changed();
+     this.recordSpeed(job);this.changed();
     }catch(e){job.error=cleanError(e.message);}
    },2500);
    timer.unref?.();peer.timer=timer;
@@ -315,7 +326,7 @@ class DVRCenter{
    if(peer){try{await peer.request("remove");}catch(_){}clearInterval(peer.timer);peer.shutdown();this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);}
    else if(job.streamOnly)this.clearStreamCache(job.id);
    if(child)child.kill("SIGINT");
-   job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.changed();this.pump();return this.list();
+   job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.speedHistory.delete(job.id);this.changed();this.pump();return this.list();
   }
   if(action==="pause"){
    if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);job.state="paused";job.speed=0;}

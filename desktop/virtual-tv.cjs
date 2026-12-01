@@ -520,12 +520,15 @@ class VirtualTV{
  }
  async handle(action,value){
   if(action==="status")return this.status();
+  if(action==="restore-radio-presets"){this.restoreRadioPresets();return this.status();}
+  if(action==="restore-tv-presets"){this.restorePresets();return this.status();}
   if(action==="restore-presets"){this.restorePresets();this.restoreRadioPresets();return this.status();}
   if(action==="rotation-search"){
    const channel=this.channels.find(c=>c.id===String(value?.id)&&c.kind!=="radio");if(!channel)throw Error("Unknown TV channel");
    const q=safeText(value?.query,180).toLowerCase(),kind=value?.kind,offset=Math.max(0,Math.min(1000000,Math.floor(Number(value?.offset)||0)));
    const rotation=channel.rotation||{mode:"hybrid",order:"shuffle",ids:[],excluded:[]},ids=new Set(rotation.ids||[]),excluded=new Set(rotation.excluded||[]);
-   const catalogue=this.catalog(),matches=catalogue.filter(item=>item.id&&(!kind||kind===item.kind)&&(!q||[item.title,item.series,item.year].join(" ").toLowerCase().includes(q))&&(!value?.selected||ids.has(item.id)||excluded.has(item.id)));
+   const selectedIds=new Set(Array.isArray(value?.selectedIds)?value.selectedIds:[]);
+   const catalogue=this.catalog(),matches=catalogue.filter(item=>item.id&&(!kind||kind===item.kind)&&(!q||[item.title,item.series,item.year].join(" ").toLowerCase().includes(q))&&(!value?.selected||selectedIds.has(item.id)));
    const rows=matches.slice(offset,offset+80).map(item=>({id:item.id,title:item.title,series:item.series,year:item.year,season:item.season,episode:item.episode,kind:item.kind,included:ids.has(item.id),excluded:excluded.has(item.id)}));
    return {rows,total:matches.length,rotation};
   }

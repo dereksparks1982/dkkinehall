@@ -16,6 +16,7 @@ const validMediaURL=value=>{
  if(typeof value!=="string"||value.length>4096||/[\x00-\x20\x7f]/.test(value))return false;
  try{const u=new URL(value);return ["http:","https:"].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.hash;}catch(_){return false;}
 };
+function playlistURL(value){try{const u=new URL(value);return /^(?:www\.|m\.|music\.)?youtube\.com$/i.test(u.hostname)&&u.pathname==="/playlist"&&!!u.searchParams.get("list");}catch(_){return false;}}
 function executable(file){
  try{const s=fs.statSync(file);return s.isFile()&&(s.mode&0o111)!==0;}catch(_){return false;}
 }
@@ -287,12 +288,15 @@ class DVRCenter{
   }
  }
  launchYoutube(job,bin){
-  const folder=this.destination();
+  const base=this.destination(),playlist=playlistURL(job.url);
+  let folder=base;
+  if(playlist){if(!/^[a-f0-9]{24}$/.test(job.id))throw Error("Invalid playlist job");folder=path.join(base,"Playlist-"+job.id);fs.mkdirSync(folder,{recursive:true,mode:0o700});if(!fs.lstatSync(folder).isDirectory()||fs.realpathSync(folder)!==folder)throw Error("Invalid playlist folder");job.playlist=true;job.playlistFolder=folder;job.playlistCompleted=Array.isArray(job.playlistCompleted)?job.playlistCompleted:[];job.name="YouTube playlist";}
   const quality=job.quality==="best"?"bv*+ba/b": "bv*[height<="+job.quality+"]+ba/b[height<="+job.quality+"]";
-  const args=["--ignore-config","--newline","--continue","--no-playlist","--no-overwrites",
+  const args=["--ignore-config","--newline","--continue",playlist?"--yes-playlist":"--no-playlist","--no-overwrites",
     "--progress-template","download:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s",
-    "--print","after_move:filepath","--no-simulate","-P",folder,"-o","%(title).160B [%(id)s].%(ext)s",
+    "--print","after_move:filepath","--no-simulate","-P",folder,"-o",playlist?"%(playlist_index)05d - %(title).160B [%(id)s].%(ext)s":"%(title).160B [%(id)s].%(ext)s",
     "-f",quality,"--merge-output-format","mkv","--",job.url];
+  if(playlist){args.splice(args.length-2,0,"--download-archive",path.join(folder,".download-archive.txt"),"--print","before_dl:dk-playlist:%(playlist_index)s|%(playlist_count)s|%(title)s");}
   const ffmpeg=path.join(this.app.getAppPath(),"bin","ffmpeg");
   if(executable(ffmpeg))args.splice(args.length-2,0,"--ffmpeg-location",path.dirname(ffmpeg));
   const child=spawn(bin,args,{stdio:["ignore","pipe","pipe"],shell:false,env:{...process.env,NO_COLOR:"1"}});
@@ -305,11 +309,12 @@ class DVRCenter{
    let end;
    while((end=buffer.indexOf("\n"))>=0){
     const line=buffer.slice(0,end).trim();buffer=buffer.slice(end+1);
-    if(line.startsWith("download:")){
+    if(playlist&&line.startsWith("dk-playlist:")){const [index,count,...title]=line.slice(12).split("|");job.playlistIndex=Number(index)||0;job.playlistCount=Number(count)||0;job.name="Playlist "+(job.playlistIndex||"?")+"/"+(job.playlistCount||"?")+" · "+title.join("|").slice(0,160);job.progress=0;}
+    else if(line.startsWith("download:")){
      const cols=line.slice(9).split("|");const percent=Number((cols[0]||"").replace(/[^0-9.]/g,""));
      if(Number.isFinite(percent))job.progress=Math.max(0,Math.min(100,percent));
      job.downloaded=Number(cols[1])||job.downloaded;job.total=Number(cols[2])||job.total;job.speed=Number(cols[3])||0;job.eta=Number(cols[4])||0;
-    }else if(line.startsWith(folder+path.sep)){job.output=line.slice(0,4096);job.name=path.basename(job.output);}
+    }else if(line.startsWith(folder+path.sep)){job.output=line.slice(0,4096);if(playlist){if(!job.playlistCompleted.includes(job.output))job.playlistCompleted.push(job.output);this.changed();}else job.name=path.basename(job.output);}
    }
   });
   child.stderr.on("data",chunk=>{errors=(errors+chunk).slice(-2800);});
@@ -320,6 +325,7 @@ class DVRCenter{
     job.state=code===0?"complete":"failed";if(code===0)job.progress=100;
     else job.error=cleanError(job.error||errors||"yt-dlp exited "+code);
    }
+   if(playlist)job.name="YouTube playlist · "+job.playlistCompleted.length+" completed";
    job.speed=0;this.changed();this.pump();
   });
  }

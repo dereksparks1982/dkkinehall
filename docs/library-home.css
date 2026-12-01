@@ -1831,3 +1831,14 @@ html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-
  display:inline-flex;align-items:center;justify-content:center;
 }
 html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan)[hidden]{display:none!important}
+
+/* Keep the server lamp in the same leading icon column as the navigation. */
+html.dk-standalone body #dkCinemaSidebar #dkSidebarServerLight{
+ order:0;position:static;transform:none;
+ width:calc(14px / var(--dk-nav-zoom));height:calc(14px / var(--dk-nav-zoom));
+ flex:0 0 calc(14px / var(--dk-nav-zoom));
+ margin-inline:calc(6px / var(--dk-nav-zoom))!important;
+}
+html.dk-standalone body #dkCinemaSidebar #dkSidebarServer .dk-cinema-nav-label{order:1}
+html.dk-standalone body .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServerLight{margin:0!important}
+@media(max-width:620px){html.dk-standalone body #dkCinemaSidebar #dkSidebarServerLight{margin:0!important}}

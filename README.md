@@ -19,7 +19,7 @@
 - **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.
 - **DK Studio:** Three-pane editing workspace embedded in the Library page, with Media Pool, source viewer, sequence-reference timeline, Inspector and editing pages; the sidebar and application bars remain visible. Relink local files, set non-destructive clip In/Out points, split source references at the playhead and preview the chosen range. Native trim, join, conversion and recording tools remain available. Full multitrack rendering is still in development.
 - **Discover:** Artwork-first suggestions with a matching collapse arrow. Vintage periods favor 1980s and early-1990s films instead of falling back to modern releases. Click the card for a movable watch/search-options window; right-click to tune decades, genres and the movie/TV mix. External links are searches, not confirmed availability. Home scrolls through Continue Watching, Up Next, Movies and TV.
-- **Optional home viewer:** Browse your library and use a read-only companion display for the currently playing title and progress. Jellyfin integration is also available.
+- **Optional home viewer:** Browse your library and use a read-only companion display for the currently playing title and progress. Jellyfin integration is also available, with a leading server status light in the Library sidebar.
 
 Local playback does **not** require a subscription, an account or an internet connection. Online artwork, streaming and discovery features may use external services.
 

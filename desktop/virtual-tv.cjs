@@ -241,12 +241,14 @@ function seedHash(value){
 // already scheduled matching programme, including a different file copy.
 // If a channel has no conflict-free choice, keep it on air rather than stall.
 function planSchedules(channels,pools,previous,start,end){
- const plans={},states=[];
+ const plans={},states=[],byProgramme=new Map();
+ const indexEntry=(state,entry)=>{let list=byProgramme.get(entry.key);if(!list)byProgramme.set(entry.key,list=[]);list.push({state,entry});};
  for(const channel of channels){
   const pool=(pools.get(channel.id)||[]).filter(x=>Number.isFinite(x.seconds)&&x.seconds>0);
   if(!pool.length){plans[channel.id]=[];continue;}
   const byPath=new Map(pool.map(x=>[x.path,x]));
-  const order=pool.slice().sort((a,b)=>seedHash(channel.id+":"+a.path)-seedHash(channel.id+":"+b.path)||a.path.localeCompare(b.path));
+  const order=pool.map(item=>({item,hash:seedHash(channel.id+":"+item.path)})).sort((a,b)=>a.hash-b.hash||a.item.path.localeCompare(b.item.path)).map(x=>x.item);
+  const orderIndex=new Map(order.map((item,i)=>[item.path,i]));
   const old=Array.isArray(previous?.[channel.id])?previous[channel.id]:[];
   const rows=[];
   for(const entry of old){
@@ -256,13 +258,14 @@ function planSchedules(channels,pools,previous,start,end){
    rows.push({...entry,key:programmeKey(item)});
   }
   plans[channel.id]=rows;
-  states.push({channel,order,rows,next:rows.length?rows[rows.length-1].end:start});
+  const state={channel,order,orderIndex,rows,next:rows.length?rows[rows.length-1].end:start,seed:seedHash(channel.id)};
+  states.push(state);for(const entry of rows)indexEntry(state,entry);
  }
  for(let guard=0;guard<300000;guard++){
-  states.sort((a,b)=>a.next-b.next||seedHash(a.channel.id)-seedHash(b.channel.id));
+  states.sort((a,b)=>a.next-b.next||a.seed-b.seed);
   const state=states[0];if(!state||state.next>=end)break;
   const {channel,order,rows,next}=state;
-  const last=rows[rows.length-1],previousIndex=last?order.findIndex(x=>x.path===last.path):-1;
+  const last=rows[rows.length-1],previousIndex=last?(state.orderIndex.get(last.path)??-1):-1;
   const offset=previousIndex>=0?(previousIndex+1)%order.length:seedHash(channel.id+":"+next)%order.length;
   let chosen=null,fallback=null;
   for(let i=0;i<order.length;i++){
@@ -270,13 +273,13 @@ function planSchedules(channels,pools,previous,start,end){
    if(!fallback)fallback=item;
    if(order.length>1&&last?.key===key&&i<order.length-1)continue;
    const finish=next+Math.ceil(item.seconds);
-   const overlaps=states.some(other=>other!==state&&other.rows.some(entry=>entry.key===key&&entry.start<finish&&entry.end>next));
+   const overlaps=(byProgramme.get(key)||[]).some(({state:other,entry})=>other!==state&&entry.start<finish&&entry.end>next);
    if(!overlaps){chosen=item;break;}
   }
   chosen=chosen||fallback;
   const finish=next+Math.ceil(chosen.seconds);
   rows.push({path:chosen.path,mtime:chosen.mtime,start:next,end:finish,key:programmeKey(chosen),estimated:!!chosen.estimated});
-  state.next=finish;
+  indexEntry(state,rows[rows.length-1]);state.next=finish;
  }
  return plans;
 }

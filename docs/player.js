@@ -1159,6 +1159,7 @@
     const isPlaying = !!item && (!media.paused&&!media.ended||item.kind==="network"&&item.autoplayRequested&&item.streamBuffering&&!state.stopped);
     if(modernTransport)setTransportGlyph("playPause",isPlaying?"pause":"play");
     else byId("playPause").textContent = isPlaying ? "⏸" : "▶";
+    byId("playPause").classList.toggle("is-playing", isPlaying);
     byId("playPause").setAttribute("aria-label", isPlaying ? "Pause" : "Play");
     byId("playPause").title = isPlaying ? "Pause" : "Play";
     ["playPause", "stop"].forEach(id => { byId(id).disabled = !item; });

@@ -7031,7 +7031,7 @@
     event.target.value = "";
     const selectedItem = current();
     if (!file || !selectedItem) return;
-    if (!/\.(srt|vtt|ass|ssa|sub|smi|sami|mpl|mpl2|sbv)$/i.test(file.name)) { status("Choose a supported text subtitle file."); return; }
+    if (!/\.(srt|vtt|ass|ssa|sub|smi|sami|mpl|mpl2|sbv|ttml|dfxp|xml)$/i.test(file.name)) { status("Choose a supported text subtitle file."); return; }
     try {
       if(/\.(ass|ssa)$/i.test(file.name)&&codecPlayback&&selectedItem.kind==="file"&&!selectedItem.file?.dvdToken&&selectedItem.requestedFormat!=="original"){
         selectedItem.externalStyledFile=file;

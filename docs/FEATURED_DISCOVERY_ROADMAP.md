@@ -1,5 +1,13 @@
 # DK Kinehall Featured Discovery: Implementation Roadmap
-**Documentation checkpoint: 2026-11-30 | Status: PLANNED, NOT BUILT**
+**Source checkpoint: 2026-11-30 | Status: PARTIALLY BUILT; INSTALLED ACCEPTANCE PENDING**
+
+## Latest source implementation
+- Existing Home banner now cycles owned movies, external movies, and external TV-series recommendations with the exact labels **Discover: Your Library** and **Discover: Outside Suggestion**.
+- Streaming service buttons are explicitly **Search**, not verified "Watch" offers. Disney+ is the initially selected subscription; add/remove "My service" preferences are stored locally and selected services sort first.
+- The Pirate Bay, 1337x, and context-dependent Nyaa/Internet Archive searches appear below streaming services. No claim of listing availability or automated download is made.
+- A Home-script syntax error introduced during the first Discover implementation was fixed. JavaScript syntax compilation checks pass for Home, Player and subtitle converters.
+- Still missing: reliable streaming offer feed and title-specific deep links, live on-device verification, external index URL reachability, full UI regression matrix, and accepted release tag.
+
 **Specification:** [FEATURED_DISCOVERY_SPEC.md](FEATURED_DISCOVERY_SPEC.md)
 
 ## Owner's requested outcome
@@ -28,7 +36,7 @@ Existing bug to eliminate: `nextSuggestion()` chooses another owned movie whenev
 
 ### Slice A. Unify title identity and hero rotation
 
-Status **not started**.
+Status **partially implemented; acceptance pending**.
 
 - Introduce a single `FeaturedTitle` shape with owned/unowned movie/series identity.
 - Build three distinct candidate pools. Owned TV series are excluded from the **unowned series** pool, even when only one season is installed.

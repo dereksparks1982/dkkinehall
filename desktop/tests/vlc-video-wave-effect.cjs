@@ -1,0 +1,37 @@
+"use strict";
+// Source and behavior regression: optional wave filter never changes playback
+// pipelines, and at Off it must not enter the Player's CSS filter chain.
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const root=path.resolve(__dirname,"../..");
+const read=file=>fs.readFileSync(path.join(root,file),"utf8");
+const wave=require(path.join(root,"docs/video-wave-distortion.js"));
+const player=read("docs/player.js"),html=read("docs/index.html");
+new vm.Script(player);
+assert.equal(wave.normalize(-1),0);
+assert.equal(wave.normalize(999),100);
+assert.equal(wave.normalize(Number.NaN),0);
+assert.equal(wave.parameters(0),null);
+assert.equal(wave.parameters(100).scale,18);
+assert.equal(wave.parameters(50).scale,9);
+const attributes=()=>({values:{},setAttribute(k,v){this.values[k]=v;}});
+const turbulence=attributes(),displace=attributes();
+assert.equal(wave.apply(turbulence,displace,0),false);
+assert.equal(displace.values.scale,"0");
+assert.equal(wave.apply(turbulence,displace,80),true);
+assert.equal(displace.values.scale,"14.4");
+assert.equal(turbulence.values.baseFrequency,"0.005 0.042");
+assert.equal(wave.apply(turbulence,displace,0),false);
+assert.equal(displace.values.scale,"0","Off clears prior displacement");
+assert.equal(wave.apply(null,displace,50),false);
+assert(player.includes('{id:"waveDistortion",label:"Wave / water distortion (0 = Off)"'));
+assert(player.includes('id:"dk-picture-wave"'));
+assert(player.includes('if(window.DKVideoWave?.apply(waveTurbulence,waveDisplacement,values.waveDistortion))'));
+assert(player.includes('filters.push("url(#dk-picture-wave)")'));
+assert(player.includes('media.style.filter=filters.length?filters.join(" "):""'));
+assert(html.includes("video-wave-distortion.js?v=20261201-wave1"));
+assert(html.indexOf("video-wave-distortion.js")<html.indexOf("player.js?v="));
+assert(html.includes("player.js?v=20261201-wave1"));
+console.log("Wave filter normalization, neutral bypass, picture integration and asset load PASS");

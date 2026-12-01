@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.43.0";
+const VERSION="1.44.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -6163,6 +6163,17 @@ function install(originalWindow,originalPlayer){
   app.once("before-quit",()=>virtualTV.close());
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
+    if(action==="open-station-folder")return virtualTV.handle("station-folder",value).then(folder=>shell.openPath(folder)).then(error=>{if(error)throw Error(error);return true;});
+    if(action==="import-station-media")return (async()=>{
+      const folder=await virtualTV.handle("station-folder",value?.id);
+      const selected=await dialog.showOpenDialog({title:"Add station media",properties:["openFile","multiSelections"],filters:[{name:"Audio and video",extensions:["mp3","flac","m4a","aac","ogg","opus","wav","wma","aiff","aif","alac","mp4","mkv","webm","avi","mov","mpeg","mpg","m4v"]}]});
+      if(selected.canceled)return virtualTV.status();
+      for(const file of selected.filePaths){
+        if(!/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i.test(file))continue;
+        const st=await fs.promises.lstat(file);if(!st.isFile()||st.isSymbolicLink())continue;
+        await fs.promises.copyFile(file,path.join(folder,path.basename(file)),fs.constants.COPYFILE_EXCL).catch(e=>{if(e.code!=="EEXIST")throw e;});
+      }return virtualTV.status();
+    })();
     return virtualTV.handle(String(action),value);
   });
   ipcMain.handle("dk-live-tv:check",(event,url,force)=>{

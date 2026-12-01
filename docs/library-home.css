@@ -1429,3 +1429,204 @@ html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#
 html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-detail{
  font-size:clamp(14px,1.15vw,16px)!important;line-height:1.5!important;
 }
+
+
+/* DK Studio: Resolve-inspired editing workstation, using Kinehall's own
+ * restrained blue/white/red design. This preserves existing editor tools,
+ * project storage, close controls and dialog resizing. */
+html.dk-standalone #dkStudio[open].dk-studio-dialog{
+ display:flex;flex-direction:column;box-sizing:border-box;
+ width:min(1450px,96vw);height:min(920px,93vh);
+ max-width:97vw;max-height:96vh;min-height:380px;
+ padding:0;overflow:hidden;
+ color:#eaf2fb;background:#101721;
+ border:1px solid #6b819c;border-radius:8px;
+ box-shadow:0 30px 90px #000d;
+}
+#dkStudio .dk-studio-header{
+ box-sizing:border-box;flex:0 0 auto;margin:0!important;
+ padding:10px 17px!important;min-height:55px;
+ background:linear-gradient(90deg,#761d2d 0%,#16273f 18%,#192b42 80%,#214b77 100%);
+ border-bottom:1px solid #6c85a5;
+}
+#dkStudio .dk-studio-header h2{
+ margin:0!important;color:#fff;font-size:clamp(18px,1.6vw,24px);
+ letter-spacing:.035em;font-weight:750;
+}
+#dkStudio .dk-studio-tabs{
+ display:flex;flex:0 0 auto;align-items:center;gap:3px;flex-wrap:nowrap;
+ overflow-x:auto;margin:0!important;padding:6px 13px!important;
+ background:#1a2534;border-bottom:1px solid #3c526c;
+ scrollbar-width:thin;
+}
+#dkStudio .dk-studio-tabs > button{
+ width:auto;min-height:33px;padding:6px 12px!important;
+ color:#ccd9e8!important;background:#24364d!important;
+ border:1px solid #38506d!important;border-radius:5px!important;
+ font-size:12px!important;white-space:nowrap;
+ box-shadow:none!important;outline:none!important;
+}
+#dkStudio .dk-studio-tabs > button[aria-pressed="true"]{
+ color:#16243a!important;background:#f0f4fa!important;border-color:#f0f4fa!important;
+}
+#dkStudio .dk-studio-message{
+ flex:0 0 auto;margin:0!important;padding:3px 16px!important;
+ color:#a5bfdc;font-size:11px;min-height:21px;
+ background:#121d2b;
+}
+#dkStudio .dk-studio-layout{
+ display:grid;grid-template-columns:minmax(170px,0.82fr) minmax(300px,2.6fr) minmax(210px,0.95fr);
+ gap:1px;flex:1 1 auto;min-height:0;height:auto;margin:0;
+ background:#465a71;
+}
+#dkStudio :is(.dk-studio-projects,.dk-studio-work,.dk-studio-inspector){
+ display:flex;flex-direction:column;align-items:stretch;
+ min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;
+ background:#141e2b;border:0;border-radius:0;
+ margin:0;padding:12px 13px;gap:7px;
+}
+#dkStudio .dk-studio-work{background:#111a26}
+#dkStudio .dk-studio-inspector{background:#1c2939}
+#dkStudio :is(.dk-studio-work,.dk-studio-projects,.dk-studio-inspector) > h3{
+ color:#fff;font-size:14px;margin:0 0 4px;font-weight:750;letter-spacing:.025em;
+}
+#dkStudio .dk-studio-inspector h4{
+ font-size:13px;color:#e8f0fa;margin:12px 0 0;border-top:1px solid #506781;padding-top:10px;
+}
+#dkStudio .dk-studio-work > .helper{margin:0 0 4px;color:#9fb3ce;font-size:12px}
+#dkStudio .dk-studio-projects > button{
+ min-height:33px;max-width:100%;text-align:left;
+ font-size:13px;padding:6px 10px!important;
+ background:#253b56!important;border:1px solid #48617e!important;
+ border-radius:4px!important;color:#edf4fc!important;
+ overflow:hidden;text-overflow:ellipsis;
+}
+#dkStudio .dk-studio-projects > button[aria-pressed="true"]{
+ background:#f0f4fa!important;color:#142239!important;
+}
+#dkStudio .dk-studio-fields{
+ display:grid;grid-template-columns:1fr;gap:6px;margin:5px 0;
+}
+#dkStudio .dk-studio-field{
+ color:#cfe0f4;font-size:12px;gap:5px;margin:3px 0;
+}
+#dkStudio .dk-studio-field :is(input,textarea,select){
+ min-height:31px;font-size:13px;padding:5px;
+ color:#f5f8ff;background:#102038;border:1px solid #6b85a8;border-radius:4px;
+}
+#dkStudio .dk-studio-actions{gap:6px;margin:8px 0;flex:0 0 auto}
+#dkStudio .dk-studio-actions button,
+#dkStudio .dk-studio-clip-controls button,
+#dkStudio .dk-studio-asset-row button{
+ min-height:32px;padding:6px 10px!important;font-size:12px!important;
+ color:#e8f2ff!important;background:#24456c!important;
+ border:1px solid #6382ab!important;border-radius:5px!important;
+ box-shadow:none!important;
+}
+#dkStudio .dk-studio-viewer{
+ display:flex;flex:0 0 auto;flex-direction:column;
+ align-items:center;justify-content:center;position:relative;
+ width:100%;aspect-ratio:16/9;min-height:180px;max-height:42vh;
+ overflow:hidden;background:#03070d;
+ border:1px solid #49607b;border-radius:4px;
+}
+#dkStudio .dk-studio-viewer-label{
+ position:absolute;top:8px;left:11px;z-index:1;
+ padding:3px 7px;font-size:10px;letter-spacing:.09em;
+ color:#d9e5f5;background:#17253bba;border-radius:3px;
+ pointer-events:none;
+}
+#dkStudio .dk-studio-preview-video{
+ width:100%;height:100%;object-fit:contain;max-height:100%;background:#05070a;
+}
+#dkStudio .dk-studio-viewer-empty{
+ display:flex;align-items:center;justify-content:center;
+ min-height:160px;width:100%;max-width:480px;
+ padding:30px;text-align:center;box-sizing:border-box;
+ color:#a6b9d1;font-size:14px;line-height:1.5;
+}
+#dkStudio .dk-studio-timeline{
+ display:flex;flex-direction:column;gap:6px;min-width:0;
+ min-height:180px;padding:9px 0 5px;
+}
+#dkStudio .dk-studio-timeline-title{
+ font-weight:750;color:#e8f1fa;font-size:13px;
+ border-bottom:1px solid #4b607b;padding-bottom:6px;
+}
+#dkStudio .dk-studio-timeline-lane{
+ display:grid;grid-template-columns:88px minmax(0,1fr);gap:5px;
+ align-items:stretch;min-height:43px;
+}
+#dkStudio .dk-studio-timeline-track{
+ display:flex;align-items:center;justify-content:center;
+ color:#cbdaf0;background:#203249;
+ font-size:10px;letter-spacing:.05em;text-align:center;
+ border:1px solid #3e5875;border-radius:3px;
+}
+#dkStudio .dk-studio-timeline-clips{
+ display:flex;align-items:stretch;gap:4px;min-width:0;
+ padding:4px;overflow-x:auto;scrollbar-width:thin;
+ background:#0b1421;border:1px solid #344c69;border-radius:3px;
+}
+#dkStudio .dk-studio-timeline-clips button.dk-studio-timeline-clip{
+ flex:0 0 128px;max-width:180px;min-height:34px;
+ padding:5px 9px!important;
+ border:1px solid #6884aa!important;border-radius:4px!important;
+ background:#274c7a!important;color:#f0f7ff!important;
+ white-space:nowrap;text-align:left;text-overflow:ellipsis;overflow:hidden;
+ font-size:12px!important;
+}
+#dkStudio .dk-studio-timeline-clips button.dk-studio-timeline-clip[data-track="audio"]{
+ background:#7a3546!important;border-color:#aa7380!important;
+}
+#dkStudio .dk-studio-timeline-clips button.dk-studio-timeline-clip[data-track="subtitle"]{
+ background:#4b5867!important;border-color:#90a4b8!important;
+}
+#dkStudio .dk-studio-timeline-clips button.dk-studio-timeline-clip[aria-pressed="true"]{
+ background:#f1f5fc!important;color:#15243c!important;border-color:#fff!important;
+}
+#dkStudio .dk-studio-timeline-empty{
+ align-self:center;font-size:11px;color:#758ba9;font-style:italic;
+}
+#dkStudio .dk-studio-timeline .helper{font-size:11px;color:#95a7be;margin:4px 0}
+#dkStudio .dk-studio-inspected-name{font-size:13px;overflow-wrap:anywhere}
+#dkStudio .dk-studio-clip-controls{display:flex;flex-wrap:wrap;gap:6px}
+#dkStudio .dk-studio-assets{
+ border-top:1px solid #4b617d;margin-top:10px;padding-top:10px;
+}
+#dkStudio .dk-studio-asset-row{gap:5px;flex-wrap:wrap;font-size:12px;overflow-wrap:anywhere}
+#dkStudio .dk-studio-asset-row span{flex:1 1 100%}
+#dkStudio .dk-studio-asset-row .select{min-height:30px;max-width:100%;font-size:12px}
+#dkStudio .dk-studio-pages{
+ display:flex;align-items:center;justify-content:center;gap:2px;
+ flex:0 0 auto;margin:0!important;padding:6px 14px;
+ overflow-x:auto;background:#172436;border-top:1px solid #5e7b9e;
+ scrollbar-width:thin;
+}
+#dkStudio .dk-studio-pages[hidden]{display:none!important}
+#dkStudio .dk-studio-pages > button{
+ flex:1 0 68px;max-width:156px;min-height:37px;
+ border:0!important;border-bottom:2px solid transparent!important;
+ border-radius:0!important;background:transparent!important;
+ color:#b8c9de!important;font-size:13px!important;font-weight:600;
+ box-shadow:none!important;outline:none!important;
+}
+#dkStudio .dk-studio-pages > button[aria-pressed="true"]{
+ color:#fff!important;border-bottom-color:#e6eefb!important;
+ background:#2d4e73!important;
+}
+#dkStudio .dk-studio-pages > button:hover:not([aria-pressed="true"]){background:#203953!important}
+@media(max-width:1030px){
+ #dkStudio .dk-studio-layout{
+  grid-template-columns:minmax(155px,28%) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) minmax(160px,.45fr);
+ }
+ #dkStudio .dk-studio-projects{grid-column:1;grid-row:1 / span 2}
+ #dkStudio .dk-studio-work{grid-column:2;grid-row:1}
+ #dkStudio .dk-studio-inspector{grid-column:2;grid-row:2}
+}
+@media(max-width:620px){
+ #dkStudio .dk-studio-layout{display:flex;flex-direction:column;overflow:auto}
+ #dkStudio :is(.dk-studio-projects,.dk-studio-work,.dk-studio-inspector){min-height:200px;overflow:visible}
+ #dkStudio .dk-studio-pages{justify-content:flex-start}
+}

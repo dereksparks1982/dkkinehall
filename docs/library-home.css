@@ -1101,3 +1101,149 @@ html.dk-standalone .dk-cinema.dk-library-list-view .dk-shelf-scroll-arrow{displa
 html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv)[hidden]{
  display:none!important;
 }
+
+
+/* Home Discover: the card is artwork-first; all watch searches live in the
+ * movable click-open details window. Keep the old player/shelf assets intact. */
+html.dk-standalone .dk-cinema .dk-discover-heading{
+ display:flex;align-items:center;justify-content:flex-start;
+ margin:0 0 6px!important;min-height:23px;
+}
+html.dk-standalone .dk-cinema .dk-discover-heading h2{
+ font-size:clamp(14px,1.3vw,18px);font-weight:700;line-height:1.15;margin:0;
+}
+html.dk-standalone .dk-cinema .dk-discover-heading .dk-cinema-shelf-toggle{
+ display:inline-flex;align-items:center;gap:5px;color:#f5f7fb;
+ border:0!important;background:transparent!important;
+ padding:0!important;min-height:23px!important;min-width:0;
+ font:inherit;font-weight:700;cursor:pointer;
+}
+html.dk-standalone .dk-cinema .dk-discover-heading .dk-shelf-chevron{
+ display:inline-block;min-width:14px;color:#fff;
+}
+html.dk-standalone .dk-cinema :is(.dk-discover-heading,#dkCinemaHero,#dkCinemaShelves)[hidden]{
+ display:none!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero{
+ height:clamp(238px,30vh,285px)!important;min-height:238px!important;max-height:285px!important;
+ padding:15px 18px!important;margin:0 0 10px!important;
+ cursor:pointer;overflow:hidden!important;display:flex;justify-content:flex-start;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero:focus-visible{
+ outline:2px solid #ffe036;outline-offset:2px;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero.dk-discovery .dk-discovery-content{
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+ justify-content:flex-start!important;gap:7px!important;
+ width:min(65%,700px)!important;height:auto!important;min-height:0!important;
+ padding:12px 54px 12px 0!important;overflow:hidden!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-discovery-content > :is(.dk-hero-kicker,h1,.dk-hero-meta,.dk-hero-description){
+ grid-column:auto!important;grid-row:auto!important;width:100%;
+ max-width:100%!important;margin:0!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-hero-kicker{
+ font-size:.7rem!important;letter-spacing:.08em;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero h1{
+ font-size:clamp(1.6rem,2.8vw,2.5rem)!important;line-height:1.12!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-hero-meta{
+ font-size:.8rem!important;line-height:1.3!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-hero-description{
+ max-width:100%!important;-webkit-line-clamp:3;
+ font-size:clamp(.78rem,1vw,.95rem)!important;line-height:1.38!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-discover-local-layout{
+ display:block!important;width:min(65%,700px)!important;height:auto!important;
+ padding:12px 54px 12px 0!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-discover-local-copy{
+ display:flex;flex-direction:column;align-items:flex-start;gap:7px;
+ width:100%;max-width:100%;overflow:hidden;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-discover-local-side{display:none!important}
+html.dk-standalone body .dk-cinema #dkCinemaHero .dk-hero-next{
+ position:absolute;right:12px!important;bottom:12px!important;
+ z-index:6;width:38px!important;height:38px!important;min-width:38px!important;
+ min-height:38px!important;padding:0!important;display:grid;place-items:center;
+ background:#182d46d9!important;border:1px solid #c4d4e9!important;
+ border-radius:7px!important;color:#fff!important;font-size:28px!important;line-height:1!important;
+ cursor:pointer;
+}
+html.dk-standalone body .dk-cinema #dkCinemaHero .dk-hero-next:hover{
+ background:#304b70!important;
+}
+@media(max-width:760px){
+ html.dk-standalone .dk-cinema-home #dkCinemaHero{
+  height:clamp(220px,28vh,260px)!important;min-height:220px!important;max-height:260px!important;
+ }
+ html.dk-standalone .dk-cinema-home #dkCinemaHero :is(.dk-discovery-content,.dk-discover-local-layout){
+  width:min(88%,690px)!important;padding-right:28px!important;
+ }
+ html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-hero-description{-webkit-line-clamp:2}
+}
+
+/* Yellow folded-corner watched control. The actual button and toggle handler
+ * are unchanged, including its accessible pressed state and series behavior. */
+html.dk-standalone body .dk-cinema .library-poster > .dk-watched-mark,
+html.dk-standalone body .library-poster > .dk-watched-mark{
+ position:absolute!important;top:0!important;right:0!important;left:auto!important;
+ display:block!important;box-sizing:border-box!important;
+ width:33px!important;height:33px!important;min-width:33px!important;min-height:33px!important;
+ padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+ background:#ffe02b!important;color:transparent!important;font-size:0!important;
+ clip-path:polygon(0 0,100% 0,100% 100%)!important;
+ opacity:.70;box-shadow:none!important;z-index:7!important;
+ cursor:pointer;transition:opacity .15s,filter .15s;
+}
+html.dk-standalone body .library-poster > .dk-watched-mark[aria-pressed="true"]{
+ background:#ffdf00!important;opacity:1;
+}
+html.dk-standalone body .library-poster > .dk-watched-mark:is(:hover,:focus-visible){opacity:1;filter:brightness(1.1)}
+html.dk-standalone body .library-poster > .dk-watched-mark::before,
+html.dk-standalone body .library-poster > .dk-watched-mark::after{content:none!important}
+html.dk-standalone body .library-poster:has(> .dk-watched-mark:focus-visible){
+ outline:2px solid #ffe02b;outline-offset:2px;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view .library-poster > .dk-watched-mark{
+ width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;
+}
+
+/* Discover watch/search dialog stays above the Library and scrolls, not clips. */
+.dk-discover-details-dialog{
+ position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;
+ box-sizing:border-box;width:min(800px,calc(100vw - 34px));max-width:calc(100vw - 34px);
+ max-height:calc(100vh - 42px);overflow:auto;resize:both;
+ padding:0 0 18px;background:#14233a;color:#f5f7fb;
+ border:2px solid #9bb4d4;border-radius:12px;box-shadow:0 20px 70px #000c;
+}
+.dk-discover-details-dialog::backdrop{background:#0009}
+.dk-discover-details-head{
+ display:flex;align-items:center;gap:14px;justify-content:space-between;
+ background:#203b5f;padding:13px 16px;cursor:move;user-select:none;touch-action:none;
+ position:sticky;top:0;z-index:2;
+}
+.dk-discover-details-head h2{
+ font-size:clamp(18px,2.4vw,26px);line-height:1.16;margin:0;
+}
+.dk-discover-details-close{
+ color:white;background:#9c2631;border:1px solid #d8a8ad;border-radius:7px;
+ font-size:23px;line-height:1;min-width:35px;min-height:35px;cursor:pointer;
+}
+.dk-discover-details-body{padding:12px 18px;display:flex;flex-direction:column;gap:12px}
+.dk-discover-details-body > p{margin:0;line-height:1.45}
+.dk-discover-details-meta{color:#d3e1f5;font-weight:600}
+.dk-discover-details-hint{font-size:.79rem;color:#bacde3}
+.dk-discover-details-actions{display:flex;gap:10px;flex-wrap:wrap}
+.dk-discover-details-actions button{
+ border:1px solid #a1bad8;border-radius:6px;background:#244467;color:white;
+ padding:9px 13px;cursor:pointer;
+}
+.dk-discover-details-dialog .dk-discovery-watch-links{
+ width:100%;max-width:none;gap:11px;margin-top:5px;
+}
+.dk-discover-details-dialog .dk-discovery-source-row{gap:7px;max-height:none;overflow:visible}
+.dk-discover-details-dialog .dk-discovery-source-chip{font-size:.83rem;padding:8px 11px}
+.dk-discover-details-dialog .dk-discovery-service-picker{max-height:170px;overflow:auto}

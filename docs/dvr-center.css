@@ -320,3 +320,20 @@ html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-botto
 .dk-dvr-center .dk-dvr-schedule-day:has(input:checked){
  background:#e6edf8;color:#152640;border-color:#e6edf8;
 }
+
+/* DVR Centre uses its existing content page, not a floating window.
+ * The user's manual grip can still set a temporary custom size. */
+html.dk-standalone main.dk-dvr-active>.dk-dvr-center{
+ box-sizing:border-box;display:flex;flex:1 1 auto;
+ min-width:0;min-height:0;width:100%;max-width:100%;
+ margin:0;padding:5px;overflow:hidden;
+}
+html.dk-standalone main.dk-dvr-active>.dk-dvr-center:not([data-dvr-user-size="true"])>.dk-dvr-workspace{
+ flex:1 1 auto;height:auto;min-height:0;max-height:none;
+}
+html.dk-standalone main.dk-dvr-active>.dk-dvr-center[data-dvr-user-size="true"]{
+ flex:0 0 auto;align-self:flex-start;max-height:100%;
+}
+html.dk-standalone main.dk-dvr-active>.dk-dvr-center :is(.dk-dvr-header,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-footer){
+ flex-shrink:0;
+}

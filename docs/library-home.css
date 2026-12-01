@@ -1648,3 +1648,20 @@ html.dk-standalone #dkStudio[open].dk-studio-dialog{
  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
 }
 #dkStudio .dk-studio-clip-controls button{flex:1 1 84px}
+
+/* DVR and Studio alone are fitted to the Library content column. The
+ * navigation sidebar, top bar and fixed bottom footer remain visible. */
+html.dk-standalone .library-shell.dk-cinema:has(>main:is(.dk-dvr-active,.dk-studio-active)){
+ box-sizing:border-box;height:calc(100dvh / var(--dk-library-zoom,1));
+ min-height:0;grid-template-rows:auto minmax(0,1fr);overflow:hidden;
+}
+html.dk-standalone .library-shell.dk-cinema>main:is(.dk-dvr-active,.dk-studio-active){
+ box-sizing:border-box;display:flex;flex-direction:column;
+ grid-column:2;grid-row:2;min-width:0;min-height:0;
+ width:100%;max-width:none;overflow:hidden;
+ margin:0;padding:0 clamp(5px,.7vw,10px) 4px!important;
+}
+html.dk-standalone .library-shell.dk-cinema>main.dk-dvr-active>:not(#dkDvrCenter),
+html.dk-standalone .library-shell.dk-cinema>main.dk-studio-active>:not(#dkStudio){
+ display:none!important;
+}

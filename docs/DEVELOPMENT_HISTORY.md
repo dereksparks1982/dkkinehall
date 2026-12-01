@@ -1,3 +1,5 @@
+2026-12-01 | Playback repair: explicit Library Play now starts the selected item immediately instead of silently adding it to Up Next during active playback; queue-only mode stays noninterrupting. Prevented the queue success toast from masking errors, added readable diagnostic notices and regression coverage (`desktop/tests/library-play-now.cjs`). Source-only; installed episode acceptance pending.
+
 ## 2026-12-01 — Prevent overlapping local episode launches
 
 Corrected the existing Library → Player startup path without replacing the player or codec engine. Opening Continue Watching, Up Next or the Player button while another launch is loading now serializes the entire `openPlayer` sequence, including file load, renderer initialization, page visibility and selection delivery. A failed request releases the gate so the next episode can create a fresh view. Extended `desktop/tests/library-local-player-recovery.cjs` with overlapping requests and recovery from an initial failed load. Simulated rapid South Park S06E06/S06E07 requests delivered the second selection to the same ready view. Physical Ubuntu playback of the owner's files still requires confirmation.

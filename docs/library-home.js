@@ -2210,7 +2210,6 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
  const query=[title,year].filter(Boolean).join(" ").slice(0,150);
  const list=create("div","dk-discovery-watch-links");
  list.append(create("strong",null,"Where to Watch"));
- list.append(create("p","dk-discovery-source-hint","Source links · Title availability not verified"));
  const stream=create("div","dk-discovery-source-row");
  const subscribed=subscribedServices();
  const make=(name,url)=>{

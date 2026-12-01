@@ -9,7 +9,7 @@ const dvr=read("docs/dvr-center.js"),dvrCSS=read("docs/dvr-center.css"),html=rea
 new vm.Script(home,{filename:"library-home.js"});
 new vm.Script(dvr,{filename:"dvr-center.js"});
 assert(homeCSS.includes("main:is(.dk-dvr-active,.dk-studio-active)"),"Only page routes use fixed viewport grid");
-assert(homeCSS.includes("grid-template-rows:auto minmax(0,1fr)"),"App top bar above fitted page");
+assert(homeCSS.includes("grid-template-rows:minmax(0,1fr)!important"),"No obsolete topbar grid track");
 assert(homeCSS.includes("--dk-library-zoom,1"),"Respect Library zoom");
 assert(homeCSS.includes("main.dk-dvr-active>:not(#dkDvrCenter)"),"Hide browsing only on DVR route");
 assert(homeCSS.includes("main.dk-studio-active>:not(#dkStudio)"),"Hide browsing only on Studio route");
@@ -32,6 +32,6 @@ assert(home.includes('if(destination&&destination.id!=="dkNavStudio")$("dkStudio
 assert(home.includes('b(editRange,"Split at playhead"'),"Existing Studio editing action remains");
 assert(html.includes("dvr-center.css?v=20261201-page-fit8"));
 assert(html.includes("dvr-center.js?v=20261201-open-repair9"));
-assert(html.includes("library-home.css?v=20261201-dvr-layout22"));
-assert(html.includes("library-home.js?v=20261201-embedded-studio15"));
+assert(html.includes("library-home.css?v=20261201-no-gap-list24"));
+assert(html.includes("library-home.js?v=20261201-list-facts24"));
 console.log("DK Library embedded Studio/DVR page-fit source contract PASS");

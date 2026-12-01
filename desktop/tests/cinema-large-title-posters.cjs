@@ -16,8 +16,8 @@ assert(css.includes('#dkCinemaCollection #libraryCollection.library-posters:not(
 assert(css.includes('repeat(auto-fill,minmax(min(100%,clamp(240px,21.5vw,340px)),1fr))!important'));
 assert(css.includes('@media(max-width:700px)'));
 assert(css.includes('repeat(auto-fill,minmax(min(100%,180px),1fr))!important'));
-assert(html.includes('library-home.js?v=20261201-large-posters21'));
-assert(html.includes('library-home.css?v=20261201-home-shelves23'));
+assert(html.includes('library-home.js?v=20261201-list-facts24'));
+assert(html.includes('library-home.css?v=20261201-no-gap-list24'));
 assert(css.includes('.dk-cinema-home #dkCinemaShelves .dk-cinema-shelf{'),"Home movie and TV shelves share a grid");
 assert(css.includes('repeat(auto-fill,minmax(min(100%,clamp(240px,23vw,340px)),1fr))!important'),"Home title cards are larger");
 assert(css.includes('.dk-cinema-home #dkCinemaShelves .dk-cinema-shelf[hidden]'),"Home shelves remain collapsible");

@@ -26,6 +26,7 @@ const {app,ipcMain,dialog,BrowserWindow}=workerMode?{app:{
 }}:require("electron");
 const {capabilityFromEncoders,chooseOutput}=require("./codec-policy.cjs");
 const {resolveSource}=require("./codec-source.cjs");
+const {inspect:inspectDigitalRoute}=require("./digital-audio-route.cjs");
 const {read:readAdjacentSubtitle}=require("./subtitle-sidecar.cjs");
 const {sequencePlan,sequenceInput}=require("./sequence-source.cjs");
 const {validate:validateBluraySelection,inputArgs:blurayInputArgs}=require("./bluray-navigation.cjs");
@@ -700,6 +701,36 @@ function parseReceiverELD(text){
  return {name:(fields.get("monitor_name")||"").slice(0,100),formats:[...formats],pcmChannels};
 }
 
+// Linux /proc/asound ELD is per display connector. Matching an ALSA CARD id
+// is reliable only when exactly one HDMI receiver on that card is connected.
+// SPDIF output and ambiguous multiple-display routes are NOT blocked solely
+// for lacking ELD; mpv must independently negotiate IEC61937 in every case.
+async function digitalReceiverRoute(device,codec){
+ if(!digitalDevicePattern.test(device))throw Error("Invalid digital audio device");
+ const cards=[],root="/proc/asound";
+ try{
+  const names=(await fs.promises.readdir(root)).filter(name=>/^card\d+$/.test(name)).slice(0,32);
+  for(const name of names){
+   try{
+    const id=(await fs.promises.readFile(path.join(root,name,"id"),"utf8")).trim();
+    if(!/^[A-Za-z0-9_]+$/.test(id))continue;
+    const files=(await fs.promises.readdir(path.join(root,name))).filter(f=>/^eld#\d+\.\d+$/.test(f)).slice(0,32);
+    const elds=[];
+    for(const file of files){
+     try{
+      const text=(await fs.promises.readFile(path.join(root,name,file),"utf8")).slice(0,32768);
+      const parsed=parseReceiverELD(text);
+      elds.push({connected:/^monitor_present\s+1\s*$/m.test(text),
+       valid:/^eld_valid\s+1\s*$/m.test(text),
+       connector:name+"/"+file,name:parsed?.name||"",formats:parsed?.formats||[]});
+     }catch(_){}
+    }
+    cards.push({card:name,id,elds});
+   }catch(_){}
+  }
+ }catch(_){}
+ return inspectDigitalRoute(device,codec,cards);
+}
 /* Native IEC 61937 output in an audio-only mpv session. The Chromium
  * picture remains in place. Never write encapsulated packets to a PCM sink. */
 let digitalSession=null;
@@ -754,8 +785,11 @@ async function digitalStart(source,device,index,position){
  const options=await processOutput(mpv,["--no-config","--list-options"],5000,MAX_PROBE_OUTPUT,digitalEnvironment());
  const scriptFlags=["load-scripts","ytdl"].filter(name=>new RegExp("^\\s*--"+name+"(?:\\s|=|$)","m").test(options)).map(name=>"--"+name+"=no");
  if(!devices.includes(device))throw Error("Digital device unavailable");
+ const route=await digitalReceiverRoute(device,codec);
+ if(["unsupported","disconnected"].includes(route.status))throw Error(route.reason);
  if(digitalSession||!windowRef||windowRef.isDestroyed())throw Error("Digital output unavailable");
- const s={id:crypto.randomBytes(18).toString("hex"),pending:new Map(),seq:0,codec,device,busy:false,paused:true};
+ const s={id:crypto.randomBytes(18).toString("hex"),pending:new Map(),seq:0,codec,device,busy:false,paused:true,
+  receiverEvidence:route.status==="advertised"?route.evidence:null,receiverCheckedAt:Date.now()};
  digitalSession=s;
  let handle;
  try{
@@ -808,7 +842,7 @@ async function digitalStart(source,device,index,position){
   if(digitalSession!==s||!digitalFormatMatches(codec,format,ao))throw Error("Receiver did not negotiate compressed output");
   s.format=format;s.lastCommand=Date.now();
   const watchdog=()=>{if(digitalSession!==s)return;if(Date.now()-s.lastCommand>4000){closeDigital();return;}s.watchdog=setTimeout(watchdog,500);};watchdog();
-  return {id:s.id,format,device};
+  return {id:s.id,format,device,receiver:route.status,receiverName:route.evidence?.name||""};
  }catch(error){if(digitalSession===s)closeDigital();throw error;}finally{if(handle)await handle.close().catch(()=>{});}
 }
 // Intentional seeks are not clock instability. Repeated corrective seeks
@@ -837,6 +871,14 @@ async function digitalSync(id,position,paused,forced=false){
   if(!paused&&s.paused){await digitalRPC(s,["set_property","pause",false]);s.paused=false;}
   const format=await digitalGet(s,"audio-out-params/format"),ao=await digitalGet(s,"current-ao");
   if(!digitalFormatMatches(s.codec,format,ao))throw Error("Compressed output lost");
+  // If we started on a specifically identified HDMI receiver, fail closed on
+  // hot-unplug or format change. Existing renderer will restore decoded PCM.
+  if(s.receiverEvidence&&Date.now()-s.receiverCheckedAt>=4500){
+   s.receiverCheckedAt=Date.now();
+   const route=await digitalReceiverRoute(s.device,s.codec);
+   if(route.status!=="advertised"||route.evidence?.connector!==s.receiverEvidence.connector)
+    throw Error("HDMI receiver disconnected or lost compressed format support");
+  }
   return {format,drift,corrected:plan.seek};
  }catch(e){if(digitalSession===s)closeDigital();throw e;}finally{s.busy=false;}
 }
@@ -2347,6 +2389,7 @@ function install(win,contents=win?.webContents) {
   ipcMain.handle("dk-codec:broadcast-stop",event=>onlyWindow(event)?broadcastCommand("stop",{}):{phase:"idle"});
   ipcMain.handle("dk-codec:display-hdr",async event=>{if(!onlyWindow(event))throw Error("Rejected display diagnostics");return displayHDRDiagnostics();});
   ipcMain.handle("dk-codec:digital-devices",async event=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalDevices();});
+  ipcMain.handle("dk-codec:digital-route",async(event,device,codec)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalReceiverRoute(String(device),String(codec));});
   ipcMain.handle("dk-codec:digital-start",async(event,source,device,index,position)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalStart(source,device,index,position);});
   ipcMain.handle("dk-codec:digital-sync",async(event,id,position,paused,forced)=>{if(!onlyWindow(event))throw Error("Rejected digital output request");return digitalSync(id,position,paused,forced===true);});
   ipcMain.handle("dk-codec:digital-stop",(event,id)=>{if(onlyWindow(event)&&digitalSession?.id===id)closeDigital();return true;});

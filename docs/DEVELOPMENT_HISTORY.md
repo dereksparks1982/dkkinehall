@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — additive VLC stereo widening inside existing Audio controls
+
+Implemented a bounded optional 12-ms anti-phase crossfeed stereo widener for supported decoded PCM. `docs/stereo-widener.js` creates no nodes for a zero-strength input and disconnects temporary nodes on bypass/route changes. `docs/player.js` adds an optional stage to the existing audio effects graph and a single Stereo width slider alongside Bass, Treble and Stereo Balance. Reset Audio enhancements also resets width. `docs/index.html` and `maintenance/sync_original_runtime.py` load and include the new helper; `desktop/tests/vlc-stereo-widener.cjs` checks coefficients, routing, neutral bypass, controls, and packaging. Unlike VLC's own filter, this is a conservative Web Audio implementation and currently cannot promise parity for compressed passthrough or separate native/MKV audio decoders. Original playback/codec pipeline untouched. Hardware listening, installed acceptance and release tagging pending.
+
 ## 2026-11-30 — related controls together: Audio selector consolidation and global UI rule
 
 Owner instructed that newly added features must be placed with related options throughout Kinehall rather than split into additional menus. Removed the newly added separate Stereo channel dropdown and merged Mono, Left, Right, and Reverse Stereo choices into the pre-existing Audio output selector alongside Automatic, Headphones, Stereo speakers and Surround. A pure `DKAudioChannelMode.outputSelection/selectedOutput` adapter maps each displayed choice back to the same existing output layout and optional PCM matrix, retaining the original audio graph, saved preferences and remembered volume safeguards. Updated the same `desktop/tests/vlc-stereo-mode.cjs` to assert a single selector and all eight choices. Added UI grouping principle to the master roadmap; no release tag, installed audio tests or broad whole-app audit implied.

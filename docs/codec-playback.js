@@ -59,7 +59,7 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
         item.playbackMethod=result.deinterlace&&result.deinterlace!=="off"?"Bundled native decoder (deinterlaced)":"Bundled native decoder";
         item.activeDeinterlace=result.deinterlace||"off";
         item.activeSmoothing=Number(result.smoothing)||0;
-        if(item.activeSmoothing)item.playbackMethod="Bundled native decoder (motion interpolation)";
+        if(item.activeSmoothing)item.playbackMethod=result.frameRateProcessing==="cadence"?"Bundled native decoder (frame cadence)":"Bundled native decoder (motion interpolation)";
         item.activeHdrToneMapping=result.hdrToneMapping||"off";
         item.hdrUnavailable=result.hdrUnavailable===true;
         item.activeColourMode=result.colourMode||"off";item.colourUnavailable=result.colourUnavailable===true;

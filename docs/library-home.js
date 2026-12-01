@@ -2493,8 +2493,9 @@ function setupCinema(){
  for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
  nav.append(navButton("dkNavWatch","☆","Watchlist","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")));
  const player=adopt($("showPlayer"),"▶","Player","Проигрыватель");if(player){const separator=create("div","dk-nav-divider");separator.setAttribute("role","separator");nav.append(separator,player);}
- if(nativeBridge?.openMediaTool){const separator=create("div","dk-nav-divider");separator.setAttribute("role","separator");nav.append(separator,navButton("dkNavStudio","▣","Studio","Студия",openStudio),navButton("dkNavAddons","◇","Add-ons","Дополнения",()=>window.DKOpenForeignAddons?.((url,name)=>nativeBridge.luaExtension("addons-play",{url,name}))),navButton("dkNavSkins","◈","Skins","Оформление",openStudioSkins));}
+ if(nativeBridge?.openMediaTool){const separator=create("div","dk-nav-divider");separator.setAttribute("role","separator");nav.append(separator,navButton("dkNavStudio","▣","Studio","Студия",openStudio),navButton("dkNavAddons","◇","Add-ons","Дополнения",()=>{window.DKOpenForeignAddons?.((url,name)=>nativeBridge.luaExtension("addons-play",{url,name}));requestAnimationFrame(syncCinema);}),navButton("dkNavSkins","◈","Skins","Оформление",openStudioSkins));}
  const settings=adopt($("librarySettings"),"⚙","Settings","Настройки");if(settings)bottom.append(settings);
+ document.addEventListener("close",event=>{if(event.target?.matches?.("dialog.dk-foreign-addons-dialog"))requestAnimationFrame(syncCinema);},true);
  if(settings&&openCinemaSettings){
   const server=cinemaButton("Server","Сервер",()=>void openCinemaSettings("server"),"dk-sidebar-server");
   server.id="dkSidebarServer";

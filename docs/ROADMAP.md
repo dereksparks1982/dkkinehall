@@ -1,3 +1,15 @@
+## BUILD PRIORITY AND HANDOFF: Virtual TV + DVR (2026-12-01)
+
+**The user directed a large Live TV / DVR integration; VLC parity remains shelved.** Current source has a virtual-channel clock/EPG + local FFmpeg playout foundation, integrated via the existing Player's guarded network proxy and existing Live TV guide. There is no verified modern-ad auto-sourcing, no completed virtual-channel DVR adapter and no fully combined Threadfin-style IPTV export yet. **Do not misrepresent those gaps.**
+
+**Current design contract:** Live TV owns antenna/IPTV/virtual channels and EPG. Separate DVR owns TV recordings, yt-dlp downloads, DK Media Plus P2P. Virtual channels are clock-based, not ordinary user-started playlists. Ordinary networks should eventually receive *automatically sourced current commercials*, while explicitly classic networks may use period-appropriate spots. User will NOT manually provide ads. Commercial source permissions and actual feeds must be established before implementation claims.
+
+**Recent UI requirements committed:** The Home sidebar button turns WHITE when Home is selected and BLUE when not; all other navigation behaves likewise, while Player remains RED. Every rotating Discover suggestion now uses the same generous fixed-height card, with a separately scrollable text/links region and anchored Next suggestion button. Keep those regressions closed.
+
+**Authoritative continuation:** [VIRTUAL_TV_INTEGRATION_PLAN.md](VIRTUAL_TV_INTEGRATION_PLAN.md) (what is built/missing and file map), [DVR_INTEGRATION_PLAN.md](DVR_INTEGRATION_PLAN.md), [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) (temporary current state). Existing long historical roadmap entries are retained but earlier statements that VLC must precede DVR or that P2P/yt-dlp have not begun are superseded.
+
+---
+
 ## PRIORITY SHIFT 2026-12-01: DVR Center first
 
 Owner explicitly shelved VLC parity and approved a distinct, TiVo-style DVR center. Live TV is a separate screen for watching and scheduling, not a container for DVR. The new DVR UI, transfer queue, Linux magnet integration, yt-dlp provisioning and real DK Media Plus P2P adaptation are the active workstream. Finish packaging and installed acceptance, persistent jobs, P2P controls, completed media inspection, and recording rules before returning to VLC work. Do not replace working playback code. See `docs/DVR_INTEGRATION_PLAN.md`.

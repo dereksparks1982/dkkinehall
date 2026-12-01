@@ -160,6 +160,15 @@
   };
   sizeGrip.addEventListener("pointerup",stopSizing);
   sizeGrip.addEventListener("pointercancel",stopSizing);
+  sizeGrip.addEventListener("keydown",event=>{
+   if(!["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(event.key)||!workspace)return;
+   event.preventDefault();const step=event.shiftKey?80:25;
+   applyWindowSize(panel.getBoundingClientRect().width+
+    (event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),
+    workspace.getBoundingClientRect().height+
+    (event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0));
+   try{localStorage.setItem(sizeKey,JSON.stringify({width:panel.getBoundingClientRect().width,height:workspace.getBoundingClientRect().height}));}catch(_){}
+  });
   window.addEventListener("resize",()=>{
    if(panel?.hidden||!workspace||!panel.style.width)return;
    panel.style.width=fitWidth(panel.getBoundingClientRect().width)+"px";
@@ -208,8 +217,8 @@
   footer=el("footer","dk-dvr-footer");
   notice=el("p","dk-dvr-alert");notice.hidden=true;notice.setAttribute("role","alert");
   panel.append(headline,tools,controls,notice,workspace,footer,sizeReset,sizeGrip);
-  restoreWindowSize();
   $("libraryStatus").after(panel);
+  restoreWindowSize();
   panel.addEventListener("keydown",event=>{
    if(event.target.closest("input,select,textarea,button")||!["ArrowUp","ArrowDown"].includes(event.key))return;
    const rows=ordered(),at=rows.findIndex(job=>byId(job)===chosen);

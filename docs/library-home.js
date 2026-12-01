@@ -2507,7 +2507,10 @@ function setupCinema(){
  // Keep the application-wide footer outside the sidebar.
  const footer=shell.querySelector(".dk-branded-footer");if(footer){footer.classList.add("dk-cinema-window-footer");shell.append(footer);}
  for(const id of ["addLibraryFolder","scanLibrary","libraryEmptyTrash","libraryRefreshMetadata"])$(id)?.classList.add("dk-management-only");
- const heading=create("h1","dk-cinema-heading");top.prepend(heading);
+ const heading=create("h1","dk-cinema-heading");
+ const titleLine=create("div","dk-cinema-title-line"),titleCount=create("span","dk-cinema-title-count");
+ titleCount.hidden=true;titleCount.setAttribute("aria-label","Library title count");
+ titleLine.append(heading,titleCount);top.prepend(titleLine);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Single entry point directly beside the Movies/TV collection heading.
@@ -2542,7 +2545,7 @@ function setupCinema(){
  },{passive:false});}
  main.insertBefore(hero,$("libraryStatus"));hero.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,addFolder,hero,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,addFolder,hero,filters,input,controls,reset,shelves,movies,tv,collection};
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
 function setOptions(key,label,values){
@@ -2563,6 +2566,13 @@ function syncCinema(){
  $("libraryUpNextSection").hidden=!home||live;
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
  n.heading.textContent=live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Watchlist","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
+ // Count available library titles, not individual TV episodes. Preserve
+ // source records and use the existing series grouping; never mutate data.
+ n.titleCount.hidden=home||watch||collections||live;
+ if(!n.titleCount.hidden){
+  const titles=all.filter(row=>row.kind===mode&&cinemaEligible(row));
+  n.titleCount.textContent=String(mode==="tv"?uniqueSeries(titles).length:titles.length);
+ }
  const selected=live?"libraryLiveTV":home?"dkNavHome":watch?"dkNavWatch":collections?"dkNavCollections":mode==="tv"?"tabTV":collectionFilter.kind==="collection"?"dkNavCollections":"tabMovies";
  for(const b of n.side.querySelectorAll(".dk-cinema-nav-button")){const label=say(b.dataset.en,b.dataset.ru);const span=b.querySelector(".dk-cinema-nav-label");if(span)span.textContent=label;b.title=label;b.setAttribute("aria-label",label);if(b.id===selected)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");if(b.hasAttribute("aria-selected"))b.setAttribute("aria-selected",String(b.id===selected));}
  const shortcut=$("dkSidebarServer");if(shortcut){shortcut.querySelector(".dk-cinema-nav-label").textContent=say("Server","Сервер");if(jfLast)paintJellyfinState(jfLast);else shortcut.setAttribute("aria-label",say("Server Settings","Настройки сервера"));}

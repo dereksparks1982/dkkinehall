@@ -14,6 +14,11 @@ assert(js.includes('$("collectionTitle").closest(".section-heading").append(addF
 assert(!js.includes("top.append(addFolder);"),"no second header placement");
 assert(js.includes("if(collectionTools)collectionTools.bar.hidden=true;"),"old category/clear toolbar hidden in cinema");
 assert(js.includes('filters.append(reset);'),"primary Clear Filters control preserved");
+assert(js.includes('titleLine.append(heading,titleCount);top.prepend(titleLine);'),"count is beside top page title");
+assert(js.includes('n.titleCount.hidden=home||watch||collections||live;'),"count shows only for Movies/TV");
+assert(js.includes('mode==="tv"?uniqueSeries(titles).length:titles.length'),"TV count measures shows, not episodes");
+assert(css.includes('.dk-cinema #dkCinemaCollection>.section-heading>div:has(#collectionTitle){display:none!important}'),"redundant collection title/count hidden");
+assert(js.includes('$("collectionTitle").closest(".section-heading").append(addFolder);'),"Add Folder remains in collection action row");
 assert(js.includes('const controls={};for(const key of ["genre","year","rating","watched","sort"])'),"main filter controls preserved");
 assert(css.includes(".dk-cinema #collectionTools,.dk-cinema #watchedFilter{display:none!important}"),"no duplicated category or status controls");
 assert(css.includes(".dk-cinema-add-folder[hidden]{display:none!important}"),"folder button hidden on non-collection pages");

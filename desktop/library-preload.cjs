@@ -193,8 +193,8 @@ const nativeLibrary=Object.freeze({
   checkCatalogPaths:rows=>libIpc.invoke("dk-library:check-catalog-paths",rows),
   fileInfo:(id,filePath)=>libIpc.invoke("dk-library:file-info",String(id),String(filePath)),
   showInFolder:(id,filePath)=>libIpc.invoke("dk-library:show-in-folder",String(id),String(filePath)),
-  deleteVideo:(id,filePath)=>libIpc.invoke("dk-library:delete-video",
-    String(id),String(filePath)),
+  deleteVideo:(id,filePath,trashOnly=false)=>libIpc.invoke("dk-library:delete-video",
+    String(id),String(filePath),trashOnly===true),
   onScanProgress:callback=>{
     if(typeof callback!=="function")return ()=>{};
     const listener=(_event,progress)=>callback(progress);

@@ -2983,7 +2983,12 @@ function viewerPublish(rows){
  for(const row of rows){
   if(!row||typeof row.nativePath!=="string"||!path.isAbsolute(row.nativePath)||row.id!==native.fileIdentity(row.nativePath)||!["movie","tv"].includes(row.kind)||!roots.some(root=>inSource(root.path,row.nativePath)))continue;
   const clip=(v,n)=>typeof v==="string"?v.slice(0,n):"";
-  result.push({id:row.id,nativePath:row.nativePath,kind:row.kind,title:clip(row.title,360)||path.basename(row.nativePath),series:clip(row.series,180),episodeTitle:clip(row.episodeTitle,180),year:Number(row.year)||null,season:Number(row.season)||0,episode:Number(row.episode)||0});
+  const genres=[...new Set([
+    ...(Array.isArray(row.genres)?row.genres:[]),
+    ...(Array.isArray(row.movieDetails?.genres)?row.movieDetails.genres:[]),
+    ...(Array.isArray(row.episodeDetails?.genres)?row.episodeDetails.genres:[])
+   ].filter(x=>typeof x==="string").map(x=>clip(x,60)))].slice(0,12);
+  result.push({id:row.id,nativePath:row.nativePath,kind:row.kind,title:clip(row.title,360)||path.basename(row.nativePath),series:clip(row.series,180),episodeTitle:clip(row.episodeTitle,180),year:Number(row.year)||null,season:Number(row.season)||0,episode:Number(row.episode)||0,genres});
  }
  const body=JSON.stringify(result);if(Buffer.byteLength(body)>64*1024*1024)throw Error("Viewer catalog too large");
  const digest=require("node:crypto").createHash("sha256").update(body).digest("hex"),file=path.join(app.getPath("userData"),"viewer-catalog.json");

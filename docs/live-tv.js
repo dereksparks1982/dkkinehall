@@ -696,12 +696,12 @@ function paintVirtualList(){
   }));
   virtualList.append(line);
  }
- if(!virtualState?.channels?.length)virtualList.append(el("p","dk-live-muted","No virtual channels yet. Create one from your indexed library."));
+ if(!virtualState?.channels?.length)virtualList.append(el("p","dk-live-muted","No virtual channels yet. Restore the starter channels or create your own."));
 }
 function showVirtual(){
  clearWork();mode="virtual";
  workspace.append(el("h2","","Virtual TV Networks"),el("p","dk-live-muted",
-  "Build always-on channels from your existing Movies and TV library. Tune in at the programme's current position. Current advertisements by default; era-matched only for classic channels when appropriate sources become available."));
+  "Channels 1 All, 2 Cartoons and 3 Classics are included automatically. They play your indexed library on a clock schedule. You can still create and remove your own networks below."));
  const form=el("form","dk-virtual-editor");
  const name=makeInput("text","Network name (e.g. Classic Westerns)","Network name");
  name.maxLength=80;name.required=true;
@@ -721,7 +721,16 @@ function showVirtual(){
   finally{add.disabled=false;}
  });
  virtualList=el("div","dk-virtual-network-list");
- workspace.append(form,virtualList,el("p","dk-live-muted",
+ const restore=button("Restore default channels","Restore default channels",async()=>{
+  restore.disabled=true;
+  try{
+   const state=await bridge.virtualTV("restore-presets");
+   virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);
+   paintVirtualList();render();report("Default channels restored.","Default channels restored");
+  }catch(error){report("Cannot restore channels: "+String(error?.message||error).slice(0,150),"Cannot restore channels");}
+  finally{restore.disabled=false;}
+ },"dk-live-small");
+ workspace.append(form,restore,virtualList,el("p","dk-live-muted",
   "Automatic commercial acquisition is not yet connected. The system will not invent current ads or interrupt source movies to simulate breaks."));
  paintVirtualList();render();void loadVirtual();
 }

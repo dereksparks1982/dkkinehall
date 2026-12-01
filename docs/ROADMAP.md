@@ -1,3 +1,13 @@
+## Three built-in Virtual TV channels from local media (2026-12-01)
+
+Three starter channels now seed once in the persisted local virtual-TV service: **1 All** (all indexed Movies/TV), **2 Cartoons** (animation-genre films and recognized cartoon shows including Looney Tunes, Merrie Melodies and South Park), **3 Classics** (indexed movies/episodes released before 2000, including the 1980s and 1990s). Release-year folders supply a fallback year for vintage shorts. The existing custom channel form still creates 901+ networks; no saved custom networks are deleted or overwritten.
+
+Channel presets persist in `virtual-tv-v1/channels.json`, with a one-time initialization marker. Removing a preset does not automatically resurrect it; the Virtual TV page offers **Restore default channels** for explicit recovery. Presets can be visible with zero matching indexed items until a library scan publishes the catalog. Availability of FFmpeg and time-estimation limitations are unchanged; no fabricated advertising or claimed public streaming sources. Added genre metadata to the existing private viewer snapshot for animated-film filtering. No login, new server, Player replacement, or changes to the user's original video files.
+
+**Status:** source change committed to main at development 1.35.0; local Ubuntu end-to-end channel tuning is not confirmed.
+
+---
+
 ## Approved compact Home navigation and vintage Discover (2026-12-01)
 
 - **Top:** Remove duplicate page-name headings such as Home, Movies, TV, DVR Centre, and Studio. Keep navigation in the existing sidebar, and reclaim the heading height to raise Discover and expose more of Up Next. No changes to artwork/card dimensions or the existing section collapse controls.

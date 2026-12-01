@@ -306,7 +306,7 @@ class VirtualTV{
   this.lineupMarker=path.join(this.base,"default-channels-v2.json");
   this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
-  this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;
+  this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;this.durationDirty=false;this.durationSaveTimer=null;
   try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.scheduleFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.schedules=data;}catch(_){}
@@ -333,6 +333,17 @@ class VirtualTV{
   }
   if(added)this.persist();
   return added;
+ }
+ queueDurationSave(){
+  this.durationDirty=true;
+  if(this.durationSaveTimer)return;
+  this.durationSaveTimer=setTimeout(()=>{this.durationSaveTimer=null;try{this.flushDurations();}catch(_){if(!this.closed)this.queueDurationSave();}},5000);
+  this.durationSaveTimer.unref?.();
+ }
+ flushDurations(){
+  if(!this.durationDirty)return;
+  fs.mkdirSync(this.base,{recursive:true,mode:0o700});
+  const temp=this.durationFile+"."+process.pid+".tmp";fs.writeFileSync(temp,JSON.stringify(this.durations),{mode:0o600});fs.renameSync(temp,this.durationFile);this.durationDirty=false;
  }
  persist(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
@@ -408,7 +419,7 @@ class VirtualTV{
        const seconds=Math.ceil(Number(String(stdout||"").trim()));
        if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600&&this.durations[item.path]?.mtime!==item.mtime){
         this.durations[item.path]={mtime:item.mtime,seconds};
-        try{this.persist();}catch(_){}
+        this.queueDurationSave();
        }
       }
       this.probeQueued.delete(item.path);this.probeActive--;this.pumpProbes();
@@ -524,7 +535,7 @@ class VirtualTV{
    const now=Date.now()/1000,{pools,plans}=this.schedule(this.catalog(),Math.floor(now));
    let point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
    if(!point)return fail("No available programmes remain in this station");
-   if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};const revised=this.schedule(this.catalog(),Math.floor(Date.now()/1000));point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
+   if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};this.queueDurationSave();const revised=this.schedule(this.catalog(),Math.floor(Date.now()/1000));point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
    try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!this.getSources().some(root=>this.inSource(root.path,actual))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){return recover(point,"media drive or file missing");}
    if(point.start===previousStart){
     // Avoid starting the next programme before its advertised airtime.
@@ -567,7 +578,7 @@ class VirtualTV{
   void playNext().catch(e=>fail(safeText(e.message,220)));
  }
  close(){
-  this.closed=true;this.probeQueue.length=0;
+  this.closed=true;this.probeQueue.length=0;clearTimeout(this.durationSaveTimer);this.durationSaveTimer=null;try{this.flushDurations();}catch(_){}
   for(const client of this.clients){client.stopped=true;client.child?.kill("SIGTERM");client.res.destroy();}
   this.clients.clear();this.server?.close();this.server=null;
  }

@@ -6187,6 +6187,30 @@
       const audioLabels={"all-48k":t("All reported audio tracks are 48 kHz","Все обнаруженные звуковые дорожки — 48 кГц"),"other-rate":t("Non-48 kHz audio reported","Обнаружен звук с частотой не 48 кГц"),"no-audio":t("No audio tracks","Нет звуковых дорожек"),"unknown":t("Sample rate unknown","Частота дискретизации неизвестна")};
       detail(checks,"Audio sample rate","Частота дискретизации звука",audioLabels[s.audio48k]);detail(checks,"Embedded caption signal","Сигнал скрытых субтитров",s.captionSignal==="detected"?t("Detected by probe","Обнаружен анализатором"):t("Not confirmed; absence is not established","Не подтверждён; отсутствие не установлено"));
       detail(checks,"Timecode metadata","Метаданные тайм-кода",report.timecodes.length?report.timecodes.map(x=>x.value+" ("+(x.source==="container"?t("container","контейнер"):t("stream ","поток ")+x.source.split(":")[1])+")").join("; "):t("Not reported","Не обнаружены"));
+      // Extra VideoLAN-backed cue information appears only when a TS recording
+      // was selected. The original probe and all existing track fields remain.
+      if(report.cueScan){
+        const cue=report.cueScan,area=section("SCTE-35 broadcast cues","Маркеры SCTE-35");
+        if(cue.status!=="scanned")
+          detail(area,"Status","Статус",t("Scanner unavailable for this recording","Анализатор недоступен для этой записи"));
+        else {
+          detail(area,"Analyzed TS packets","Проверено пакетов",cue.packets);
+          detail(area,"Cue sections examined","Разделов с маркерами",cue.sections);
+          detail(area,"Invalid cue sections","Ошибочных разделов",cue.badSections);
+          detail(area,"Cue markers detected","Обнаружено маркеров",cue.cues.length);
+          if(cue.omittedCues)detail(area,"Additional markers not listed","Дополнительных маркеров",cue.omittedCues);
+          for(const event of cue.cues.slice(0,40)){
+            const line=node("p");
+            const label=event.command==="time_signal"?"Time signal":event.command==="splice_insert"?"Splice insert":String(event.command);
+            line.textContent=label+" · PID "+event.pid+
+              (event.eventId!==undefined?" · Event "+event.eventId:"")+
+              (event.ptsSeconds!==undefined?" · PTS "+Number(event.ptsSeconds).toFixed(3)+" s":"")+
+              (event.encrypted?" · Encrypted":"");
+            area.append(line);
+          }
+          if(cue.cues.length>40)area.append(node("p",t("Additional cues are included in the saved JSON report.","Дополнительные маркеры находятся в JSON-отчёте.")));
+        }
+      }
       const types={video:t("Video","Видео"),audio:t("Audio","Звук"),subtitle:t("Subtitle","Субтитры"),data:t("Data","Данные"),attachment:t("Attachment","Вложение")};
       const common=[["codec","Codec","Кодек"],["codecTag","Codec tag","Метка кодека"],["profile","Profile","Профиль"],["bitRate","Bitrate (bit/s)","Битрейт (бит/с)"],["duration","Duration (s)","Длительность (с)"],["language","Language","Язык"],["title","Title","Название"],["default","Default","По умолчанию"],["timecode","Timecode","Тайм-код"]];
       const video=[["width","Width","Ширина"],["height","Height","Высота"],["pixelFormat","Pixel format","Формат пикселей"],["bitDepth","Reported bit depth","Указанная битность"],["averageRate","Average frame rate","Средняя частота кадров"],["nominalRate","Nominal frame rate","Номинальная частота кадров"],["fieldOrder","Field order","Порядок полей"],["sampleAspect","Pixel aspect ratio","Пропорции пикселя"],["displayAspect","Display aspect ratio","Пропорции кадра"],["colourRange","Colour range","Цветовой диапазон"],["colourSpace","Colour space","Цветовое пространство"],["colourTransfer","Transfer function","Передаточная функция"],["colourPrimaries","Colour primaries","Основные цвета"],["attachedPicture","Attached picture","Вложенное изображение"]];

@@ -6,6 +6,7 @@ const path=require("node:path");
 const os=require("node:os");
 const {spawn,spawnSync}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
+const rss=require("./dvr-rss.cjs");
 const activeStates=new Set(["queued","downloading","seeding","getting-metadata"]);
 const validMagnet=value=>{
  if(typeof value!=="string"||value.length>8192||/[\x00-\x1f\x7f]/.test(value))return false;
@@ -90,12 +91,26 @@ class DVRCenter{
    if(/^[a-f0-9]{24}$/.test(name))this.clearStreamCache(name);
   this.processes=new Map();this.peers=new Map();this.bandwidthApplied=new Map();this.speedHistory=new Map();
   this.schedule={enabled:false,start:"00:00",end:"06:00",down:0,up:0};
+  this.rssFeeds=[];this.rssRefreshing=new Set();
   this.stopping=false;this.dirty=false;
   this.toolDir=path.join(os.homedir(),".local","share","dk-kinehall","tools");
   try{
    const saved=JSON.parse(fs.readFileSync(this.file,"utf8"));
    this.folder=typeof saved.folder==="string"&&path.isAbsolute(saved.folder)?saved.folder:"";
    try{this.schedule=this.validSchedule(saved.schedule);}catch(_){}
+   for(const feed of (Array.isArray(saved.rssFeeds)?saved.rssFeeds:[]).slice(0,20)){
+    try{
+     const url=rss.validateFeedURL(feed.url);
+     if(typeof feed.id!=="string"||!/^[a-f0-9]{16}$/.test(feed.id))continue;
+     this.rssFeeds.push({
+      id:feed.id,url,match:typeof feed.match==="string"?feed.match.slice(0,80):"",
+      auto:feed.auto===true,initialized:feed.initialized===true,
+      seen:Array.isArray(feed.seen)?feed.seen.filter(x=>typeof x==="string").slice(0,150):[],
+      items:Array.isArray(feed.items)?feed.items.slice(0,30):[],
+      lastPoll:Number.isFinite(feed.lastPoll)?feed.lastPoll:0,error:""
+     });
+    }catch(_){}
+   }
    if(Array.isArray(saved.jobs))this.jobs=saved.jobs.filter(j=>j&&typeof j.id==="string"&&["youtube","p2p"].includes(j.kind)&&typeof j.url==="string").slice(-700).map(j=>({
     ...j,state:activeStates.has(j.state)?"queued":j.state,
     progress:Math.max(0,Math.min(100,Number(j.progress)||0)),
@@ -106,7 +121,8 @@ class DVRCenter{
    }));
   }catch(_){}
   this.tickTimer=setInterval(()=>this.pump(),3500);this.tickTimer.unref?.();
-  setImmediate(()=>this.pump());
+  this.rssTimer=setInterval(()=>void this.pollRss(),30*60000);this.rssTimer.unref?.();
+  setImmediate(()=>{this.pump();void this.pollRss();});
  }
  destination(){
   const base=this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR");
@@ -166,10 +182,42 @@ class DVRCenter{
    up:Math.max(0,Math.trunc(Number(job.uploadSpeed)||0))});
   if(samples.length>120)samples.shift();
  }
+ async refreshFeed(feed){
+  if(this.stopping||!this.rssFeeds.includes(feed)||this.rssRefreshing.has(feed.id))return;
+  this.rssRefreshing.add(feed.id);
+  try{
+   const items=await rss.fetchRSS(feed.url);
+   if(this.stopping||!this.rssFeeds.includes(feed))return;
+   const old=new Set(feed.seen),fresh=items.filter(x=>!old.has(x.key));
+   const first=!feed.initialized;
+   feed.items=items.slice(0,30);
+   feed.seen=[...new Set([...items.map(x=>x.key),...feed.seen])].slice(0,150);
+   feed.initialized=true;feed.error="";feed.lastPoll=Date.now();
+   if(!first&&feed.auto){
+    let count=0;
+    for(const item of fresh){
+     if(count>=3)break;
+     if(!validMagnet(item.magnet)||feed.match&&!item.title.toLowerCase().includes(feed.match.toLowerCase()))continue;
+     try{this.add(item.magnet,{label:"RSS"});count++;}catch(_){}
+    }
+   }
+   this.changed();
+  }catch(e){
+   if(this.rssFeeds.includes(feed)){feed.error=cleanError(e.message);feed.lastPoll=Date.now();this.changed();}
+  }finally{this.rssRefreshing.delete(feed.id);}
+ }
+ async pollRss(force=false){
+  if(this.stopping)return;
+  for(const feed of this.rssFeeds){
+   if(!force&&feed.lastPoll&&Date.now()-feed.lastPoll<30*60000)continue;
+   await this.refreshFeed(feed);
+   if(this.stopping)return;
+  }
+ }
  save(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
   const tmp=this.file+"."+process.pid+".tmp";
-  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,schedule:this.schedule,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
+  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,schedule:this.schedule,rssFeeds:this.rssFeeds,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
   fs.renameSync(tmp,this.file);
  }
  changed(){this.save();if(!this.home?.isDestroyed())this.home.webContents.send("dk-dvr:changed");}
@@ -182,7 +230,7 @@ class DVRCenter{
   return {folder:this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR"),
    jobs:this.jobs.slice().reverse().map(j=>({...j,files:Array.isArray(j.files)?j.files.slice(0,300):[],speedHistory:j.kind==="p2p"?this.speedHistory.get(j.id)||[]:[]})),
    engines:{youtube:this.tools().youtube,p2p:this.tools().p2p},
-   schedule:this.schedule,scheduleActive:this.scheduledNow(),
+   schedule:this.schedule,scheduleActive:this.scheduledNow(),rssFeeds:this.rssFeeds.map(f=>({...f,items:f.items.slice(0,30),seen:undefined})),
    active:this.processes.size+this.peers.size};
  }
  add(url,options={}){
@@ -304,6 +352,33 @@ class DVRCenter{
  async handle(action,value){
   if(action==="status")return this.list();
   if(action==="folder")return this.selectFolder();
+  if(action==="rss-add"){
+   const url=rss.validateFeedURL(value?.url);
+   if(this.rssFeeds.some(f=>f.url===url))throw Error("RSS feed is already subscribed");
+   if(this.rssFeeds.length>=20)throw Error("RSS feed limit reached");
+   const feed={id:randomBytes(8).toString("hex"),url,match:String(value?.match||"").trim().slice(0,80),
+    auto:value?.auto===true,initialized:false,seen:[],items:[],lastPoll:0,error:""};
+   this.rssFeeds.push(feed);this.changed();void this.refreshFeed(feed);return this.list();
+  }
+  if(action==="rss-remove"){
+   const index=this.rssFeeds.findIndex(f=>f.id===value?.id);
+   if(index<0)throw Error("RSS subscription unavailable");
+   this.rssFeeds.splice(index,1);this.changed();return this.list();
+  }
+  if(action==="rss-update"){
+   const feed=this.rssFeeds.find(f=>f.id===value?.id);
+   if(!feed)throw Error("RSS subscription unavailable");
+   feed.auto=value?.auto===true;feed.match=String(value?.match||"").trim().slice(0,80);
+   this.changed();return this.list();
+  }
+  if(action==="rss-refresh"){
+   if(value?.id){
+    const feed=this.rssFeeds.find(f=>f.id===value.id);
+    if(!feed)throw Error("RSS subscription unavailable");
+    await this.refreshFeed(feed);
+   }else await this.pollRss(true);
+   return this.list();
+  }
   if(action==="torrent-file")return this.pickTorrent(value||{});
   if(action==="schedule"){
    this.schedule=this.validSchedule(value||{});
@@ -372,7 +447,7 @@ class DVRCenter{
   this.changed();return this.list();
  }
  close(){
-  this.stopping=true;clearInterval(this.tickTimer);
+  this.stopping=true;clearInterval(this.tickTimer);clearInterval(this.rssTimer);
   for(const [id,child] of this.processes){child.kill("SIGINT");const job=this.jobs.find(j=>j.id===id);if(job?.state==="downloading")job.state="queued";}
   for(const [id,peer] of this.peers){clearInterval(peer.timer);peer.shutdown();const job=this.jobs.find(j=>j.id===id);if(job&&["downloading","getting-metadata","seeding"].includes(job.state))job.state="queued";}
   this.save();

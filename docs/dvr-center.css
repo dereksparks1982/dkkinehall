@@ -1,4 +1,4 @@
-/* DK Kinehall DVR Center: original, compact classic desktop transfer manager.
+/* DK Kinehall DVR Centre: original, compact classic desktop transfer manager.
    Keep native yt-dlp / P2P / TV DVR engines and existing Player separate. */
 html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.library-section,#folderSummary,#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
 .dk-dvr-center[hidden]{display:none!important}
@@ -37,7 +37,7 @@ html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.lib
 .dk-dvr-alert[hidden]{display:none!important}
 .dk-dvr-workspace{
  display:grid;grid-template-columns:174px minmax(0,1fr);
- height:clamp(470px,64vh,815px);min-height:470px;min-width:0;
+ height:clamp(480px,calc(100dvh - 225px),1100px);min-height:480px;min-width:0;
  border:1px solid #395371;border-radius:5px;overflow:hidden;background:#101b2b;
 }
 .dk-dvr-groups{overflow-y:auto;display:flex;flex-direction:column;gap:3px;
@@ -121,3 +121,7 @@ html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.lib
  .dk-dvr-toolbar .dk-dvr-button{padding-inline:7px}
  .dk-dvr-footer{font-size:11px}
 }
+/* DVR has its own heading: no duplicate cinema page title. */
+html.dk-standalone .library-shell:has(main.dk-dvr-active) .dk-cinema-title-line{display:none!important}
+html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-bottom:8px}
+@media(max-height:700px){.dk-dvr-workspace{height:calc(100dvh - 215px);min-height:320px}}

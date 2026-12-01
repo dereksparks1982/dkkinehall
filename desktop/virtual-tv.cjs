@@ -1,0 +1,188 @@
+"use strict";
+/* DK Kinehall virtual television: local-only clock-based playout.
+ * Original DK Softworks module. Does not mutate source media or replace Player.
+ */
+const fs=require("node:fs");
+const path=require("node:path");
+const http=require("node:http");
+const {spawn,spawnSync}=require("node:child_process");
+const {randomBytes}=require("node:crypto");
+const CHANNEL_LIMIT=32,MEDIA_LIMIT=600,CLIENT_LIMIT=4;
+const escapeXML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+const safeText=(value,n=100)=>String(value??"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,n);
+function findItem(items,anchor,at){
+ const total=items.reduce((n,x)=>n+x.seconds,0);
+ if(!total)return null;
+ let elapsed=((Math.floor(at)-Math.floor(anchor))%total+total)%total;
+ for(let i=0;i<items.length;i++){const item=items[i];if(elapsed<item.seconds)return {...item,index:i,offset:elapsed,remaining:item.seconds-elapsed,total};elapsed-=item.seconds;}
+ return null;
+}
+function guide(items,anchor,start,end){
+ if(!items.length)return [];
+ const rows=[],limit=Math.min(end,start+72*3600);
+ let t=Math.floor(start),attempts=0;
+ while(t<limit&&attempts++<2000){
+  const item=findItem(items,anchor,t);if(!item)break;
+  const at=t-item.offset,finish=Math.min(limit,at+item.seconds);
+  if(finish<=t)break;
+  rows.push({title:item.title,start:at,end:finish,desc:item.kind==="tv"?item.series||"TV episode":"Movie",estimated:item.estimated});
+  t=finish;
+ }
+ return rows;
+}
+class VirtualTV{
+ constructor({app,getSources,inSource}){
+  this.app=app;this.getSources=getSources;this.inSource=inSource;
+  this.base=path.join(app.getPath("userData"),"virtual-tv-v1");
+  this.file=path.join(this.base,"channels.json");this.durationFile=path.join(this.base,"durations.json");
+  this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
+  try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
+  try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
+ }
+ persist(){
+  fs.mkdirSync(this.base,{recursive:true,mode:0o700});
+  for(const [name,data] of [[this.file,this.channels],[this.durationFile,this.durations]]){
+   const temp=name+"."+process.pid+".tmp";fs.writeFileSync(temp,JSON.stringify(data,null,2),{mode:0o600});fs.renameSync(temp,name);
+  }
+ }
+ executable(name){
+  const bundled=path.join(this.app.getAppPath(),"bin",name);
+  if(fs.existsSync(bundled))return bundled;
+  for(const base of String(process.env.PATH||"").split(path.delimiter)){if(!path.isAbsolute(base))continue;const target=path.join(base,name);try{fs.accessSync(target,fs.constants.X_OK);return target;}catch(_){}}
+  return "";
+ }
+ catalog(){
+  let rows=[];try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json");if(fs.statSync(file).size>64*1024*1024)return [];rows=JSON.parse(fs.readFileSync(file,"utf8"));}catch(_){return [];}
+  if(!Array.isArray(rows))return [];
+  const roots=this.getSources().map(r=>r.path),seen=new Set(),result=[];
+  for(const r of rows){
+   if(!r||!["movie","tv"].includes(r.kind)||typeof r.nativePath!=="string"||seen.has(r.nativePath))continue;
+   try{
+    const actual=fs.realpathSync(r.nativePath),st=fs.statSync(actual);
+    if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))continue;
+    seen.add(r.nativePath);result.push({path:actual,mtime:Math.floor(st.mtimeMs),kind:r.kind,
+     title:safeText(r.episodeTitle||r.title||path.basename(actual),200),
+     series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year:Number(r.year)||0});
+   }catch(_){}
+   if(result.length>=3000)break;
+  }
+  return result;
+ }
+ chosen(channel,catalog){
+  const search=String(channel.filter||"").toLowerCase(),cutoff=channel.era==="classic"?1980:0;
+  return catalog.filter(item=>(channel.kind==="mixed"||item.kind===channel.kind)
+    &&(!cutoff||item.year>0&&item.year<cutoff)
+    &&(!search||[item.title,item.series].join(" ").toLowerCase().includes(search)))
+    .sort((a,b)=>a.kind.localeCompare(b.kind)||a.series.localeCompare(b.series)||a.season-b.season||a.episode-b.episode||a.year-b.year||a.title.localeCompare(b.title))
+    .slice(0,MEDIA_LIMIT);
+ }
+ duration(item){
+  const existing=this.durations[item.path];
+  if(existing&&existing.mtime===item.mtime&&existing.seconds>0)return {seconds:existing.seconds,estimated:false};
+  const probe=this.executable("ffprobe");
+  if(probe){
+   const result=spawnSync(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],{encoding:"utf8",timeout:1800,maxBuffer:32768});
+   const seconds=Math.ceil(Number(result.stdout?.trim()));
+   if(result.status===0&&Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600){
+    this.durations[item.path]={mtime:item.mtime,seconds};return {seconds,estimated:false};
+   }
+  }
+  return {seconds:item.kind==="movie"?7200:1800,estimated:true};
+ }
+ items(channel,catalog){
+  return this.chosen(channel,catalog).map(item=>({...item,...this.duration(item)}));
+ }
+ async ensureServer(){
+  if(this.server?.listening)return this.server.address().port;
+  if(this.listening)return this.listening;
+  this.listening=new Promise((resolve,reject)=>{
+   const server=http.createServer((req,res)=>this.serve(req,res));
+   server.once("error",reject);
+   server.listen(0,"127.0.0.1",()=>{this.server=server;server.unref();resolve(server.address().port);});
+  }).finally(()=>{this.listening=null;});
+  return this.listening;
+ }
+ async status(){
+  const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
+  const rows=[],programs=[];
+  for(const c of this.channels){
+   const items=this.items(c,catalog),current=findItem(items,c.anchor,now);
+   rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
+     guideId:"dk-virtual-"+c.id,categories:[c.kind==="movie"?"movies":"entertainment"],era:c.era,count:items.length,
+     estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
+   programs.push(["dk-virtual-"+c.id,guide(items,c.anchor,now-3600,now+24*3600)]);
+  }
+  return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,
+   m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
+   note:"Automatic commercial sourcing is not yet connected. No invented advertisements."};
+ }
+ async handle(action,value){
+  if(action==="status")return this.status();
+  if(action==="create"){
+   if(this.channels.length>=CHANNEL_LIMIT)throw Error("Virtual channel limit reached");
+   const name=safeText(value?.name,80),kind=value?.kind,era=value?.era;
+   if(name.length<2||!["movie","tv","mixed"].includes(kind)||!["modern","classic"].includes(era))throw Error("Choose a channel name, content and era");
+   const filter=safeText(value?.filter,80),number=String(900+this.channels.length+1);
+   const c={id:randomBytes(8).toString("hex"),name,number,kind,era,filter,anchor:Math.floor(Date.now()/1000)};
+   if(!this.chosen(c,this.catalog()).length)throw Error("No matching indexed media. Change content or keyword.");
+   this.channels.push(c);this.persist();return this.status();
+  }
+  if(action==="remove"){
+   const id=String(value||"");this.channels=this.channels.filter(c=>c.id!==id);this.persist();return this.status();
+  }
+  if(action==="refresh"){this.durations={};this.persist();return this.status();}
+  throw Error("Unknown virtual TV action");
+ }
+ async serve(req,res){
+  const pathname=(()=>{try{return new URL(req.url,"http://127.0.0.1").pathname;}catch(_){return "";}})();
+  if(!["GET","HEAD"].includes(req.method))return res.writeHead(405).end();
+  if(pathname==="/channels.m3u"||pathname==="/guide.xml"){
+   const status=await this.status().catch(()=>null);if(!status)return res.writeHead(503).end();
+   let body="",mime="";
+   if(pathname==="/channels.m3u"){
+    mime="audio/x-mpegurl";body="#EXTM3U\n"+status.rows.map(r=>"#EXTINF:-1 tvg-id=\""+r.guideId+"\" tvg-chno=\""+r.number+"\" group-title=\"DK Virtual TV\","+r.name.replace(/[\r\n,]/g," ")+"\n"+r.url+"\n").join("");
+   }else{
+    mime="application/xml";const ts=t=>new Date(t*1000).toISOString().replace(/[-:T]/g,"").slice(0,14)+" +0000";
+    body="<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv generator-info-name=\"DK Kinehall\">";
+    for(const r of status.rows)body+="<channel id=\""+r.guideId+"\"><display-name>"+escapeXML(r.name)+"</display-name></channel>";
+    for(const [id,listing] of status.programs)for(const e of listing)body+="<programme channel=\""+id+"\" start=\""+ts(e.start)+"\" stop=\""+ts(e.end)+"\"><title>"+escapeXML(e.title)+"</title><desc>"+escapeXML(e.desc)+(e.estimated?" (approximate duration)":"")+"</desc></programme>";
+    body+="</tv>";
+   }
+   res.writeHead(200,{"Content-Type":mime+"; charset=utf-8","Cache-Control":"no-store","Content-Length":Buffer.byteLength(body)});
+   return res.end(req.method==="HEAD"?undefined:body);
+  }
+  const match=/^\/channel\/([a-f0-9]{16})$/.exec(pathname),channel=match&&this.channels.find(c=>c.id===match[1]);
+  if(!channel)return res.writeHead(404).end();
+  if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"});return res.end();}
+  if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("Virtual TV tuner busy");
+  const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
+  const items=this.items(channel,this.catalog());if(!items.length)return res.writeHead(503).end("Channel has no media");
+  const client={res,child:null,stopped:false};this.clients.add(client);
+  res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+  const stop=()=>{client.stopped=true;this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
+  res.once("close",stop);
+  const playNext=()=>{
+   if(client.stopped||res.destroyed)return;
+   const point=findItem(items,channel.anchor,Date.now()/1000);if(!point)return res.end();
+   // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
+   const started=Date.now(),args=["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
+    "-map","0:v:0?","-map","0:a:0?","-c:v","mpeg2video","-q:v","5","-c:a","mp2","-b:a","192k",
+    "-t",String(Math.max(1,point.remaining)),"-f","mpegts","pipe:1"];
+   const child=spawn(ffmpeg,args,{stdio:["ignore","pipe","ignore"],shell:false});client.child=child;
+   child.stdout.on("data",buf=>{if(!res.write(buf)){child.stdout.pause();res.once("drain",()=>child.stdout.resume());}});
+   child.once("error",()=>{if(!client.stopped)res.end();});
+   child.once("close",code=>{
+    if(client.stopped||res.destroyed)return;
+    if(code!==0||Date.now()-started<800)return res.end();
+    // A new request always re-evaluates the wall clock. Never restart a programme from zero.
+    setImmediate(playNext);
+   });
+  };
+  playNext();
+ }
+ close(){
+  for(const client of this.clients){client.stopped=true;client.child?.kill("SIGTERM");client.res.destroy();}
+  this.clients.clear();this.server?.close();this.server=null;
+ }
+}
+module.exports={VirtualTV,findItem,guide};

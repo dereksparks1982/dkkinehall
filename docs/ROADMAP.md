@@ -1,6 +1,6 @@
 # DK Kinehall master development and acceptance roadmap
 
-## VLC parity: local video logo overlay (2026-12-01)
+## VLC parity: local video logo and marquee text overlays (2026-12-01)
 
 **Source built on existing `main`:** The original Player → Picture Enhancements includes a single local logo section for file selection, nine frame-relative placements, 5–40% width and 0–100% opacity, plus Remove logo. A standalone pure geometry helper (`docs/video-logo-overlay.js`) calculates containment and margins, including letterboxed and pillarboxed media; the existing player overlays a pointer-transparent image below playback controls and subtitle canvases, without changing the decoder, audio, playback or source bytes. File types are restricted to PNG, JPEG and WebP up to 5 MiB and 8192 pixels per dimension. The image is session-only and its object URL is explicitly revoked on removal, Reset Picture and page exit; position/size/opacity preferences survive locally without retaining file grants. Related controls remain grouped with existing picture effects. This is not VideoLAN's source filter, playlist logo cycle, renderer/PiP compositing or transcoding burn-in. Overlay geometry under crop/zoom, rotation, 3D projection, fullscreen and physical Ubuntu acceptance remain open. Source checks: `desktop/tests/vlc-video-logo-overlay.cjs`.
 

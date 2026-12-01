@@ -367,23 +367,31 @@ class VirtualTV{
   let rows=[];try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=fs.statSync(file);if(st.size>64*1024*1024)return [];const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<15000)return this.catalogCache.rows;rows=JSON.parse(fs.readFileSync(file,"utf8"));this.catalogKey=key;}catch(_){return [];}
   if(!Array.isArray(rows))return [];
   const roots=this.getSources().map(r=>r.path),seen=new Set(),result=[];
+  // Reuse verified paths briefly across catalogue publications, including metadata-only updates.
+  const rootKey=JSON.stringify(roots),now=Date.now();
+  const previous=this.pathChecks?.rootKey===rootKey?this.pathChecks.entries:new Map(),entries=new Map();
   for(const r of rows){
    if(!r||!["movie","tv"].includes(r.kind)||typeof r.nativePath!=="string"||seen.has(r.nativePath))continue;
    try{
-    const actual=fs.realpathSync(r.nativePath),st=fs.statSync(actual);
-    if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))continue;
+    let check=previous.get(r.nativePath);
+    if(!check||now-check.at>=60000){
+     const actual=fs.realpathSync(r.nativePath),st=fs.statSync(actual);
+     if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))continue;
+     check={actual,mtime:Math.floor(st.mtimeMs),at:now};
+    }
+    entries.set(r.nativePath,check);const actual=check.actual;
     // Archive year folders are usable when historical-shorts metadata
     // has not yet provided a release year.
     const folderYear=Number(path.basename(path.dirname(actual)));
     const year=Number(r.year)||(Number.isInteger(folderYear)&&folderYear>=1900&&folderYear<=2099?folderYear:0);
-    seen.add(r.nativePath);result.push({path:actual,mtime:Math.floor(st.mtimeMs),kind:r.kind,
+    seen.add(r.nativePath);result.push({path:actual,mtime:check.mtime,kind:r.kind,
      title:safeText(r.episodeTitle||r.title||path.basename(actual),200),
      series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year,
      genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[],description:safeText(r.description,1800),keywords:Array.isArray(r.keywords)?r.keywords.filter(x=>typeof x==="string").slice(0,20):[]});
    }catch(_){}
 
   }
-  this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
+  this.pathChecks={rootKey,entries};this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
  }
  chosen(channel,catalog){
   const search=String(channel.filter||"").toLowerCase();
@@ -486,7 +494,7 @@ class VirtualTV{
   if(action==="remove"){
    const id=String(value||"");this.channels=this.channels.filter(c=>c.id!==id);this.persist();return this.status();
   }
-  if(action==="refresh"){this.durations={};this.persist();return this.status();}
+  if(action==="refresh"){this.durations={};this.catalogCache=null;this.pathChecks=null;this.failedMedia?.clear();this.persist();return this.status();}
   throw Error("Unknown virtual TV action");
  }
  async serve(req,res){
@@ -527,7 +535,7 @@ class VirtualTV{
    if(client.stopped||res.destroyed||failed)return;
    if(++retries>3)return fail(reason);
    this.failedMedia??=new Map();this.failedMedia.set(point.path,Date.now()+5*60*1000);
-   this.catalogCache=null;previousStart=null;
+   this.catalogCache=null;this.pathChecks=null;previousStart=null;
    retryTimer=setTimeout(()=>void playNext().catch(e=>fail(safeText(e.message,220))),150);
   };
   const playNext=async()=>{

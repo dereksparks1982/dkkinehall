@@ -2242,3 +2242,21 @@ html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions .dk-menu-size-g
 html.dk-standalone dialog.dk-sizeable-menu .dk-menu-size-actions button:focus-visible{
  outline:2px solid white;outline-offset:1px;
 }
+
+
+/* Session-only sleep timer inside the existing Player Settings group. */
+.dk-sleep-settings{
+ display:flex;flex-direction:column;align-items:flex-start;gap:7px;
+}
+.dk-sleep-settings strong{font-size:1rem}
+.dk-sleep-settings label{color:#e7edf8;font-size:.9rem}
+.dk-sleep-settings select{
+ min-width:185px;min-height:35px;padding:6px 10px;
+ color:#f4f8ff;background:#193454;border:1px solid #7292b9;
+ border-radius:6px;font-size:.92rem;cursor:pointer;
+}
+.dk-sleep-settings .dk-sleep-remaining{
+ display:block;color:#fff;font-size:1rem;font-weight:650;
+ font-variant-numeric:tabular-nums;
+}
+.dk-sleep-settings .helper{margin:0;line-height:1.45}

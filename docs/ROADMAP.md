@@ -8,6 +8,48 @@
 
 ---
 
+## Future companion systems: 28-item inventory (owner-supplied, 2026-12-01)
+
+**All three rounds of the owner's pasted media-center ideas are retained here, with full design notes, status, dependencies and safety/privacy boundaries in [MEDIA_CENTER_EXPANSION_BACKLOG.md](MEDIA_CENTER_EXPANSION_BACKLOG.md).** These are **future candidates**, not permission to implement or claims that each exists today. The 28 count refers to proposed *ideas*, even where an existing Kinehall subsystem provides a starting point. **DVR Center and Live TV reliability stay first.**
+
+### Round 1: Practical companions (10)
+- [ ] 1. Library and metadata automation, Sonarr / Radarr / Lidarr compatibility.
+- [ ] 2. Bazarr-style subtitle automation and subtitle synchronization.
+- [ ] 3. Jellyseerr / Ombi-style local media request dashboard.
+- [ ] 4. TinyMediaManager-style artwork / NFO curation (existing metadata/artwork foundation).
+- [ ] 5. RetroArch / EmulationStation / Playnite emulator frontend.
+- [ ] 6. Sunshine / Moonlight desktop game streaming.
+- [ ] 7. HDHomeRun / network tuner interoperability (existing DVB/ATSC/Live TV foundation).
+- [ ] 8. Symfonium / Feishin-style dedicated lossless music clients.
+- [ ] 9. Universal remote, air-mouse and couch keyboard profiles.
+- [ ] 10. Hyperion-compatible ambient bias lighting.
+
+### Round 2: Integrated media center (9)
+- [ ] 11. ErsatzTV / dizqueTV-style 24/7 virtual networks, clock EPG, network branding and auto commercials (foundation present, installed acceptance open; **modern ads default, retro only for classic channels**).
+- [ ] 12. Threadfin-style merged IPTV/antenna/virtual M3U + XMLTV aggregator (partial existing Live TV sources).
+- [ ] 13. ARM-style automated DVD / Blu-ray / CD ingestion, with permitted-disc handling.
+- [ ] 14. NFC/RFID physical media cards (TapTo-style).
+- [ ] 15. Syncthing / IPFS / WebTorrent trusted-device library sharing (distinct from existing DVR P2P download engine).
+- [ ] 16. Syncplay-style synchronized watch parties.
+- [ ] 17. Home Assistant play/pause/stop automation webhooks.
+- [ ] 18. Anime4K / FSR / NNEDI3 real-time upscale and post-processing.
+- [ ] 19. TubeArchivist / yt-dlp scheduled web-video and lost-media preservation (yt-dlp job foundation present).
+
+### Round 3: Experimental / hardware concepts (9)
+- [ ] 20. Weather- and clock-reactive procedural ambience / soundscapes.
+- [ ] 21. Metadata-driven generative intermission channels, newsreels, trivia and PSAs.
+- [ ] 22. ESP32 / Raspberry Pi GPIO tactile effects, safe fan/marquee/bass triggers.
+- [ ] 23. Closed-coax RF modulator output to vintage CRT televisions.
+- [ ] 24. DeOldify / Real-ESRGAN / RIFE restoration, colorization and frame interpolation.
+- [ ] 25. Whisper / local vision semantic scene, quotation and audio indexing.
+- [ ] 26. PirateBox-style opt-in offline Wi-Fi media portal.
+- [ ] 27. Consent-based USB/SD sneakernet archive exchange.
+- [ ] 28. Tablet/e-ink second-screen spoiler-aware companion with synced credits, maps and notes.
+
+**Next gate before any of these:** finish and physically verify the one-window DVR Center, native P2P/yt-dlp status, virtual TV playback, antenna/IPTV guide and actual DVR recordings. Experimental integrations require explicit owner selection and should not start themselves. No new account, silent media sharing, unexpected disk copying or media deletion. The detailed backlog is the handoff-safe source of truth for these ideas.
+
+---
+
 ## BUILD PRIORITY AND HANDOFF: Virtual TV + DVR (2026-12-01)
 
 **2026-12-01 Live TV reliability batch:** Owner reported black BBC Food/Buzzr and virtual stream, absent external/antenna EPG, oversized Player notification and overlapping live controls. Main-branch fixes now include upper-right replay controls and compact notices; bundled FFmpeg environment, virtual MPEG-TS native Player path and async duration probes; bounded IPTV source preflight + alternate lookup; streamed channel-targeted XMLTV extraction, provider guide URLs and conditional Wichita/KS EPG aliases. Tests in desktop/tests/live-tv-stream-repair.cjs. **Do not call hardware/channel acceptance complete** until the installed Ubuntu app, tuner and third-party endpoints are checked. Details in docs/VIRTUAL_TV_INTEGRATION_PLAN.md and docs/CURRENT_HANDOFF.md. Plex's own guide backend is not automatically available in Kinehall.

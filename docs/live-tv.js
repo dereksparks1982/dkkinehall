@@ -294,7 +294,7 @@ async function enrichCatalog(){
   matches.forEach((m,i)=>catalogMatches.set(pending[i].url,m));
   catalogAt=Date.now();while(catalogMatches.size>16000)catalogMatches.delete(catalogMatches.keys().next().value);
   if(epoch(rev)){render();void autoGuide();}
- }catch(_){if(epoch(rev))report("Channel metadata source unavailable; playlist data retained.","База телеканалов недоступна; сохранены данные списка.");}
+ }catch(_){if(epoch(rev)){report("Channel metadata source unavailable; playlist data retained.","База телеканалов недоступна; сохранены данные списка.");void autoGuide();}}
  finally{catalogPending=false;if(catalogAgain){catalogAgain=false;void enrichCatalog();}}
 }
 function syncFilters(rows){
@@ -493,7 +493,7 @@ function importPlaylist(){
   else report("Playlist imported.","Список импортирован.");clearWork();mode="mine";render();void enrichCatalog();
  });
 }
-function parseGuide(text){
+function parseGuide(text,fallbackCountry=""){
   text=text.replace(/<!DOCTYPE\s+tv\s+SYSTEM\s+["\']xmltv\.dtd["\']\s*>/i,"");
   if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error("Invalid XML");
   const doc=new DOMParser().parseFromString(text,"application/xml");if(doc.querySelector("parsererror")||doc.documentElement.localName!=="tv")throw Error("Invalid guide");
@@ -501,7 +501,7 @@ function parseGuide(text){
   for(const c of doc.querySelectorAll("channel")){
    const id=c.getAttribute("id");if(!id)continue;
    const tag=/\.(us_locals\d+|[a-z]{2}\d*)(?:@.*)?$/i.exec(id)?.[1]?.toUpperCase();
-   const cc=tag?.startsWith("US")?"US":tag?.slice(0,2)||(mode==="antenna"&&localChannels.length?"US":null);
+   const cc=tag?.startsWith("US")?"US":tag?.slice(0,2)||fallbackCountry||(mode==="antenna"&&localChannels.length?"US":null);
    if(!cc)continue;
    for(const value of [id.replace(/\.(?:us_locals\d+|[a-z]{2}\d*)(?:@.*)?$/i,""),...Array.from(c.querySelectorAll("display-name"),n=>n.textContent)]){
     const k=cc+":"+compact(value);
@@ -538,16 +538,43 @@ const localBroadcastGuideSources=[
  "https://epgtalk.com/US_local_guide.xml.gz"
 ];
 const regionalGuides=Object.fromEntries(Object.entries({US:"US2",GB:"UK1",DE:"DE1",FR:"FR1",LT:"LT1",LV:"LV1",LU:"LU1",MX:"MX1",MY:"MY1",NG:"NG1",NL:"NL1",NO:"NO1",NZ:"NZ1",PA:"PA1",PE:"PE1",PH:"PH2",PL:"PL1",MT:"MT1",KZ:"KZ1",MN:"MN1"}).map(([country,tag])=>[country,"https://epgshare01.online/epgshare01/epg_ripper_"+tag+".xml.gz"]));
+
+function guideTargetRows(){
+ const current=mode==="antenna"?[...tuner,...localChannels]:
+   mode==="world"?directory.filter(x=>!country||x.country===country):
+   mode==="us"?[...builtinRows.state,...builtinRows.us,...builtinRows.free.filter(x=>x.country==="US")]:
+   mode==="free"?[...builtinRows.free,...builtinRows.us]:
+   mode==="saved"?saved:mode==="mine"?imported:
+   [...localChannels,...imported,...directory,...builtinRows.us,...builtinRows.free];
+ return [...new Map([...current,...saved].filter(x=>x&&x.kind!=="virtual").map(x=>[entryKey(x),x])).values()].slice(0,160);
+}
+function guideTargetNames(){
+ const names=[];
+ for(const raw of guideTargetRows()){
+  const row=enriched(raw);
+  for(const value of [row.guideId,row.guideId?.split("@")[0],row.catalogId,row.catalogName,row.name,...(row.kind==="atsc"?antennaAliasesFor(row):[])]){
+   if(typeof value==="string"&&value.length>=3&&value.length<=100)names.push(value);
+  }
+ }
+ return [...new Set(names)].slice(0,300);
+}
+
 let guideLoading=false,guideFollowup=false;
 async function fetchGuide(value,manual=false){
  const url=validURL(value);if(!url||guideLoading||!active)return;
  if(!manual&&Date.now()-(guideLast.get(url)||0)<6*3600*1000)return;
  guideLoading=true;const rev=serial;report("Loading free programme guide…","Загрузка бесплатной телепрограммы…");
  try{
-  const local=localBroadcastGuideSources.includes(url)&&localChannels.length>0;
-  const data=await bridge.liveTvResource(url,"guide",local?antennaGuideNames():[]);if(!epoch(rev))return;
-  const accepted=parseGuide(data.text);
-  if(local&&!accepted)throw Error("No current programme events match the scanned stations");
+  const local=mode==="antenna"&&localChannels.length>0;
+  const names=guideTargetNames();
+  // Always extract only the services shown by this guide. Large worldwide
+  // XMLTV feeds can exceed IPC/memory limits if downloaded wholesale.
+  const data=await bridge.liveTvResource(url,"guide",names);if(!epoch(rev))return;
+  const fallbackCountry=local?"US":country||directoryCountry||"";
+  const accepted=parseGuide(data.text,fallbackCountry);
+  if(!accepted)throw Error("No current programmes matched these channels");
+  const useful=guideTargetRows().filter(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)).length;
+  if(!useful)throw Error("Guide has no matching current listings for the selected channels");
   guideLast.set(url,Date.now());
   report(data.matchedChannels?"Local guide: "+data.matchedChannels+" stations, "+data.matchedProgrammes+" listings.":"Guide loaded; available channel matches are shown.","Телепрограмма загружена; показаны найденные соответствия.");
   return true;
@@ -564,9 +591,9 @@ async function autoGuide(force=false){
  const chosen=country||directoryCountry;
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
  const localGuide=mode==="antenna"&&localChannels.length>0;
- const urls=localGuide?localBroadcastGuideSources:[...new Set([...top.map(x=>regionalGuides[x]),...guideSources].filter(Boolean))].slice(0,3);
+ const urls=localGuide?[...new Set([...localBroadcastGuideSources,...guideSources])]:[...new Set([...guideSources,...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,4);
  if(!urls.length){if(force)report("Select a supported country or enter a free XMLTV guide URL.","Выберите поддерживаемую страну или введите адрес бесплатной телепрограммы.");return;}
- const rev=serial;for(const url of urls){if(!epoch(rev))break;const success=await fetchGuide(url,force);if(localGuide&&success)break;}
+ const rev=serial;for(const url of urls){if(!epoch(rev))break;const success=await fetchGuide(url,force);if(success&&guideTargetRows().every(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)))break;}
 
 }
 async function remotePlaylist(value,worldMode,chosen=""){

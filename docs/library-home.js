@@ -788,6 +788,7 @@ function configureContextActions(row,fromContinue=false,seriesOnly=false,fromNex
   if(!seriesOnly)unmark.textContent=say("Mark as Unwatched","Отметить непросмотренным");
   const watch=$("watchlistAction");
   if(watch){watch.hidden=!window.DKCollections;watch.textContent=window.DKCollections?.has(row,seriesOnly?"series":"episode")?say("Remove from Favorites","Убрать из списка просмотра"):say("Add to Favorites","Добавить в список просмотра");}
+  const assign=$("addToMyTV");if(assign){assign.hidden=!nativeBridge.virtualTV||!["movie","tv"].includes(row.kind);assign.disabled=scanning||maintaining;}
   const collection=$("manageMovieCollection"),edition=$("manageMovieEdition");
   if(collection){collection.hidden=seriesOnly||row.kind!=="movie"||!window.DKCollections;collection.textContent=say("Manage Collections","Управление коллекциями");}
   if(edition){edition.hidden=seriesOnly||row.kind!=="movie"||!window.DKCollections;edition.textContent=say("Movie Editions","Версии фильма");}
@@ -3481,8 +3482,17 @@ function renderHome(){
  $("folderSummary").textContent=say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка");
 }
 
+async function addToMyTV(row,wholeSeries){
+ if(!row||!nativeBridge?.virtualTV)return;
+ const ids=(wholeSeries?seriesRows(row):[row]).map(r=>r.id);
+ const dlg=create("dialog","dk-collection-dialog"),title=create("h2",null,"Add to My TV Channel"),select=create("select","btn"),message=create("p","helper"),save=create("button","btn","Add to Rotation"),cancel=create("button","btn","Close");
+ select.setAttribute("aria-label","My TV channel");save.type=cancel.type="button";save.disabled=true;cancel.onclick=()=>dlg.close();dlg.append(title,create("p","helper",(wholeSeries?displaySeriesName(row):row.title||row.episodeTitle)+" · "+ids.length+" video(s)"),select,message,save,cancel);document.body.append(dlg);dlg.addEventListener("close",()=>dlg.remove(),{once:true});dlg.showModal();
+ try{const state=await nativeBridge.virtualTV("status");if(!dlg.open)return;for(const c of (state.channels||[]).filter(c=>c.kind!=="radio")){const option=create("option",null,c.number+" · "+c.name);option.value=c.id;select.append(option);}save.disabled=!select.options.length;}catch(e){message.textContent=String(e.message||e);}
+ save.onclick=async()=>{save.disabled=true;try{const result=await nativeBridge.virtualTV("rotation-add",{id:select.value,ids});message.textContent=result.added+" video(s) assigned to rotation."; }catch(e){message.textContent=String(e.message||e);}finally{save.disabled=false;}};
+}
 function connect(){
   setupCollectionTools();
+  $("addToMyTV")?.addEventListener("click",()=>{const row=contextRow,series=contextSeries;hideContextMenu();void addToMyTV(row,series);});
   window.addEventListener("dk-favorites-changed",()=>{if(homePage==="watch")void render();else refreshFavoriteStars();});
   for(const [id,scope,action] of [["seriesDetails","series",showTVDetails],["seasonDetails","season",showTVDetails],["editSeriesDetails","series",editHierarchyDialog],["editSeasonDetails","season",editHierarchyDialog],["seasonArtwork","season",chooseArtworkDialog]]){
     $(id)?.addEventListener("click",()=>{const row=tvRepresentative(scope);if(row)void action(row,scope);});

@@ -48,5 +48,25 @@
       width:logoWidth,height:logoHeight
     });
   }
-  return Object.freeze({placements,place});
+  // The same source-frame coordinates can place static text without
+  // scaling the font or treating the measured text as an image.
+  function placeBox(options){
+    const o=options||{},width=Number(o.width),height=Number(o.height);
+    const sourceWidth=Number(o.sourceWidth),sourceHeight=Number(o.sourceHeight);
+    const measuredWidth=Number(o.boxWidth),measuredHeight=Number(o.boxHeight);
+    if(![width,height,sourceWidth,sourceHeight,measuredWidth,measuredHeight].every(n=>Number.isFinite(n)&&n>0))return null;
+    const aspect=sourceWidth/sourceHeight;
+    const frameWidth=o.fit==="cover"||o.fit==="fill"?width:Math.min(width,height*aspect);
+    const frameHeight=o.fit==="cover"||o.fit==="fill"?height:frameWidth/aspect;
+    const x0=(width-frameWidth)/2,y0=(height-frameHeight)/2;
+    const margin=Math.min(20,Math.max(4,Math.min(frameWidth,frameHeight)*0.022));
+    const boxWidth=Math.min(measuredWidth,Math.max(0,frameWidth-2*margin));
+    const boxHeight=Math.min(measuredHeight,Math.max(0,frameHeight-2*margin));
+    const dx=Math.max(0,frameWidth-boxWidth-2*margin),dy=Math.max(0,frameHeight-boxHeight-2*margin);
+    const position=placements.some(row=>row[0]===o.position)?o.position:"bottom-left";
+    const h=position.endsWith("left")?0:position.endsWith("right")?1:0.5;
+    const v=position.startsWith("top")?0:position.startsWith("bottom")?1:0.5;
+    return Object.freeze({left:x0+margin+h*dx,top:y0+margin+v*dy,width:boxWidth,height:boxHeight});
+  }
+  return Object.freeze({placements,place,placeBox});
 });

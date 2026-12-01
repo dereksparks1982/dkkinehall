@@ -532,6 +532,14 @@ class VirtualTV{
    const rows=matches.slice(offset,offset+80).map(item=>({id:item.id,title:item.title,series:item.series,year:item.year,season:item.season,episode:item.episode,kind:item.kind,included:ids.has(item.id),excluded:excluded.has(item.id)}));
    return {rows,total:matches.length,rotation};
   }
+  if(action==="rotation-add"){
+   const c=this.channels.find(c=>c.id===String(value?.id)&&c.kind!=="radio");if(!c)throw Error("Unknown TV channel");
+   const requested=new Set(Array.isArray(value?.ids)?value.ids:[]),matched=this.catalog().filter(item=>requested.has(item.id));
+   if(!matched.length)throw Error("No selected videos are currently indexed");
+   const previous=c.rotation||{mode:"hybrid",order:"shuffle",ids:[],excluded:[]},added=new Set(matched.map(item=>item.id));
+   c.rotation={...previous,mode:previous.mode==="automatic"?"hybrid":previous.mode,ids:[...new Set([...(previous.ids||[]),...added])],excluded:(previous.excluded||[]).filter(id=>!added.has(id))};
+   this.persist();return {added:added.size};
+  }
   if(action==="rotation-save"){
    const c=this.channels.find(c=>c.id===String(value?.id)&&c.kind!=="radio");if(!c)throw Error("Unknown TV channel");
    const mode=value?.mode,order=value?.order;

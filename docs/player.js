@@ -3081,7 +3081,8 @@
       {id:"posterize",label:"Posterize color levels",min:0,max:256,step:1,neutral:0,unit:""},
       {id:"edgeMode",label:"Gradient / edge effect",min:0,max:3,step:1,neutral:0,unit:""},
       {id:"edgeStrength",label:"Edge intensity",min:0,max:100,step:1,neutral:50,unit:"%"},
-      {id:"filmGrain",label:"Film grain",min:0,max:100,step:1,neutral:0,unit:"%"}
+      {id:"filmGrain",label:"Film grain",min:0,max:100,step:1,neutral:0,unit:"%"},
+      {id:"brightnessThreshold",label:"Brightness threshold (0 = Off)",min:0,max:100,step:1,neutral:0,unit:"%"}
     ];
     const saved=read(key,{})||{},values={},controls=new Map();
     const presetKey="dk-kinehall.picture-presets.v1",perMediaKey="dk-kinehall.picture-per-media.v1";
@@ -3229,8 +3230,23 @@
       in:"SourceGraphic",in2:"dk-grain-opacity",mode:"soft-light"
     });
     grainFilter.append(grainNoise,grainMono,grainOpacity,grainBlend);
+    // Optional VLC-style brightness threshold. RGB outputs are binary white/black
+    // after Rec.709 luminance conversion; source alpha and decoder are retained.
+    const thresholdFilter=svgNode("filter",{
+      id:"dk-picture-brightness-threshold",x:0,y:0,width:"100%",height:"100%",
+      "color-interpolation-filters":"sRGB"
+    });
+    const thresholdLuma=svgNode("feColorMatrix",{
+      in:"SourceGraphic",type:"matrix",
+      values:"0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0.2126 0.7152 0.0722 0 0  0 0 0 1 0"
+    });
+    const thresholdTransfer=svgNode("feComponentTransfer");
+    const thresholdChannels=["R","G","B"].map(channel=>
+      svgNode("feFunc"+channel,{type:"discrete",tableValues:"0 1"}));
+    thresholdTransfer.append(...thresholdChannels);
+    thresholdFilter.append(thresholdLuma,thresholdTransfer);
     defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter,
-      posterizeFilter,edgeFilter,grainFilter);svg.append(defs);
+      posterizeFilter,edgeFilter,grainFilter,thresholdFilter);svg.append(defs);
     document.body.append(svg);
     const section=document.createElement("section");
     section.id="pictureEnhancements";section.className="player-settings-section dk-picture-settings";
@@ -3374,6 +3390,14 @@
       if(grainEngine?.apply(grainAlpha,values.filmGrain)){
         filters.push("url(#dk-picture-film-grain)");
       }
+      // Fixed monochrome luminance cutoff (not VLC's native adaptive filter).
+      // 0 is a complete bypass; nonzero values choose the black/white cutoff.
+      if(values.brightnessThreshold>0){
+        const cutoff=Math.round(values.brightnessThreshold*255/100);
+        const table=Array.from({length:256},(_,index)=>index<cutoff?"0":"1").join(" ");
+        for(const channel of thresholdChannels)channel.setAttribute("tableValues",table);
+        filters.push("url(#dk-picture-brightness-threshold)");
+      }
       // A neutral picture uses no filter at all. Do not alter overlays,
       // controls or artwork, and do not force CPU copies of each video frame.
       media.style.filter=filters.length?filters.join(" "):"";
@@ -3439,7 +3463,7 @@
       persistPicture();applyPicture();
     });
     const note=document.createElement("p");note.className="helper";
-    note.textContent="Picture adjustments affect playback only, not the original video or exported file. Film grain adds a subtle display-only texture and may use extra GPU resources. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Color warmth is a display tint, not calibrated white balance.";
+    note.textContent="Picture adjustments affect playback only, not the original video or exported file. Brightness threshold turns the displayed picture into black and white at a chosen cutoff (0 is Off). Film grain adds a subtle display-only texture and may use extra GPU resources. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Color warmth is a display tint, not calibrated white balance.";
     preset.addEventListener("change",()=>{
       const next=preset.value==="saved"?custom:builtins[preset.value];if(!next)return;
       Object.assign(values,validValues(next));applyPicture();persistPicture();

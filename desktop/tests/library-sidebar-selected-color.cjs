@@ -18,7 +18,8 @@ assert(contract.includes("background-color:#233f65!important"),"Unselected navig
 assert(contract.includes("background-color:#f5f7fb!important"),"Selected navigation remains white");
 assert(js.includes('home?"dkNavHome"'),"Home selection computed from current page");
 assert(js.includes('b.setAttribute("aria-current","page")'),"Selected sidebar semantic state propagated");
-assert(js.includes('navButton("dkNavRecordings","▣","DVR","DVR"'),"DVR still separate from Live TV");
+assert(js.includes('navButton("dkNavRecordings","▣","DVR Center","DVR Center"'),"DVR Center stays a separate Live TV destination");
+assert(js.includes('recordings?say("DVR Center","DVR Center")'),"DVR Center page heading matches the sidebar");
 assert(js.includes("window.DKDVR?.open();"),"DVR retains its standalone route");
 assert(css.includes("#showPlayer.dk-cinema-nav-button"),"Red Player selector kept");
 assert(css.includes("#8b2332!important"),"Existing red Player palette remains");

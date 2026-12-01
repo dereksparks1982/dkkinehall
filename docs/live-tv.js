@@ -537,7 +537,7 @@ const localBroadcastGuideSources=[
  localBroadcastGuide,
  "https://epgtalk.com/US_local_guide.xml.gz"
 ];
-const regionalGuides=Object.fromEntries(Object.entries({US:"US2",GB:"UK1",DE:"DE1",FR:"FR1",LT:"LT1",LV:"LV1",LU:"LU1",MX:"MX1",MY:"MY1",NG:"NG1",NL:"NL1",NO:"NO1",NZ:"NZ1",PA:"PA1",PE:"PE1",PH:"PH2",PL:"PL1",MT:"MT1",KZ:"KZ1",MN:"MN1"}).map(([country,tag])=>[country,"https://epgshare01.online/epgshare01/epg_ripper_"+tag+".xml.gz"]));
+const regionalGuides=Object.fromEntries(Object.entries({US:"US2",GB:"UK1",CA:"CA2",AU:"AU1",NZ:"NZ1",IE:"IE1",DE:"DE1",FR:"FR1",ES:"ES1",IT:"IT1",BE:"BE2",AT:"AT1",CH:"CH1",PT:"PT1",DK:"DK1",SE:"SE1",FI:"FI1",GR:"GR1",RO:"RO1",CZ:"CZ1",HU:"HU1",HR:"HR1",RS:"RS1",BA:"BA1",BG:"BG1",JP:"JP1",KR:"KR1",IN:"IN1",SG:"SG1",HK:"HK1",ID:"ID1",AE:"AE1",IL:"IL1",SA:"SA2",UA:"UA1",AR:"AR1",BR:"BR1",CL:"CL1",CO:"CO1",CR:"CR1",LT:"LT1",LV:"LV1",LU:"LU1",MX:"MX1",MY:"MY1",NG:"NG1",NL:"NL1",NO:"NO1",PA:"PA1",PE:"PE1",PH:"PH2",PL:"PL1",MT:"MT1",KZ:"KZ1",MN:"MN1"}).map(([country,tag])=>[country,"https://epgshare01.online/epgshare01/epg_ripper_"+tag+".xml.gz"]));
 
 function guideTargetRows(){
  const current=mode==="antenna"?[...tuner,...localChannels]:

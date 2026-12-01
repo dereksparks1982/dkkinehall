@@ -7,7 +7,8 @@ const path=require("node:path");
 const http=require("node:http");
 const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
-const CHANNEL_LIMIT=128,CLIENT_LIMIT=4;
+const CHANNEL_LIMIT=1024,CLIENT_LIMIT=4;
+const RADIO_GROUPS=[["GTA Vice City",150,["Wildstyle","Flash FM","Fever 105","V-Rock","Radio Espantoso","Emotion 98.3","Wave 103","K-Chat","VCPR","Custom Radio"]],["GTA V",400,["Los Santos Rock Radio","Non-Stop-Pop FM","Radio Los Santos","Channel X","Rebel Radio","Soulwax FM","East Los FM","West Coast Classics","Blue Ark","Worldwide FM","FlyLo FM","The Lowdown 91.1","Radio Mirror Park","Space 103.2","Vinewood Boulevard Radio","WCTR","Blaine County Radio","The Lab","blonded Los Santos 97.8 FM","Los Santos Underground Radio","iFruit Radio","Still Slipping Los Santos","Kult FM","The Music Locker Radio","MOTOMAMI Los Santos","Media Player","Self Radio"]],["Mafia Definitive Edition",600,["WLH 570","WBDS"]],["Mafia",602,["Original Soundtrack"]]];
 const STATION_AUDIO=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac)$/i;
 const STATION_MEDIA=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i;
 function stationComponent(value){const name=safeText(value,80);if(!name||name==="."||name===".."||/[\\/:*?"<>|]/.test(name)||name.startsWith("."))throw Error("Choose a valid station or network name");return name;}
@@ -325,6 +326,18 @@ class VirtualTV{
     fs.writeFileSync(this.lineupMarker,JSON.stringify({seeded:true,version:2}),{mode:0o600,flag:"wx"});
    }catch(_){/* Missing permissions must not prevent the main app starting. */}
   }
+  const radioMarker=path.join(this.base,"radio-lineup-v1.json");
+  if(!fs.existsSync(radioMarker)){try{this.restorePresets();this.restoreRadioPresets();fs.writeFileSync(radioMarker,"{}",{mode:0o600,flag:"wx"});}catch(_){}}
+ }
+ restoreRadioPresets(){
+  const used=new Set(this.channels.map(c=>String(c.number)));let added=0;
+  for(const [network,start,names] of RADIO_GROUPS)for(const [i,name] of names.entries()){
+   if(this.channels.some(c=>c.kind==="radio"&&c.network===network&&c.folderName===name))continue;
+   if(this.channels.length>=CHANNEL_LIMIT)break;
+   let n=start+i;while(used.has(String(n)))n++;used.add(String(n));
+   const c={id:randomBytes(8).toString("hex"),name,network,folderName:name,number:String(n),kind:"radio",era:"modern",filter:"",anchor:Math.floor(Date.now()/1000)};
+   this.channels.push(c);added++;
+  }if(added)this.persist();return added;
  }
  restorePresets(minNumber=1){
   let added=0;const now=Math.floor(Date.now()/1000);
@@ -480,16 +493,15 @@ class VirtualTV{
   return this.listening;
  }
  programme(channel,point){return point?{channel:channel.name,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
- currentProgramme(token){const clients=[...this.clients].filter(c=>c.token===token&&!c.stopped&&c.programme);return clients.at(-1)?.programme||null;}
+ currentProgramme(token){const clients=[...this.clients].filter(c=>c.token===token&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,completed:c.completed||null}:null;}
  async status(){
   const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
 
   const rows=[],programs=[],{pools,plans}=this.schedule(catalog,now);
   for(const c of this.channels){
    const items=pools.get(c.id)||[],current=scheduledPoint(plans[c.id],items,now);
-   if(!items.length)continue;
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
-     guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,
+     guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,offAir:!items.length,network:c.network||"",radio:c.kind==="radio",
      estimated:items.some(x=>x.estimated),current:current?.title||"",programme:this.programme(c,current)});
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
@@ -500,7 +512,7 @@ class VirtualTV{
  }
  async handle(action,value){
   if(action==="status")return this.status();
-  if(action==="restore-presets"){this.restorePresets();return this.status();}
+  if(action==="restore-presets"){this.restorePresets();this.restoreRadioPresets();return this.status();}
   if(action==="create-radio"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Station limit reached");
    const name=stationComponent(value?.name),network=stationComponent(value?.network||"Personal Radio");
@@ -509,7 +521,7 @@ class VirtualTV{
    const c={id:randomBytes(8).toString("hex"),name,network,folderName:name,number:String(number),kind:"radio",era:"modern",filter:"",anchor:Math.floor(Date.now()/1000)};
    this.stationFolder(c,true);this.channels.push(c);this.persist();return this.status();
   }
-  if(action==="station-folder"){const c=this.channels.find(c=>c.id===String(value)&&c.kind==="radio");if(!c)throw Error("Unknown radio station");return this.stationFolder(c);}
+  if(action==="station-folder"){const c=this.channels.find(c=>c.id===String(value)&&c.kind==="radio");if(!c)throw Error("Unknown radio station");return this.stationFolder(c,true);}
   if(action==="create"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Virtual channel limit reached");
    const name=safeText(value?.name,80),kind=value?.kind,era=value?.era;
@@ -517,7 +529,7 @@ class VirtualTV{
    const filter=safeText(value?.filter,80),used=new Set(this.channels.map(c=>String(c.number)));
    const number=String(Array.from({length:CHANNEL_LIMIT},(_,i)=>901+i).find(i=>!used.has(String(i))));
    const c={id:randomBytes(8).toString("hex"),name,number,kind,era,filter,anchor:Math.floor(Date.now()/1000)};
-   if(!this.chosen(c,this.catalog()).length)throw Error("No matching indexed media. Change content or keyword.");
+   // Empty stations remain visible as Off Air until matching media is available.
    this.channels.push(c);this.persist();return this.status();
   }
   if(action==="remove"){
@@ -533,7 +545,7 @@ class VirtualTV{
    const status=await this.status().catch(()=>null);if(!status)return res.writeHead(503).end();
    let body="",mime="";
    if(pathname==="/channels.m3u"){
-    mime="audio/x-mpegurl";body="#EXTM3U\n"+status.rows.map(r=>"#EXTINF:-1 tvg-id=\""+r.guideId+"\" tvg-chno=\""+r.number+"\" group-title=\"My TV\","+r.name.replace(/[\r\n,]/g," ")+"\n"+r.url+"\n").join("");
+    mime="audio/x-mpegurl";body="#EXTM3U\n"+status.rows.filter(r=>!r.offAir).map(r=>"#EXTINF:-1 tvg-id=\""+r.guideId+"\" tvg-chno=\""+r.number+"\" group-title=\"My TV\","+r.name.replace(/[\r\n,]/g," ")+"\n"+r.url+"\n").join("");
    }else{
     mime="application/xml";const ts=t=>new Date(t*1000).toISOString().replace(/[-:T]/g,"").slice(0,14)+" +0000";
     body="<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv generator-info-name=\"DK Kinehall\">";
@@ -596,7 +608,7 @@ class VirtualTV{
    child.stderr.on("data",value=>{stderr=(stderr+value).slice(-1600);});
    child.stdout.on("data",buf=>{
     if(client.stopped||res.destroyed)return;
-    if(!produced)client.programme=this.programme(channel,point);
+    if(!produced)client.programme={...this.programme(channel,point),offsetAtStart:point.offset,instance:randomBytes(8).toString("hex")};
     produced=true;clearTimeout(startup);
      if(!startedOutput){startedOutput=true;
      res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
@@ -610,7 +622,7 @@ class VirtualTV{
     if(!produced||code!==0){
       recover(point,/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
      }
-     retries=0;setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
+     client.completed=client.programme?{...client.programme,finishedAt:Date.now()}:null;retries=0;setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
    });
   };
   void playNext().catch(e=>fail(safeText(e.message,220)));

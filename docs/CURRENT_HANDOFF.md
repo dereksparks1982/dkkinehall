@@ -1,35 +1,35 @@
-# CURRENT BUILD HANDOFF (TEMPORARY)
+# CURRENT BUILD HANDOFF (replace in place, not permanent)
 
-**Date:** 2026-12-01. **Delete this file when its information has been incorporated into the authoritative technical roadmap and current implementation, or replace it on the next thread transition. Do not accumulate numbered handoff files.** This is not user-facing README material.
+Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
-## Owner instructions in effect
+## Active owner directions
+- Repository: https://github.com/dereksparks1982/dkkinehall ; **single main branch**, no GitHub Actions, no experimental release branch. User says **build** to authorize changes. Do not supply local-update commands unless requested. No gratuitous version bump.
+- **Priority shifted to DVR and Live TV. VLC parity is shelved.** Integrate parts thoughtfully, prefer original reliable Player, existing indexer, tuner, current IPTV guide, native P2P/yt-dlp DVR.
+- **Virtual television networks**: always advancing clock-based movies/episodes; central Live TV EPG. Normal channels get *modern/current* commercials so user can stay informed. Only retro-specific channels get era-matched commercials. Commercial insertion/source discovery must be automatic, not manual. Current code has scheduling foundation but NO automatic ad content feed.
+- Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
+- Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.
 
-- Original repository: `dereksparks1982/dkkinehall`, **one branch: `main`**. Build/commit only when requested; no GitHub Actions, no experimental/dev releases, and no needless version bumps. Keep the product README short; detailed implementation notes in `docs/ROADMAP.md` and dedicated technical plans.
-- Priority: **finish VLC feature parity with grouped/native-source integrations** first, before migrating yt-dlp/P2P to DVR. Target reliable playback and DVD/network/audio/capture coverage; owner accepts replacing incomplete implementations when necessary, but preserve currently reliable playback rather than tearing it apart.
-- UI: Home **blue even when active**; other sidebar destinations **blue inactive, white active**; Player **red unchanged**. In the Library sidebar, new **DVR** button immediately after Collections and before Player. Its stable code ID is still `dkNavRecordings` to minimize regression. It currently opens the pre-existing Live TV schedule/recording manager via `DKLiveTV.openRecordings()`; **this is not yet the download/P2P center**.
-- Post-parity phase: DVR = unified YouTube/other supported downloads through yt-dlp, reuse proven native P2P, existing screen/window capture, TV DVR, job history, preview/real quality evaluation and *explicit* optional Add to Library. No ad tracking or personal data upload; no forced sign-in/cloud account. Long-term local household profiles are later, not a prerequisite here.
-- Release intent: user may eventually publicize Kinehall but prefers near-finished reliability and manageable support requests, not early high-volume audience development.
+## Current committed source
+- DVR Center separate from Live TV. docs/dvr-center.js + desktop/dvr-center.cjs implement yt-dlp saved jobs and optional real native DK Media Plus libtorrent P2P helper. Original TV DVR remains independent. See docs/DVR_INTEGRATION_PLAN.md for precise acceptance gaps.
+- Virtual TV: desktop/virtual-tv.cjs is a new isolated local source clock/EPG/MPEG-TS service. desktop/library-host.cjs and desktop/library-preload.cjs wire guarded virtual channel IDs through current Player without opening arbitrary localhost streams. docs/live-tv.js and docs/live-tv.css add a Virtual TV channel manager and existing-guide integration. docs/library.html revisioned.
+- Packaging: maintenance/library_bundle.py and maintenance/sync_original_runtime.py include the virtual engine in the original embedded Linux runtime. No separate executable/app.
+- Home selected white / inactive blue CSS override: docs/library-home.css; Discover fixed-size content wrapper: docs/library-home.js, docs/library-home.css; docs/library.html revisions updated.
+- Durable integration blueprint: docs/VIRTUAL_TV_INTEGRATION_PLAN.md. Read that for **what remains missing** (auto commercials, metadata presets, stable schedule snapshots, virtual DVR, Threadfin-style source aggregation, installed verification).
+- **Status:** source committed to main, not a proven installed Ubuntu 24/7 broadcaster. Do not claim commercial auto-insertion, successful virtual DVR recordings, or actual film playback acceptance from source commits alone.
 
-## Current code entrypoints
+## Source-preserving follow-up order
+1. Inspect current main; do not overwrite prior changes. Confirm native packaging and syntax/source regression checks.
+2. Stabilize actual virtual TV stream playback, EPG timing, source duration cache and slow/missing USB disk recovery; maintain Player and other Live TV sources.
+3. Smart genre/cast/era-matched virtual networks, then real IPTV aggregation/export, legitimate automatic current commercial source, virtual TV programme DVR.
+4. Confirm on existing Ubuntu standalone app only when user explicitly asks to update locally; preserve backups and single updater policy.
 
-- `docs/library-home.js`, `docs/library-home.css`, `docs/library.html` (sidebar and styles; HTML has asset versions to invalidate cached JS/CSS).
-- `docs/live-tv.js` (existing TV recording manager and `openRecordings()`), `docs/player.js` and `desktop/library-host.cjs` (existing screen-recording bridge). `desktop/codec-host.cjs` (media inspection/format support), `desktop/library-indexer.cjs` (owned local library indexing).
-- User-facing overview: `README.md`; technical truth: `docs/ROADMAP.md`. Source-state test: `desktop/tests/library-sidebar-selected-color.cjs`.
-- Exact future DVR source list, architecture and acceptance steps: **[DVR_INTEGRATION_PLAN.md](DVR_INTEGRATION_PLAN.md)**. Avoid re-reading gigantic old repos from scratch: old repo `dereksparks1982/dkmediaplus` main pinned to commit `6b99ca5244cbbc5d24a104e033b9106e649782be` for this analysis. Native `src/p2p_engine.{hpp,cpp}`, `src/p2p_stream_server.{hpp,cpp}`, `src/ytdlp_stream_server.{hpp,cpp}`, `src/youtube_compat.{hpp,cpp}` and `modules-p2p-network.js`. libtorrent-rasterbar required for real P2P; stub mode is not functional. yt-dlp stream feeder is NOT a saved-file downloader on its own. Adapt backend, don't replace UI.
+## Navigation
+- docs/VIRTUAL_TV_INTEGRATION_PLAN.md
+- docs/DVR_INTEGRATION_PLAN.md
+- docs/ROADMAP.md (large historical roadmap, top section takes precedence)
+- docs/library-home.js + .css (Discover/Home)
+- docs/live-tv.js + .css, desktop/virtual-tv.cjs (virtual TV)
+- desktop/library-host.cjs, desktop/library-preload.cjs (IPC)
+- maintenance/library_bundle.py and sync_original_runtime.py (runtime packaging)
 
-## Important latest stability notes
-
-- User recently confirmed playback regression fixed after original Library Play was made immediate through `play-now` mode in `docs/queue-autoplay.js`, `docs/player.js` (December 1 main commits).
-- Preserve the visible large, white-on-dark playback-error notifications, automatic next-episode behavior, Next Up newest-first order and original Player/Library controls.
-- Current sidebar route has been integrated; installed-UI testing of the latest label/color revision has not been confirmed in this thread.
-- The official update command is in README and `maintenance/update_existing_linux.sh`; only provide it when asked to update locally.
-
-## Handoff hygiene
-
-This one file should be revised in place, not copied with timestamps. After completing DVR transfer and making the roadmap authoritative, **delete `docs/CURRENT_HANDOFF.md`**. Don't put a diary into README. Do not create a pile of `HANDOFF_*.md` files.
-
-## Next ordered work
-
-1. Finish remaining VLC native parity batches and reconcile `docs/ROADMAP.md` against code, with no cosmetic one-feature increments.
-2. At owner's direction after that, implement the `docs/DVR_INTEGRATION_PLAN.md` phases, starting with one DVR job list that preserves Live TV; yt-dlp saved-file tasks; old C++ P2P native integration; existing capture unification; quality probe and opt-in Library import.
-3. Verify installed standalone workflows before claiming parity or opening public promotion.
+No forced account/TLS/pairing for home viewing; no viewing-history ad trackers; user owns source media; preserve third-party licenses. If documentation conflicts, current owner's most recent request wins.

@@ -1,3 +1,9 @@
+## 1.41.0 Large-library catalogue path cache (2026-12-01)
+
+Reuse successful My TV file existence, canonical path and modification-time checks for 60 seconds across catalogue metadata publications. Cache entries are scoped to assigned source roots and pruned to current catalogue rows. Explicit refresh and tuning recovery invalidate the cache. Actual playback retains direct file validation. Guide availability may briefly lag a disconnected drive or changed file; no media files are modified. UI virtualization and installed performance benchmarks remain pending.
+
+---
+
 ## 1.40.0 Large-library duration cache (2026-12-01)
 
 Batch My TV background duration-cache writes in five-second windows instead of rewriting both channel configuration and the entire duration cache after each successful probe. Persist actual tuning duration corrections and flush pending changes at graceful shutdown. Atomic file replacement retained. Owner reports 25,000 videos. Unexpected termination can lose the latest unflushed probe results; those can be recomputed. Catalogue scan I/O, UI virtualization, installed benchmarks and release tagging remain pending.

@@ -7,8 +7,8 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const src=read("docs/dvr-center.js"),css=read("docs/dvr-center.css");
 const libraryCSS=read("docs/library-home.css"),html=read("docs/library.html");
 new vm.Script(src);
-assert(html.includes("dvr-center.js?v=20261201-dvr-maximize7"));
-assert(html.includes("dvr-center.css?v=20261201-dvr-maximize7"));
+assert(html.includes("dvr-center.js?v=20261201-dvr-trackers6"));
+assert(html.includes("dvr-center.css?v=20261201-dvr-trackers6"));
 assert(css.includes(".dk-dvr-table-area")&&css.includes(".dk-dvr-inspector"));
 assert(css.includes(".dk-dvr-splitter")&&src.includes("setPointerCapture"));
 assert(libraryCSS.includes("max-height:var(--dk-nav-height)!important"));
@@ -24,7 +24,7 @@ assert(src.includes('command("stream-stop",{id:job.id})'),"P2P local preview can
 class Node {
  constructor(tag){
   this.tagName=tag;this.children=[];this.className="";this.dataset={};this.attributes={};
-  this.style={setProperty:()=>{},removeProperty:()=>{}};this.hidden=false;this.parentElement=null;
+  this.style={setProperty:()=>{}};this.hidden=false;this.parentElement=null;
   this.events={};this.textContent="";this.value="";
   this.classList={add:()=>{},remove:()=>{},contains:()=>false};
  }

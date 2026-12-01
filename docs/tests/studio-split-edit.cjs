@@ -16,5 +16,5 @@ assert(source.includes("previewFiles.set(after.id,file)"));
 assert(source.includes("previewUrls.set(after.id,URL.createObjectURL(file))"));
 assert(source.includes("selectedClip+=1;save();render()"));
 assert(source.includes("The source file is unchanged."));
-assert(html.includes("library-home.js?v=20261201-studio-workstation14"));
+assert(html.includes("library-home.js?v=20261201-studio-split12"));
 console.log("DK Studio split-at-playhead source contract PASS");

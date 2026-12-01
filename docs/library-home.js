@@ -2538,8 +2538,6 @@ function openStudio(workspace="video"){
  const existing=$("dkStudio");
  if(existing?.open){existing.dispatchEvent(new CustomEvent("dk-studio-workspace",{detail:initial}));return;}
  const dlg=studioDialog("dkStudio","DK Studio","Студия ДК");if(!dlg)return;
- // The editor fills its own workstation rather than opening as a resizable utility menu.
- dlg.classList.add("dk-menu-no-resize","dk-studio-workstation");
  let projects=studioRead(),kind=initial,selected=null,studioView="edit",selectedClip=-1;
  const previewUrls=new Map(),previewFiles=new Map();
  dlg.addEventListener("close",()=>{for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();});
@@ -2570,46 +2568,6 @@ function openStudio(workspace="video"){
  cover:[],
  restore:[["Convert / export footage","Преобразование и экспорт видео","video-conversion"],["Broadcast Diagnostics","Диагностика вещания","broadcast-diagnostics"],["Extract audio for repair","Извлечь звук для обработки","audio-extraction"]]
  };
- const studioClock=seconds=>{
-  if(!Number.isFinite(seconds)||seconds<0)return "00:00:00.0";
-  const t=Math.floor(seconds);
-  return String(Math.floor(t/3600)).padStart(2,"0")+":"+
-   String(Math.floor(t%3600/60)).padStart(2,"0")+":"+
-   String(t%60).padStart(2,"0")+"."+Math.min(9,Math.floor((seconds-t)*10));
- };
- const clipLength=asset=>{
-  const start=Math.max(0,Number(asset.in)||0),out=Number(asset.out);
-  const end=Number.isFinite(out)&&out>start?out:Number(asset.duration);
-  return Number.isFinite(end)&&end>start?end-start:null;
- };
- function makeTimelineRuler(assets){
-  const ruler=create("div","dk-studio-timeline-ruler");
-  ruler.setAttribute("aria-label","Sequence time ruler");
-  const footage=assets.filter(asset=>(asset.track||"video")==="video");
-  const lengths=footage.map(clipLength);
-  const total=footage.length&&lengths.every(value=>value!==null)?lengths.reduce((a,b)=>a+b,0):null;
-  for(let tick=0;tick<7;tick++){
-   const label=total!==null?studioClock(total*tick/6).slice(0,8):tick===0?"00:00:00":"";
-   const mark=create("span","dk-studio-ruler-mark",label);
-   mark.setAttribute("aria-hidden","true");ruler.append(mark);
-  }
-  return ruler;
- }
- function makeEmptyEditor(){
-  const viewer=create("section","dk-studio-viewer");
-  viewer.setAttribute("aria-label","Studio source viewer");
-  viewer.append(create("span","dk-studio-viewer-label","SOURCE VIEWER"),
-   create("div","dk-studio-viewer-empty","Import media into the Media Pool and select a source to preview."));
-  const timeline=create("section","dk-studio-timeline"),heading=create("div","dk-studio-timeline-title");
-  heading.append(create("strong","","SEQUENCE 01"),create("span","dk-studio-timeline-hint","Source-reference timeline"));
-  timeline.append(heading,makeTimelineRuler([]));
-  for(const [track,name] of [["video","V1 · VIDEO"],["audio","A1 · AUDIO"],["subtitle","S1 · SUBTITLES"]]){
-   const lane=create("div","dk-studio-timeline-lane"),clips=create("div","dk-studio-timeline-clips");
-   lane.dataset.track=track;clips.append(create("span","dk-studio-timeline-empty","Add a source to begin"));
-   lane.append(create("span","dk-studio-timeline-track",name),clips);timeline.append(lane);
-  }
-  body.append(viewer,timeline);
- }
  function showCover(p,container){
   const options=p.options||{},controls=create("div","dk-studio-fields"),preview=create("div","dk-cover-preview");
   const o=(key,value)=>{option(p,key,value);draw();};
@@ -2676,22 +2634,17 @@ function openStudio(workspace="video"){
   body.append(quick);
   const p=active();
   if(!p){
-   if(kind==="video")makeEmptyEditor();
-   else body.append(create("div","dk-studio-viewer-empty","Create or select a project to start working."));
-   inspector.append(create("p","helper","Choose or create a project from the Media Pool. Your source files stay untouched."));
+   body.append(create("div","dk-studio-viewer-empty","Create or select a project to see the viewer and timeline."));
+   inspector.append(create("p","helper","Choose a project from the Media Pool."));
    return;
   }
   if(kind==="video"){
    const viewer=create("section","dk-studio-viewer");
    const chosen=p.assets?.[selectedClip],src=chosen?.id&&previewUrls.get(chosen.id);
    let previewMedia=null;
-   viewer.setAttribute("aria-label","Studio source viewer");
-   viewer.append(create("span","dk-studio-viewer-label",src?"SOURCE VIEWER · "+chosen.name:"SOURCE VIEWER · NO CLIP LOADED"));
-   const monitorClock=create("output","dk-studio-monitor-timecode","00:00:00.0");
-   monitorClock.setAttribute("aria-label","Source time");viewer.append(monitorClock);
+   viewer.append(create("span","dk-studio-viewer-label",src?"SOURCE VIEWER":"SOURCE VIEWER · NO CLIP LOADED"));
    if(src){
     const media=create("video","dk-studio-preview-video");media.controls=true;media.preload="metadata";media.src=src;
-    media.addEventListener("timeupdate",()=>{monitorClock.textContent=studioClock(media.currentTime);});
     previewMedia=media;
     media.setAttribute("aria-label","Preview "+chosen.name);viewer.append(media);
     media.addEventListener("loadedmetadata",()=>{
@@ -2706,10 +2659,8 @@ function openStudio(workspace="video"){
      "Select a clip in the timeline or add a local source to preview."));
    }
    body.append(viewer);
-   const timeline=create("section","dk-studio-timeline"),timelineTitle=create("div","dk-studio-timeline-title");
-   timelineTitle.append(create("strong","","SEQUENCE 01"),
-    create("span","dk-studio-timeline-hint","References only · originals untouched"));
-   timeline.append(timelineTitle,makeTimelineRuler(p.assets||[]));
+   const timeline=create("section","dk-studio-timeline");
+   timeline.append(create("div","dk-studio-timeline-title", "Timeline · sequence planning"));
    for(const [lane,label] of [["video","V1 · VIDEO"],["audio","A1 · AUDIO"],["subtitle","S1 · SUBTITLES"]]){
     const line=create("div","dk-studio-timeline-lane"),head=create("span","dk-studio-timeline-track",label),clips=create("div","dk-studio-timeline-clips");
     line.dataset.track=lane;
@@ -2722,11 +2673,6 @@ function openStudio(workspace="video"){
        " "+inAt.toFixed(1)+"s → "+(Number.isFinite(outAt)&&outAt>inAt?outAt.toFixed(1)+"s":"end")));
      }
      clip.classList.add("dk-studio-timeline-clip");
-     const length=clipLength(asset);
-     if(length!==null){
-      clip.style.flex="0 0 "+Math.max(105,Math.min(430,Math.round(length*2)))+"px";
-      clip.append(create("small","dk-studio-clip-duration",studioClock(length)));
-     }
      clip.dataset.track=lane;clip.setAttribute("aria-pressed",String(selectedClip===index));
      clip.title=asset.name+" · Select to inspect"+(previewUrls.has(asset.id)?" and preview":"");
     }

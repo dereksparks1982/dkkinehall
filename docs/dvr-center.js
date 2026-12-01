@@ -130,15 +130,20 @@
   const fitHeight=h=>Math.max(320,Math.min(1600,Math.round(h)));
   function applyWindowSize(width,height){
    if(!workspace)return;
-   panel.dataset.resized="true";
    panel.style.width=fitWidth(width)+"px";
    workspace.style.height=fitHeight(height)+"px";
   }
   function resetWindowSize(){
-   delete panel.dataset.resized;
    panel.style.removeProperty("width");
    workspace?.style.removeProperty("height");
    try{localStorage.removeItem(sizeKey);}catch(_){}
+  }
+  function restoreWindowSize(){
+   try{
+    const saved=JSON.parse(localStorage.getItem(sizeKey)||"null");
+    if(saved&&Number.isFinite(saved.width)&&Number.isFinite(saved.height))
+     applyWindowSize(saved.width,saved.height);
+   }catch(_){}
   }
   sizeGrip.addEventListener("pointerdown",event=>{
    if(event.button!==0||!workspace)return;
@@ -154,6 +159,7 @@
   const stopSizing=event=>{
    if(!draggingSize||draggingSize.id!==event.pointerId)return;
    draggingSize=null;
+   try{localStorage.setItem(sizeKey,JSON.stringify({width:panel.getBoundingClientRect().width,height:workspace.getBoundingClientRect().height}));}catch(_){}
   };
   sizeGrip.addEventListener("pointerup",stopSizing);
   sizeGrip.addEventListener("pointercancel",stopSizing);
@@ -164,6 +170,7 @@
     (event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),
     workspace.getBoundingClientRect().height+
     (event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0));
+   try{localStorage.setItem(sizeKey,JSON.stringify({width:panel.getBoundingClientRect().width,height:workspace.getBoundingClientRect().height}));}catch(_){}
   });
   window.addEventListener("resize",()=>{
    if(panel?.hidden||!workspace||!panel.style.width)return;
@@ -230,7 +237,7 @@
   notice=el("p","dk-dvr-alert");notice.hidden=true;notice.setAttribute("role","alert");
   panel.append(headline,tools,controls,notice,workspace,footer,sizeReset,sizeGrip);
   $("libraryStatus").after(panel);
-  resetWindowSize();
+  restoreWindowSize();
   panel.addEventListener("keydown",event=>{
    if(event.target.closest("input,select,textarea,button")||!["ArrowUp","ArrowDown"].includes(event.key))return;
    const rows=ordered(),at=rows.findIndex(job=>byId(job)===chosen);
@@ -601,7 +608,6 @@
  }
  function open(){
   init();window.DKLiveTV?.close();
-  resetWindowSize(); // Always occupy the full page on navigation.
   panel.hidden=false;panel.parentElement.classList.add("dk-dvr-active");
   window.dispatchEvent(new Event("dk-live-route-change"));
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(active())void draw();},3000);

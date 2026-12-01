@@ -1738,3 +1738,17 @@ html.dk-standalone body .dk-cinema.dk-cinema-large-title-posters:not(.dk-library
   grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))!important;
  }
 }
+
+/* DVR only: the old hidden topbar occupied an unused 8px grid row.
+ * Reclaim the full content cell beneath the OS title bar and beside the
+ * sidebar, preserving the fixed footer and all other Library page layouts. */
+html.dk-standalone .library-shell.dk-cinema:has(>main.dk-dvr-active){
+ grid-template-rows:minmax(0,1fr)!important;
+}
+html.dk-standalone .library-shell.dk-cinema:has(>main.dk-dvr-active)>.topbar{
+ display:none!important;
+}
+html.dk-standalone .library-shell.dk-cinema>main.dk-dvr-active{
+ grid-row:1!important;
+ padding:0 clamp(5px,.7vw,10px) 4px!important;
+}

@@ -1,3 +1,12 @@
+## DVR Centre opening and page-fit repair (2026-12-01)
+
+- Root cause: `open()` called `resetWindowSize()` although that function was defined only inside `init()`, causing a `ReferenceError` before DVR could open. The original reset handler, workspace and size state now share the enclosing DVR module scope and are reused on Open, Reopen and Reset.
+- DVR Centre alone now removes the invisible 8-pixel title/header grid row. Its existing workspace fills the page to the right of the navigation sidebar, beneath the native window title bar and above the app footer. Studio and other pages are unaffected.
+- No P2P, yt-dlp, DVR recording, video playback or user media data were modified. Manual resizing remains session-only.
+- Source regression tests cover the opening path, reopening after close, preserved mixed-job controls, and route-scoped layout. Physical Ubuntu window acceptance is still pending.
+
+---
+
 ## Collection-only Rescan Movies and Rescan TV (2026-12-01)
 
 - **Movies page:** The **Rescan Movies** button sits immediately next to **Add Folder** in the collection's existing action row.

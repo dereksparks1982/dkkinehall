@@ -7,12 +7,16 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const src=read("docs/dvr-center.js"),css=read("docs/dvr-center.css");
 const libraryCSS=read("docs/library-home.css"),html=read("docs/library.html");
 new vm.Script(src);
-assert(html.includes("dvr-center.js?v=20261201-page-fit8"));
+assert(html.includes("dvr-center.js?v=20261201-open-repair9"));
 assert(html.includes("dvr-center.css?v=20261201-page-fit8"));
 assert(css.includes(".dk-dvr-table-area")&&css.includes(".dk-dvr-inspector"));
 assert(css.includes(".dk-dvr-splitter")&&src.includes("setPointerCapture"));
 assert(libraryCSS.includes("max-height:var(--dk-nav-height)!important"));
 assert(libraryCSS.includes("white-space:nowrap!important"));
+assert(libraryCSS.includes("grid-template-rows:minmax(0,1fr)!important"),"DVR does not reserve hidden topbar");
+assert(libraryCSS.includes("grid-row:1!important"),"DVR content starts in first grid row");
+assert(src.indexOf("function resetWindowSize(){")<src.indexOf("function init(){"),"Reset is callable by DVR open");
+
 assert(src.includes('bridge.dvrCenter("status")')&&src.includes('bridge.liveTvDVR("status")'));
 assert(src.includes('command("file-priority"')&&src.includes('tvCommand("cancel",job.id)'));
 assert(src.includes('tvCommand("remove-job",job.id)'),"Finished TV history can be cleared without deleting media");
@@ -91,5 +95,10 @@ vm.runInNewContext(src,{window,document,Event:class Event{},setInterval:()=>1,cl
  const footer=findClass(panel,"dk-dvr-footer");
  assert.equal(footer.children.length,3,"Transfer totals and engine status are visible");
  window.DKDVR.close();
- console.log("DK DVR unified classic manager: source and simulated mixed-job UI PASS");
+ // Regression: open() must never call an init-local function.
+ assert.doesNotThrow(()=>window.DKDVR.open(),"DVR must reopen without ReferenceError");
+ assert.equal(panel.hidden,false,"Reopened DVR is visible");
+ assert.equal(panel.dataset.dvrUserSize,undefined,"Opening restores page-fit sizing");
+ window.DKDVR.close();
+ console.log("DK DVR unified classic manager: open/reopen and mixed-job UI PASS");
 })().catch(e=>{console.error(e);process.exitCode=1;});

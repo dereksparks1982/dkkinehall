@@ -21,10 +21,21 @@
  const statesActive=new Set(["queued","downloading","recording","getting-metadata","seeding"]);
  const statesError=new Set(["failed","interrupted","missed","cancelled"]);
  let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
+ let workspace=null,draggingSize=null;
+ const sizeKey="dk-kinehall.dvr-centre-size.v1";
  let address=null,quality=null,refreshTimer=null,loading=false,acting=false,requestId=0,error="";
  let downloads=null,tv=null,jobs=[],chosen=null,filter="all",tab="general",sortKey="added",sortDirection=-1;
  let detailHeight=250,trackers=new Map(),previewLinks=new Map(),pendingStreamWatch=null;
  const active=()=>panel&&!panel.hidden;
+ // Shared by the Reset button and open(). Keeping this at module scope
+ // prevents the ReferenceError caused by defining it only inside init().
+ function resetWindowSize(){
+  if(!panel)return;
+  delete panel.dataset.dvrUserSize;
+  panel.style.removeProperty("width");
+  workspace?.style.removeProperty("height");
+  try{localStorage.removeItem(sizeKey);}catch(_){}
+ }
  const current=()=>jobs.find(x=>byId(x)===chosen)||null;
  function normalizeStatus(data,television){
   const out=[];
@@ -120,12 +131,10 @@
   const title=el("div","dk-dvr-heading");title.append(el("h2","","DVR Centre"),el("span","","Downloads · P2P · TV recordings"));
   summary=el("div","dk-dvr-summary");headline.append(title,summary);
   // Match the Player's arrow + Reset interaction without changing the DVR engines.
-  const sizeKey="dk-kinehall.dvr-centre-size.v1";
   const sizeReset=button("Reset",()=>resetWindowSize(),"dk-dvr-size-reset");
   sizeReset.setAttribute("aria-label","Reset DVR Centre size");
   const sizeGrip=button("⇲",()=>{},"dk-dvr-size-grip");
   sizeGrip.setAttribute("aria-label","Resize DVR Centre");sizeGrip.title="Drag to resize DVR Centre";
-  let workspace=null,draggingSize=null;
   const fitWidth=w=>Math.max(Math.min(480,panel.parentElement?.clientWidth||480),Math.min(Math.round(w),panel.parentElement?.clientWidth||Math.round(w)));
   const fitHeight=h=>Math.max(320,Math.min(1600,Math.round(h)));
   function applyWindowSize(width,height){
@@ -133,12 +142,6 @@
    panel.dataset.dvrUserSize="true";
    panel.style.width=fitWidth(width)+"px";
    workspace.style.height=fitHeight(height)+"px";
-  }
-  function resetWindowSize(){
-   delete panel.dataset.dvrUserSize;
-   panel.style.removeProperty("width");
-   workspace?.style.removeProperty("height");
-   try{localStorage.removeItem(sizeKey);}catch(_){}
   }
   sizeGrip.addEventListener("pointerdown",event=>{
    if(event.button!==0||!workspace)return;

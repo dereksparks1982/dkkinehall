@@ -336,6 +336,7 @@ class VirtualTV{
    if(this.channels.length>=CHANNEL_LIMIT)break;
    let n=start+i;while(used.has(String(n)))n++;used.add(String(n));
    const c={id:randomBytes(8).toString("hex"),name,network,folderName:name,number:String(n),kind:"radio",era:"modern",filter:"",anchor:Math.floor(Date.now()/1000)};
+   try{this.stationFolder(c,true);}catch(_){/* Folder can be created on first import if Videos is unavailable. */}
    this.channels.push(c);added++;
   }if(added)this.persist();return added;
  }

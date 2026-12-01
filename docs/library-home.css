@@ -764,3 +764,8 @@ html.dk-standalone body:has(.library-shell) .dk-library-settings-heading .dk-ui-
 .dk-discovery-source-row{display:flex;flex-wrap:wrap;gap:6px;max-height:74px;overflow:auto;scrollbar-width:thin}
 .dk-discovery-source-chip{display:inline-flex;align-items:center;padding:5px 8px;min-height:29px;border:1px solid rgba(245,226,221,.42);border-radius:7px;color:#f5eae6;background:rgba(18,13,19,.72);font-size:.72rem;text-decoration:none}
 .dk-discovery-source-chip:is(:hover,:focus-visible){outline:1px solid #ece2da;background:rgba(47,34,39,.94)}
+
+/* Compact per-provider subscription preference under Discover searches. */
+.dk-discovery-provider{display:inline-flex;align-items:center;gap:3px;max-width:100%;white-space:nowrap}
+.dk-discovery-service-toggle{border:1px solid rgba(245,226,221,.25);border-radius:6px;color:#e0d4d0;background:rgba(18,13,19,.62);padding:5px;font-size:.66rem;min-height:29px;cursor:pointer}
+.dk-discovery-service-toggle:is(:hover,:focus-visible){outline:1px solid #ece2da}

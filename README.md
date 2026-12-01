@@ -10,7 +10,7 @@
 
 ## Features
 
-- **Movies and TV:** Browse a poster-based library, collections, Continue Watching and Up Next. Open a title's details to play it or add it to your queue.
+- **Movies and TV:** Switch between cards and compact lists across Home, movies, TV, collections, Continue Watching and Up Next. Open a title's details to play it or add it to your queue.
 - **Local playback:** Play a wide range of modern and older video and audio formats with the available bundled codecs. Support depends on the file and installed runtime.
 - **Player controls:** Chapters, embedded and nearby subtitles, audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat and shuffle.
 - **Picture and sound:** Picture adjustments and presets, audio enhancements, sound-device options, and volume up to 200% where supported.
@@ -18,8 +18,8 @@
 - **DVR Center:** One compact, classic desktop-style manager for Live TV recording jobs, yt-dlp video downloads and magnet/torrent transfers through the DK Media Plus P2P engine when installed. View and sort all jobs in one table, manage supported controls and inspect files, peers, trackers and scheduled recordings. The Linux updater registers Kinehall as the magnet-link handler. Download or record only media you have permission to save.
 - **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.
 - **Media tools:** Convert, trim, join, inspect and record supported media using the integrated tools.
-- **Discover:** Explore suggestions beyond your own library and open external service links. Links are not confirmation that a title is available to stream.
-- **Optional home server:** Private Jellyfin integration for sharing your library on your local network.
+- **Discover:** Compact, minimizable suggestions with right-click decade, genre and movie/TV preferences. Open external service links; they are not confirmation a title is available to stream.
+- **Optional home viewer:** Browse your library and use a read-only companion display for the currently playing title and progress. Jellyfin integration is also available.
 
 Local playback does **not** require a subscription, an account or an internet connection. Online artwork, streaming and discovery features may use external services.
 

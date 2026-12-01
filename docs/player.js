@@ -3643,6 +3643,7 @@
         marqueeOverlay.style.color=marqueePrefs.color;
         marqueeOverlay.style.opacity=String(marqueePrefs.opacity/100);
         marqueeOverlay.textContent=marqueePrefs.text;
+        marqueeOverlay.style.width="auto";
         marqueeOverlay.style.maxWidth=Math.max(1,screen.clientWidth*.8)+"px";
         const measured=marqueeOverlay.getBoundingClientRect();
         const rect=logoEngine.placeBox({

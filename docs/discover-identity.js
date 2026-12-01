@@ -9,7 +9,7 @@
 })(typeof window!=="undefined"?window:globalThis,function(){
  "use strict";
  const normalize=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
-  .toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+  .toLowerCase().replace(/&/g," and ").replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
  const yearOf=value=>{
   const candidate=String(value??"").match(/(?:18|19|20)\d{2}/);
   return candidate?Number(candidate[0]):null;

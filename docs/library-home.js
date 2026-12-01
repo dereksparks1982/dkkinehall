@@ -2603,7 +2603,7 @@ function openStudio(workspace="video"){
   }
   inspector.replaceChildren(create("h3",null,"Inspector"));
   left.replaceChildren(create("h3",null,say("Projects","Проекты")));b(left,"New project","Новый проект",make);
-  for(const p of projects.filter(p=>p.kind===kind).sort((a,b)=>(b.updated||0)-(a.updated||0))){const node=b(left,p.name,p.name,()=>{selected=p.id;render();});node.setAttribute("aria-pressed",String(p.id===selected));}
+  for(const p of projects.filter(p=>p.kind===kind).sort((a,b)=>(b.updated||0)-(a.updated||0))){const node=b(left,p.name,p.name,()=>{selected=p.id;selectedClip=-1;render();});node.setAttribute("aria-pressed",String(p.id===selected));}
   const importLabel=create("label","dk-studio-field",say("Import project","Импорт проекта")),picker=create("input","field");picker.type="file";picker.accept=".json,application/json";importLabel.append(picker);left.append(importLabel);
   picker.onchange=async()=>{try{const file=picker.files[0];if(!file)return;const p=JSON.parse(await file.text());if(!p||typeof p.name!=="string"||!studioTypes.some(t=>t[0]===p.kind))throw Error("Invalid project");const assets=Array.isArray(p.assets)?p.assets.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.size)&&x.size>=0).map(x=>({name:x.name,size:x.size,track:String(x.track||"")})):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets:assets.map(a=>({...a,id:crypto.randomUUID?.()||String(Date.now())+Math.random()})),options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;selectedClip=-1;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
   const t=studioTypes.find(t=>t[0]===kind);
@@ -2642,7 +2642,7 @@ function openStudio(workspace="video"){
     media.setAttribute("aria-label","Preview "+chosen.name);viewer.append(media);
    }else{
     viewer.append(create("div","dk-studio-viewer-empty",chosen?
-     "This source is a saved reference. Select it again from your computer to preview.":
+     "Saved references do not include video bytes. Add this file again to preview it in this session.":
      "Select a clip in the timeline or add a local source to preview."));
    }
    body.append(viewer);
@@ -2658,10 +2658,10 @@ function openStudio(workspace="video"){
      clip.dataset.track=lane;clip.setAttribute("aria-pressed",String(selectedClip===index));
      clip.title=asset.name+" · Select to inspect"+(previewUrls.has(asset.id)?" and preview":"");
     }
-    if(!clips.childElementCount)clips.append(create("span","dk-studio-timeline-empty","Drag sources into this track using the Media Pool below"));
+    if(!clips.childElementCount)clips.append(create("span","dk-studio-timeline-empty","Add sources in the Media Pool and assign their tracks"));
     line.append(head,clips);timeline.append(line);
    }
-   timeline.append(create("p","helper","Timeline positions show sequence order, not clip duration. Export and edits use the existing media tools."));
+   timeline.append(create("p","helper","Timeline blocks are sequence references, not rendered edits. Native media tools handle real trims and exports."));
    body.append(timeline);
    const selectedAsset=p.assets?.[selectedClip];
    if(selectedAsset){

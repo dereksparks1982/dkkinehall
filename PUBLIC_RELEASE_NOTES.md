@@ -1,3 +1,13 @@
+# DK Kinehall 1.31.0 development build
+
+A multi-feature development increment following 1.30.0: the compact unified DVR Center, Live TV and virtual-network source work, Card/List browsing, a compact and minimizable Discover with editable decade/genre preferences, and a read-only second-screen companion. Most of these features were committed previously on `main`; version metadata had not been advanced at that time.
+
+**VLC parity continuation in 1.31.0:** Extended the existing optional native HDMI/IEC958 compressed-audio route with source-validated receiver-format reports from Linux ALSA ELD. When a selected HDMI card has a uniquely identifiable connected receiver, known missing Dolby/DTS format support prevents starting passthrough; receiver disconnect or capability loss ends the native session and returns the original Player to decoded PCM. Unknown ELD/S/PDIF is reported as unverified rather than treated as a false failure. The existing Audio menu shows route readiness and failure details. No core Player replacement, new account, or native disc decoder replacement.
+
+Code and packaging checks were added, but no real HDMI receiver bitstream tests, latency/sync acceptance, distribution license audit or end-to-end installed Ubuntu verification have been completed. `release_ready=false` remains unchanged. This is **development version 1.31.0**, not a claim of full VLC parity or a public production release. Tag publication is pending confirmation.
+
+---
+
 # DK Kinehall 1.30.0 development build
 
 Added the original-player ATSC 1.0 Linux DVB source path for locally scanned channels on devices such as Hauppauge WinTV-HVR-955Q. The native helper accepts only saved channel identities, tunes the stored broadcast frequency, reads PAT/PMT and filters transport PIDs for the requested service. It streams MPEG-TS to Kinehall's existing loopback network proxy; the original player and bundled FFmpeg path handle audio/video decode. The Antenna TV guide now offers Watch Live for scanned services. Channel changes, source release and shutdown terminate the previous tuner stream. Old scan-only helpers are refused for playback; the standard updater recompiles the helper when a suitable compiler is installed. Source unit-test fixtures and contract checks are included.

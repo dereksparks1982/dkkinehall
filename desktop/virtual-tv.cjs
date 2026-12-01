@@ -512,6 +512,37 @@ class VirtualTV{
   }
   this.pathChecks={rootKey,entries};this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
  }
+ radioArtwork(channel){
+  if(!channel||channel.kind!=="radio"||!/^[a-f0-9]{16}$/.test(channel.id))return "";
+  try{
+   const file=path.join(this.base,"radio-art",channel.id+".png"),st=fs.lstatSync(file);
+   if(st.isFile()&&!st.isSymbolicLink()&&st.size<=290000&&st.size>8){
+    const bytes=fs.readFileSync(file);if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return "data:image/png;base64,"+bytes.toString("base64");
+   }
+  }catch(_){}
+  // Original typographic station marks, not third-party game artwork.
+  const colors=["#315574","#735346","#42654c","#77547d","#82504e","#3c6e74","#746238","#435381"];
+  const hash=seedHash(channel.network+":"+channel.folderName),color=colors[hash%colors.length];
+  const words=String(channel.name).split(/\s+/),lines=[""];for(const word of words){
+   if(lines.at(-1).length+word.length>19&&lines.at(-1)&&lines.length<3)lines.push(word);
+   else lines[lines.length-1]+=(lines.at(-1)?" ":"")+word;
+  }
+  const initials=words.map(w=>w[0]).join("").slice(0,4).toUpperCase();
+  const text=lines.map((line,i)=>'<text x="160" y="'+(142+i*25)+'" font-size="23" font-weight="700" text-anchor="middle" textLength="'+Math.min(280,Math.max(24,line.length*13))+'" lengthAdjust="spacingAndGlyphs">'+escapeXML(line)+'</text>').join("");
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" rx="18" fill="'+color+'"/><rect x="8" y="8" width="304" height="224" rx="12" fill="none" stroke="#fff" stroke-opacity=".5"/><g fill="#fff" font-family="sans-serif"><path d="M35 52h250 M35 70h250 M35 88h250" stroke="#fff" stroke-opacity=".25" stroke-width="2"/><text x="160" y="88" text-anchor="middle" font-size="55" font-weight="800">'+escapeXML(initials)+'</text>'+text+'<text x="160" y="225" text-anchor="middle" font-size="13">'+escapeXML(channel.network)+'</text></g></svg>';
+  return "data:image/svg+xml;base64,"+Buffer.from(svg).toString("base64");
+ }
+ saveRadioArtwork(id,bytes){
+  const c=this.channels.find(x=>x.id===id&&x.kind==="radio");if(!c)throw Error("Unknown radio station");
+  const dir=path.join(this.base,"radio-art");fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  if(fs.lstatSync(dir).isSymbolicLink())throw Error("Invalid artwork directory");
+  const file=path.join(dir,id+".png");
+  if(bytes===null){try{fs.unlinkSync(file);}catch(e){if(e.code!=="ENOENT")throw e;}}
+  else{if(!Buffer.isBuffer(bytes)||bytes.length>290000||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error("Invalid station artwork");
+   const temp=file+"."+randomBytes(8).toString("hex")+".tmp";try{fs.writeFileSync(temp,bytes,{mode:0o600,flag:"wx"});fs.renameSync(temp,file);}finally{try{fs.unlinkSync(temp);}catch(_){}}
+  }
+  c.artworkRevision=randomBytes(8).toString("hex");this.persist();this.radioRevision++;return true;
+ }
  stationFolder(channel,create=false){
   const videos=fs.realpathSync(this.app.getPath("videos"));
   let current=videos;for(const segment of ["Stations",stationComponent(channel.network),stationComponent(channel.folderName)]){
@@ -693,7 +724,7 @@ class VirtualTV{
   }).finally(()=>{this.listening=null;});
   return this.listening;
  }
- programme(channel,point){return point?{channel:channel.name,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
+ programme(channel,point){return point?{channel:channel.name,network:channel.network||"",number:String(channel.number),audioOnly:!!point.audioOnly,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
  currentProgramme(token){const clients=[...this.clients].filter(c=>c.token===token&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,completed:c.completed||null}:null;}
  async status(){
   const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
@@ -702,7 +733,7 @@ class VirtualTV{
   for(const c of this.channels){
    const items=pools.get(c.id)||[],current=scheduledPoint(plans[c.id],items,now);
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
-     guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,offAir:!items.length,network:c.network||"",radio:c.kind==="radio",
+     guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,offAir:!items.length,network:c.network||"",radio:c.kind==="radio",artworkRevision:c.artworkRevision||"",
      estimated:items.some(x=>x.estimated),current:current?.title||"",programme:this.programme(c,current)});
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
@@ -744,6 +775,15 @@ class VirtualTV{
    const clean=values=>[...new Set((Array.isArray(values)?values:[]).filter(id=>typeof id==="string"&&valid.has(id)))];
    const excluded=clean(value.excluded),blocked=new Set(excluded),ids=clean(value.ids).filter(id=>!blocked.has(id));
    c.rotation={mode,order,ids,excluded};this.persist();return this.status();
+  }
+  if(action==="radio-artwork"){const c=this.channels.find(c=>c.id===String(value)&&c.kind==="radio");return this.radioArtwork(c);}
+  if(action==="radio-edit"){
+   const c=this.channels.find(c=>c.id===String(value?.id)&&c.kind==="radio");if(!c)throw Error("Unknown radio station");
+   const name=stationComponent(value?.name),number=String(value?.number||"");
+   if(!/^[1-9][0-9]{0,5}$/.test(number)||this.channels.some(x=>x.id!==c.id&&String(x.number)===number))throw Error("Choose an unused positive station number");
+   if(this.channels.some(x=>x.id!==c.id&&x.kind==="radio"&&x.network===c.network&&x.name.toLowerCase()===name.toLowerCase()))throw Error("Station name already exists in this network");
+   // Keep the original physical folder and ID; imports still match its old name.
+   c.name=name;c.number=number;this.persist();this.radioRevision++;return this.status();
   }
   if(action==="create-radio"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Station limit reached");

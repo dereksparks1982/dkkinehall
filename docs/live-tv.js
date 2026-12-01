@@ -324,7 +324,16 @@ function myTVMark(row){
  const label=add("text",{x:32,y:39,"text-anchor":"middle",fill:"#fff","font-size":mark[0].length>9?7:8,"font-weight":"bold","font-family":"sans-serif"});label.textContent=row.radio?"RADIO":mark[0].toUpperCase();
  return svg;
 }
+const radioArtCache=new Map();
 function attachLogo(art,row){
+ if(row.kind==="virtual"&&row.radio&&row.id){
+  const cacheKey=[row.id,row.name,row.artworkRevision||""].join(":");
+  const fallback=myTVMark(row);if(fallback)art.replaceChildren(fallback);
+  const paint=src=>{if(!/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src)||src.length>400000)return;const img=el("img");img.alt="";img.src=src;img.onerror=()=>{if(fallback)art.replaceChildren(fallback);};art.replaceChildren(img);};
+  if(radioArtCache.has(cacheKey))paint(radioArtCache.get(cacheKey));
+  else Promise.resolve(bridge.virtualTV("radio-artwork",row.id)).then(src=>{if(typeof src==="string"&&src.length<400000){radioArtCache.set(cacheKey,src);while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);paint(src);}}).catch(()=>{});
+  return;
+ }
  const mark=myTVMark(row);if(mark){art.replaceChildren(mark);return;}
  const file=logo(row),url=validURL(row.logo||"");
  const initials=String(row.catalogName||row.name||"").replace(/\s*\(\d+p\)\s*$/i,"").split(/\s+/).map(x=>x[0]||"").join("").slice(0,4).toUpperCase();
@@ -719,6 +728,13 @@ async function editRotation(channel){
  query.oninput=refresh;kind.onchange=refresh;selected.onchange=refresh;
  controls.append(source,order,query,kind,label);const nav=el("div","dk-rotation-nav");nav.append(previous,next,save,close);dialog.append(header,note,controls,list,msg,nav);document.body.append(dialog);dialog.addEventListener("close",()=>{rev++;clearTimeout(timer);dialog.remove();},{once:true});dialog.showModal();void load();
 }
+function editRadioStation(channel){
+ const dlg=el("dialog","dk-collection-dialog dk-radio-editor"),title=el("h2","","Edit Radio Station"),name=makeInput("text","Station name","Station name"),number=makeInput("number","Station number","Station number"),feedback=el("p","dk-live-muted"),actions=el("div","dk-rotation-nav");
+ name.value=channel.name;name.maxLength=80;number.value=channel.number;number.min="1";number.max="999999";number.step="1";
+ const save=button("Save","Save",async()=>{save.disabled=true;try{const state=await bridge.virtualTV("radio-edit",{id:channel.id,name:name.value,number:number.value});virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();dlg.close();}catch(e){feedback.textContent=String(e.message||e);}finally{save.disabled=false;}});
+ const close=button("Cancel","Cancel",()=>dlg.close());actions.append(save,close);
+ dlg.append(title,el("p","dk-live-muted","The existing station folder and recordings stay where they are."),el("label","","Station name"),name,el("label","","Channel number"),number,feedback,actions);document.body.append(dlg);dlg.addEventListener("close",()=>dlg.remove(),{once:true});dlg.showModal();
+}
 function paintVirtualList(){
  if(!virtualList)return;
  virtualList.replaceChildren();
@@ -730,13 +746,14 @@ function paintVirtualList(){
    el("small","dk-live-muted",(row?.offAir?"Off Air · ":(row?.count||0)+" indexed titles · ")+(channel.kind==="radio"?"Radio · "+channel.network:"Commercial-free")+
     (row?.estimated?" · programme times may be approximate":"")));
   if(channel.kind==="radio"){
+   const art=el("div","dk-radio-manager-art");if(row)attachLogo(art,row);line.prepend(art);
    const update=async(action,value)=>{try{const state=await bridge.virtualTV(action,value);if(state?.rows){virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();}}catch(e){report(String(e.message||e),"Station action failed");}};
    const drop=el("div","dk-station-drop","Drop audio or video files here");drop.setAttribute("role","group");drop.setAttribute("aria-label","Import recordings into "+channel.name);drop.addEventListener("dragover",event=>{event.preventDefault();event.stopPropagation();drop.classList.add("dk-drop-active");});drop.addEventListener("dragleave",()=>drop.classList.remove("dk-drop-active"));drop.addEventListener("drop",async event=>{event.preventDefault();event.stopPropagation();drop.classList.remove("dk-drop-active");if(drop.dataset.busy)return;drop.dataset.busy="1";try{const state=await bridge.dropStationMedia(channel.id,Array.from(event.dataTransfer.files));virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();report("Station recordings imported.","Station recordings imported");}catch(e){report(String(e.message||e),"Station import failed");}finally{delete drop.dataset.busy;}});line.append(drop);
-   line.append(button("Open Folder","Open Folder",()=>void update("open-station-folder",channel.id)),button("Add Media","Add Media",()=>void update("import-station-media",{id:channel.id})),button("Rescan Station","Rescan Station",()=>void update("status")));
+   line.append(button("Open Folder","Open Folder",()=>void update("open-station-folder",channel.id)),button("Add Media","Add Media",()=>void update("import-station-media",{id:channel.id})),button("Rescan Station","Rescan Station",()=>void update("status")),button("Edit Station","Edit Station",()=>editRadioStation(channel)),button("Choose Artwork","Choose Artwork",()=>void update("radio-artwork-pick",channel.id)),button("Reset Artwork","Reset Artwork",()=>void update("radio-artwork-reset",channel.id)));
   }
   if(channel.kind!=="radio")line.append(button("Edit Rotation","Edit Rotation",()=>void editRotation(channel)));
   line.append(button("Remove","Remove",async()=>{
-   if(!confirm("Remove this My TV channel? Your original media will not be changed."))return;
+   if(!confirm("Remove this "+(channel.kind==="radio"?"radio station":"My TV channel")+"? Your original media will not be changed."))return;
    try{const state=await bridge.virtualTV("remove",channel.id);virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();}
    catch(error){report("Could not remove channel: "+String(error.message||error),"Could not remove channel");}
   }));

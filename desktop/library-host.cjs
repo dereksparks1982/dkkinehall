@@ -1,12 +1,12 @@
 "use strict";
 /* One native window, persistent Library and Player views. */
-const {ipcMain,WebContentsView,app,dialog,shell,desktopCapturer,globalShortcut}=require("electron");
+const {ipcMain,WebContentsView,app,dialog,shell,desktopCapturer,globalShortcut,nativeImage}=require("electron");
 const native=require("./library-indexer.cjs");
 const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.52.0";
+const VERSION="1.56.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -6173,6 +6173,19 @@ function install(originalWindow,originalPlayer){
       const result=await virtualTV.bulkImportRadio(network,selected.filePaths);
       return {result,state:await virtualTV.status()};
     })();
+    if(action==="radio-artwork-pick"||action==="radio-artwork-reset")return (async()=>{
+      const id=String(value||""),c=virtualTV.channels.find(c=>c.id===id&&c.kind==="radio");if(!c)throw Error("Unknown radio station");
+      if(action==="radio-artwork-reset"){virtualTV.saveRadioArtwork(id,null);return virtualTV.status();}
+      const picked=await dialog.showOpenDialog(home,{title:"Choose radio station artwork",properties:["openFile"],filters:[{name:"Image",extensions:["png","jpg","jpeg","webp"]}]});
+      if(picked.canceled||!picked.filePaths[0])return virtualTV.status();
+      const file=picked.filePaths[0],st=await fs.promises.lstat(file);
+      if(!st.isFile()||st.isSymbolicLink()||st.size>12*1024*1024)throw Error("Choose an image smaller than 12 MB");
+      const bytes=await fs.promises.readFile(file);if(bytes.length>12*1024*1024)throw Error("Image too large");
+      const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())throw Error("Image could not be decoded");
+      const size=image.getSize();if(!size.width||!size.height)throw Error("Invalid image dimensions");
+      const ratio=Math.min(1,256/Math.max(size.width,size.height)),png=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:"best"}).toPNG();
+      virtualTV.saveRadioArtwork(id,png);return virtualTV.status();
+    })();
     if(action==="open-station-folder")return virtualTV.handle("station-folder",value).then(folder=>shell.openPath(folder)).then(error=>{if(error)throw Error(error);return true;});
     if(action==="import-station-media"||action==="drop-station-media")return (async()=>{
       const folder=await virtualTV.handle("station-folder",value?.id);
@@ -6295,7 +6308,7 @@ function install(originalWindow,originalPlayer){
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
-            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme};
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme,radio:row.radio,radioArtwork:row.radio?virtualTV.radioArtwork(virtualTV.channels.find(c=>c.id===row.id)):""};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }

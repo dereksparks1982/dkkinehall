@@ -1,3 +1,9 @@
+# DK Kinehall 1.56.0 development build
+
+My Radio station-specific original artwork, user-selected local artwork, display-name and number editing with preserved folder identities, and dedicated vintage radio face for audio-only broadcasts. Reuses the existing optional spectrum/waveform visualization and Player transport. Corrects stale native displayed version and README version. Installed verification and tagging remain pending.
+
+---
+
 # DK Kinehall 1.55.0 development build
 
 Persistent Scan History and View Last Scan under Library Management, clickable issue paths, Go to File, Inspect Video, targeted retry and confirmed Clear History. Recent reports persist in bounded local storage, with a separate retry report and no unrelated missing-file reconciliation. Previously discarded reports are not retroactively recovered. Source changes committed; installed acceptance and tag publication pending.

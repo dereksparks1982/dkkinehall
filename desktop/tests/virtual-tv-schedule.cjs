@@ -101,3 +101,14 @@ console.log("DK network-scoped radio import matching PASS");
   console.log("DK direct folder detection, parent import, partial exclusion and persistent receipts PASS");
  }finally{engine.close();fs.rmSync(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Distinct offline station identities and safe name/number editing preserve physical folder identities.
+{
+ const engine=Object.create(VirtualTV.prototype);engine.base="/nonexistent-dk-fixture";
+ const first={id:"1111111111111111",kind:"radio",name:"Flash FM",folderName:"Flash FM",network:"GTA Vice City",number:"151"};
+ const second={...first,id:"2222222222222222",name:"V-Rock",folderName:"V-Rock",number:"152"};
+ assert(engine.radioArtwork(first).startsWith("data:image/svg+xml;base64,"));assert.notEqual(engine.radioArtwork(first),engine.radioArtwork(second));assert.equal(engine.radioArtwork({...first,kind:"movie"}),"");
+ assert.equal(engine.programme(first,{title:"Broadcast",kind:"radio",audioOnly:true}).audioOnly,true);
+ engine.channels=[first,second];engine.persist=()=>{};engine.status=async()=>engine.channels;engine.radioRevision=0;
+ (async()=>{await assert.rejects(engine.handle("radio-edit",{id:first.id,name:"Flash",number:"152"}));await engine.handle("radio-edit",{id:first.id,name:"Flash",number:"153"});assert.equal(first.folderName,"Flash FM");assert.equal(first.name,"Flash");assert.equal(first.number,"153");})().catch(e=>{console.error(e);process.exitCode=1;});
+}

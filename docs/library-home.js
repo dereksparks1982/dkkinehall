@@ -2147,21 +2147,45 @@ const discoverySources=[
  {name:"Nyaa",origin:"https://nyaa.si",path:q=>"/?f=0&c=0_0&q="+encodeURIComponent(q),anime:true},
  {name:"Internet Archive",origin:"https://archive.org",path:q=>"/search?query="+encodeURIComponent(q),archive:true}
 ];
+// Local-only provider preference. Initial Disney+ selection was requested by the owner.
+const discoveryServiceKey="dk-kinehall.discover.subscriptions.v1";
+function subscribedServices(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(discoveryServiceKey));
+  if(Array.isArray(saved))return new Set(saved.filter(x=>typeof x==="string"));
+ }catch(_){}
+ return new Set(["Disney+"]);
+}
 function discoverySearchSources(title,genres,year){
  const query=[title,year].filter(Boolean).join(" ").slice(0,150);
  const list=create("div","dk-discovery-watch-links");
- const heading=create("strong",null,"Where to Watch");list.append(heading);
- list.append(create("p","dk-discovery-source-hint","Streaming availability not confirmed. Search services:"));
- // These are searches, not assertions of availability, and may return no results.
+ list.append(create("strong",null,"Where to Watch"));
+ list.append(create("p","dk-discovery-source-hint","Service searches only · Title availability not verified"));
  const stream=create("div","dk-discovery-source-row");
- const services=[["Disney+","https://www.disneyplus.com/search"],["Paramount+","https://www.paramountplus.com/search/"],["Netflix","https://www.netflix.com/search?q="+encodeURIComponent(title)],["Prime Video","https://www.amazon.com/s?k="+encodeURIComponent(title)+"&i=instant-video"]];
- const preferred=services.sort((a,b)=>Number(b[0]==="Disney+")-Number(a[0]==="Disney+"));
+ const services=[
+  ["Disney+","https://www.disneyplus.com/search"],
+  ["Paramount+","https://www.paramountplus.com/search/"],
+  ["Netflix","https://www.netflix.com/search?q="+encodeURIComponent(title)],
+  ["Prime Video","https://www.amazon.com/s?k="+encodeURIComponent(title)+"&i=instant-video"]
+ ];
+ const subscribed=subscribedServices();
+ services.sort((a,b)=>Number(subscribed.has(b[0]))-Number(subscribed.has(a[0])));
  const make=(name,url)=>{
   const anchor=create("a","dk-discovery-source-chip",name+" · Search");
   anchor.href=url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
  };
- for(const [name,url] of preferred)stream.append(make(name,url));
- list.append(stream,create("p","dk-discovery-source-hint","Other sources · Search results are not verified watch offers"));
+ for(const [name,url] of services){
+  const group=create("span","dk-discovery-provider");
+  group.append(make(name,url));
+  const toggle=cinemaButton(subscribed.has(name)?"✓ My service":"+ My service","",()=>{
+   if(subscribed.has(name))subscribed.delete(name);else subscribed.add(name);
+   try{localStorage.setItem(discoveryServiceKey,JSON.stringify([...subscribed]));}catch(_){}
+   toggle.textContent=subscribed.has(name)?"✓ My service":"+ My service";
+  },"dk-discovery-service-toggle");
+  toggle.setAttribute("aria-label",(subscribed.has(name)?"Remove ":"Add ")+name+" subscription preference");
+  group.append(toggle);stream.append(group);
+ }
+ list.append(stream,create("p","dk-discovery-source-hint","Other sources · Results are not verified watch offers"));
  const others=create("div","dk-discovery-source-row");
  const anime=(genres||[]).some(g=>/animation|anime/i.test(String(g)));
  const archive=Number(year)>0&&Number(year)<1970;

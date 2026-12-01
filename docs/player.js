@@ -3027,6 +3027,7 @@
   // on the existing video element; no decoding, canvas copies or file writes.
   if(window.DKLibraryBridge?.internalPages&&settingsDetails){
     const key="dk-kinehall.picture.v1";
+    const posterizeEngine=window.DKVideoPosterize;
     const specs=[
       {id:"brightness",label:"Brightness",min:0,max:200,step:1,neutral:100,unit:"%"},
       {id:"contrast",label:"Contrast",min:0,max:200,step:1,neutral:100,unit:"%"},
@@ -3039,7 +3040,8 @@
       {id:"blackPoint",label:"Black point",min:0,max:30,step:1,neutral:0,unit:"%"},
       {id:"whitePoint",label:"White point",min:70,max:100,step:1,neutral:100,unit:"%"},
       {id:"sepia",label:"Sepia",min:0,max:100,step:1,neutral:0,unit:"%"},
-      {id:"invert",label:"Color inversion",min:0,max:100,step:1,neutral:0,unit:"%"}
+      {id:"invert",label:"Color inversion",min:0,max:100,step:1,neutral:0,unit:"%"},
+      {id:"posterize",label:"Posterize color levels",min:0,max:256,step:1,neutral:0,unit:""}
     ];
     const saved=read(key,{})||{},values={},controls=new Map();
     const presetKey="dk-kinehall.picture-presets.v1",perMediaKey="dk-kinehall.picture-per-media.v1";
@@ -3106,7 +3108,16 @@
     const warmthFilter=svgNode("filter",{id:"dk-picture-warmth",x:0,y:0,width:"100%",height:"100%","color-interpolation-filters":"sRGB"});
     const warmthMatrix=svgNode("feColorMatrix",{type:"matrix",values:"1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"});
     warmthFilter.append(warmthMatrix);
-    defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter);svg.append(defs);
+    const posterizeFilter=svgNode("filter",{
+      id:"dk-picture-posterize",x:0,y:0,width:"100%",height:"100%",
+      "color-interpolation-filters":"sRGB"
+    });
+    const posterizeTransfer=svgNode("feComponentTransfer");
+    const posterizeChannels=["R","G","B"].map(channel=>
+      svgNode("feFunc"+channel,{type:"discrete",tableValues:"0 1"}));
+    posterizeTransfer.append(...posterizeChannels);
+    posterizeFilter.append(posterizeTransfer);
+    defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter,posterizeFilter);svg.append(defs);
     document.body.append(svg);
     const section=document.createElement("section");
     section.id="pictureEnhancements";section.className="player-settings-section dk-picture-settings";
@@ -3181,6 +3192,10 @@
       }
       if(values.sepia!==0)filters.push("sepia("+values.sepia+"%)");
       if(values.invert!==0)filters.push("invert("+values.invert+"%)");
+      // VLC-style Posterize is an optional display filter, not video re-encoding.
+      if(posterizeEngine?.apply(posterizeChannels,values.posterize)){
+        filters.push("url(#dk-picture-posterize)");
+      }
       if(values.sharpness!==0){
         const amount=values.sharpness/200;
         convolution.setAttribute("kernelMatrix",[0,-amount,0,-amount,1+4*amount,-amount,0,-amount,0].join(" "));
@@ -3196,7 +3211,9 @@
         const entry=controls.get(spec.id);
         if(!entry)continue;
         entry.input.value=String(values[spec.id]);
-        entry.output.textContent=(spec.id==="gamma"?values[spec.id].toFixed(2):String(Math.round(values[spec.id])))+spec.unit;
+        entry.output.textContent=spec.id==="posterize"?
+          (posterizeEngine?.normalizeLevels(values.posterize)?"".concat(posterizeEngine.normalizeLevels(values.posterize)," levels"):"Off"):
+          (spec.id==="gamma"?values[spec.id].toFixed(2):String(Math.round(values[spec.id])))+spec.unit;
       }
     };
     for(const spec of specs){
@@ -3207,9 +3224,14 @@
       output.htmlFor=input.id;controls.set(spec.id,{input,output});
       input.addEventListener("input",()=>{
         values[spec.id]=Math.min(spec.max,Math.max(spec.min,Number(input.value)));
+        if(spec.id==="posterize"&&posterizeEngine)
+          values[spec.id]=posterizeEngine.normalizeLevels(values[spec.id]);
         applyPicture();
       });
       input.addEventListener("change",()=>{persistPicture();applyPicture();});
+      if(spec.id==="posterize"&&!posterizeEngine){
+        input.disabled=true;input.title="Posterize filter unavailable in this build.";
+      }
       row.append(label,output,input);section.append(row);
     }
     const reset=document.createElement("button");

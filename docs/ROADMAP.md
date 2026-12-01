@@ -1,3 +1,11 @@
+## DK Studio: non-destructive Split at Playhead (2026-12-01)
+
+**Built in source on main**, inside the existing DK Studio In/Out inspector: a selected local source clip can be split at the preview playhead into two adjacent timeline references. Split validates a finite source duration, current In/Out boundaries and minimum clearance from both ends; it preserves the original file and copies only reference metadata. Each side gets its own ID and session object URL from the same selected File, so subsequent relinking can be independent. The updated references save through the existing project store. The original Player, video decoder and media-export tools are unchanged.
+
+This is **not** frame-accurate multitrack export, audio mixing or full DaVinci parity. Script syntax and source regressions can be checked without hardware, but playback, pointer interaction and source relink on installed Ubuntu remain unverified. Development stays at 1.35.0 as these are sequential single-feature changes. Next Studio milestones include undo/redo and real timeline composition/export.
+
+---
+
 ## µTorrent tracker-management build (1.35.0, 2026-12-01)
 
 Committed additively on `main`: Add, Refresh, and Remove controls live together in the **existing DVR Centre Trackers inspector**, not in another manager. The ported DK Media Plus libtorrent backend uses `torrent_handle::add_tracker` and `replace_trackers`. Removal targets one exact URL and preserves all remaining trackers and tiers; adding duplicates is rejected. URL input is restricted to bounded HTTP(S)/UDP tracker destinations without embedded credentials, fragments or control characters and has a second native check. A torrent supports up to 128 tracker entries. Existing fastresume persistence is used, with no media deletion, player or engine replacement.

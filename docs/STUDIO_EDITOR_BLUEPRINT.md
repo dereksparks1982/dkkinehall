@@ -1,3 +1,11 @@
+## DK Studio: non-destructive Split at Playhead (2026-12-01)
+
+**Built in source on main**, inside the existing DK Studio In/Out inspector: a selected local source clip can be split at the preview playhead into two adjacent timeline references. Split validates a finite source duration, current In/Out boundaries and minimum clearance from both ends; it preserves the original file and copies only reference metadata. Each side gets its own ID and session object URL from the same selected File, so subsequent relinking can be independent. The updated references save through the existing project store. The original Player, video decoder and media-export tools are unchanged.
+
+This is **not** frame-accurate multitrack export, audio mixing or full DaVinci parity. Script syntax and source regressions can be checked without hardware, but playback, pointer interaction and source relink on installed Ubuntu remain unverified. Development stays at 1.35.0 as these are sequential single-feature changes. Next Studio milestones include undo/redo and real timeline composition/export.
+
+---
+
 # DK Studio: professional nonlinear editor blueprint
 
 **Status:** approved direction, future work following VLC playback parity. This is a design specification, **not** a claim that the current DK Studio planning modal is a functional nonlinear editor.

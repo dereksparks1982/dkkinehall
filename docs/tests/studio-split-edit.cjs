@@ -1,0 +1,20 @@
+"use strict";
+/* DK Studio non-destructive split. This checks source contract, not browser media playback. */
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const source=read("docs/library-home.js"),html=read("docs/library.html");
+new vm.Script(source);
+assert(source.includes('b(editRange,"Split at playhead"'));
+assert(source.includes("if(!previewMedia){message.textContent="));
+assert(source.includes("if(!setRange())return;"));
+assert(source.includes("point<=start+0.1||point>=end-0.1"));
+assert(source.includes("p.assets.splice(selectedClip+1,0,after)"));
+assert(source.includes("selectedAsset.out=point"));
+assert(source.includes("previewFiles.set(after.id,file)"));
+assert(source.includes("previewUrls.set(after.id,URL.createObjectURL(file))"));
+assert(source.includes("selectedClip+=1;save();render()"));
+assert(source.includes("The source file is unchanged."));
+assert(html.includes("library-home.js?v=20261201-studio-split12"));
+console.log("DK Studio split-at-playhead source contract PASS");

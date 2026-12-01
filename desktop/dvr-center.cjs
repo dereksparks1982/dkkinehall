@@ -27,6 +27,11 @@ function binaryFromPath(name){
  return "";
 }
 function cleanError(value){return String(value||"").replace(/[\x00-\x1f\x7f]/g," ").slice(0,450);}
+function validTrackerURL(value){
+ if(typeof value!=="string"||!value||value.length>2048||/[\x00-\x20\x7f]/.test(value))return false;
+ try{const u=new URL(value);return ["http:","https:","udp:"].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.hash;}
+ catch(_){return false;}
+}
 function cleanTorrentLabel(value){
  if(typeof value!=="string"||value.length>48||/[\x00-\x1f\x7f]/.test(value))
   throw Error("Torrent label must be 48 characters or fewer");
@@ -392,7 +397,7 @@ class DVRCenter{
    this.bandwidthApplied.clear();this.changed();this.pump();return this.list();
   }
   if(action==="add")return this.add(typeof value==="string"?value:value?.url,typeof value==="object"?value:{});
-  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop","label"].includes(action))throw Error("Unknown DVR action");
+  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","tracker-add","tracker-remove","stream-start","stream-stop","label"].includes(action))throw Error("Unknown DVR action");
   const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
   if(action==="label"){
    if(job.kind!=="p2p")throw Error("Labels are for torrents");
@@ -425,7 +430,7 @@ class DVRCenter{
    job.state="queued";job.error="";this.changed();this.pump();return this.list();
   }
   if(job.kind!=="p2p"||!peer||peer.closed)throw Error("P2P transfer is not running");
-  const map={"file-priority":"priority","select-file":"select","speed-limits":"limits","seed-rules":"seed-rules","reannounce":"reannounce","recheck":"recheck","queue-up":"queue-up","queue-down":"queue-down","trackers":"trackers","stream-start":"stream-start","stream-stop":"stream-stop"};
+  const map={"file-priority":"priority","select-file":"select","speed-limits":"limits","seed-rules":"seed-rules","reannounce":"reannounce","recheck":"recheck","queue-up":"queue-up","queue-down":"queue-down","trackers":"trackers","tracker-add":"tracker-add","tracker-remove":"tracker-remove","stream-start":"stream-start","stream-stop":"stream-stop"};
   let args=[];
   if(action==="file-priority")args=[Math.trunc(Number(value.index)||0),Math.min(7,Math.max(0,Math.trunc(Number(value.priority)||0)))];
   if(action==="select-file")args=[Math.trunc(Number(value.index)||0)];
@@ -448,7 +453,12 @@ class DVRCenter{
    this.applyBandwidth(job);this.changed();return this.list();
   }
   if(action==="seed-rules")args=[Math.max(0,Number(value.ratio)||0),Math.max(0,Math.trunc(Number(value.minutes)||0))];
+  if(action==="tracker-add"||action==="tracker-remove"){
+   if(!validTrackerURL(value?.url))throw Error("Use a valid HTTP, HTTPS or UDP tracker URL");
+   args=[value.url];
+  }
   const response=await peer.request(map[action],...args);
+  if(action==="tracker-add"||action==="tracker-remove")return peer.request("trackers");
   if(action==="select-file")job.selectedFileIndex=args[0];
   if(action==="trackers"||action==="stream-start")return response;
   this.changed();return this.list();
@@ -460,4 +470,4 @@ class DVRCenter{
   this.save();
  }
 }
-module.exports={DVRCenter,validMagnet,validMediaURL};
+module.exports={DVRCenter,validMagnet,validMediaURL,validTrackerURL};

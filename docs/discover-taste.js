@@ -31,7 +31,14 @@
   const genresPreferred=options.filter(r=>genreMatch(r,p));
   if(p.genres.length&&genresPreferred.length)options=genresPreferred;
   // Prefer exact preference match strongly, but maintain variation among matches.
-  const pool=options.slice(0,160);
+  let pool=options.slice(0,160);
+  // "80s and early 90s" means more 80s, not an equal split. When both
+  // periods have matches, favor the 1980s three quarters of the time.
+  if(p.period==="80s-early90s"){
+   const eighties=pool.filter(r=>year(r)>=1980&&year(r)<=1989);
+   const earlyNineties=pool.filter(r=>year(r)>=1990&&year(r)<=1994);
+   if(eighties.length&&earlyNineties.length)pool=(Number(random())||0)<.75?eighties:earlyNineties;
+  }
   return pool[Math.min(pool.length-1,Math.floor(Math.max(0,Math.min(.999999,Number(random())||0))*pool.length))];
  }
  return {defaults,normalize,periods,genres,year,choose};

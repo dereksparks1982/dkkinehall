@@ -86,7 +86,7 @@
   let deinterlacePreference=["off","auto","on","auto-bob","on-bob","on-yadif","on-yadif-bob","on-bob-tff","on-bob-bff"].includes(savedDeinterlace)?savedDeinterlace:"off";
   const smoothingKey="dk-kinehall.smoothing.v1";
   const savedSmoothing=standaloneDeinterlace?read(smoothingKey,"off"):"off";
-  let smoothingPreference=["off","auto","24","25","30","50","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
+  let smoothingPreference=["off","auto","23.976","24","25","29.97","30","50","59.94","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
   const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard","sdr709-limited","sdr709-full"];
   const savedHdr=standaloneDeinterlace?read(hdrKey,"off"):"off";
   let hdrPreference=hdrModes.includes(savedHdr)?savedHdr:"off";
@@ -2180,7 +2180,8 @@
           const deinterlaceNeeded=info.hasVideo&&(item.deinterlaceMode.startsWith("on")||
             item.deinterlaceMode.startsWith("auto")&&["tt","bb","tb","bt"].includes(info.fieldOrder));
           const target=item.smoothingMode==="auto"?(info.autoSmoothing?60:0):Number(item.smoothingMode)||0;
-          const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&Math.abs(info.sourceFps-target)>0.5;
+          const fpsTolerance=["23.976","29.97","59.94"].includes(item.smoothingMode)?0.002:0.5;
+          const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&Math.abs(info.sourceFps-target)>fpsTolerance;
           const hdrNeeded=info.hasVideo&&!!info.hdr&&["auto","hable","mobius","reinhard"].includes(item.hdrMode);
           const colourNeeded=info.hasVideo&&!info.hdr&&item.hdrMode.startsWith("sdr709-");
           const restorationNeeded=info.hasVideo&&item.restorationMode!=="off";
@@ -3859,7 +3860,7 @@
     const title=document.createElement("strong");title.textContent="Frame-rate processing";
     const label=document.createElement("label");label.htmlFor="smoothingMode";label.textContent="Output frame-rate target";
     const select=document.createElement("select");select.id="smoothingMode";
-    for(const [value,text] of [["off","Off"],["auto","Automatic"],["24","24 FPS · Cinema"],["25","25 FPS · PAL"],["30","30 FPS"],["50","50 FPS"],["60","60 FPS"],["120","120 FPS"]]){
+    for(const [value,text] of [["off","Off"],["auto","Automatic"],["23.976","23.976 FPS · Film / NTSC"],["24","24 FPS · Cinema"],["25","25 FPS · PAL"],["29.97","29.97 FPS · NTSC"],["30","30 FPS"],["50","50 FPS"],["59.94","59.94 FPS · NTSC"],["60","60 FPS"],["120","120 FPS"]]){
       const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
     }
     select.value=smoothingPreference;

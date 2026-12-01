@@ -13,6 +13,8 @@ for(const [codec,format] of Object.entries(required)){
 }
 assert.equal(inspect("alsa/hdmi:CARD=PCH,DEV=0","truehd",[{...card,elds:[{...card.elds[0],formats:["LPCM","AC3"]}]}]).status,"unsupported");
 assert.equal(inspect("alsa/hdmi:CARD=PCH,DEV=0","ac3",[{...card,elds:[{...card.elds[0],connected:false,valid:false}]}]).status,"disconnected");
+assert.equal(inspect("alsa/hdmi:CARD=PCH,DEV=0","ac3",[{...card,elds:[{...card.elds[0],connected:true,valid:false}]}]).status,"unverified","Connected receiver with stale ELD must not be declared disconnected");
+assert.match(inspect("alsa/hdmi:CARD=PCH,DEV=0","ac3",[{...card,elds:[{...card.elds[0],connected:true,valid:false}]}]).reason,/not valid/);
 assert.equal(inspect("alsa/hdmi:CARD=PCH,DEV=0","ac3",[{...card,elds:[card.elds[0],{...card.elds[0],connector:"card0/eld#0.1"}]}]).status,"unverified");
 assert.equal(inspect("alsa/hdmi:CARD=PCH,DEV=0","ac3",[]).status,"unverified");
 assert.equal(inspect("alsa/spdif:CARD=PCH,DEV=0","ac3",[]).status,"unverified","SPDIF must not require HDMI ELD");

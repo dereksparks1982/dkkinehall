@@ -5097,6 +5097,12 @@
   const channelModeKey="dk-kinehall.audio-channel-mode.v1";
   let channelMode=desktopVolume&&channelModeApi?
     channelModeApi.normalized(read(channelModeKey,"original")):"original";
+  // Stereo widening belongs to the existing EQ/balance section.
+  // It is entirely absent on the default zero-strength output path.
+  const stereoWidenApi=window.DKStereoWidener;
+  const stereoWidenKey="dk-kinehall.stereo-width.v1";
+  let stereoWidth=desktopVolume&&stereoWidenApi?
+    stereoWidenApi.clamp(read(stereoWidenKey,0)):0;
   const eqKey="dk-kinehall.audio-enhancements.v1";
   const eqFrequencies=[31,62,125,250,500,1000,2000,4000,8000,16000];
   const eqPresets={
@@ -5122,11 +5128,11 @@
   const eqActive=()=>eq.enabled&&(eq.bands.some(Boolean)||eq.bass!==0||eq.treble!==0||eq.balance!==0);
   const dynamicsActive=()=>Boolean(eq.leveling&&eq.levelStrength||eq.dialogue&&eq.dialogueStrength);
   const audioEffectsActive=()=>eqActive()||dynamicsActive()||eq.frequencyProfile!=="off"||
-    channelMode!=="original"&&!!channelModeApi;
+    channelMode!=="original"&&!!channelModeApi||stereoWidth>0&&!!stereoWidenApi;
   const createAudioEffects=(context,input,output=context.destination)=>{
     // Allocate filters lazily, keep the normal gain stage for 0–200%
     // independent, and use a direct connection for neutral settings.
-    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[],channelStage=null;
+    let filters=null,headroom=null,panner=null,compressor=null,makeup=null,voiceFilters=null,route="",frequencyNodes=[],channelStage=null,widenStage=null;
     const nodes=()=>{
       if(filters)return;
       const make=(type,frequency)=>{
@@ -5155,6 +5161,7 @@
       if(next===route)return;
       input.disconnect();
       channelStage?.disconnect();channelStage=null;
+      widenStage?.disconnect();widenStage=null;
       for(const node of [...(filters||[]),headroom,panner,...(voiceFilters||[]),compressor,makeup,...frequencyNodes])if(node)node.disconnect();
       frequencyNodes=frequencyProfiles[eq.frequencyProfile].map(([type,hz])=>{const node=context.createBiquadFilter();node.type=type;node.frequency.value=Math.min(hz,context.sampleRate*.45);node.Q.value=.707;return node;});
       let tail=input;
@@ -5167,6 +5174,10 @@
       if(eq.dialogue&&eq.dialogueStrength)for(const node of voiceFilters)append(node);
       if(eq.leveling&&eq.levelStrength){append(compressor);append(makeup);}
       if(eqActive()&&eq.balance!==0&&panner)append(panner);
+      if(stereoWidth>0&&stereoWidenApi){
+        widenStage=stereoWidenApi.create(context,stereoWidth);
+        if(widenStage){tail.connect(widenStage.input);tail=widenStage.output;}
+      }
       if(channelMode!=="original"&&channelModeApi){
         channelStage=channelModeApi.create(context,channelMode);
         if(channelStage){tail.connect(channelStage.input);tail=channelStage.output;}
@@ -5214,7 +5225,8 @@
         // range compression, not measured integrated loudness normalization.
         makeup.gain.value=Math.pow(10,2*strength/20);
       }
-      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile,channelMode].join(":"));
+      reconnect([eqActive()?"eq":"",eqActive()&&eq.balance!==0&&panner?"stereo":"",eq.dialogue&&eq.dialogueStrength?"voice":"",eq.leveling&&eq.levelStrength?"level":"",eq.frequencyProfile,channelMode,stereoWidth>0?"widen":""].join(":"));
+      widenStage?.update(stereoWidth);
     };
     try{apply();}catch(error){
       try{input.disconnect();input.connect(output);route="direct";}catch(_){}
@@ -5657,6 +5669,26 @@
       input.addEventListener("input",()=>{eq[id]=eqClamp(input.value,min,max);eq.enabled=true;applyAudioSettings();});
       input.addEventListener("change",()=>write(eqKey,eq));
     }
+    // Same adjustment group as Bass, Treble and Stereo balance.
+    // No new panel, selector, menu or toggle is introduced.
+    let stereoWidthControl=null;
+    if(stereoWidenApi){
+      const row=document.createElement("div");row.className="dk-picture-adjustment";
+      const label=document.createElement("label");label.htmlFor="dkAudioStereoWidth";
+      label.textContent="Stereo width";
+      const value=document.createElement("output");value.htmlFor="dkAudioStereoWidth";
+      const input=document.createElement("input");input.id="dkAudioStereoWidth";
+      input.type="range";input.min="0";input.max="100";input.step="5";
+      input.setAttribute("aria-label","Stereo width, 0 percent off");
+      input.title="Widens decoded stereo using delayed opposite-channel mixing. May downmix surround.";
+      row.append(label,value,input);section.append(row);
+      stereoWidthControl={input,value};
+      input.addEventListener("input",()=>{
+        stereoWidth=stereoWidenApi.clamp(input.value);
+        applyAudioSettings();
+      });
+      input.addEventListener("change",()=>write(stereoWidenKey,stereoWidth));
+    }
     const headroom=document.createElement("input");headroom.type="checkbox";
     const headroomLabel=document.createElement("label");headroomLabel.append(headroom,document.createTextNode("Automatic EQ headroom"));section.append(headroomLabel);
     const dynamicsTitle=document.createElement("strong");dynamicsTitle.textContent="Volume leveling and dialogue";section.append(dynamicsTitle);
@@ -5708,6 +5740,10 @@
         entry.input.parentElement.querySelector("label").textContent=hz>=1000?hz/1000+(ru?"к":"k"):String(hz);
       }
       for(const [id,entry] of Object.entries(extras)){entry.input.value=String(eq[id]);entry.output.textContent=id==="balance"?String(eq[id])+"%":db(eq[id]);}
+      if(stereoWidthControl){
+        stereoWidthControl.input.value=String(stereoWidth);
+        stereoWidthControl.value.textContent=stereoWidth===0?"Off":stereoWidth+"%";
+      }
       applyVolume();
       try{
         volumeAudioGraph?.effects?.apply();volumeAudioGraph?.output?.apply();mkvAudio?.applyEffects?.();
@@ -5743,6 +5779,7 @@
     reset.addEventListener("click",()=>{
       Object.assign(eq,{frequencyProfile:"off",enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50});
       vizMode="off";write(vizKey,vizMode);stopViz();
+      stereoWidth=0;write(stereoWidenKey,0);
       applyAudioSettings();write(eqKey,eq);
     });
     byId("playerSettingsPanel").append(section);

@@ -26,6 +26,11 @@ function binaryFromPath(name){
  return "";
 }
 function cleanError(value){return String(value||"").replace(/[\x00-\x1f\x7f]/g," ").slice(0,450);}
+function cleanTorrentLabel(value){
+ if(typeof value!=="string"||value.length>48||/[\x00-\x1f\x7f]/.test(value))
+  throw Error("Torrent label must be 48 characters or fewer");
+ return value.trim();
+}
 class PeerProcess{
  constructor(binary,job,config,onEnd){
   this.job=job;this.pending=new Map();this.seq=0;this.buffer="";this.closed=false;
@@ -81,7 +86,12 @@ class DVRCenter{
   try{
    const saved=JSON.parse(fs.readFileSync(this.file,"utf8"));
    this.folder=typeof saved.folder==="string"&&path.isAbsolute(saved.folder)?saved.folder:"";
-   if(Array.isArray(saved.jobs))this.jobs=saved.jobs.filter(j=>j&&typeof j.id==="string"&&["youtube","p2p"].includes(j.kind)&&typeof j.url==="string").slice(-700).map(j=>({...j,state:activeStates.has(j.state)?"queued":j.state,progress:Math.max(0,Math.min(100,Number(j.progress)||0)),speed:0,peers:0}));
+   if(Array.isArray(saved.jobs))this.jobs=saved.jobs.filter(j=>j&&typeof j.id==="string"&&["youtube","p2p"].includes(j.kind)&&typeof j.url==="string").slice(-700).map(j=>({
+    ...j,state:activeStates.has(j.state)?"queued":j.state,
+    progress:Math.max(0,Math.min(100,Number(j.progress)||0)),
+    label:typeof j.label==="string"&&j.label.length<=48&&!/[\x00-\x1f\x7f]/.test(j.label)?j.label.trim():"",
+    speed:0,peers:0
+   }));
   }catch(_){}
   this.tickTimer=setInterval(()=>this.pump(),3500);this.tickTimer.unref?.();
   setImmediate(()=>this.pump());
@@ -116,7 +126,7 @@ class DVRCenter{
   if(this.jobs.length>=700)throw Error("DVR list full; remove older jobs");
   const job={id:randomBytes(12).toString("hex"),kind,url,quality:["best","1080","720","480"].includes(options.quality)?options.quality:"best",
    state:"queued",progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":"Online video",
-   added:Date.now(),output:"",error:"",files:[],total:0,downloaded:0};
+   added:Date.now(),label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",output:"",error:"",files:[],total:0,downloaded:0};
   this.destination();this.jobs.push(job);this.changed();this.pump();return job.id;
  }
  async pickTorrent(){
@@ -216,8 +226,12 @@ class DVRCenter{
   if(action==="folder")return this.selectFolder();
   if(action==="torrent-file")return this.pickTorrent();
   if(action==="add")return this.add(typeof value==="string"?value:value?.url,typeof value==="object"?value:{});
-  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop"].includes(action))throw Error("Unknown DVR action");
+  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop","label"].includes(action))throw Error("Unknown DVR action");
   const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
+  if(action==="label"){
+   if(job.kind!=="p2p")throw Error("Labels are for torrents");
+   job.label=cleanTorrentLabel(value?.label);this.changed();return this.list();
+  }
   const peer=this.peers.get(job.id),child=this.processes.get(job.id);
   if(action==="queue-up"||action==="queue-down"){
    const idx=this.jobs.indexOf(job),other=idx+(action==="queue-up"?-1:1);

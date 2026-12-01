@@ -2538,20 +2538,25 @@ function openStudio(workspace="video"){
  const existing=$("dkStudio");
  if(existing?.open){existing.dispatchEvent(new CustomEvent("dk-studio-workspace",{detail:initial}));return;}
  const dlg=studioDialog("dkStudio","DK Studio","Студия ДК");if(!dlg)return;
- let projects=studioRead(),kind=initial,selected=null;
+ let projects=studioRead(),kind=initial,selected=null,studioView="edit",selectedClip=-1;
+ const previewUrls=new Map();
+ dlg.addEventListener("close",()=>{for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();});
  dlg.addEventListener("dk-studio-workspace",event=>{
   if(!studioTypes.some(t=>t[0]===event.detail))return;
-  kind=event.detail;selected=null;render();
+  kind=event.detail;selected=null;selectedClip=-1;render();
  });
- const tabs=create("nav","dk-studio-tabs"),layout=create("div","dk-studio-layout"),left=create("section","dk-studio-projects"),body=create("section","dk-studio-work"),message=create("p","helper");
- message.setAttribute("role","status");layout.append(left,body);dlg.append(tabs,message,layout);
+ const tabs=create("nav","dk-studio-tabs"),pages=create("nav","dk-studio-pages"),layout=create("div","dk-studio-layout");
+ const left=create("section","dk-studio-projects"),body=create("section","dk-studio-work"),inspector=create("aside","dk-studio-inspector"),message=create("p","helper dk-studio-message");
+ pages.setAttribute("aria-label","Studio workflow pages");
+ message.setAttribute("role","status");layout.append(left,body,inspector);dlg.append(tabs,message,layout,pages);
+ const videoPages=[["media","Media"],["cut","Cut"],["edit","Edit"],["color","Color"],["fairlight","Fairlight"],["deliver","Deliver"]];
  const b=(parent,en,ru,fn)=>{const node=cinemaButton(en,ru,fn);parent.append(node);return node;};
  const field=(parent,en,ru,value,change,type="text")=>{
   const label=create("label","dk-studio-field",say(en,ru)),input=create("input","field");input.type=type;input.value=value??"";input.addEventListener("input",()=>change(input.value));label.append(input);parent.append(label);return input;
  };
  const save=()=>{try{localStorage.setItem(studioKey,JSON.stringify(projects));message.textContent=say("Project saved locally.","Проект сохранён на устройстве.");}catch(_){message.textContent=say("Could not save projects.","Не удалось сохранить проекты.");}};
  const active=()=>projects.find(x=>x.id===selected&&x.kind===kind);
- const make=()=>{const p={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind,name:say("Untitled project","Новый проект"),notes:"",assets:[],options:{},updated:Date.now()};projects.push(p);selected=p.id;save();render();};
+ const make=()=>{const p={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind,name:say("Untitled project","Новый проект"),notes:"",assets:[],options:{},updated:Date.now()};projects.push(p);selected=p.id;selectedClip=-1;save();render();};
  const mutate=(p,key,value)=>{p[key]=value;p.updated=Date.now();save();};
  const option=(p,key,value)=>{p.options={...(p.options||{}),[key]:value};p.updated=Date.now();save();};
  // Every workspace exposes only supported actions for its discipline.
@@ -2589,29 +2594,115 @@ function openStudio(workspace="video"){
   container.append(create("p","helper",say("Front cover, 129 × 183 mm. Print at actual size.","Лицевая обложка, 129 × 183 мм. Печатайте в исходном масштабе.")));
  }
  function render(){
-  tabs.replaceChildren();for(const t of studioTypes){const tab=b(tabs,t[1],t[2],()=>{kind=t[0];selected=null;render();});tab.setAttribute("aria-pressed",String(kind===t[0]));}
+  tabs.replaceChildren();for(const t of studioTypes){const tab=b(tabs,t[1],t[2],()=>{kind=t[0];selected=null;selectedClip=-1;render();});tab.setAttribute("aria-pressed",String(kind===t[0]));}
+  pages.replaceChildren();
+  pages.hidden=kind!=="video";
+  if(kind==="video")for(const [id,name] of videoPages){
+   const page=b(pages,name,name,()=>{studioView=id;render();});
+   page.dataset.studioPage=id;page.setAttribute("aria-pressed",String(studioView===id));
+  }
+  inspector.replaceChildren(create("h3",null,"Inspector"));
   left.replaceChildren(create("h3",null,say("Projects","Проекты")));b(left,"New project","Новый проект",make);
   for(const p of projects.filter(p=>p.kind===kind).sort((a,b)=>(b.updated||0)-(a.updated||0))){const node=b(left,p.name,p.name,()=>{selected=p.id;render();});node.setAttribute("aria-pressed",String(p.id===selected));}
   const importLabel=create("label","dk-studio-field",say("Import project","Импорт проекта")),picker=create("input","field");picker.type="file";picker.accept=".json,application/json";importLabel.append(picker);left.append(importLabel);
-  picker.onchange=async()=>{try{const file=picker.files[0];if(!file)return;const p=JSON.parse(await file.text());if(!p||typeof p.name!=="string"||!studioTypes.some(t=>t[0]===p.kind))throw Error("Invalid project");const assets=Array.isArray(p.assets)?p.assets.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.size)&&x.size>=0).map(x=>({name:x.name,size:x.size,track:String(x.track||"")})):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets,options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
-  const t=studioTypes.find(t=>t[0]===kind);body.replaceChildren(create("h3",null,say(t[1],t[2])),create("p","helper",say(t[3],t[4])));
+  picker.onchange=async()=>{try{const file=picker.files[0];if(!file)return;const p=JSON.parse(await file.text());if(!p||typeof p.name!=="string"||!studioTypes.some(t=>t[0]===p.kind))throw Error("Invalid project");const assets=Array.isArray(p.assets)?p.assets.filter(x=>x&&typeof x.name==="string"&&Number.isFinite(x.size)&&x.size>=0).map(x=>({name:x.name,size:x.size,track:String(x.track||"")})):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets:assets.map(a=>({...a,id:crypto.randomUUID?.()||String(Date.now())+Math.random()})),options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;selectedClip=-1;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
+  const t=studioTypes.find(t=>t[0]===kind);
+  const pageTitle=kind==="video"?videoPages.find(([id])=>id===studioView)?.[1]||"Edit":say(t[1],t[2]);
+  body.replaceChildren(create("h3",null,kind==="video"?pageTitle+" Workspace":say(t[1],t[2])),
+   create("p","helper",say(t[3],t[4])));
+  left.querySelector("h3").textContent="Projects / Media Pool";
   const quick=create("div","dk-studio-actions");
-  for(const [en,ru,tool] of tools[kind])b(quick,en,ru,()=>void launchLibraryTool(tool,dlg));
+  const pageToolNames=kind==="video"?({
+   media:[],cut:["trim-video","join-videos"],edit:["trim-video","join-videos"],
+   color:["video-conversion"],fairlight:[],deliver:["video-conversion","screen-recording","broadcast-diagnostics"]
+  }[studioView]||[]):null;
+  for(const [en,ru,tool] of tools[kind])
+   if(!pageToolNames||pageToolNames.includes(tool))b(quick,en,ru,()=>void launchLibraryTool(tool,dlg));
+  if(kind==="video"&&studioView==="color")b(quick,"Open picture adjustments","Open picture adjustments",()=>{dlg.close();void openCinemaSettings?.("picture");});
+  if(kind==="video"&&studioView==="fairlight"){
+   b(quick,"Audio extraction","Audio extraction",()=>void launchLibraryTool("audio-extraction",dlg));
+   b(quick,"Audio enhancements","Audio enhancements",()=>{dlg.close();void openCinemaSettings?.("audio");});
+  }
   if(kind==="restore")b(quick,"Picture settings","Настройки изображения",()=>{dlg.close();void openCinemaSettings?.("picture");});
   if(kind==="restore")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
   if(kind==="audio")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
   body.append(quick);
   const p=active();
-  if(!p){body.append(create("p","helper",say("Create or select a project to start.","Создайте или выберите проект.")));return;}
+  if(!p){
+   body.append(create("div","dk-studio-viewer-empty","Create or select a project to see the viewer and timeline."));
+   inspector.append(create("p","helper","Choose a project from the Media Pool."));
+   return;
+  }
+  if(kind==="video"){
+   const viewer=create("section","dk-studio-viewer");
+   const chosen=p.assets?.[selectedClip],src=chosen?.id&&previewUrls.get(chosen.id);
+   viewer.append(create("span","dk-studio-viewer-label",src?"SOURCE VIEWER":"SOURCE VIEWER · NO CLIP LOADED"));
+   if(src){
+    const media=create("video","dk-studio-preview-video");media.controls=true;media.preload="metadata";media.src=src;
+    media.setAttribute("aria-label","Preview "+chosen.name);viewer.append(media);
+   }else{
+    viewer.append(create("div","dk-studio-viewer-empty",chosen?
+     "This source is a saved reference. Select it again from your computer to preview.":
+     "Select a clip in the timeline or add a local source to preview."));
+   }
+   body.append(viewer);
+   const timeline=create("section","dk-studio-timeline");
+   timeline.append(create("div","dk-studio-timeline-title", "Timeline · sequence planning"));
+   for(const [lane,label] of [["video","V1 · VIDEO"],["audio","A1 · AUDIO"],["subtitle","S1 · SUBTITLES"]]){
+    const line=create("div","dk-studio-timeline-lane"),head=create("span","dk-studio-timeline-track",label),clips=create("div","dk-studio-timeline-clips");
+    line.dataset.track=lane;
+    for(const [index,asset] of (p.assets||[]).entries()){
+     if((asset.track||"video")!==lane)continue;
+     const clip=b(clips,asset.name,asset.name,()=>{selectedClip=index;render();});
+     clip.classList.add("dk-studio-timeline-clip");
+     clip.dataset.track=lane;clip.setAttribute("aria-pressed",String(selectedClip===index));
+     clip.title=asset.name+" · Select to inspect"+(previewUrls.has(asset.id)?" and preview":"");
+    }
+    if(!clips.childElementCount)clips.append(create("span","dk-studio-timeline-empty","Drag sources into this track using the Media Pool below"));
+    line.append(head,clips);timeline.append(line);
+   }
+   timeline.append(create("p","helper","Timeline positions show sequence order, not clip duration. Export and edits use the existing media tools."));
+   body.append(timeline);
+   const selectedAsset=p.assets?.[selectedClip];
+   if(selectedAsset){
+    inspector.append(create("h4",null,"Selected clip"),create("p","dk-studio-inspected-name",selectedAsset.name));
+    const trackLabel=create("label","dk-studio-field","Track"),trackSelect=create("select","select");
+    for(const [value,title] of [["video","Video"],["audio","Audio"],["subtitle","Subtitles"]]){
+     const choice=create("option",null,title);choice.value=value;trackSelect.append(choice);
+    }
+    trackSelect.value=selectedAsset.track||"video";
+    trackSelect.addEventListener("change",()=>{selectedAsset.track=trackSelect.value;save();render();});
+    trackLabel.append(trackSelect);inspector.append(trackLabel);
+    const clipControls=create("div","dk-studio-clip-controls");
+    const move=direction=>{
+     const destination=selectedClip+direction;
+     if(destination<0||destination>=p.assets.length)return;
+     [p.assets[selectedClip],p.assets[destination]]=[p.assets[destination],p.assets[selectedClip]];
+     selectedClip=destination;save();render();
+    };
+    const earlier=b(clipControls,"↑ Earlier","↑ Earlier",()=>move(-1)),later=b(clipControls,"↓ Later","↓ Later",()=>move(1));
+    earlier.disabled=selectedClip===0;later.disabled=selectedClip===p.assets.length-1;
+    inspector.append(clipControls);
+   }
+  }
   const edit=create("div","dk-studio-fields");field(edit,"Project name","Название проекта",p.name,v=>mutate(p,"name",v)).addEventListener("change",render);
-  const notesLabel=create("label","dk-studio-field",say("Project notes","Заметки проекта")),notes=create("textarea","field");notes.value=p.notes||"";notes.rows=3;notes.oninput=()=>mutate(p,"notes",notes.value);notesLabel.append(notes);edit.append(notesLabel);body.append(edit);
+  const notesLabel=create("label","dk-studio-field",say("Project notes","Заметки проекта")),notes=create("textarea","field");notes.value=p.notes||"";notes.rows=3;notes.oninput=()=>mutate(p,"notes",notes.value);notesLabel.append(notes);edit.append(notesLabel);inspector.append(edit);
   const actions=create("div","dk-studio-actions");
   b(actions,"Export project","Экспорт проекта",()=>studioDownload("DK-studio-project.json",JSON.stringify(p,null,2),"application/json"));
   b(actions,"Delete project","Удалить проект",()=>{if(!confirm(say("Delete this project record? Media files are not affected.","Удалить запись проекта? Медиафайлы не будут затронуты.")))return;projects=projects.filter(x=>x.id!==p.id);selected=null;save();render();});
-  body.append(actions);
+  inspector.append(actions);
   if(kind==="cover"){showCover(p,body);return;}
   const assets=create("section","dk-studio-assets"),assetLabel=create("label","dk-studio-field",say("Add source references","Добавить ссылки на исходники")),files=create("input","field");files.type="file";files.multiple=true;assetLabel.append(files);assets.append(assetLabel);
-  files.onchange=()=>{p.assets=[...(p.assets||[]),...Array.from(files.files).map(f=>({name:f.name,size:f.size,track:kind==="audio"?"audio":"video"}))];save();render();};
+  files.onchange=()=>{
+   const additions=Array.from(files.files).map(f=>{
+    const asset={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),name:f.name,size:f.size,track:kind==="audio"?"audio":"video"};
+    if(/^(video|audio)\//.test(f.type))previewUrls.set(asset.id,URL.createObjectURL(f));
+    return asset;
+   });
+   p.assets=[...(p.assets||[]),...additions];
+   if(selectedClip<0&&additions.length)selectedClip=(p.assets||[]).length-additions.length;
+   save();render();
+  };
   let total=0;for(const [i,item] of (p.assets||[]).entries()){total+=Number(item.size)||0;const row=create("div","dk-studio-asset-row"),label=create("span",null,item.name+" · "+((item.size||0)/1048576).toFixed(1)+" "+say("MiB","МиБ"));row.append(label);
    if(kind==="video"||kind==="audio"){const select=create("select","select");for(const [id,en,ru] of [["video","Video","Видео"],["audio","Audio","Звук"],["subtitle","Subtitles","Субтитры"]]){const opt=create("option",null,say(en,ru));opt.value=id;select.append(opt);}select.value=item.track||"video";select.onchange=()=>{item.track=select.value;save();};row.append(select);}
    const move=d=>{const j=i+d;if(j<0||j>=p.assets.length)return;[p.assets[i],p.assets[j]]=[p.assets[j],p.assets[i]];save();render();};
@@ -2628,7 +2719,8 @@ function openStudio(workspace="video"){
    if(total>cap)assets.append(create("p",null,say("Selected files exceed nominal capacity.","Размер файлов превышает номинальную ёмкость.")));
   }
   if(kind==="restore"){const label=create("label","dk-studio-field",say("Restoration goal","Цель восстановления")),select=create("select","select");for(const [id,en,ru] of [["denoise","Denoise","Шумоподавление"],["upscale","Upscale","Увеличение разрешения"],["colour","Colour correction","Цветокоррекция"],["audio","Audio cleanup","Очистка звука"]]){const o=create("option",null,say(en,ru));o.value=id;select.append(o);}select.value=p.options?.goal||"denoise";select.onchange=()=>option(p,"goal",select.value);label.append(select);assets.append(label);}
-  body.append(assets,create("p","helper",say("Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.","Планирование проектов доступно. Монтаж, микширование, создание дисков и экспорт восстановления разрабатываются.")));
+  left.append(assets);
+  body.append(create("p","helper",say("Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.","Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.")));
  }
  render();
 }

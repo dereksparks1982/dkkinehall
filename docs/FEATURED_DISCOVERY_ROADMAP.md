@@ -1,6 +1,14 @@
 # DK Kinehall Featured Discovery: Implementation Roadmap
 **Source checkpoint: 2026-11-30 | Status: PARTIALLY BUILT; INSTALLED ACCEPTANCE PENDING**
 
+## Outside movie/series failure corrected (2026-11-30)
+
+- Root cause: the desktop JSON metadata bridge rejected Cinemeta HTTP 307 catalog redirects to its dedicated `cinemeta-catalogs.strem.io` host. Existing movie catalog requests therefore returned no rows; new TV-series catalog requests were not yet permitted either.
+- Accepted exact HTTPS catalog redirects for both movie and series catalog paths. Other origins, changed catalog paths, credentials, ports, query additions and arbitrary redirects remain rejected.
+- Discover now presents a visible retry action when outside titles cannot be loaded instead of silently switching back to owned movies. Next can continue cycling the existing Home banner.
+- Added `desktop/tests/discover-catalog-redirect.cjs` covering accepted movie/series redirect responses and rejection of unmatched destinations. The bridge was additionally simulated with redirected catalog JSON and passed.
+- The existing updater copies `desktop/library-host.cjs` into the installed runtime and now requires the Discover identity script. Installed acceptance remains to be checked after updating on Ubuntu.
+
 ## Latest source implementation
 - Title identity matching is now separated into `docs/discover-identity.js`. Same-title movie remakes with different known years are not wrongly excluded; partially owned TV series are recognized by their series name, and Unicode title normalization is supported.
 - Subscription preferences update source display order immediately, using only local storage. The provider search list still does **not** represent verified title-level availability.

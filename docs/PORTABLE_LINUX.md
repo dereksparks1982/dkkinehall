@@ -20,6 +20,10 @@ PY
 
 The updater synchronizes the Player, Library and native bridge in the existing installation, preserves approved icons and installed codec binaries unless a verified replacement is available, creates a backup, and reopens the player. The private server starts automatically on a new app session and stays running after the player closes. Stop Server stops it for the current session; the next app launch starts it again. The updater aborts before modifying installed files if detected processes do not exit. Installed process detection and lifecycle verification are pending. The default installation location is `~/DKLab/Projects/DK Kinehall`.
 
+## VLC playback statistics in the existing Player
+
+While a video or stream is open, right-click the playing picture and choose **Media information**. The same information dialog contains a live **Playback statistics** section for current position, buffering, dropped frames and measured output frame rate where the playback decoder exposes those values. Network throughput and stream bitrate appear when existing network metrics are available; unknown values display **Not reported**. No separate overlay, player window, browser, account or codec installation is required. Closing the dialog stops its statistics refresh. Actual decoder metrics depend on the source and installed backend.
+
 ## New installations
 
 A fully verified standalone distribution package is not currently published in this repository. The existing-installation updater is not a fresh installer. No separate preview installation is required for routine updates.

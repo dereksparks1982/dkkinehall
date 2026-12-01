@@ -1,5 +1,10 @@
 # Development history
 
+## 2026-11-30 — VLC stereo channel modes, additive source-only build
+
+Added an opt-in five-mode decoded-PCM channel matrix (plus unchanged Original) under the existing Audio settings. New `docs/audio-channel-mode.js` implements Stereo, Mono, Left, Right, and Reverse Stereo matrices with native Web Audio nodes, no dependency or new media source. `docs/player.js` adds only a gated stage to the existing effect route when selected; the default graph and original audio output module are retained. `docs/index.html` loads the helper and the runtime package requires it. Added `desktop/tests/vlc-stereo-mode.cjs` source/invariant regression. No codec or app version change, local updater, tagged release, or hardware acceptance claimed. Decoder-specific bypass paths remain open.
+
+
 ## 2026-11-30 — unauthorized VideoLAN replacement reverted; new SCTE-35 feature added separately
 
 Owner rejected all replacement of the existing Kinehall ATSC PAT/PMT parser and permitted only **additions of missing components**. Commit `04f1f8faea7ddbd36ac321fa7a27a9b01081e31c` restores the exact previously working ATSC source, tests, packaging scripts and documentation, deleting all unauthorized replacement files. No force-reset of the branch history.

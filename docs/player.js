@@ -3028,6 +3028,7 @@
   if(window.DKLibraryBridge?.internalPages&&settingsDetails){
     const key="dk-kinehall.picture.v1";
     const posterizeEngine=window.DKVideoPosterize;
+    const gradientEngine=window.DKVideoGradientEdges;
     const specs=[
       {id:"brightness",label:"Brightness",min:0,max:200,step:1,neutral:100,unit:"%"},
       {id:"contrast",label:"Contrast",min:0,max:200,step:1,neutral:100,unit:"%"},
@@ -3041,7 +3042,9 @@
       {id:"whitePoint",label:"White point",min:70,max:100,step:1,neutral:100,unit:"%"},
       {id:"sepia",label:"Sepia",min:0,max:100,step:1,neutral:0,unit:"%"},
       {id:"invert",label:"Color inversion",min:0,max:100,step:1,neutral:0,unit:"%"},
-      {id:"posterize",label:"Posterize color levels",min:0,max:256,step:1,neutral:0,unit:""}
+      {id:"posterize",label:"Posterize color levels",min:0,max:256,step:1,neutral:0,unit:""},
+      {id:"edgeMode",label:"Gradient / edge effect",min:0,max:3,step:1,neutral:0,unit:""},
+      {id:"edgeStrength",label:"Edge intensity",min:0,max:100,step:1,neutral:50,unit:"%"}
     ];
     const saved=read(key,{})||{},values={},controls=new Map();
     const presetKey="dk-kinehall.picture-presets.v1",perMediaKey="dk-kinehall.picture-per-media.v1";
@@ -3062,7 +3065,10 @@
     let custom=read(presetKey,null);const perMedia=read(perMediaKey,{})||{};
     const validValues=source=>Object.fromEntries(specs.map((spec,i)=>{
       const value=Array.isArray(source)?source[i]:source?.[spec.id];
-      return [spec.id,value!=null&&Number.isFinite(Number(value))?Math.min(spec.max,Math.max(spec.min,Number(value))):spec.neutral];
+      const bounded=value!=null&&Number.isFinite(Number(value))?
+        Math.min(spec.max,Math.max(spec.min,Number(value))):spec.neutral;
+      return [spec.id,spec.id==="edgeMode"&&gradientEngine?
+        gradientEngine.normalizeMode(bounded):bounded];
     }));
     let defaultValues=validValues(saved),pictureScope="default";
     const mediaProfileKey=scope=>{
@@ -3117,7 +3123,55 @@
       svgNode("feFunc"+channel,{type:"discrete",tableValues:"0 1"}));
     posterizeTransfer.append(...posterizeChannels);
     posterizeFilter.append(posterizeTransfer);
-    defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter,posterizeFilter);svg.append(defs);
+    // Bounded SVG luminance morphology. Only the display receives this
+    // filter. Original video, subtitles, source files and decoders stay put.
+    const edgeFilter=svgNode("filter",{
+      id:"dk-picture-gradient-edges",x:0,y:0,width:"100%",height:"100%",
+      "color-interpolation-filters":"sRGB"
+    });
+    const edgeLuma=svgNode("feColorMatrix",{
+      in:"SourceGraphic",type:"matrix",
+      values:"0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .2126 .7152 .0722 0 0",
+      result:"dk-edge-luminance"
+    });
+    const edgeDilate=svgNode("feMorphology",{
+      in:"dk-edge-luminance",operator:"dilate",radius:1,result:"dk-edge-dilate"
+    });
+    const edgeErode=svgNode("feMorphology",{
+      in:"dk-edge-luminance",operator:"erode",radius:1,result:"dk-edge-erode"
+    });
+    const edgeDelta=svgNode("feComposite",{
+      in:"dk-edge-dilate",in2:"dk-edge-erode",
+      operator:"arithmetic",k1:0,k2:1,k3:-1,k4:0,result:"dk-edge-difference"
+    });
+    const edgeMask=svgNode("feComponentTransfer",{
+      in:"dk-edge-difference",result:"dk-edge-mask"
+    });
+    const edgeAlpha=svgNode("feFuncA",{type:"linear",slope:1,intercept:0});
+    edgeMask.append(edgeAlpha);
+    const edgeBlack=svgNode("feFlood",{ "flood-color":"#000000",result:"dk-edge-black"});
+    const edgeInk=svgNode("feComposite",{
+      in:"dk-edge-black",in2:"dk-edge-mask",operator:"in",result:"dk-edge-ink"
+    });
+    const edgeWhite=svgNode("feFlood",{
+      "flood-color":"#ffffff",result:"dk-edge-white"
+    });
+    const edgeCartoon=svgNode("feComponentTransfer",{
+      in:"SourceGraphic",result:"dk-edge-cartoon"
+    });
+    edgeCartoon.append(...["R","G","B"].map(channel=>
+      svgNode("feFunc"+channel,{
+        type:"discrete",tableValues:"0 0.33333333 0.66666667 1"
+      })
+    ));
+    const edgeComposite=svgNode("feMerge");
+    const edgeBase=svgNode("feMergeNode",{in:"SourceGraphic"});
+    const edgeOverlay=svgNode("feMergeNode",{in:"dk-edge-ink"});
+    edgeComposite.append(edgeBase,edgeOverlay);
+    edgeFilter.append(edgeLuma,edgeDilate,edgeErode,edgeDelta,edgeMask,
+      edgeBlack,edgeInk,edgeWhite,edgeCartoon,edgeComposite);
+    defs.append(gammaFilter,sharpFilter,smoothFilter,levelsFilter,warmthFilter,
+      posterizeFilter,edgeFilter);svg.append(defs);
     document.body.append(svg);
     const section=document.createElement("section");
     section.id="pictureEnhancements";section.className="player-settings-section dk-picture-settings";
@@ -3196,6 +3250,11 @@
       if(posterizeEngine?.apply(posterizeChannels,values.posterize)){
         filters.push("url(#dk-picture-posterize)");
       }
+      if(gradientEngine?.apply({
+        mergeBase:edgeBase,dilate:edgeDilate,erode:edgeErode,alpha:edgeAlpha
+      },values.edgeMode,values.edgeStrength)){
+        filters.push("url(#dk-picture-gradient-edges)");
+      }
       if(values.sharpness!==0){
         const amount=values.sharpness/200;
         convolution.setAttribute("kernelMatrix",[0,-amount,0,-amount,1+4*amount,-amount,0,-amount,0].join(" "));
@@ -3213,24 +3272,46 @@
         entry.input.value=String(values[spec.id]);
         entry.output.textContent=spec.id==="posterize"?
           (posterizeEngine?.normalizeLevels(values.posterize)?"".concat(posterizeEngine.normalizeLevels(values.posterize)," levels"):"Off"):
-          (spec.id==="gamma"?values[spec.id].toFixed(2):String(Math.round(values[spec.id])))+spec.unit;
+          spec.id==="edgeMode"?"":((spec.id==="gamma"?values[spec.id].toFixed(2):
+          String(Math.round(values[spec.id])))+spec.unit);
+        if(spec.id==="edgeStrength")entry.input.disabled=!gradientEngine||!values.edgeMode;
       }
     };
     for(const spec of specs){
       const row=document.createElement("div");row.className="dk-picture-adjustment";
-      const label=document.createElement("label"),input=document.createElement("input"),output=document.createElement("output");
-      input.id="picture-"+spec.id;input.type="range";input.min=String(spec.min);input.max=String(spec.max);input.step=String(spec.step);
+      const label=document.createElement("label");
+      const input=document.createElement(spec.id==="edgeMode"?"select":"input");
+      const output=document.createElement("output");
+      input.id="picture-"+spec.id;
+      if(spec.id==="edgeMode"){
+        for(const mode of gradientEngine?.modes||[{value:0,label:"Off"}]){
+          const option=document.createElement("option");
+          option.value=String(mode.value);option.textContent=mode.label;input.append(option);
+        }
+      }else{
+        input.type="range";input.min=String(spec.min);
+        input.max=String(spec.max);input.step=String(spec.step);
+      }
       label.htmlFor=input.id;label.textContent=spec.label;
       output.htmlFor=input.id;controls.set(spec.id,{input,output});
       input.addEventListener("input",()=>{
         values[spec.id]=Math.min(spec.max,Math.max(spec.min,Number(input.value)));
         if(spec.id==="posterize"&&posterizeEngine)
           values[spec.id]=posterizeEngine.normalizeLevels(values[spec.id]);
+        if(spec.id==="edgeMode"&&gradientEngine)
+          values[spec.id]=gradientEngine.normalizeMode(values[spec.id]);
         applyPicture();
       });
-      input.addEventListener("change",()=>{persistPicture();applyPicture();});
+      input.addEventListener("change",()=>{
+        if(spec.id==="edgeMode"&&gradientEngine)
+          values[spec.id]=gradientEngine.normalizeMode(input.value);
+        persistPicture();applyPicture();
+      });
       if(spec.id==="posterize"&&!posterizeEngine){
         input.disabled=true;input.title="Posterize filter unavailable in this build.";
+      }
+      if((spec.id==="edgeMode"||spec.id==="edgeStrength")&&!gradientEngine){
+        input.disabled=true;input.title="Gradient edge filter unavailable in this build.";
       }
       row.append(label,output,input);section.append(row);
     }

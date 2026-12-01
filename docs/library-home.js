@@ -3025,6 +3025,11 @@ function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections",studioOpen=Boolean($("dkStudio")?.open);
  n.shell.classList.toggle("dk-cinema-home",home&&!live&&!studioOpen);n.shell.classList.toggle("dk-cinema-watch",watch&&!live&&!studioOpen);
  n.shell.classList.toggle("dk-library-list-view",libraryView==="list");
+ // The dedicated Movies and TV Shows grids use matching larger covers.
+ // Episode stills, Home shelves, Watchlist and Collections keep their sizes.
+ n.shell.classList.toggle("dk-cinema-large-title-posters",
+  !home&&!watch&&!collections&&!live&&!studioOpen&&
+  (mode==="movie"||mode==="tv"&&!selectedSeries));
  // Icon-only Cards/List controls stay in the sidebar, not in any page header.
  n.viewSwitch.hidden=live||studioOpen;
  for(const b of n.viewSwitch.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===libraryView));

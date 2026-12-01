@@ -1722,3 +1722,19 @@ html.dk-standalone #dkCinemaSidebar .dk-cinema-bottom #dkSidebarServer{
  flex:0 0 auto;min-height:32px;padding:5px 12px;margin-left:0;white-space:nowrap;
 }
 .dk-cinema #dkCinemaRescan[hidden]{display:none!important}
+
+
+/* Dedicated Movies and TV Shows: approximately twice-width portrait covers.
+ * Only their top-level title grids. No changes to episode stills or Home
+ * shelves, Continue Watching, Up Next, Watchlist, Collections or List view. */
+html.dk-standalone body .dk-cinema.dk-cinema-large-title-posters:not(.dk-library-list-view)
+ #dkCinemaCollection #libraryCollection.library-posters:not(.dk-cinema-episodes){
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(240px,21.5vw,340px)),1fr))!important;
+ column-gap:18px;row-gap:24px;
+}
+@media(max-width:700px){
+ html.dk-standalone body .dk-cinema.dk-cinema-large-title-posters:not(.dk-library-list-view)
+  #dkCinemaCollection #libraryCollection.library-posters:not(.dk-cinema-episodes){
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))!important;
+ }
+}

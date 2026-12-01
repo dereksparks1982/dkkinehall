@@ -1,3 +1,11 @@
+## ACTIVE BUILD: Unified DVR Center, December 1 2026
+
+Owner requested a **single compact desktop-style DVR interface** for P2P torrents, magnets, yt-dlp downloads, and Live TV scheduled/active/completed recordings, patterned on older µTorrent Classic. One sortable table, compact toolbar, categories, draggable bottom inspector for General / Files / Peers / Trackers / Recording / Activity, live totals/status footer. The engines remain independent and supported actions route to existing P2P, yt-dlp and Live TV IPC. No new app or backend replacement. **Sidebar: DVR Center stays one line; all navigation buttons equal size.**
+
+**Read** [DVR_INTEGRATION_PLAN.md](DVR_INTEGRATION_PLAN.md) for the source architecture and limitations, then [CURRENT_HANDOFF.md](CURRENT_HANDOFF.md) for most recent commits and remaining test gaps. The existing IPTV-only scheduled TV recorder and Player capture do not yet mean that virtual-channel/antenna/screen-capture jobs are fully integrated. Don't claim functionality without actual wired status. Continue DVR/Live TV priority, VLC parity shelved.
+
+---
+
 ## BUILD PRIORITY AND HANDOFF: Virtual TV + DVR (2026-12-01)
 
 **2026-12-01 Live TV reliability batch:** Owner reported black BBC Food/Buzzr and virtual stream, absent external/antenna EPG, oversized Player notification and overlapping live controls. Main-branch fixes now include upper-right replay controls and compact notices; bundled FFmpeg environment, virtual MPEG-TS native Player path and async duration probes; bounded IPTV source preflight + alternate lookup; streamed channel-targeted XMLTV extraction, provider guide URLs and conditional Wichita/KS EPG aliases. Tests in desktop/tests/live-tv-stream-repair.cjs. **Do not call hardware/channel acceptance complete** until the installed Ubuntu app, tuner and third-party endpoints are checked. Details in docs/VIRTUAL_TV_INTEGRATION_PLAN.md and docs/CURRENT_HANDOFF.md. Plex's own guide backend is not automatically available in Kinehall.

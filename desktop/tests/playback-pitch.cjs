@@ -1,0 +1,41 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const pitch=require("../../docs/playback-pitch.js");
+
+assert.equal(pitch.available(null),null);
+assert.equal(pitch.available({}),null);
+assert.deepEqual(pitch.read({}),{supported:false,field:null,enabled:null});
+
+const main={preservesPitch:true};
+assert.deepEqual(pitch.read(main),{supported:true,field:"preservesPitch",enabled:true});
+assert.equal(pitch.apply(main,false).applied,true);
+assert.equal(main.preservesPitch,false);
+assert.equal(pitch.apply(main,true).applied,true);
+assert.equal(main.preservesPitch,true);
+assert.equal(pitch.apply(main,"false").enabled,false,"Only boolean true enables correction");
+const prefixed={webkitPreservesPitch:true};
+assert.equal(pitch.apply(prefixed,false).applied,true);
+assert.equal(prefixed.webkitPreservesPitch,false);
+const readonly={get preservesPitch(){return true;},set preservesPitch(_value){throw Error("read only");}};
+assert.equal(pitch.apply(readonly,false).applied,false);
+assert.equal(pitch.apply(readonly,false).enabled,true);
+
+const root=path.resolve(__dirname,"../..");
+const html=fs.readFileSync(path.join(root,"docs/index.html"),"utf8");
+const player=fs.readFileSync(path.join(root,"docs/player.js"),"utf8");
+const helper=fs.readFileSync(path.join(root,"docs/playback-pitch.js"),"utf8");
+new vm.Script(player,{filename:"player.js"});
+new vm.Script(helper,{filename:"playback-pitch.js"});
+assert(html.indexOf("playback-pitch.js")>=0);
+assert(html.indexOf("playback-pitch.js")<html.indexOf("player.js"));
+assert(html.includes('id="dkPreservePitch"'));
+assert(html.includes('id="rate"'));
+assert(player.includes("refreshPitchPreference()"));
+assert(player.includes("pitchAdapter.apply(media,preservePitch)"));
+assert(player.includes('media.addEventListener("ratechange",refreshPitchPreference)'));
+const updater=fs.readFileSync(path.join(root,"maintenance/update_existing_linux.sh"),"utf8");
+assert(updater.includes("playback-pitch.js"));
+console.log("Pitch preservation: standard/prefixed support, failure handling, persistence wiring and source syntax PASS");

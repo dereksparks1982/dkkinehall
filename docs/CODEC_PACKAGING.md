@@ -1,5 +1,11 @@
 # DK Kinehall standalone codec packaging
 
+## Reuse of VideoLAN broadcast parsing components
+
+The existing native Linux ATSC transport helper now compiles with unchanged, pinned VideoLAN **biTStream** headers for MPEG Program Association Table (PAT) and Program Map Table (PMT) decoding. Sources live under `desktop/dvb/vendor/bitstream/` with their upstream MIT `COPYING`; the existing `maintenance/library_bundle.py` compile line adds the vendor include directory and stages `VideoLAN-biTStream-LICENSE.txt` beside the bundled helper. Because biTStream is header-only, no end-user installation of VLC or system `libdvbpsi` is needed for this integration. It does not replace Kinehall's FFmpeg/Chromium playback path.
+
+The integration and next VLC component candidates are tracked in [VIDEOLAN_COMPONENTS.md](VIDEOLAN_COMPONENTS.md). Real hardware playback and source-archive/regression acceptance remain pending.
+
 ## Goal
 
 The installed standalone Linux edition should ship its required video, audio, container and subtitle decoding components inside its own application, without asking users to install a browser, codec pack or separate media player. The hosted web edition retains the decoding restrictions of the Chromium browser being used.

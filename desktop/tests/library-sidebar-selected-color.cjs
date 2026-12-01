@@ -32,6 +32,7 @@ assert(contract.includes("button#dkNavHome.dk-cinema-nav-button:is(:hover,:focus
 assert(contract.includes("background-color:#233f65!important"),"Home uses existing blue palette");
 const tv=read("docs/live-tv.js");
 new vm.Script(tv);
+assert(js.includes('navButton("dkNavRecordings","▣","DVR","DVR"'),"DVR button is labeled DVR");
 assert(js.includes('navButton("dkNavRecordings"'),"Recordings navigation is added");
 assert(js.indexOf('navButton("dkNavCollections"')<js.indexOf('navButton("dkNavRecordings"'),"Recordings comes after Collections");
 assert(js.indexOf('navButton("dkNavRecordings"')<js.indexOf('const player=adopt($("showPlayer")'),"Recordings sits above Player");
@@ -42,7 +43,7 @@ assert(tv.includes("function openRecordings(){open();void showDVR();}"),"Live TV
 assert(tv.includes('panel.parentElement.classList.remove("dk-live-recordings")'),"Recording selection clears on exit");
 assert(tv.includes("window.DKLiveTV={open,openRecordings,close,syncTabs}"),"Live TV route remains exposed");
 assert(html.includes("library-home.css?v=20261201-home-blue2"),"Library CSS asset version updated");
-assert(html.includes("library-home.js?v=20261201-sidebar-recordings1"),"Library JS asset version updated");
+assert(html.includes("library-home.js?v=20261201-dvr-label1"),"DVR label asset version updated");
 assert(html.includes("live-tv.js?v=20261201-sidebar-recordings1"),"Live TV JS asset version updated");
 
 console.log("DK Kinehall Library sidebar blue/white state and red Player preservation PASS");

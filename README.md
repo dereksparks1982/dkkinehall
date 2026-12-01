@@ -30,6 +30,10 @@ No mandatory account, subscription or internet connection for local playback. On
 
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
 
+## State-colored playback controls (2026-11-30)
+
+The existing Player button colors now reflect their actual states without replacing any player or audio logic. **Play/Pause** is white while paused or stopped and red while playing. **Volume** is white when sound is enabled and red when muted (including zero volume). The existing player JS maintains the state classes and the original muted Imperial Cinema styling applies in all states. Recording remains the corrected red square button. Source checks: `node desktop/tests/player-state-colors.cjs`; installed appearance acceptance remains pending until the existing installation is updated.
+
 ## VLC gap-fill continuation and Record button correction (2026-11-30)
 
 The rejected VideoLAN replacement remains rolled back: original Kinehall ATSC, codec, tuner, playback and recording systems stay in place. The additional SCTE-35 read-only MPEG-TS cue inspector remains a separate native utility used only by existing Broadcast Diagnostics, with optional native packaging. Compilation on the actual installation and real recording acceptance are still pending.

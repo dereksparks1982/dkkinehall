@@ -838,35 +838,24 @@ html.dk-standalone body:has(.library-shell) #libraryStatus.error.dk-status-leavi
 }
 
 
-/* 2026-12-01: one sidebar state contract.
- * All inactive buttons are blue. Selected pages are white, except Home,
- * which stays blue in every state. The Player retains its existing red.
- * Higher specificity overrides earlier Home/TV/Settings exceptions. */
+/* 2026-12-01: unified sidebar state contract (Home included).
+ * All non-Player navigation uses white only when the selected page is active;
+ * blue for all unselected pages. Player keeps its original red appearance. */
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]),
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]):is(:hover,:focus,:active,:focus-visible){
   background-image:none!important;background-color:#233f65!important;
   color:#f5f7fb!important;border:1px solid #597391!important;
   text-shadow:none!important;box-shadow:none!important;
 }
-html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not(#dkNavHome)[aria-current="page"],
-html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not(#dkNavHome)[aria-current="page"]:is(:hover,:focus,:active,:focus-visible){
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer)[aria-current="page"],
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer)[aria-current="page"]:is(:hover,:focus,:active,:focus-visible),
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button[aria-current="page"],
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button[aria-current="page"]:is(:hover,:focus,:active,:focus-visible){
   background-image:none!important;background-color:#f5f7fb!important;
   color:#17243b!important;border:1px solid #c7c3ba!important;
   text-shadow:none!important;box-shadow:none!important;
   outline:2px solid #fff!important;outline-offset:-3px!important;
 }
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):focus-visible{
-  outline:2px solid #fff!important;outline-offset:-3px!important;
-}
-
-/* Home is the intentional blue exception, whether active or inactive.
- * Preserve readable white ink and the existing blue faceted visual. */
-html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button,
-html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button:is(:hover,:focus,:active,:focus-visible,[aria-current="page"]){
-  background-image:none!important;background-color:#233f65!important;
-  color:#f5f7fb!important;border:1px solid #597391!important;
-  text-shadow:none!important;box-shadow:none!important;outline:0!important;
-}
-html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button:focus-visible{
   outline:2px solid #fff!important;outline-offset:-3px!important;
 }

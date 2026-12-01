@@ -505,7 +505,7 @@ function runKinehallViewer(dataDir,codecBase){
     let value=null;
     try{
      const fresh=readJSON(path.join(dataDir,"viewer-companion-status.json"),4096);
-     if(fresh&&typeof fresh.title==="string"&&Number.isFinite(fresh.updated)&&Date.now()-fresh.updated<18000){
+     if(fresh&&typeof fresh.title==="string"&&Number.isFinite(fresh.updated)&&Date.now()-fresh.updated<(fresh.state===4?30*60*1000:18000)){
       value={title:fresh.title.slice(0,180),state:Number(fresh.state)||0,
        position:Math.max(0,Math.floor(Number(fresh.position)||0)),
        duration:Math.max(0,Math.floor(Number(fresh.duration)||0))};

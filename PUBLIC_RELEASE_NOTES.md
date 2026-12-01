@@ -1,3 +1,9 @@
+# DK Kinehall 1.37.1 development repair
+
+Corrected the 1.37.0 Live TV card styles rejected by the existing standalone packaging portrait-card invariant. Cards retain 3:4 geometry and artwork containers retain 2:3 geometry in both card and list views; larger artwork widths, equal card sizing and the 116px guide rows with 120 × 90px guide logos remain. The packaging guard is unchanged. Source invariant checked before committing; installed updater verification remains pending.
+
+---
+
 # DK Kinehall 1.37.0 development build
 
 Enlarged the shared TV/Radio guide to uniform 116px desktop rows, 120 × 90px logos, 20px station names and numbers, 18px programme labels and a wider station column aligned with the time header. Responsive container rules preserve guide geometry in narrower windows. Card and list views now use larger uniform layouts and logos; empty stations show prominent OFF AIR text. No sidebar, playback, media or rotation changes. Installed visual acceptance and packaging remain pending.

@@ -88,15 +88,20 @@ class DVRCenter{
   this.streamRoot=fs.realpathSync(this.streamRoot);
   for(const name of fs.readdirSync(this.streamRoot))
    if(/^[a-f0-9]{24}$/.test(name))this.clearStreamCache(name);
-  this.processes=new Map();this.peers=new Map();this.stopping=false;this.dirty=false;
+  this.processes=new Map();this.peers=new Map();this.bandwidthApplied=new Map();
+  this.schedule={enabled:false,start:"00:00",end:"06:00",down:0,up:0};
+  this.stopping=false;this.dirty=false;
   this.toolDir=path.join(os.homedir(),".local","share","dk-kinehall","tools");
   try{
    const saved=JSON.parse(fs.readFileSync(this.file,"utf8"));
    this.folder=typeof saved.folder==="string"&&path.isAbsolute(saved.folder)?saved.folder:"";
+   try{this.schedule=this.validSchedule(saved.schedule);}catch(_){}
    if(Array.isArray(saved.jobs))this.jobs=saved.jobs.filter(j=>j&&typeof j.id==="string"&&["youtube","p2p"].includes(j.kind)&&typeof j.url==="string").slice(-700).map(j=>({
     ...j,state:activeStates.has(j.state)?"queued":j.state,
     progress:Math.max(0,Math.min(100,Number(j.progress)||0)),
     label:typeof j.label==="string"&&j.label.length<=48&&!/[\x00-\x1f\x7f]/.test(j.label)?j.label.trim():"",
+    manualSpeedLimits:j.manualSpeedLimits&&Number.isInteger(j.manualSpeedLimits.down)&&Number.isInteger(j.manualSpeedLimits.up)?
+     {down:Math.max(0,Math.min(1000000,j.manualSpeedLimits.down)),up:Math.max(0,Math.min(1000000,j.manualSpeedLimits.up))}:{down:0,up:0},
     speed:0,peers:0
    }));
   }catch(_){}
@@ -123,10 +128,37 @@ class DVRCenter{
   try{fs.rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:120});return true;}
   catch(_){return false;} // Retry on next startup if a helper is still exiting.
  }
+ validSchedule(row){
+  if(!row||typeof row!=="object")return {enabled:false,start:"00:00",end:"06:00",down:0,up:0};
+  const time=value=>typeof value==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if(!time(row.start)||!time(row.end))throw Error("Use 24-hour HH:MM times");
+  const cap=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=1000000;
+  if(!cap(row.down)||!cap(row.up))throw Error("Speed caps must be 0–1,000,000 KiB/s");
+  return {enabled:row.enabled===true,start:row.start,end:row.end,down:Number(row.down),up:Number(row.up)};
+ }
+ scheduledNow(){
+  if(!this.schedule.enabled)return false;
+  const at=new Date(),now=at.getHours()*60+at.getMinutes();
+  const minute=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
+  const start=minute(this.schedule.start),end=minute(this.schedule.end);
+  return start===end||start<end?(start===end||now>=start&&now<end):(now>=start||now<end);
+ }
+ applyBandwidth(job){
+  const peer=this.peers.get(job.id);
+  if(!peer||peer.closed||job.kind!=="p2p")return;
+  const limits=this.scheduledNow()?this.schedule:(job.manualSpeedLimits||{down:0,up:0});
+  const key=limits.down+":"+limits.up;
+  const old=this.bandwidthApplied.get(job.id);
+  if(old?.peer===peer&&old.key===key)return;
+  const state={peer,key};this.bandwidthApplied.set(job.id,state);
+  void peer.request("limits",limits.down,limits.up).catch(()=>{
+   if(this.bandwidthApplied.get(job.id)===state)this.bandwidthApplied.delete(job.id);
+  });
+ }
  save(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
   const tmp=this.file+"."+process.pid+".tmp";
-  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
+  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,schedule:this.schedule,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
   fs.renameSync(tmp,this.file);
  }
  changed(){this.save();if(!this.home?.isDestroyed())this.home.webContents.send("dk-dvr:changed");}
@@ -138,7 +170,9 @@ class DVRCenter{
  list(){
   return {folder:this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR"),
    jobs:this.jobs.slice().reverse().map(j=>({...j,files:Array.isArray(j.files)?j.files.slice(0,300):[]})),
-   engines:{youtube:this.tools().youtube,p2p:this.tools().p2p},active:this.processes.size+this.peers.size};
+   engines:{youtube:this.tools().youtube,p2p:this.tools().p2p},
+   schedule:this.schedule,scheduleActive:this.scheduledNow(),
+   active:this.processes.size+this.peers.size};
  }
  add(url,options={}){
   const kind=validMagnet(url)||options.torrentFile?"p2p":validMediaURL(url)?"youtube":null;
@@ -150,7 +184,7 @@ class DVRCenter{
   if(this.jobs.length>=700)throw Error("DVR list full; remove older jobs");
   const job={id:randomBytes(12).toString("hex"),kind,url,quality:["best","1080","720","480"].includes(options.quality)?options.quality:"best",
    state:"queued",progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":"Online video",
-   added:Date.now(),streamOnly,label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",
+   added:Date.now(),streamOnly,manualSpeedLimits:{down:0,up:0},label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",
    output:"",error:"",files:[],total:0,downloaded:0};
   if(streamOnly)this.streamDestination(job);else this.destination();
   this.jobs.push(job);this.changed();this.pump();return job.id;
@@ -174,6 +208,7 @@ class DVRCenter{
   const activeYT=this.processes.size,activeP2P=this.peers.size;
   let y=activeYT,p=activeP2P;
   for(const job of this.jobs){
+   if(job.kind==="p2p"&&this.peers.has(job.id))this.applyBandwidth(job);
    if(job.state!=="queued")continue;
    if(job.kind==="youtube"&&tools.youtube&&y<2){y++;this.launchYoutube(job,tools.youtube);}
    if(job.kind==="p2p"&&tools.p2p&&p<2){p++;this.launchP2P(job,tools.p2p);}
@@ -220,6 +255,7 @@ class DVRCenter{
   const folder=job.streamOnly?this.streamDestination(job):this.destination();
   const peer=new PeerProcess(bin,job,this.base,()=>{
    if(job.streamOnly)this.clearStreamCache(job.id);
+   this.bandwidthApplied.delete(job.id);
    if(this.peers.get(job.id)!==peer)return;
    this.peers.delete(job.id);clearInterval(peer.timer);
    if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){
@@ -234,7 +270,7 @@ class DVRCenter{
    if(restored){try{result=await peer.request("restore");}catch(_){result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);}}
    else result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);
    if(!result.ok)throw Error(result.error||"Could not start P2P");
-   job.state="downloading";this.changed();
+   job.state="downloading";this.changed();this.applyBandwidth(job);
    const timer=setInterval(async()=>{
     if(peer.closed){clearInterval(timer);return;}
     try{
@@ -258,6 +294,10 @@ class DVRCenter{
   if(action==="status")return this.list();
   if(action==="folder")return this.selectFolder();
   if(action==="torrent-file")return this.pickTorrent(value||{});
+  if(action==="schedule"){
+   this.schedule=this.validSchedule(value||{});
+   this.bandwidthApplied.clear();this.changed();this.pump();return this.list();
+  }
   if(action==="add")return this.add(typeof value==="string"?value:value?.url,typeof value==="object"?value:{});
   if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop","label"].includes(action))throw Error("Unknown DVR action");
   const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
@@ -272,13 +312,13 @@ class DVRCenter{
    this.pump();return this.list();
   }
   if(action==="remove"){
-   if(peer){try{await peer.request("remove");}catch(_){}clearInterval(peer.timer);peer.shutdown();this.peers.delete(job.id);}
+   if(peer){try{await peer.request("remove");}catch(_){}clearInterval(peer.timer);peer.shutdown();this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);}
    else if(job.streamOnly)this.clearStreamCache(job.id);
    if(child)child.kill("SIGINT");
    job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.changed();this.pump();return this.list();
   }
   if(action==="pause"){
-   if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);job.state="paused";job.speed=0;}
+   if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);job.state="paused";job.speed=0;}
    else if(job.streamOnly&&job.state==="queued"){job.state="paused";this.clearStreamCache(job.id);}
    else if(child){job.state="paused";child.kill("SIGINT");}
    else if(job.state==="queued")job.state="paused";
@@ -308,7 +348,12 @@ class DVRCenter{
    await peer.request("select",Math.trunc(Number(chosen.index)));
    job.selectedFileIndex=chosen.index;
   }
-  if(action==="speed-limits")args=[Math.max(0,Math.trunc(Number(value.down)||0)),Math.max(0,Math.trunc(Number(value.up)||0))];
+  if(action==="speed-limits"){
+   const down=Math.max(0,Math.min(1000000,Math.trunc(Number(value.down)||0)));
+   const up=Math.max(0,Math.min(1000000,Math.trunc(Number(value.up)||0)));
+   job.manualSpeedLimits={down,up};this.bandwidthApplied.delete(job.id);
+   this.applyBandwidth(job);this.changed();return this.list();
+  }
   if(action==="seed-rules")args=[Math.max(0,Number(value.ratio)||0),Math.max(0,Math.trunc(Number(value.minutes)||0))];
   const response=await peer.request(map[action],...args);
   if(action==="select-file")job.selectedFileIndex=args[0];

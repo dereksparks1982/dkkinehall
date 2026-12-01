@@ -1,5 +1,10 @@
 # DK Kinehall master development and acceptance roadmap
 
+## Sidebar states and Recordings shortcut (2026-12-01)
+
+**Source committed to `main`:** Sidebar Recordings now appears immediately below Collections and above the unchanged red Player button, opening the pre-existing Live TV DVR manager and its recording folder, scheduled and completed jobs, cancellation and series rules. Navigating between Live TV and Recordings updates the selected sidebar destination without adding another recording implementation. Inactive sidebar buttons are blue; selected buttons are white **except Home, which remains blue at all times**; Player retains its current red styling. Expanded, collapsed and narrow layouts share the final state override. The `library-home.js`, `live-tv.js`, and `library-home.css` script/styles are cache-revisioned in `library.html`. Regression contract: `desktop/tests/library-sidebar-selected-color.cjs`. Real installed-UI visual and DVR hardware acceptance is pending.
+
+
 ## VLC parity acceleration and network media bundle (2026-12-01)
 
 **Latest owner authorization:** Group related VLC capability work into substantial builds; reuse compatible complete open-source/native engines and their supporting components when they are superior to reimplementing them. Explicit replacement is now allowed where it is genuinely necessary to reach parity. Preserve working playback, queue, media library, subtitles, server and source files until the replacement is proven to cover those features. Where a speculative DK-native rewrite duplicates a working native engine, **defer/comment the unused experimental path only after confirming the official path remains functional**. This supersedes the earlier source-only/no-replacement rule and older strictly one-feature-at-a-time implementation order; it does not mean blindly commenting out live functionality or importing whole incompatible player UIs.

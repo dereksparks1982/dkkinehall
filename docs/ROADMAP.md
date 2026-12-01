@@ -1,5 +1,10 @@
 # DK Kinehall master development and acceptance roadmap
 
+## VLC parity: Brightness Threshold (2026-12-01)
+
+**Source added directly to `main`:** The original Player → Picture Enhancements gains a **Brightness threshold (0 = Off)** slider after Film grain. Values 1–100 map to a black/white Rec.709 luminance cutoff through an optional SVG `feColorMatrix` and 256-entry discrete RGB transfer. The filter is entirely bypassed when set to 0, preserves source alpha, video, audio and decoding, and uses existing global/series/video picture settings, custom/named presets and Reset Picture without a new menu or renderer. The original video and exported media remain unchanged. This is a simple fixed threshold, **not** VLC's native adaptive brightness-threshold filter and not a claim of complete VLC parity. The original player asset query token was advanced for fresh desktop loads. Source-only regression: `desktop/tests/vlc-picture-brightness-threshold.cjs`. Actual GPU/browser visual acceptance on Ubuntu is pending.
+
+
 Updated 2026-11-30. This is the authoritative running backlog. Keep every unfinished feature here until accepted. **Source added** means committed, not tested or installed. **Planned** means not yet implemented. Maintain this file and the development history at every build. Keep the public README concise; update it only for meaningful user-facing changes. Development notes and test evidence belong in docs.
 
 

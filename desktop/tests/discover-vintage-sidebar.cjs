@@ -19,7 +19,7 @@ assert.equal(taste.choose([sample[0]],taste.defaults(),new Set(),()=>0),null,"no
 assert.equal(taste.choose([sample[0]],{period:"80s",movies:4},new Set(),()=>0),null,"explicit 1980s protected");
 assert.equal(taste.choose([sample[0]],{period:"recent",movies:4},new Set(),()=>0).id,"modern","modern choice remains possible");
 assert.equal(taste.choose([sample[0],sample[3]],{period:"any"},new Set(),()=>.5).id,"70s","Any year strongly favors older films");
-assert.equal(taste.choose([sample[0],sample[3]],{period:"any"},new Set(),()=>.99).id,"modern","Any year still occasionally permits modern films");
+const draws=[.99,0];assert.equal(taste.choose([sample[0],sample[3]],{period:"any"},new Set(),()=>draws.shift()??0).id,"modern","Any year still occasionally permits modern films");
 const home=read("docs/library-home.js"),css=read("docs/library-home.css"),html=read("docs/library.html");
 new vm.Script(home);
 assert(home.includes('bottom.append(server);'),"Server is under Settings in sidebar");

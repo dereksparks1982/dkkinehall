@@ -1,0 +1,36 @@
+"use strict";
+// VLC marquee uses static text, not arbitrary HTML, source edits or subtitle tracks.
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../.."),read=p=>fs.readFileSync(path.join(root,p),"utf8");
+const overlay=require("../../docs/video-logo-overlay.js");
+const a={width:1920,height:1080,sourceWidth:1920,sourceHeight:1080,boxWidth:300,boxHeight:42};
+const left=overlay.placeBox({...a,position:"bottom-left"});
+const right=overlay.placeBox({...a,position:"bottom-right"});
+const center=overlay.placeBox({...a,position:"center"});
+assert(left&&right&&center);
+assert(left.left<center.left&&center.left<right.left);
+assert.equal(left.top,right.top);
+assert(left.top>center.top);
+const portrait=overlay.placeBox({...a,sourceWidth:480,sourceHeight:720,position:"top-left"});
+assert(portrait.left>500&&portrait.left<800,"Pillarboxed video starts inside frame");
+const tall=overlay.placeBox({...a,boxWidth:3000,boxHeight:2000});
+assert(tall.width<=1920&&tall.height<=1080,"Text cannot escape video frame");
+assert.equal(overlay.placeBox({...a,sourceHeight:0}),null);
+assert.equal(overlay.placements.length,9);
+const player=read("docs/player.js"),css=read("docs/player.css");
+const index=read("docs/index.html");
+new vm.Script(player);
+assert(player.includes('heading.textContent="Video overlays"'));
+assert(player.includes('marqueeOverlay.id="dkVideoMarqueeOverlay"'));
+assert(player.includes('marqueeText.maxLength=120'));
+assert(player.includes('marqueeOverlay.textContent=marqueePrefs.text'));
+assert(player.includes('logoEngine.placeBox({'));
+assert(player.includes('marqueePrefs.color=marqueeColor.value'));
+assert(player.includes('marqueeOverlay.style.width="auto"'));
+assert(player.includes('section.addEventListener("dk-picture-reset",()=>{'));
+for(const id of ["pictureMarqueeText","pictureMarqueePosition","pictureMarqueeOpacity","pictureMarqueeFontSize","pictureMarqueeColor"])
+ assert(player.includes('"'+id+'"'),"Missing shared video overlay control "+id);
+assert(css.includes('.screen > #dkVideoMarqueeOverlay')&&css.includes("pointer-events:none"));
+assert(index.includes("video-logo-overlay.js?v=20261201-logo-marquee2"));
+console.log("DK Kinehall VLC marquee placement, safe text, controls and reset PASS");

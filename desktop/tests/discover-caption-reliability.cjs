@@ -23,13 +23,13 @@ const services=[["Netflix","url"],["Disney+","url"],["Paramount+","url"]];
 assert.deepEqual(identity.prioritizeServices(services,["Disney+"]).map(x=>x[0]),["Disney+","Netflix","Paramount+"]);
 assert.deepEqual(services.map(x=>x[0]),["Netflix","Disney+","Paramount+"]);
 
-const lrc=captions.toWebVTT("[ar:Example]\\n[offset:250]\\n[00:01.00]One\\n[00:03.25][00:04.50]Two","lyrics.lrc");
+const lrc=captions.toWebVTT("[ar:Example]\n[offset:250]\n[00:01.00]One\n[00:03.25][00:04.50]Two","lyrics.lrc");
 assert.match(lrc,/WEBVTT/);
-assert.match(lrc,/00:00:01\\.250 --> 00:00:03\\.500/);
-assert.match(lrc,/00:00:04\\.750 --> 00:00:12\\.750/);
-assert.match(captions.toWebVTT("[00:00.10]<b>HTML</b>","lyrics.lrc"),/&lt;b&gt;HTML&lt;\\/b&gt;/);
+assert.match(lrc,/00:00:01\.250 --> 00:00:03\.500/);
+assert.match(lrc,/00:00:04\.750 --> 00:00:12\.750/);
+assert.match(captions.toWebVTT("[00:00.10]<b>HTML</b>","lyrics.lrc"),/&lt;b&gt;HTML&lt;\/b&gt;/);
 assert.throws(()=>captions.toWebVTT("[title:No timestamps]","lyrics.lrc"),/No readable synchronized LRC lyrics/);
-assert.match(captions.toWebVTT("0:00:01.000,0:00:02.000\\nExample","movie.sbv"),/WEBVTT/);
+assert.match(captions.toWebVTT("0:00:01.000,0:00:02.000\nExample","movie.sbv"),/WEBVTT/);
 
 const root=path.resolve(__dirname,"../..");
 for(const file of ["docs/discover-identity.js","docs/library-home.js","docs/subtitle-text.js","docs/player.js"]){

@@ -99,10 +99,57 @@
     if(!cues.length)throw Error("No readable SBV subtitle cues");
     return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
   }
+  // VLC parity: external TTML/DFXP/IMSC timed-text interchange.
+  function ttmlToVTT(text){
+    // No HTML is rendered from source captions. Keep WebVTT output text-only.
+    const xml=new DOMParser().parseFromString(text,"application/xml");
+    if(xml.querySelector("parsererror"))throw Error("Malformed TTML subtitle XML");
+    const root=xml.documentElement;
+    if(root.localName!=="tt")throw Error("Invalid TTML root");
+    const parseTime=value=>{
+      if(!value)return null;
+      const input=String(value).trim();
+      const clock=/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$/.exec(input);
+      if(clock){
+        if(+clock[2]>59||+clock[3]>59)return null;
+        return +(clock[1]||0)*3600 + +clock[2]*60 + +clock[3] + +(clock[4]||"0").padEnd(3,"0")/1000;
+      }
+      const offset=/^(\d+(?:\.\d+)?)(h|m|s|ms)$/i.exec(input);
+      if(offset){const scale={h:3600,m:60,s:1,ms:.001};return +offset[1]*scale[offset[2].toLowerCase()];}
+      return null;
+    };
+    const cues=[];
+    const paragraphs=[...root.getElementsByTagName("*")].filter(node=>node.localName==="p");
+    for(const p of paragraphs){
+      const start=parseTime(p.getAttribute("begin"));
+      let end=parseTime(p.getAttribute("end"));
+      const duration=parseTime(p.getAttribute("dur"));
+      if(end===null&&start!==null&&duration!==null)end=start+duration;
+      if(start===null||end===null||start<0||end<=start)continue;
+      const extract=node=>{
+        let out="";
+        for(const child of node.childNodes){
+          if(child.nodeType===3||child.nodeType===4)out+=child.nodeValue;
+          else if(child.nodeType===1){
+            if(child.localName==="br")out+="\n";
+            else out+=extract(child);
+          }
+        }
+        return out;
+      };
+      const body=extract(p).replace(/\r/g,"").trim();
+      if(!body)continue;
+      const safe=body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      cues.push(stamp(start)+" --> "+stamp(end)+"\n"+safe);
+    }
+    if(!cues.length)throw Error("No readable TTML subtitle cues");
+    return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
+  }
   function toWebVTT(input, filename, options={}) {
     const text = clean(input);
     if(/\.(ass|ssa)$/i.test(filename))return assToVTT(text);
     if(/\.sbv$/i.test(filename))return sbvToVTT(text);
+    if(/\.(ttml|dfxp|xml)$/i.test(filename))return ttmlToVTT(text);
     if(/\.(sub|smi|sami|mpl|mpl2)$/i.test(filename))return legacyToVTT(text,filename,options.fps);
     if (/\.vtt$/i.test(filename)) {
       if (!/^WEBVTT(?:[ \t].*)?(?:\n|$)/.test(text)) throw new Error("Invalid WebVTT header");
@@ -123,5 +170,5 @@
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");
   }
-  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,decodeBytes};
+  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,decodeBytes};
 });

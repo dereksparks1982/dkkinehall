@@ -22,6 +22,20 @@ Build a genuine television experience inside Kinehall. The user chooses a networ
 
 The source was committed on main. Physical installed-app verification has NOT been completed here. Do not claim working TV broadcasts, a full DVR or commercial sourcing yet.
 
+
+## Latest repair pass: failed virtual TV, public streams and EPG (2026-12-01)
+
+Owner-reported regression: giant error banner covered live controls; tested public IPTV stations including BBC Food and Buzzr showed black; an owned virtual channel displayed its schedule but not video; World TV and antenna lacked EPG even though Plex displayed guides.
+
+**Committed source corrections:**
+- Player notifications are smaller and upper-left; replay and live-buffer controls move upper-right, separate from notifications.
+- Virtual FFmpeg inherits bundled library environment. The stream reports success only after producing video bytes. Startup errors return failure and media-duration probes are asynchronous and bounded. Virtual media uses native MPEG-TS demux and decoding.
+- Live public IPTV source URLs are preflight checked; alternate streams get a chance when available, rather than immediately opening dead media in the Player. Geo restrictions, subscription access and offline broadcasters are not bypassed.
+- Live TV EPG now follows playlist-provided guide URLs, uses actual World/US/Free channel IDs and countries, selects names via incremental XMLTV extraction, and adds conditional Wichita scanned station aliases and a KS-specific public EPG fallback.
+- Regression checks: desktop/tests/live-tv-stream-repair.cjs, desktop/tests/live-tv-reliability.cjs, desktop/tests/virtual-tv-schedule.cjs. Cache revisions in docs/index.html and docs/library.html.
+
+**Acceptance boundary:** Source committed to main, installed Ubuntu playback and exact station mappings not proven here. Plex's internal EPG provider need not match public guide sources. A channel-level source diagnosis, physical tuner confirmation, and real video/audio playback check still remain. Do not claim every third-party stream works.
+
 ## Known gaps
 
 1. Automatic modern commercial sourcing, refresh and legitimate rights-cleared placements are **not built**. Era selection is a channel policy placeholder, not ad insertion. Station bumpers, loudness matching and advertising rotation still need work.

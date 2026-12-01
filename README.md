@@ -14,7 +14,7 @@ DK Kinehall is a free, offline-first media player from **DK Softworks**, with an
 - Browse your library with artwork, collections, Continue Watching and Up Next; open movie and episode information before playing or adding to the queue.
 - Use the muted Imperial Cinema button palette and dismiss standalone menus using their close control or an outside click.
 - Browse built-in U.S. and Free-TV public channel directories without entering M3U addresses, select a state/territory, or use World TV, Antenna TV, Saved Channels and My Channels. Reception and stream availability vary.
-- Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume.
+- Customize playback with subtitles, audio and picture controls, chapter navigation and up to 200% volume. The original Player **Media Information** dialog includes live playback statistics for local files and network streams: buffers, video-frame counters where exposed, observed frame rate, playback stalls, and available stream bandwidth.
 - Convert, trim, join and record media using integrated tools. The standalone converter offers historical and professional codec presets, including an original Autodesk FLI/FLC encoder, 10-bit archival presets and professional MPEG-2 MXF, DV, ProRes and DNxHR exports, when its bundled runtime supports them; universal bidirectional compatibility is an ongoing development goal.
 - Inspect broadcast and archival recordings with local codec, timecode, colour and track diagnostics and export a JSON report; preserve or set verified starting SMPTE timecode in supported MOV/MXF exports and convert professional multichannel audio to 16/24-bit PCM at 48 kHz, including separate mono tracks.
 - Stream media to compatible devices on your home network; Server Settings is accessible from the Studio menu, with Library Management, Maintenance and the Diagnostic Centre grouped together; its white Start/Stop Server button includes the status lamp.
@@ -29,6 +29,10 @@ No mandatory account, subscription or internet connection for local playback. On
 **VLC parity:** External subtitle import includes SBV, TTML/DFXP/IMSC text and synchronized LRC lyrics (with timestamp and offset handling). The Player subtitle picker now lists these formats. Run `node desktop/tests/discover-caption-reliability.cjs` for deterministic identity and caption regression checks. These updates are committed directly to `main`; installation testing remains necessary.
 
 **Future DK Studio editor:** a professional, non-destructive multitrack timeline with customizable dockable panels is planned after VLC parity, using compatible open-source components where beneficial. This is a roadmap, not a finished video editor. [Editor blueprint](docs/STUDIO_EDITOR_BLUEPRINT.md).
+
+## VLC media statistics (2026-11-30)
+
+Player → right-click video → **Media information** now shows a live-updating **Playback statistics** section inside the existing dialog. It reports actual HTMLMediaElement state, current buffer, decoded/presented-frame counters and drops where available, observed output FPS, and streaming bandwidth when the native bridge exposes it. Unsupported values say *Not reported*, never a made-up rate. Counters reset for the next media item; the refresh timer stops when the dialog closes. This extends the existing network-stream overlay rather than duplicating it. Regression file: `desktop/tests/playback-statistics.cjs`. The code is committed to the existing `main` branch; physical playback acceptance on Ubuntu has not been measured.
 
 ## Large Live TV source build (2026-11-30)
 

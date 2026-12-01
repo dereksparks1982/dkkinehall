@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.49.0";
+const VERSION="1.50.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -1204,7 +1204,7 @@ async function serveNetwork(req,res){
   // Never relax normal LAN address checks or proxy arbitrary localhost URLs.
   if(entry.virtual){
     if(!root)return fail();
-    const upstream=netHTTP.request(entry.virtual,{method:req.method,agent:false},reply=>{
+    const upstream=netHTTP.request(entry.virtual,{method:req.method,agent:false,headers:{"X-DK-Virtual-Token":token}},reply=>{
       if(reply.statusCode!==200){entry.failure=reply.statusCode===404||reply.statusCode===410?"offline":"upstream";reply.destroy();return fail(502);}
       res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
       if(req.method==="HEAD"){reply.destroy();return res.end();}
@@ -6161,6 +6161,7 @@ function install(originalWindow,originalPlayer){
     app,getSources:getLibrarySources,inSource
   });
   app.once("before-quit",()=>virtualTV.close());
+  ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
     if(action==="open-station-folder")return virtualTV.handle("station-folder",value).then(folder=>shell.openPath(folder)).then(error=>{if(error)throw Error(error);return true;});
@@ -6284,8 +6285,8 @@ function install(originalWindow,originalPlayer){
             if(!row||!row.count)throw Error("My TV channel has no indexed media");
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
-            networkGrants.set(token,{virtual:row.url,clients:new Set()});
-            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual"};
+            networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }

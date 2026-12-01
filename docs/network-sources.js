@@ -19,7 +19,7 @@
     for(const key of parsed.searchParams.keys()){
       if(sensitive.test(key))throw Error("Addresses with access credentials are not stored");
     }
-    const clean=parsed.href;
+    const clean=/^(?:udp|rtp|rist):\/\/@/i.test(address.trim())?address.trim():parsed.href;
     const name=String(label||"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100)||
       (parsed.hostname+parsed.pathname).slice(0,100);
     const rtsp=["auto","tcp","udp"].includes(settings?.rtspMode)?settings.rtspMode:"auto";

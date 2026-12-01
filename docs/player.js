@@ -86,7 +86,7 @@
   let deinterlacePreference=["off","auto","on","auto-bob","on-bob","on-yadif","on-yadif-bob","on-bob-tff","on-bob-bff"].includes(savedDeinterlace)?savedDeinterlace:"off";
   const smoothingKey="dk-kinehall.smoothing.v1";
   const savedSmoothing=standaloneDeinterlace?read(smoothingKey,"off"):"off";
-  let smoothingPreference=["off","auto","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
+  let smoothingPreference=["off","auto","24","25","30","50","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
   const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard","sdr709-limited","sdr709-full"];
   const savedHdr=standaloneDeinterlace?read(hdrKey,"off"):"off";
   let hdrPreference=hdrModes.includes(savedHdr)?savedHdr:"off";
@@ -2179,13 +2179,13 @@
           const deinterlaceNeeded=info.hasVideo&&(item.deinterlaceMode.startsWith("on")||
             item.deinterlaceMode.startsWith("auto")&&["tt","bb","tb","bt"].includes(info.fieldOrder));
           const target=item.smoothingMode==="auto"?(info.autoSmoothing?60:0):Number(item.smoothingMode)||0;
-          const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&info.sourceFps<target-0.5;
+          const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&Math.abs(info.sourceFps-target)>0.5;
           const hdrNeeded=info.hasVideo&&!!info.hdr&&["auto","hable","mobius","reinhard"].includes(item.hdrMode);
           const colourNeeded=info.hasVideo&&!info.hdr&&item.hdrMode.startsWith("sdr709-");
           const restorationNeeded=info.hasVideo&&item.restorationMode!=="off";
           const spatialNeeded=info.hasVideo&&item.spatialOptions?.mode!=="off";
           if(deinterlaceNeeded||smoothingNeeded||hdrNeeded||colourNeeded||restorationNeeded||spatialNeeded){
-            status(spatialNeeded?"Preparing spatial video…":hdrNeeded?"Preparing HDR tone mapping…":colourNeeded?"Preparing SDR colour conversion…":restorationNeeded?"Preparing video restoration…":smoothingNeeded?"Preparing motion interpolation…":"Preparing deinterlaced video…");
+            status(spatialNeeded?"Preparing spatial video…":hdrNeeded?"Preparing HDR tone mapping…":colourNeeded?"Preparing SDR colour conversion…":restorationNeeded?"Preparing video restoration…":smoothingNeeded?(info.sourceFps>target?"Preparing cinema frame cadence…":"Preparing motion interpolation…"):"Preparing deinterlaced video…");
             filtered=await tryNativeCodec(item);
             if(!filtered&&valid()&&smoothingNeeded&&deinterlaceNeeded){
               item.smoothingMode="off";item.codecAttempted=false;
@@ -3613,19 +3613,19 @@
   }
   if(standaloneDeinterlace&&settingsDetails){
     const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";
-    const title=document.createElement("strong");title.textContent="Video smoothing";
-    const label=document.createElement("label");label.htmlFor="smoothingMode";label.textContent="Motion interpolation";
+    const title=document.createElement("strong");title.textContent="Frame-rate processing";
+    const label=document.createElement("label");label.htmlFor="smoothingMode";label.textContent="Output frame-rate target";
     const select=document.createElement("select");select.id="smoothingMode";
-    for(const [value,text] of [["off","Off"],["auto","Automatic"],["60","60 FPS"],["120","120 FPS"]]){
+    for(const [value,text] of [["off","Off"],["auto","Automatic"],["24","24 FPS · Cinema"],["25","25 FPS · PAL"],["30","30 FPS"],["50","50 FPS"],["60","60 FPS"],["120","120 FPS"]]){
       const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
     }
     select.value=smoothingPreference;
     select.addEventListener("change",()=>{
       smoothingPreference=select.value;write(smoothingKey,smoothingPreference);
-      status("Video smoothing preference applies the next time a video opens.",true);
+      status("Frame-rate target applies the next time a video opens.",true);
     });
     const note=document.createElement("p");note.className="helper";
-    note.textContent="Automatic uses conservative hardware and video limits. 60 and 120 FPS can be demanding. Original playback bypasses interpolation. Changes apply when a video next opens.";
+    note.textContent="Automatic interpolates eligible low-frame-rate sources to 60 FPS. A manual target inserts frames when the source is slower and drops frames when faster, preserving real-time duration and audio pitch. Original playback bypasses processing. High rates can be demanding; changes apply on the next video."
     section.append(title,label,select,note);
     byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }

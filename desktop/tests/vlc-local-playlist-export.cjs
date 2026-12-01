@@ -10,7 +10,15 @@ assert(host.includes('async function exportLocalPlaylist(sources){'));
 assert(host.includes('localPlaylistExportBusy'));
 assert(host.includes('if(!Array.isArray(sources)||sources.length<1||sources.length>256)'));
 assert(host.includes('source.kind==="native"&&source.id!==native.fileIdentity(file)'));
-assert(host.includes('pathToFileURL(file).href'),"Must escape M3U8 file URLs");
+assert(host.includes('pathToFileURL(file).href'),"Must escape playlist file URLs");
+for(const ext of ["m3u8","pls","xspf","wpl","asx"]){
+ assert(host.includes('extensions:["'+ext+'"]'),"Export must offer "+ext);
+ assert(host.includes('extension===".'+ext+'"'),"Export must serialize "+ext);
+}
+assert(host.includes("const xmlEscape=value=>"),"XML-based playlists must escape URI text");
+assert(host.includes('<track><location>'),"XSPF track locations retained");
+assert(host.includes('<media src="'),"WPL media entries retained");
+assert(host.includes('<entry><ref href="'),"ASX entries retained");
 assert(host.includes('Buffer.byteLength(contents,"utf8")>1024*1024'));
 assert(host.includes('fs.promises.open(temporary,"wx",0o600)'));
 assert(host.includes('fs.promises.link(temporary,destination)'),"Never overwrite a playlist");

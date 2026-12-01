@@ -36,7 +36,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 ## Start watching
 
 1. Open **Home** and use **Add Folder** in Movies or TV Shows to select your media folders.
-2. Choose a movie or episode to see its information and select **Play** or **Add to Queue**.
+2. Choose a movie or episode to see its information. **Play** starts that selection immediately; **Add to Queue** preserves what is already playing.
 3. Open **Player → Settings** for playback, subtitle, picture and audio controls. Use **Live TV** for supported antenna or internet television.
 
 ## Development status

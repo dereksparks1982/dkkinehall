@@ -3578,6 +3578,19 @@ async function jellyfinMetadata(raw,kind){
   }catch(_){return missing;}
 }
 
+// Cinemeta's v3 catalog returns HTTP 307 to its dedicated catalog host.
+// Only the exact same catalog path may cross that redirect boundary.
+function approvedCinemetaCatalog(url){
+  if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash)return false;
+  if(!["v3-cinemeta.strem.io","cinemeta-catalogs.strem.io"].includes(url.hostname))return false;
+  const name=url.hostname==="cinemeta-catalogs.strem.io"?url.pathname.replace(/^\/top(?=\/catalog\/)/,""):url.pathname;
+  return /^\/catalog\/(?:movie|series)\/top(?:\/genre=(?:Action|Adventure|Animation|Biography|Comedy|Crime|Documentary|Drama|Family|Fantasy|History|Horror|Music|Mystery|Romance|Sci-Fi|Sport|Thriller|War|Western))?\.json$/.test(name)||
+    /^\/catalog\/(?:movie|series)\/top\/search=[A-Za-z0-9%._+~-]{1,180}\.json$/.test(name);
+}
+function identicalCinemetaPath(a,b){
+  const normalize=path=>path.replace(/^\/top(?=\/catalog\/)/,"");
+  return normalize(a.pathname)===normalize(b.pathname);
+}
 // A failed internet provider is optional, never a prerequisite for the local catalog.
 const metadataBackoff=new Map();
 async function metadataRequest(raw,kind){
@@ -3589,7 +3602,8 @@ async function metadataRequest(raw,kind){
   const url=new URL(raw);
   const h=url.hostname;
   const json=kind==="json"&&(
-    (h==="v3-cinemeta.strem.io"&&(url.pathname.startsWith("/catalog/movie/top/search=")||(!url.search&&/^\/catalog\/movie\/top(?:\/genre=(?:Action|Adventure|Animation|Biography|Comedy|Crime|Documentary|Drama|Family|Fantasy|History|Horror|Music|Mystery|Romance|Sci-Fi|Sport|Thriller|War|Western))?\.json$/.test(url.pathname))||/^\/meta\/movie\/tt\d{6,11}\.json$/.test(url.pathname)))||
+    approvedCinemetaCatalog(url)||
+    (h==="v3-cinemeta.strem.io"&&/^\/meta\/(?:movie|series)\/tt\d{6,11}\.json$/.test(url.pathname)&&!url.search)||
     (h==="itunes.apple.com"&&url.pathname==="/search")||
     (h==="api.tvmaze.com"&&(/^\/search\/shows$/.test(url.pathname)||/^\/shows\/\d+\/episodes$/.test(url.pathname))));
   const image=kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(h)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(h));
@@ -3604,7 +3618,8 @@ async function metadataRequest(raw,kind){
       if(![301,302,303,307,308].includes(response.status))break;
       const next=new URL(response.headers.get("location")||"",target);
       await response.body?.cancel();
-      const permitted=kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(next.hostname)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(next.hostname));
+      const permitted=(kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(next.hostname)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(next.hostname)))||
+        (kind==="json"&&approvedCinemetaCatalog(target)&&approvedCinemetaCatalog(next)&&identicalCinemetaPath(target,next));
       if(!permitted||next.protocol!=="https:"||next.username||next.password||next.port)return {ok:false,status:502};
       target=next;
     }

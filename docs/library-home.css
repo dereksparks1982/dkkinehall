@@ -1303,3 +1303,129 @@ html.dk-standalone body .dk-cinema .dk-library-view-under-filters .dk-library-vi
 html.dk-standalone body .dk-cinema .dk-library-view-switch[hidden]{
  display:none!important;
 }
+
+/* Home repair: matching collapsible headers, full-bleed Discover artwork,
+ * independently folding shelves, and readable list rows (2026-12-01).
+ * Restore the original vertically-scrolling Movies and TV shelves on Home. */
+html.dk-standalone .dk-cinema-home #dkDiscoverSection{
+ display:block!important;margin:0 0 15px!important;
+}
+html.dk-standalone .dk-cinema-home #dkDiscoverSection[hidden]{
+ display:none!important;
+}
+html.dk-standalone .dk-cinema-home #dkDiscoverSection .dk-discover-heading{
+ margin:0 0 8px!important;padding:0!important;background:none!important;
+ border:0!important;box-shadow:none!important;
+}
+html.dk-standalone body .dk-cinema #dkDiscoverSection .dk-discover-heading .dk-cinema-shelf-toggle,
+html.dk-standalone body .dk-cinema #dkDiscoverSection .dk-discover-heading .dk-cinema-shelf-toggle:is(:hover,:focus,:focus-visible,:active){
+ display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;
+ gap:8px!important;width:auto!important;height:auto!important;min-height:0!important;
+ padding:3px 2px!important;margin:0!important;
+ background:transparent!important;background-image:none!important;border:0!important;
+ border-radius:0!important;box-shadow:none!important;text-shadow:none!important;
+ color:#f5f7fb!important;font-size:inherit!important;font-weight:750!important;
+ transform:none!important;filter:none!important;outline:none!important;
+}
+html.dk-standalone .dk-cinema #dkDiscoverSection .dk-discover-heading .dk-shelf-chevron{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 18px!important;width:18px!important;min-width:18px!important;
+ color:#f5f7fb!important;background:transparent!important;
+ font-size:1.1em!important;
+}
+html.dk-standalone .dk-cinema #dkDiscoverSection .dk-discover-heading h2{
+ font-size:clamp(.92rem,1.55vw,1.25rem)!important;line-height:1.25!important;
+}
+/* A borderless backdrop, not a card outlined by an emphasis ring. */
+html.dk-standalone .dk-cinema-home #dkCinemaHero{
+ display:flex!important;
+ height:clamp(305px,40vh,410px)!important;
+ min-height:305px!important;max-height:410px!important;
+ width:100%!important;
+ padding:clamp(22px,3vh,34px) clamp(20px,3vw,38px)!important;
+ margin:0!important;border:0!important;border-radius:4px!important;
+ outline:none!important;box-shadow:none!important;
+ background-color:transparent;
+ overflow:hidden!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero[hidden]{display:none!important}
+html.dk-standalone .dk-cinema-home #dkCinemaHero:is(:focus,:focus-visible,:hover){
+ outline:none!important;border:0!important;box-shadow:none!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero.dk-has-detail-backdrop{
+ background-image:linear-gradient(90deg,#101827ed 0%,#101827c8 24%,#10182765 55%,#10182713 100%),var(--dk-detail-backdrop);
+ background-size:cover,cover;background-position:center,center center;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-discovery-content,
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-discover-local-layout{
+ width:min(64%,680px)!important;min-width:0!important;
+ padding:12px 24px 25px 0!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero h1{
+ font-size:clamp(2rem,3.7vw,3.2rem)!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaHero .dk-hero-description{
+ font-size:clamp(.94rem,1.15vw,1.04rem)!important;
+ line-height:1.45!important;-webkit-line-clamp:4!important;
+}
+@media(max-width:760px){
+ html.dk-standalone .dk-cinema-home #dkCinemaHero{
+  height:clamp(275px,38vh,355px)!important;
+  min-height:275px!important;max-height:355px!important;
+ }
+ html.dk-standalone .dk-cinema-home #dkCinemaHero :is(.dk-discovery-content,.dk-discover-local-layout){
+  width:min(91%,690px)!important;
+ }
+}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves{
+ display:block!important;margin-top:12px;padding-bottom:24px;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves[hidden]{display:none!important}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves > .library-section{
+ margin:0 0 22px!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves > .library-section::before{
+ content:"";display:block;height:2px;width:100%;margin:0 0 10px;
+ background:linear-gradient(90deg,#d5e1ef95,#82a4c0a0 40%,transparent);
+ border-radius:99px;box-shadow:none;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves .dk-cinema-shelf{
+ display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;
+ grid-auto-columns:auto!important;grid-auto-flow:row!important;
+ gap:18px 14px!important;overflow:visible!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves .dk-cinema-shelf[hidden]{
+ display:none!important;
+}
+html.dk-standalone .dk-cinema-home #dkCinemaShelves .dk-cinema-shelf .library-card{
+ min-width:0!important;width:100%!important;
+}
+/* Use the same real shelf buttons, not a separate highlighted Discover tab. */
+html.dk-standalone body .dk-cinema #continueSection .section-heading .dk-cinema-shelf-toggle,
+html.dk-standalone body .dk-cinema #libraryUpNextSection .section-heading .dk-cinema-shelf-toggle{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ color:#f5f7fb!important;text-decoration:none!important;
+}
+html.dk-standalone body .dk-cinema #continueSection .section-heading .dk-cinema-shelf-toggle:focus-visible .dk-shelf-label,
+html.dk-standalone body .dk-cinema #libraryUpNextSection .section-heading .dk-cinema-shelf-toggle:focus-visible .dk-shelf-label,
+html.dk-standalone body .dk-cinema #dkDiscoverSection .dk-discover-heading .dk-cinema-shelf-toggle:focus-visible .dk-shelf-label{
+ text-decoration:underline!important;text-decoration-thickness:1px;text-underline-offset:3px;
+}
+/* Each List row has a real portrait thumbnail and two legible text lines. */
+html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card{
+ grid-template-columns:94px minmax(0,1fr)!important;
+ height:130px!important;min-height:130px!important;max-height:none!important;
+ padding:9px 16px 9px 10px!important;column-gap:16px!important;
+ border-radius:6px!important;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-poster{
+ width:74px!important;height:111px!important;min-width:74px!important;
+ aspect-ratio:2/3!important;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-title{
+ font-size:clamp(17px,1.6vw,21px)!important;font-weight:700!important;
+ line-height:1.4!important;
+}
+html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-detail{
+ font-size:clamp(14px,1.15vw,16px)!important;line-height:1.5!important;
+}

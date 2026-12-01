@@ -5483,16 +5483,29 @@
     section.className="player-settings-section dk-audio-settings";
     const local=(en,ru)=>window.DKLocale?.pair(en,ru)??(document.documentElement.lang==="ru"?ru:en);
     const outputTitle=document.createElement("strong");outputTitle.textContent=local("Audio output","Вывод звука");section.append(outputTitle);
-    const modeLabel=document.createElement("label");modeLabel.htmlFor="audioOutputMode";modeLabel.textContent=local("Output mode","Режим вывода");
+    const modeLabel=document.createElement("label");modeLabel.htmlFor="audioOutputMode";modeLabel.textContent="Output and channel mode";
     const modeSelect=document.createElement("select");modeSelect.id="audioOutputMode";
-    for(const [value,en,ru] of [["auto","Automatic (system)","Автоматически (система)"],["headphones","Headphones (stereo)","Наушники (стерео)"],["stereo","Stereo speakers","Стереодинамики"],["surround","Surround (system channels)","Объёмный звук (каналы системы)"]]){
+    // One selector for related output layouts and stereo-channel options.
+    const audioChoices=[
+      ["auto","Automatic (system)","Автоматически (система)"],
+      ["headphones","Headphones (stereo)","Наушники (стерео)"],
+      ["stereo","Stereo speakers","Стереодинамики"],
+      ["surround","Surround (system channels)","Объёмный звук (каналы системы)"]
+    ];
+    if(channelModeApi)audioChoices.push(
+      ["mono","Mono (left + right)","Моно (левый + правый)"],
+      ["left","Left channel (both speakers)","Левый канал (оба динамика)"],
+      ["right","Right channel (both speakers)","Правый канал (оба динамика)"],
+      ["reverse","Reverse stereo","Обратное стерео"]
+    );
+    for(const [value,en,ru] of audioChoices){
       const option=document.createElement("option");option.value=value;option.textContent=local(en,ru);modeSelect.append(option);
     }
     const protect=document.createElement("input");protect.type="checkbox";protect.id="audioPeakProtection";
     const protectLabel=document.createElement("label"),protectText=document.createElement("span");
     protectText.textContent=local("Peak protection for boosted or processed audio","Защита от пиков при усилении или обработке звука");protectLabel.append(protect,protectText);
     const outputNote=document.createElement("p");outputNote.className="helper";
-    outputNote.textContent=local("Choose a mode manually. Headphones and stereo speakers use stereo downmixing. Other modes follow system routing. Volume is remembered for each mode. Peak protection reduces clipping inside the player, not hardware distortion.","Выберите режим вручную. Наушники и стереодинамики используют стереосведение. Другие режимы используют системный вывод. Громкость запоминается для каждого режима. Защита уменьшает перегрузку в проигрывателе, но не искажения оборудования.");
+    outputNote.textContent="Choose output layout and channel routing here. Mono, Left, Right and Reverse Stereo work with supported decoded PCM, not compressed HDMI passthrough or separate decoder paths. These channel choices share Stereo's remembered volume. Peak protection reduces clipping inside the player.";
     section.append(modeLabel,modeSelect,protectLabel,outputNote);
     const syncTitle=document.createElement("strong");syncTitle.textContent="Audio synchronization";
     const syncRow=document.createElement("div");syncRow.className="inline-buttons";
@@ -5612,31 +5625,6 @@
       });
       section.append(hdmiTitle,hdmiDevice,hdmiRefresh,hdmiToggle,hdmiHelp,hdmiInfo);updateDigitalButton();
     }
-    // Use the existing Audio panel and graph, not a second decoder/source.
-    if(desktopVolume&&channelModeApi){
-      const modeLabel=document.createElement("label");modeLabel.htmlFor="dkStereoChannelMode";
-      modeLabel.textContent="Stereo channel mode";
-      const modeSelectChannels=document.createElement("select");
-      modeSelectChannels.id="dkStereoChannelMode";
-      for(const [id,title] of [
-        ["original","Original (unchanged)"],["stereo","Stereo"],
-        ["mono","Mono (mix left + right)"],["left","Left to both speakers"],
-        ["right","Right to both speakers"],["reverse","Reverse stereo"]
-      ]){
-        const option=document.createElement("option");option.value=id;option.textContent=title;
-        modeSelectChannels.append(option);
-      }
-      modeSelectChannels.value=channelMode;
-      const noteChannels=document.createElement("p");noteChannels.className="helper";
-      noteChannels.textContent="For decoded audio only. Original preserves surround. Compressed HDMI passthrough and independent audio decoders may not support this setting.";
-      section.append(modeLabel,modeSelectChannels,noteChannels);
-      modeSelectChannels.addEventListener("change",()=>{
-        const previous=channelMode;
-        channelMode=channelModeApi.normalized(modeSelectChannels.value);
-        try{applyAudioSettings();write(channelModeKey,channelMode);}
-        catch(_){channelMode=previous;modeSelectChannels.value=previous;status("Stereo channel mode unavailable for this output.");}
-      });
-    }
     const title=document.createElement("strong");title.textContent="Audio enhancements";section.append(title);
     const enable=document.createElement("input");enable.type="checkbox";enable.id="audioEnhancementsEnabled";
     const enabledLabel=document.createElement("label");enabledLabel.append(enable,document.createTextNode("Enable audio enhancements"));section.append(enabledLabel);
@@ -5706,7 +5694,7 @@
     const note=document.createElement("p");note.className="helper";note.textContent="Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.";
     section.append(reset,note);
     const applyAudioSettings=()=>{
-      modeSelect.value=outputPrefs.mode;protect.checked=outputPrefs.protect;
+      modeSelect.value=channelModeApi?.selectedOutput(outputPrefs.mode,channelMode)||outputPrefs.mode;protect.checked=outputPrefs.protect;
       enable.checked=eq.enabled;headroom.checked=eq.headroom;frequencySelect.value=eq.frequencyProfile;vizSelect.value=vizMode;
       for(const c of dynamicsControls){c.toggle.checked=eq[c.flag];c.input.value=String(eq[c.strength]);c.input.disabled=!eq[c.flag]||!supportsVolumeBoost;c.output.textContent=eq[c.strength]+"%";}
       const matching=Object.keys(eqPresets).find(name=>eqPresets[name].every((value,index)=>value===eq.bands[index]));
@@ -5728,12 +5716,22 @@
       }catch(_){status("Audio enhancements unavailable for this output.");}
     };
     modeSelect.addEventListener("change",()=>{
-      const mode=modeSelect.value;if(!outputModes.includes(mode)||mode===outputPrefs.mode)return;
-      const previous=volumePercent;saveOutputVolume();outputPrefs.mode=mode;
-      // New modes never raise volume. Switching to a remembered mode restores
-      // its explicit user setting, capped at the supported master range.
-      volumePercent=Math.min(volumeLimit,Object.hasOwn(outputPrefs.levels,mode)?outputPrefs.levels[mode]:Math.min(previous,70));
-      applyAudioSettings();saveOutputVolume();write(store.volume,volumePercent);
+      const selected=channelModeApi?.outputSelection(modeSelect.value)||
+        (outputModes.includes(modeSelect.value)?{outputMode:modeSelect.value,channelMode:"original"}:null);
+      if(!selected)return;
+      const mode=selected.outputMode,nextChannels=selected.channelMode;
+      if(mode===outputPrefs.mode&&nextChannels===channelMode)return;
+      const modeChanged=mode!==outputPrefs.mode;
+      if(modeChanged){
+        const previous=volumePercent;saveOutputVolume();outputPrefs.mode=mode;
+        // Retain original volume safety and per-output remembered levels.
+        volumePercent=Math.min(volumeLimit,Object.hasOwn(outputPrefs.levels,mode)?
+          outputPrefs.levels[mode]:Math.min(previous,70));
+      }
+      channelMode=nextChannels;
+      applyAudioSettings();
+      if(modeChanged){saveOutputVolume();write(store.volume,volumePercent);}
+      write(channelModeKey,channelMode);
     });
     protect.addEventListener("change",()=>{outputPrefs.protect=protect.checked;write(outputKey,outputPrefs);applyAudioSettings();});
     enable.addEventListener("change",()=>{eq.enabled=enable.checked;applyAudioSettings();write(eqKey,eq);});

@@ -12,7 +12,7 @@
 
 - **Movies and TV:** Browse a poster-based library, collections, Continue Watching and Up Next. Open a title's details to play it or add it to your queue.
 - **Local playback:** Play a wide range of modern and older video and audio formats with the available bundled codecs. Support depends on the file and installed runtime.
-- **Player controls:** Chapters, subtitles and audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat and shuffle.
+- **Player controls:** Chapters, embedded and nearby subtitles, audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat and shuffle.
 - **Picture and sound:** Picture adjustments and presets, audio enhancements, sound-device options, and volume up to 200% where supported.
 - **Live TV and DVR:** Browse internet channels, import IPTV playlists, and scan/watch over-the-air broadcasts using a compatible tuner and antenna. Open scheduled recordings from the DVR sidebar button. Availability depends on the source and hardware.
 - **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.

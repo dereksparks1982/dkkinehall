@@ -1,5 +1,10 @@
 # DK Kinehall master development and acceptance roadmap
 
+## VLC parity: adjacent subtitle subfolder fallback (2026-12-01)
+
+**Source committed to `main`:** Automatic local subtitle discovery now checks a matching subtitle in the same directory first, then matching filenames inside one-level `Subs` or `Subtitles` directories (case-insensitive names). The existing native path grant and SRT/VTT/ASS text import, language recognition, 1.5 MiB per-file cap, limited directory scan and CC-selection protections remain unchanged. Symlinked candidate folders are not traversed, subtitle files still use no-follow opens, and no network download, recursive scan, media rewrite or alternate decoder has been added. Native fixture tests cover preferred adjacent files, subfolder fallback and symlink rejection in `desktop/tests/vlc-subtitle-sidecar.cjs`. Source checks cannot confirm installed VLC parity or real-media playback.
+
+
 ## Next phase after VLC parity: DK Kinehall DVR (2026-12-01)
 
 The sidebar button has been renamed **DVR** below Collections. Its existing route remains wired to the functional Live TV recording manager. This is a **label change and planning milestone**, NOT a claim that yt-dlp or the old P2P engine has been imported.

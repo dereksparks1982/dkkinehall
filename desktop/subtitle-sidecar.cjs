@@ -26,10 +26,9 @@ function choose(video,names){
  }
  return ranked.sort((a,b)=>a.score-b.score||a.name.localeCompare(b.name)).slice(0,12);
 }
-async function read(video){
- if(typeof video!=="string"||!path.isAbsolute(video)||video.length>4096)throw Error("Selected video required");
- const directory=path.dirname(video),names=await fs.promises.readdir(directory);
- if(names.length>MAX_ENTRIES)return null;
+// A selected video's own directory wins. If it has no matching subtitle,
+ // also check conventional one-level folders, never recursive media scans.
+async function readCandidates(video,directory,names){
  for(const candidate of choose(video,names)){
   const filename=path.join(directory,candidate.name);
   let file;
@@ -46,8 +45,32 @@ async function read(video){
    }
    if(offset===content.length)
     return {name:candidate.name,language:candidate.language,data:content.toString("base64")};
-  }catch(error){if(error?.code!=="ENOENT"&&error?.code!=="ELOOP"&&error?.code!=="EACCES")continue;}
+  }catch(_){/* Inaccessible or changed sidecars must never block video. */}
   finally{if(file)await file.close().catch(()=>{});}
+ }
+ return null;
+}
+async function read(video){
+ if(typeof video!=="string"||!path.isAbsolute(video)||video.length>4096)throw Error("Selected video required");
+ const directory=path.dirname(video),entries=await fs.promises.readdir(directory,{withFileTypes:true});
+ if(entries.length>MAX_ENTRIES)return null;
+ const adjacent=await readCandidates(video,directory,entries.map(entry=>entry.name));
+ if(adjacent)return adjacent;
+ // Only actual child directories are accepted; directory symlinks and deeper
+ // trees are deliberately ignored. Original basename and 1.5 MiB limits apply.
+ const folders=entries.filter(entry=>entry.isDirectory()&&/^(?:subs|subtitles)$/i.test(entry.name))
+  .sort((a,b)=>Number(!/^subs$/i.test(a.name))-Number(!/^subs$/i.test(b.name))||
+    a.name.localeCompare(b.name)).slice(0,4);
+ for(const folder of folders){
+  const child=path.join(directory,folder.name);
+  try{
+   const stat=await fs.promises.lstat(child);
+   if(!stat.isDirectory()||stat.isSymbolicLink())continue;
+   const names=await fs.promises.readdir(child,{withFileTypes:true});
+   if(names.length>MAX_ENTRIES)continue;
+   const found=await readCandidates(video,child,names.filter(entry=>entry.isFile()).map(entry=>entry.name));
+   if(found)return found;
+  }catch(_){/* Missing or unreadable subtitle folders are optional. */}
  }
  return null;
 }

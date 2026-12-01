@@ -1,3 +1,5 @@
+2026-12-01 (VLC sidecar fallback, source): Retained the original subtitle loader and added one-level `Subs` / `Subtitles` lookup after adjacent exact-match candidates, skipping symlink directories. Expanded native reader fixtures; player decoder, CC preferences and media sources unchanged. Installed acceptance pending.
+
 2026-12-01 | Native-first VLC parity acceleration approved: grouped future builds and targeted replacement where necessary; do not comment out working code prematurely. Network Media bundle source added: saved and recent streams, M3U/M3U8/PLS/XSPF/ASX/WPL network playlist importer using original native protocol grants and Up Next queue. Staged helper resources in installed runtime and updater. Local receiver/protocol testing pending.\n
 2026-12-01 | VLC parity: Added opt-in wave/water distortion (0–100%) inside existing Picture Enhancements. The optional 0–18px video-only SVG displacement leaves the original decoder, audio, subtitles, queue and source files untouched; neutral values bypass. Helper: docs/video-wave-distortion.js; source test: desktop/tests/vlc-video-wave-effect.cjs. Physical GPU acceptance pending.
 

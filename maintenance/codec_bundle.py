@@ -36,6 +36,7 @@ class CodecBundle:
             self.sources/"codec-preload.cjs",
             self.sources/"codec-policy.cjs",
             self.sources/"codec-source.cjs",
+            self.sources/"digital-audio-route.cjs",
             self.sources/"sequence-source.cjs",
             self.sources/"bluray-navigation.cjs",
             self.bundle/"bin/ffmpeg",
@@ -64,6 +65,8 @@ class CodecBundle:
                 self.sources/"codec-policy.cjs",
             "resources/app/desktop/codec-source.cjs":
                 self.sources/"codec-source.cjs",
+            "resources/app/desktop/digital-audio-route.cjs":
+                self.sources/"digital-audio-route.cjs",
             "resources/app/desktop/sequence-source.cjs":self.sources/"sequence-source.cjs",
             "resources/app/desktop/bluray-navigation.cjs":self.sources/"bluray-navigation.cjs",
         }
@@ -143,6 +146,7 @@ class InstalledCodecBundle(CodecBundle):
             PRELOAD:self.sources/"codec-preload.cjs",
             APP_PREFIX+"desktop/codec-policy.cjs":self.sources/"codec-policy.cjs",
             APP_PREFIX+"desktop/codec-source.cjs":self.sources/"codec-source.cjs",
+            APP_PREFIX+"desktop/digital-audio-route.cjs":self.sources/"digital-audio-route.cjs",
             APP_PREFIX+"desktop/sequence-source.cjs":self.sources/"sequence-source.cjs",
             APP_PREFIX+"desktop/bluray-navigation.cjs":self.sources/"bluray-navigation.cjs",
         }

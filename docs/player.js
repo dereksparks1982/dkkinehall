@@ -147,6 +147,7 @@
   for (const control of [playbackFormatInput,hardwareInput,rememberInput,removeWatchedInput,continuousAudioInput])
     control.addEventListener("change",updatePlaybackSettings);
   const current = () => state.queue[state.current] || null;
+  let saveLocalPlaylist=()=>{};
   let refreshReplayGain=()=>{};
   // Additive viewer-presence guard. The original queue, decoder and
   // completed-media accounting remain authoritative.
@@ -2979,6 +2980,25 @@
         status(streamSay("Cannot import this local playlist. Use a supported UTF-8 video list with up to 256 entries.",
           "Не удалось импортировать список. Выберите список видео в кодировке ЮТФ-8 с числом записей не более 256."));
       }finally{importing=false;buttons.forEach(button=>button.disabled=false);}
+    };
+
+    // The Media menu owns both import and export. No new sidebar button,
+    // playlist window or duplicate queue management control is needed.
+    saveLocalPlaylist=async()=>{
+      const bridge=window.DKLibraryBridge;
+      if(importing||!bridge?.exportLocalPlaylist)return;
+      const pending=state.queue.slice(Math.max(0,state.current)).filter(item=>item?.kind==="file"&&item.file&&!item.file.dvdToken);
+      if(!pending.length){status("No local files in Up Next to save.");return;}
+      if(pending.length>256){status("A playlist can contain at most 256 local files.");return;}
+      importing=true;buttons.forEach(button=>button.disabled=true);
+      try{
+        const result=await bridge.exportLocalPlaylist(pending.map(item=>item.file));
+        if(result?.cancelled)return;
+        if(!result?.saved){status("No accessible local files were saved.");return;}
+        status("Up Next playlist saved: "+result.filename+" · "+result.saved+" files"+
+          (result.skipped?" · "+result.skipped+" skipped":""),true);
+      }catch(_){status("Could not save this playlist. Choose a new .m3u8 filename and try again.");}
+      finally{importing=false;buttons.forEach(button=>button.disabled=false);}
     };
     for(const [anchor,mode] of [["openEmpty","open"],["addQueueFiles","queue"]]){
       const button=document.createElement("button");
@@ -9316,6 +9336,7 @@
         ["Open files",()=>void openLocalFiles("open")],
         ["Choose folder",()=>click("selectFolder"),()=>enabled("selectFolder")],
         ["Import local playlist…",()=>click("addQueuePlaylist"),()=>enabled("addQueuePlaylist")],
+        ["Save Up Next playlist…",()=>void saveLocalPlaylist(),()=>Boolean(window.DKLibraryBridge?.exportLocalPlaylist)&&state.queue.some(item=>item?.kind==="file"&&item.file&&!item.file.dvdToken)],
         ["Open optical disc…",()=>click("dkOpenDVD"),()=>enabled("dkOpenDVD")],
         ["Open network media…",()=>click("dkOpenNetwork"),()=>enabled("dkOpenNetwork")],
         ["Stream output",()=>click("dkStreamOutput"),()=>enabled("dkStreamOutput")],

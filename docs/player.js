@@ -4499,11 +4499,26 @@
         opening=false;
       }
     };
+    // Direct stream opens and imported network playlists share exactly
+    // one native grant path. No second decoder, proxy, or network player.
+    const grantNetworkSource=(serverId,address,kind)=>kind==="transfer"?bridge.networkTransferGrant(address,document.documentElement.lang):kind==="mms"?bridge.networkMMSGrant(address,document.documentElement.lang):kind==="rist"?bridge.networkRISTGrant(address,document.documentElement.lang):kind==="dash"?bridge.networkDASHGrant(address,document.documentElement.lang):kind==="srt"?bridge.networkSRTGrant(address,document.documentElement.lang):kind==="rtmp"?bridge.networkRTMPGrant(address,document.documentElement.lang):kind==="rtsp"?bridge.networkRTSPGrant(address,document.documentElement.lang,rtspMode.value):kind?bridge.networkDatagramGrant(address):bridge.networkGrant(serverId,address);
+    const networkKindFor=address=>{
+      const protocol=new URL(address.replace(/^rist:\/\/@/i,"rist://")).protocol;
+      if(["ftp:","sftp:","smb:"].includes(protocol))return "transfer";
+      if(["mms:","mmst:","mmsh:"].includes(protocol))return "mms";
+      if(protocol==="rist:")return "rist";
+      if(protocol==="srt:")return "srt";
+      if(protocol==="rtmp:"||protocol==="rtmps:")return "rtmp";
+      if(protocol==="rtsp:"||protocol==="rtsps:")return "rtsp";
+      if(protocol==="udp:"||protocol==="rtp:")return true;
+      if(["http:","https:"].includes(protocol)&&/\.mpd(?:$|\?)/i.test(address))return "dash";
+      return false;
+    };
     const addNetwork=async(serverId,address,name,audio=false,datagram=false)=>{
       if(opening)return;opening=true;const epoch=generation;
       try{
         say("Opening network media…");
-        const grant=datagram==="transfer"?await bridge.networkTransferGrant(address,document.documentElement.lang):datagram==="mms"?await bridge.networkMMSGrant(address,document.documentElement.lang):datagram==="rist"?await bridge.networkRISTGrant(address,document.documentElement.lang):datagram==="dash"?await bridge.networkDASHGrant(address,document.documentElement.lang):datagram==="srt"?await bridge.networkSRTGrant(address,document.documentElement.lang):datagram==="rtmp"?await bridge.networkRTMPGrant(address,document.documentElement.lang):datagram==="rtsp"?await bridge.networkRTSPGrant(address,document.documentElement.lang,rtspMode.value):datagram?await bridge.networkDatagramGrant(address):await bridge.networkGrant(serverId,address);
+        const grant=await grantNetworkSource(serverId,address,datagram);
         if(!dlg.open||epoch!==generation){void bridge.networkRelease(grant.token).catch(()=>{});return;}
         const item=makeNetworkItem(grant,name,audio);if(datagram&&!["dash","mms","transfer"].includes(datagram))item.liveChannel=true;
         // Only remember successfully granted direct sources; never write
@@ -4786,6 +4801,62 @@
         finally{chooseSession.disabled=false;}
       });
       dlg.append(chooseSession,sessionFile);
+    }
+    // Import user-chosen network playlists directly into the existing Up
+    // Next queue. URLs are validated by the local parser AND by native grants.
+    // Files are never fetched remotely, and playlists are never autoloaded.
+    if(window.DKNetworkPlaylist){
+      const playlistPicker=document.createElement("input");
+      playlistPicker.type="file";playlistPicker.hidden=true;
+      playlistPicker.accept=".m3u,.m3u8,.pls,.xspf,.asx,.wpl";
+      playlistPicker.setAttribute("aria-label","Choose a network playlist");
+      const choosePlaylist=makeButton("Import network playlist…",()=>{
+        if(!opening)playlistPicker.click();
+      });
+      playlistPicker.addEventListener("change",async()=>{
+        const file=playlistPicker.files?.[0];playlistPicker.value="";
+        if(!file||opening)return;
+        if(file.size>window.DKNetworkPlaylist.MAX_BYTES){
+          say("Network playlist is too large (256 KiB maximum).");return;
+        }
+        const epoch=generation,staged=[];let skipped=0;
+        opening=true;choosePlaylist.disabled=true;
+        const valid=()=>dlg.open&&epoch===generation;
+        try{
+          const rows=window.DKNetworkPlaylist.parse(await file.text(),file.name);
+          if(!valid())return;
+          for(let index=0;index<rows.length;index++){
+            if(!valid())return;
+            const row=rows[index],kind=networkKindFor(row.address);
+            say("Connecting to playlist streams… "+(index+1)+" / "+rows.length);
+            try{
+              const grant=await grantNetworkSource(null,row.address,kind);
+              if(!grant?.token||!grant?.src)throw Error("No playable network grant");
+              const item=makeNetworkItem(grant,row.label,false);
+              if(kind&&!["dash","mms","transfer"].includes(kind))item.liveChannel=true;
+              staged.push(item);
+            }catch(_){skipped++;}
+          }
+          if(!valid())return;
+          if(!staged.length)throw Error("No supported sources could be opened");
+          const at=state.current<0?0:state.current+1;
+          const incoming=staged.splice(0);
+          state.queue.splice(at,0,...incoming);
+          rememberQueueSequence();
+          if(queueOnly.checked&&state.current>=0){
+            renderQueue();updateButtons();
+          }else load(at,!queueOnly.checked);
+          settingsDetails.open=false;dlg.close();
+          status("Imported "+incoming.length+" network streams to Up Next"+
+            (skipped?" ("+skipped+" unavailable).":"."),true);
+        }catch(error){
+          if(valid())say("Network playlist not imported: "+String(error?.message||"Unsupported sources").slice(0,150));
+        }finally{
+          for(const item of staged)void bridge.networkRelease(item.networkToken).catch(()=>{});
+          opening=false;choosePlaylist.disabled=false;
+        }
+      });
+      dlg.append(choosePlaylist,playlistPicker);
     }
     if(bridge.networkRegister)dlg.append(serverURL,manual);
     const mounted=makeButton("Browse mounted share (SMB / NFS)",()=>{

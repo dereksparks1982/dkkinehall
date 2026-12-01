@@ -2477,22 +2477,6 @@ function openDiscoverDetails(){
  dialog.append(head,info);
  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
  dialog.addEventListener("close",()=>{discoveryServicePickerCleanup?.();discoveryServicePickerCleanup=null;dialog.remove();});
- let dragging=null;
- head.addEventListener("pointerdown",event=>{
-  if(event.button!==0||event.target.closest("button,a"))return;
-  const box=dialog.getBoundingClientRect();
-  dragging={id:event.pointerId,dx:event.clientX-box.left,dy:event.clientY-box.top};
-  dialog.style.transform="none";dialog.style.left=box.left+"px";dialog.style.top=box.top+"px";
-  try{head.setPointerCapture(event.pointerId);}catch(_){}
-  event.preventDefault();
- });
- head.addEventListener("pointermove",event=>{
-  if(!dragging||event.pointerId!==dragging.id)return;
-  dialog.style.left=Math.max(0,Math.min(window.innerWidth-dialog.offsetWidth,event.clientX-dragging.dx))+"px";
-  dialog.style.top=Math.max(0,Math.min(window.innerHeight-dialog.offsetHeight,event.clientY-dragging.dy))+"px";
- });
- const endDrag=event=>{if(dragging?.id===event.pointerId)dragging=null;};
- head.addEventListener("pointerup",endDrag);head.addEventListener("pointercancel",endDrag);
  document.body.append(dialog);dialog.showModal();
 }
 function profile(){

@@ -6717,6 +6717,50 @@
     showVolumeOverlay();
   });
   byId("rate").addEventListener("change", event => { media.playbackRate = Number(event.target.value); });
+
+  // Opt-in session sleep timer, grouped in the existing Player settings.
+  // Stop goes through the original Stop button to preserve resume/history.
+  // No background playback service or persisted future timer is introduced.
+  if(window.DKLibraryBridge?.internalPages&&byId("playerSettingsPanel")){
+    const sleepSection=document.createElement("section");sleepSection.className="player-settings-section dk-sleep-settings";
+    const sleepHeading=document.createElement("strong");sleepHeading.textContent="Sleep timer";
+    const sleepLabel=document.createElement("label");sleepLabel.htmlFor="dkSleepMinutes";sleepLabel.textContent="Stop playback after";
+    const sleepSelect=document.createElement("select");sleepSelect.id="dkSleepMinutes";
+    for(const [value,label] of [[0,"Off"],[15,"15 minutes"],[30,"30 minutes"],[45,"45 minutes"],[60,"1 hour"],[90,"1½ hours"],[120,"2 hours"]]){
+      const option=document.createElement("option");option.value=String(value);option.textContent=label;sleepSelect.append(option);
+    }
+    const sleepTime=document.createElement("output");sleepTime.className="dk-sleep-remaining";
+    sleepTime.setAttribute("aria-live","polite");sleepTime.textContent="Off";
+    const sleepNote=document.createElement("p");sleepNote.className="helper";
+    sleepNote.textContent="Stops through the normal Player controls. Your watched position is retained. This timer lasts only for this session.";
+    sleepSection.append(sleepHeading,sleepLabel,sleepSelect,sleepTime,sleepNote);
+    byId("playerSettingsPanel").append(sleepSection);
+    let sleepDeadline=0;
+    const cancelSleep=()=>{sleepDeadline=0;sleepSelect.value="0";sleepTime.textContent="Off";};
+    sleepSelect.addEventListener("change",()=>{
+      const minutes=Number(sleepSelect.value);
+      if(!Number.isFinite(minutes)||minutes<=0){cancelSleep();return;}
+      sleepDeadline=Date.now()+minutes*60000;
+      sleepTime.textContent=minutes+" min remaining";
+    });
+    byId("stop")?.addEventListener("click",cancelSleep);
+    const timer=setInterval(()=>{
+      if(!sleepDeadline)return;
+      const remain=Math.max(0,Math.ceil((sleepDeadline-Date.now())/1000));
+      if(remain>0){
+        const hours=Math.floor(remain/3600),minutes=Math.floor(remain%3600/60),seconds=remain%60;
+        sleepTime.textContent=(hours?hours+":":"")+String(minutes).padStart(hours?2:1,"0")+":"+String(seconds).padStart(2,"0")+" remaining";
+        return;
+      }
+      cancelSleep();
+      const stopButton=byId("stop");
+      if(stopButton&&!stopButton.disabled)stopButton.click();
+      else media.pause();
+      status("Sleep timer ended; playback stopped.",true);
+    },1000);
+    window.addEventListener("pagehide",()=>{clearInterval(timer);cancelSleep();},{once:true});
+  }
+
   // VLC-style playback speed pitch preservation. Keep this tied to the
   // existing media element; never add a second decoder or change playback rate.
   const pitchAdapter=window.DKPlaybackPitch;

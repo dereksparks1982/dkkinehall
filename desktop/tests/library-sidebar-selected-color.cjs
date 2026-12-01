@@ -25,13 +25,13 @@ assert(css.includes("#showPlayer.dk-cinema-nav-button"),"Red Player selector kep
 assert(css.includes("#8b2332!important"),"Existing red Player palette remains");
 
 assert(css.includes(".dk-cinema-hero.dk-discovery{"),"Discover card geometry present");
-assert(css.includes("height:clamp(450px,58vh,590px)!important"),"Discover card uses one responsive fixed height");
+assert(css.includes("height:clamp(210px,26vh,265px)!important"),"Discover card is now compact and leaves Up Next visible");
 assert(css.includes(".dk-discovery-content{"),"Discover scrolling content exists");
 assert(css.includes("overflow-y:auto;"),"Long cards scroll internally");
 assert(js.includes('const content=create("div","dk-discovery-content")'),"Discover wraps recommendation in scrollable region");
 assert(js.includes("hero.append(content,cinemaButton"),"Next suggestion remains outside scroll content");
-assert(html.includes("library-home.css?v=20261201-unified-dvr2"),"Sidebar CSS cache revision set");
+assert(html.includes("library-home.css?v=20261201-compact-list-taste2"),"Sidebar CSS cache revision set");
 assert(css.includes("height:var(--dk-nav-height)!important"),"Sidebar navigation buttons use identical height");
 assert(css.includes("white-space:nowrap!important"),"DVR Center and all navigation labels remain on one line");
-assert(html.includes("library-home.js?v=20261201-dvr-center-label1"),"JS cache version set");
+assert(html.includes("library-home.js?v=20261201-compact-list-taste2"),"JS cache version set");
 console.log("DK Kinehall sidebar and fixed-size Discover cards PASS");

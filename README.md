@@ -15,7 +15,7 @@
 - **Player controls:** Chapters, embedded and nearby subtitles, audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat and shuffle.
 - **Picture and sound:** Picture adjustments and presets, audio enhancements, sound-device options, and volume up to 200% where supported.
 - **Live TV:** Watch antenna, IPTV and online channels, schedule recordings from the programme guide, and create experimental clock-scheduled virtual TV channels from your local library.
-- **DVR Center:** A separate home for TV recordings, online-video downloads using yt-dlp, and magnet/torrent transfers through the DK Media Plus P2P engine where its native helper is available. View queue progress, pause/resume and completed jobs. The Linux updater registers Kinehall as the magnet-link handler. Only download media you have permission to save.
+- **DVR Center:** One compact, classic desktop-style manager for Live TV recording jobs, yt-dlp video downloads and magnet/torrent transfers through the DK Media Plus P2P engine when installed. View and sort all jobs in one table, manage supported controls and inspect files, peers, trackers and scheduled recordings. The Linux updater registers Kinehall as the magnet-link handler. Download or record only media you have permission to save.
 - **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.
 - **Media tools:** Convert, trim, join, inspect and record supported media using the integrated tools.
 - **Discover:** Explore suggestions beyond your own library and open external service links. Links are not confirmation that a title is available to stream.

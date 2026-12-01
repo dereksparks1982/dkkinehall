@@ -2,6 +2,21 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
+## CURRENT TOP PRIORITY: 1.33.0 integrated build and real local acceptance (2026-12-01)
+
+The prior 1.32.0 Home layout directive below is **superseded** where it says hide Home Movies/TV. The user explicitly reported that change broke Home and requires scrolling to Movies and TV again. Source repairs now restore both Home shelves and their cards. The latest approved Home appearance: larger borderless art-forward Discover, plain collapsible heading (same as the other shelves, no highlighted tab), left click watch options, right click taste preferences, independently collapsible Continue Watching and Up Next, silver-blue understated dividers, larger List View rows and legible text. See `docs/library-home.js`, `docs/library-home.css`, `docs/library.html`.
+
+Owner explicitly requested **consecutive builds**, prioritizing µTorrent parity, then VLC, then a Resolve-inspired Studio layout. Committed in development **1.33.0**:
+- DVR Centre: native torrent's local byte-range streamer opened in the existing Player using `dk-dvr:play` via private loopback-only bridge; preserved ongoing transfer. Classic persistent torrent labels, inspector edits, dynamic label filters and sort column. **Normal torrent destination is still used**. True temporary stream-only and full classic µTorrent parity NOT complete.
+- VLC: inline named 10-band EQ save/recall/delete in original Audio Enhancements, no added playback engine or separate menu.
+- DK Studio: original three-pane full-window layout with real session-only video/audio file preview, sequence-reference timeline and editable track assignment/reordering, Inspector, workflow tabs. All actual editing/conversion commands still use existing tools; no frame-accurate multitrack rendering yet.
+- Development version/source title: **1.33.0**, `release_ready=false`, README brief; asset cache revisions updated, no version tag claimed. **Physical Linux installation was not performed by this development session.**
+
+Next: confirm updater completes and report any failures; then continue libtorrent temporary stream-only lifecycle/RSS scheduler, VLC authored discs/HDR/output integration and a real non-destructive Studio timeline implementation. Build additively on the single `main` branch. Never replace existing Player/libtorrent engine or import GPL/proprietary source without review.
+
+---
+
+
 ## CURRENT BUILD: Discover + yellow watched corners + section dividers (1.32.0, 2026-12-01)
 
 **Source committed to `main`, local visual acceptance pending.** Home shows Discover, Continue Watching, and Up Next, separated by subtle full-width silver-blue lines. The standalone Movie/TV collection and Watchlist shelf sections use the same dividers. Your Movies/Your TV Shows do not reappear on Home.

@@ -15,7 +15,7 @@
 - Regression checks cover identity matching, source ordering, subtitle conversions and script loading: `node desktop/tests/discover-caption-reliability.cjs`.
 
 - Existing Home banner now cycles owned movies, external movies, and external TV-series recommendations with the exact labels **Discover: Your Library** and **Discover: Outside Suggestion**.
-- Streaming and external index chips show only their provider names, without the old `· Search` suffix. One **My services** control and one **Add service** control manage locally saved provider selections; the four existing defaults remain and selected extras sort first. Links open official provider searches where available or the provider homepage otherwise, with no unverified offer claim.
+- Streaming and external index chips show only their provider names, without the old `· Search` suffix. One **My services** control and one **Add service** control manage locally saved provider selections; **six** default mainstream service shortcuts (Disney+, Paramount+, Netflix, Prime Video, Hulu and Tubi) appear ahead of optional services. These links do not represent six verified offers.
 - The Pirate Bay, 1337x, and context-dependent Nyaa/Internet Archive searches appear below streaming services. No claim of listing availability or automated download is made.
 - A Home-script syntax error introduced during the first Discover implementation was fixed. JavaScript syntax compilation checks pass for Home, Player and subtitle converters.
 - Still missing: reliable streaming offer feed and title-specific deep links, live on-device verification, external index URL reachability, full UI regression matrix, and accepted release tag.
@@ -79,7 +79,7 @@ Status **not started; provider access needs verification**.
 Status **not started**.
 
 - Within the **same banner's** Where to watch list, append a compact `Other sources` row immediately after ordinary streaming offers. Not a new hero, separate page, navigation section or intrusive dialog.
-- Keep allowlisted outbound search actions for **The Pirate Bay** (thepiratebay.org) and **1337x** (1337x.to). Display only the site name on each chip; the section notice explains that results and availability are unverified.
+- **Other sources** is minimized by default with an accessible toggle. When expanded, show searches of **Internet Archive** and **Library of Congress** before applicable **Nyaa** and **The Pirate Bay**. Remove 1337x because of the owner's reported popups and poor matching. Demonoid is excluded until its current operator/domain can be confidently identified. No source asserts rights, title availability, or a verified watch offer.
 - Optional: Nyaa for anime-relevant titles; Internet Archive for archive/public-domain material. No arbitrary mirrors, redirects, URL concatenation or embedded third-party web views.
 - Do not automatically show `isoHunt`: original site terminated in 2013, and newer clones cannot be assumed authentic or safe. Revisit only after a verified target exists; record review date.
 - Exclude TorrentGalaxy and RARBG clones unless the operator/current identity can be verified in a separate source audit.

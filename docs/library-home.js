@@ -2151,10 +2151,11 @@ async function discoveryRows(genre,kind="movie"){
  discoveryCache.set(key,{time:Date.now(),rows});return rows;
 }
 const discoverySources=[
- {name:"The Pirate Bay",origin:"https://thepiratebay.org",path:q=>"/search/"+encodeURIComponent(q)+"/1/99/0"},
- {name:"1337x",origin:"https://1337x.to",path:q=>"/search/"+encodeURIComponent(q)+"/1/"},
+ // Public archives are offered ahead of less-trusted community indexes.
+ {name:"Internet Archive",origin:"https://archive.org",path:q=>"/search?query="+encodeURIComponent(q)},
+ {name:"Library of Congress",origin:"https://www.loc.gov",path:q=>"/search/?q="+encodeURIComponent(q)},
  {name:"Nyaa",origin:"https://nyaa.si",path:q=>"/?f=0&c=0_0&q="+encodeURIComponent(q),anime:true},
- {name:"Internet Archive",origin:"https://archive.org",path:q=>"/search?query="+encodeURIComponent(q),archive:true}
+ {name:"The Pirate Bay",origin:"https://thepiratebay.org",path:q=>"/search/"+encodeURIComponent(q)+"/1/99/0"}
 ];
 
 const discoveryServiceCatalog=[
@@ -2162,11 +2163,11 @@ const discoveryServiceCatalog=[
  {name:"Paramount+",url:title=>"https://www.paramountplus.com/search/",basic:true},
  {name:"Netflix",url:title=>"https://www.netflix.com/search?q="+encodeURIComponent(title),basic:true},
  {name:"Prime Video",url:title=>"https://www.amazon.com/s?k="+encodeURIComponent(title)+"&i=instant-video",basic:true},
- {name:"Hulu",url:title=>"https://www.hulu.com/"},
+ {name:"Hulu",url:title=>"https://www.hulu.com/",basic:true},
  {name:"HBO Max",url:title=>"https://www.hbomax.com/"},
  {name:"Apple TV",url:title=>"https://tv.apple.com/us/search"},
  {name:"Peacock",url:title=>"https://www.peacocktv.com/"},
- {name:"Tubi",url:title=>"https://tubitv.com/"},
+ {name:"Tubi",url:title=>"https://tubitv.com/",basic:true},
  {name:"Pluto TV",url:title=>"https://pluto.tv/"},
  {name:"Crunchyroll",url:title=>"https://www.crunchyroll.com/"},
  {name:"The Roku Channel",url:title=>"https://therokuchannel.roku.com/"},
@@ -2254,15 +2255,28 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
  };
  document.addEventListener("pointerdown",outside);
  discoveryServicePickerCleanup=()=>document.removeEventListener("pointerdown",outside);
- list.append(create("p","dk-discovery-source-hint","Other sources · Results are not verified watch offers"));
+ // Optional sources are intentionally hidden until the viewer asks for them.
+ // The existing streaming providers remain visible and ranked first.
+ const otherBody=create("div","dk-discovery-other-body");
+ otherBody.hidden=true;
+ const otherLabel=cinemaButton("Other sources ▸","Other sources ▸",()=>{
+  const open=otherBody.hidden;
+  otherBody.hidden=!open;
+  otherLabel.textContent=open?"Other sources ▾":"Other sources ▸";
+  otherLabel.setAttribute("aria-expanded",String(open));
+ },"dk-discovery-service-action dk-discovery-other-toggle");
+ otherLabel.setAttribute("aria-expanded","false");
+ otherLabel.setAttribute("aria-controls","dkDiscoveryOtherBody");
+ otherBody.id="dkDiscoveryOtherBody";
+ otherBody.append(create("p","dk-discovery-source-hint","Public archives first · Community indexes last · No title availability verified"));
  const others=create("div","dk-discovery-source-row");
  const anime=(genres||[]).some(g=>/animation|anime/i.test(String(g)));
- const archive=Number(year)>0&&Number(year)<1970;
  for(const source of discoverySources){
-  if(source.anime&&!anime||source.archive&&!archive)continue;
+  if(source.anime&&!anime)continue;
   others.append(make(source.name,source.origin+source.path(query)));
  }
- list.append(others,cinemaReferenceLinks(title,year,kind,imdbId));return list;
+ otherBody.append(others);
+ list.append(otherLabel,otherBody,cinemaReferenceLinks(title,year,kind,imdbId));return list;
 }
 async function discover(ticket,kind="movie"){
  if(ticket!==featureEpoch||homePage!=="home"||externalBusy)return;

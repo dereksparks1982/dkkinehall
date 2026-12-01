@@ -775,4 +775,7 @@ html.dk-standalone body:has(.library-shell) .dk-library-settings-heading .dk-ui-
 .dk-discovery-service-action:is(:hover,:focus-visible),.dk-discovery-service-choice:is(:hover,:focus-visible){outline:1px solid #ece2da;background:rgba(47,34,39,.94)}
 .dk-discovery-service-picker{display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-height:100px;overflow:auto;scrollbar-width:thin}
 .dk-discovery-service-picker[hidden]{display:none}
+.dk-discovery-other-body{display:flex;flex-direction:column;gap:4px}
+.dk-discovery-other-body[hidden]{display:none}
+.dk-discovery-other-toggle{align-self:flex-start;text-align:left}
 .dk-media-detail-actions+.dk-title-reference-links{margin-bottom:8px}

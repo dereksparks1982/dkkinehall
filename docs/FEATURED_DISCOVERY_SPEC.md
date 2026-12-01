@@ -68,10 +68,11 @@ WHERE TO WATCH
   Streaming: [Netflix · Subscription] [...]
              [Tubi · Free with ads] [...]
              [Apple TV · Rent] [...]         (only verified provider offers)
-  Other sources: [The Pirate Bay]
-                 [1337x]
-                 [Nyaa]            (anime-related only)
-                 [Internet Archive] (archive/open media)
+  Services (six default shortcuts): [Disney+] [Paramount+] [Netflix]
+                                   [Prime Video] [Hulu] [Tubi]
+  ▸ Other sources (collapsed by default)
+    On expand: [Internet Archive] [Library of Congress]
+               [Nyaa] (anime-related only) [The Pirate Bay]
   More information: [IMDb] [Wikipedia] (direct IMDb ID or search)
 ```
 
@@ -94,7 +95,7 @@ Do not promise live title-level service links until a feed actually supplies the
 
 ## External index/search source registry
 
-**Under** the normal streaming choices, in one `Other sources` row. These are outbound searches, not automatic torrents, magnet handlers, downloads or a claim that the selected title is available.
+**Under** the normal streaming choices, in one **collapsed-by-default** `Other sources` group. These are outbound searches, not automatic torrents, magnet handlers, downloads or a claim that the selected title is available.
 
 | Source | URL to verify/allowlist | Status / inclusion |
 | --- | --- | --- |

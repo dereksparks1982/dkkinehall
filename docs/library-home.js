@@ -1403,11 +1403,11 @@ async function render(){
     }
     cards=cinema?sortCinema([...series.values()]):[...series.values()].sort((a,b)=>nameSort(a.series,b.series));
     $("collectionTitle").textContent=
-      say("Your Entire TV Collection","Вся коллекция сериалов");
+      cinema?say("Your TV Shows","Ваши сериалы"):say("Your Entire TV Collection","Вся коллекция сериалов");
   }else{
     cards=cinema&&homeFilters.sort!=="title"?sortCinema(active):active.sort((a,b)=>collectionFilter.kind==="collection"?(Number(a.year)||9999)-(Number(b.year)||9999)||nameSort(a.title,b.title):nameSort(a.title,b.title));
     $("collectionTitle").textContent=
-      say("Your Entire Movie Collection","Вся коллекция фильмов");
+      cinema?say("Your Movies","Ваши фильмы"):say("Your Entire Movie Collection","Вся коллекция фильмов");
   }
   if(collectionFilter.saved)$("collectionTitle").textContent=say("Watchlist","Список просмотра");
   $("collectionCount").textContent=say(cards.length+" "+(cards.length===1?"title":"titles"),cards.length+" наименований");
@@ -2510,7 +2510,8 @@ function setupCinema(){
  const heading=create("h1","dk-cinema-heading");top.prepend(heading);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
- top.append(addFolder);
+ // Single entry point directly beside the Movies/TV collection heading.
+ $("collectionTitle").closest(".section-heading").append(addFolder);
  const hero=create("section","dk-cinema-hero");hero.id="dkCinemaHero";hero.hidden=true;hero.setAttribute("aria-live","polite");
  const filters=create("div","dk-cinema-filters"),input=create("input","select");filters.id="dkCinemaFilters";input.id="dkCinemaSearch";input.type="search";filters.append(input);
  let searchTimer=null;input.addEventListener("input",()=>{homeFilters.query=input.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{visibleCount=72;void render();},180);});
@@ -2552,7 +2553,9 @@ function setOptions(key,label,values){
 function syncCinema(){
  const n=cinema,live=n.main.classList.contains("dk-live-active"),home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections";
  n.shell.classList.toggle("dk-cinema-home",home&&!live);n.shell.classList.toggle("dk-cinema-watch",watch&&!live);
- if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;if(collectionTools)collectionTools.bar.hidden=collections;
+ if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;
+ // Cinema browsing uses its single top filter bar, not a second category/clear row.
+ if(collectionTools)collectionTools.bar.hidden=true;
  n.hero.hidden=!home||live;n.shelves.hidden=!(home||watch)||live;n.collection.hidden=home||watch||live;n.filters.hidden=live||collections||(home&&!homeSearchOpen);
  n.addFolder.hidden=home||watch||collections||live;
  if(!n.addFolder.hidden)n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");

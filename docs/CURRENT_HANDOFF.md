@@ -2,7 +2,7 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
-## Continuing 1.34.0 RSS parity slice (source, 2026-12-01)
+## 1.35.0 µTorrent parity slice: RSS subscriptions + weekly bandwidth schedule (2026-12-01)
 
 **DVR Centre now has an RSS Feeds inspector tab, not a separate manager.** Subscription inputs: a public HTTP(S) RSS/Atom URL, an optional case-insensitive title substring filter, and explicit opt-in to auto-add *new* magnet entries. First successful refresh is baseline only, never an automatic backfill of older entries. Each subscription is persistent with a bounded seen-identity ring; feeds refresh about every 30 minutes while the application is running or on demand. Manual `+ Queue magnet` remains possible. Duplicate subscriptions are rejected; up to 20 feeds are supported; auto-add is limited to three new valid magnets per feed refresh. Removing a feed never deletes previously queued transfers.
 
@@ -10,7 +10,7 @@ Updated 2026-12-01. This file replaces older, superseded handoff instructions. D
 
 **Limitations:** Automatic downloads support valid `magnet:` links only. Feed HTTP(S) .torrent enclosures aren't imported as remote torrent metadata yet; an XML document is not a verified torrent source. RSS is opt-in, does not run with Kinehall closed, and no RSS runtime/network acceptance has been claimed. The existing native torrent engine and Player remain untouched.
 
-**Weekly schedule extension (same 1.34.0 build):** Select any subset of Monday–Sunday inside the existing P2P bandwidth section. A time range crossing midnight continues into the following day based on the selected start day. A matching start/end means all day on the chosen days. Outside selected days/hours Kinehall restores the torrent's saved manual speed caps. No additional schedule window or new torrent engine.
+**Weekly schedule extension (1.35.0 build):** Select any subset of Monday–Sunday inside the existing P2P bandwidth section. A time range crossing midnight continues into the following day based on the selected start day. A matching start/end means all day on the chosen days. Outside selected days/hours Kinehall restores the torrent's saved manual speed caps. No additional schedule window or new torrent engine.
 
 ---
 

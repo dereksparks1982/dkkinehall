@@ -1,3 +1,9 @@
+## 1.40.0 Large-library duration cache (2026-12-01)
+
+Batch My TV background duration-cache writes in five-second windows instead of rewriting both channel configuration and the entire duration cache after each successful probe. Persist actual tuning duration corrections and flush pending changes at graceful shutdown. Atomic file replacement retained. Owner reports 25,000 videos. Unexpected termination can lose the latest unflushed probe results; those can be recomputed. Catalogue scan I/O, UI virtualization, installed benchmarks and release tagging remain pending.
+
+---
+
 ## 1.39.0 Large-library My TV scheduling (2026-12-01)
 
 Precompute per-channel deterministic ordering hashes once per item rather than per sort comparison; index path positions and programme overlap intervals to avoid scanning entire pools or unrelated programme histories. Retain existing schedule ordering, conflict avoidance, channel eligibility and fallback behavior. Owner reports over 21,000 indexed videos; no measured performance or installed runtime claim. Further catalog I/O and UI virtualization work remains pending.

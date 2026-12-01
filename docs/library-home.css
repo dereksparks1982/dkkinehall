@@ -1023,12 +1023,12 @@ html.dk-standalone body .dk-library-view-choice{
 }
 html.dk-standalone body .dk-library-view-choice[aria-pressed="true"]{background:#f5f7fb!important;color:#17243b!important}
 .dk-library-view-switch[hidden]{display:none!important}
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv){
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv){
  display:flex!important;flex-direction:column!important;align-items:stretch!important;
  gap:5px!important;overflow:visible!important;grid-auto-flow:row!important;
  min-height:0!important;padding:1px 0 6px!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card{
  display:grid!important;grid-template-columns:58px minmax(0,1fr)!important;
  grid-template-rows:auto auto!important;align-items:center!important;
  width:100%!important;max-width:none!important;height:78px!important;min-height:78px!important;
@@ -1037,26 +1037,26 @@ html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#
  background:#14253bbf!important;border:1px solid #526e90!important;border-radius:5px!important;
  text-align:left!important;overflow:hidden!important;position:relative;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .library-card .library-poster{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .library-card .library-poster{
  grid-column:1!important;grid-row:1 / span 2!important;
  width:50px!important;height:68px!important;min-width:50px!important;
  aspect-ratio:2/3!important;overflow:hidden!important;object-fit:contain!important;
  margin:0!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .library-card .library-card-title{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .library-card .library-card-title{
  grid-column:2!important;grid-row:1!important;position:static!important;display:block!important;
  margin:0!important;padding:2px 0!important;max-width:none!important;width:100%!important;
  background:none!important;font-size:clamp(13px,1vw,16px)!important;line-height:1.25!important;
  text-align:left!important;color:#f5f7fb!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .library-card .library-card-detail{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .library-card .library-card-detail{
  grid-column:2!important;grid-row:2!important;display:block!important;position:static!important;
  width:100%!important;text-align:left!important;color:#cbdaea!important;font-size:12px!important;
  overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .dk-cinema-overlay-card .library-poster .library-card-title{display:none!important}
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#continueSection,#libraryUpNextSection) .dk-shelf-arrow,
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#continueSection,#libraryUpNextSection) .dk-history-arrow{display:none!important}
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .dk-cinema-overlay-card .library-poster .library-card-title{display:none!important}
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view:is(#continueSection,#libraryUpNextSection) .dk-shelf-arrow,
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view:is(#continueSection,#libraryUpNextSection) .dk-history-arrow{display:none!important}
 
 
 /* Owned Discover suggestions use the previously empty right-hand column too. */
@@ -1095,10 +1095,10 @@ html.dk-standalone .dk-cinema-home .dk-discover-local-side .dk-title-reference-l
  html.dk-standalone .dk-cinema-home .dk-discover-local-layout{grid-template-columns:minmax(0,50%) minmax(0,1fr);gap:7px}
  html.dk-standalone .dk-cinema-home .dk-discover-local-side{margin-top:24px;padding:7px}
 }
-html.dk-standalone .dk-cinema.dk-library-list-view .dk-shelf-scroll-arrow{display:none!important}
+html.dk-standalone .dk-cinema .library-section.dk-library-list-view .dk-shelf-scroll-arrow{display:none!important}
 
 /* List mode must never unhide a collapsed section with an !important display. */
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv)[hidden]{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv)[hidden]{
  display:none!important;
 }
 
@@ -1207,7 +1207,7 @@ html.dk-standalone body .library-poster > .dk-watched-mark::after{content:none!i
 html.dk-standalone body .library-poster:has(> .dk-watched-mark:focus-visible){
  outline:2px solid #ffe02b;outline-offset:2px;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .library-poster > .dk-watched-mark{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .library-poster > .dk-watched-mark{
  width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;
 }
 
@@ -1415,21 +1415,21 @@ html.dk-standalone body .dk-cinema #dkDiscoverSection .dk-discover-heading .dk-c
  text-decoration:underline!important;text-decoration-thickness:1px;text-underline-offset:3px;
 }
 /* Each List row has a real portrait thumbnail and two legible text lines. */
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card{
  grid-template-columns:94px minmax(0,1fr)!important;
  height:130px!important;min-height:130px!important;max-height:none!important;
  padding:9px 16px 9px 10px!important;column-gap:16px!important;
  border-radius:6px!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-poster{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-poster{
  width:74px!important;height:111px!important;min-width:74px!important;
  aspect-ratio:2/3!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-title{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-title{
  font-size:clamp(17px,1.6vw,21px)!important;font-weight:700!important;
  line-height:1.4!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-detail{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv) .library-card .library-card-detail{
  font-size:clamp(14px,1.15vw,16px)!important;line-height:1.5!important;
 }
 
@@ -1742,8 +1742,8 @@ html.dk-standalone body .dk-cinema.dk-cinema-large-title-posters:not(.dk-library
  column-gap:18px;row-gap:24px;
 }
 @media(max-width:700px){
- html.dk-standalone body .dk-cinema.dk-cinema-large-title-posters:not(.dk-library-list-view)
-  #dkCinemaCollection #libraryCollection.library-posters:not(.dk-cinema-episodes){
+ html.dk-standalone body .dk-cinema.dk-cinema-large-title-posters
+  #dkCinemaCollection:not(.dk-library-list-view) #libraryCollection.library-posters:not(.dk-cinema-episodes){
   grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))!important;
  }
 }
@@ -1775,19 +1775,19 @@ html.dk-standalone main.dk-studio-active>#dkStudio.dk-studio-page{
 }
 /* Add real library facts to Movies and TV Shows List view without
  * changing Cards mode, history rows or their existing button surfaces. */
-html.dk-standalone body .dk-cinema.dk-library-list-view
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view
  :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
  .library-card:has(>.dk-list-card-facts){
  grid-template-rows:auto auto minmax(32px,auto)!important;
  min-height:142px!important;height:auto!important;
  align-content:center!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view
  :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
  .library-card:has(>.dk-list-card-facts)>.library-poster{
  grid-row:1 / span 3!important;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view
  :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
  .dk-list-card-facts{
  grid-column:2!important;grid-row:3!important;align-self:start;
@@ -1796,15 +1796,38 @@ html.dk-standalone body .dk-cinema.dk-library-list-view
  color:#cbd9ec;font-size:clamp(12px,1.06vw,14px);
  line-height:1.35;white-space:normal;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .dk-list-fact{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .dk-list-fact{
  display:inline-flex;min-width:0;align-items:center;
  border-right:1px solid #657f9d;padding-right:9px;
 }
-html.dk-standalone body .dk-cinema.dk-library-list-view .dk-list-fact:last-child{
+html.dk-standalone body .dk-cinema .library-section.dk-library-list-view .dk-list-fact:last-child{
  border-right:0;padding-right:0;
 }
 @media(max-width:760px){
- html.dk-standalone body .dk-cinema.dk-library-list-view
+ html.dk-standalone body .dk-cinema .library-section.dk-library-list-view
  :is(#libraryCollection,#dkCinemaShelf-movie,#dkCinemaShelf-tv)
  .library-card:has(>.dk-list-card-facts){min-height:152px!important}
 }
+
+/* Independent view controls live in each section header, never the sidebar. */
+html.dk-standalone body .dk-cinema .section-heading .dk-library-view-switch{
+ display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 0 auto;padding:0;flex:0 0 auto;
+}
+html.dk-standalone body .dk-cinema .section-heading .dk-library-view-switch[hidden]{display:none!important}
+html.dk-standalone body .dk-cinema .section-heading .dk-library-view-choice{
+ box-sizing:border-box!important;display:inline-flex;align-items:center;justify-content:center;
+ width:42px!important;min-width:42px!important;height:36px!important;min-height:36px!important;
+ margin:0!important;padding:0!important;font-size:23px!important;line-height:1!important;
+ border-radius:6px!important;
+}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading{
+ justify-content:flex-end;gap:8px;flex-wrap:wrap;
+}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading .dk-library-view-switch{margin-left:0}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan){
+ box-sizing:border-box!important;width:132px!important;min-width:132px!important;
+ height:36px!important;min-height:36px!important;max-height:36px!important;
+ margin:0!important;padding:0 8px!important;font-size:13px!important;line-height:1!important;
+ display:inline-flex;align-items:center;justify-content:center;
+}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading :is(.dk-cinema-add-folder,.dk-cinema-rescan)[hidden]{display:none!important}

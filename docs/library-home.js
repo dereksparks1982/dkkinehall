@@ -16,7 +16,15 @@ const storedMode=()=>{
 let mode=storedMode(),selectedSeries=null,selectedSeason=null;
 let cinema=null,homePage=nativeBridge?.internalPages?"home":null,seriesMetadata=new Map(),homeSearchOpen=false;
 const libraryViewKey="dk-kinehall.library.view.v1";
-let libraryView=(()=>{try{return localStorage.getItem(libraryViewKey)==="list"?"list":"cards";}catch(_){return "cards";}})();
+const viewKeys=["home-continue","home-upNext","home-movie","home-tv","movie","tv","collections","watch-movie","watch-tv"];
+ const libraryViews=(()=>{try{
+  const legacy=localStorage.getItem(libraryViewKey)==="list"?"list":"cards";
+  const saved=JSON.parse(localStorage.getItem(libraryViewKey+".sections")||"{}");
+  return Object.fromEntries(viewKeys.map(key=>[key,saved?.[key]==="list"||saved?.[key]==="cards"?saved[key]:legacy]));
+ }catch(_){return Object.fromEntries(viewKeys.map(key=>[key,"cards"]));}})();
+ const collectionViewKey=()=>homePage==="collections"?"collections":mode;
+ const shelfViewKey=kind=>(homePage==="watch"?"watch-":"home-")+kind;
+ const cardViewKey=(row,resume,next)=>resume?"home-continue":next?"home-upNext":homePage==="home"||homePage==="watch"?shelfViewKey(row.kind):collectionViewKey();
 const discoverTasteApi=window.DKDiscoverTaste;
 const discoverTasteKey="dk-kinehall.discover.taste.v1";
 const discoverMinKey="dk-kinehall.discover.minimized.v1";
@@ -321,7 +329,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   if(row.kind==="movie"&&window.DKCollections){const version=window.DKCollections.edition(row);if(version)detail.textContent=[row.year,editionName(version)].filter(Boolean).join(" · ");}
   if(row.classificationReview||row.kind==="tv"&&!Number(row.episode)&&!series){detail.textContent=[detail.textContent,say("Check classification","Проверить категорию")].filter(Boolean).join(" · ");}
   card.append(box,title,detail);
-  if(cinema&&libraryView==="list"&&!resume&&!next){
+  if(cinema&&libraryViews[cardViewKey(row,resume,next)]==="list"&&!resume&&!next){
    const facts=listCardFacts(row,series);
    if(facts.length){
     const meta=create("span","dk-list-card-facts");
@@ -330,7 +338,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
     card.append(meta);
    }
   }
-  if(cinema&&homePage==="home"&&libraryView!=="list"&&!resume&&!next){card.classList.add("dk-cinema-overlay-card");box.append(title);}
+  if(cinema&&homePage==="home"&&libraryViews[cardViewKey(row,resume,next)]!=="list"&&!resume&&!next){card.classList.add("dk-cinema-overlay-card");box.append(title);}
   if(nativeBridge){
     const open=create("button","dk-library-open-card");
     open.type="button";
@@ -1217,7 +1225,7 @@ function attachShelfArrows(list){
   const card=list.firstElementChild;
   if(card!==first){if(first)resize.unobserve(first);first=card;if(first)resize.observe(first);}
   const max=list.scrollWidth-list.clientWidth,scroll=list.scrollLeft;
-  const shown=!!list.clientWidth&&!list.hidden&&!!card&&max>2;
+  const shown=!!list.clientWidth&&!list.hidden&&!!card&&max>2&&!list.closest(".dk-library-list-view");
   const poster=card?.querySelector(".library-poster");
   if(poster){const r=poster.getBoundingClientRect(),w=wrap.getBoundingClientRect();wrap.style.setProperty("--dk-shelf-arrow-top",(r.top-w.top+r.height/2)+"px");}
   arrows.forEach((b,i)=>{
@@ -2967,20 +2975,33 @@ function setupCinema(){
  for(const id of ["addLibraryFolder","scanLibrary","libraryEmptyTrash","libraryRefreshMetadata"])$(id)?.classList.add("dk-management-only");
  const heading=create("h1","dk-cinema-heading");
  const titleLine=create("div","dk-cinema-title-line"),titleCount=create("span","dk-cinema-title-count");
- const viewSwitch=create("div","dk-library-view-switch");viewSwitch.id="dkLibraryViewSwitch";
- viewSwitch.setAttribute("role","group");viewSwitch.setAttribute("aria-label","Library view");
- for(const [value,symbol,label] of [["cards","▦","Cards view"],["list","☷","List view"]]){
-  const choice=cinemaButton(symbol,symbol,()=>{
-   libraryView=value;try{localStorage.setItem(libraryViewKey,value);}catch(_){}
-   cinema.shell.classList.toggle("dk-library-list-view",value==="list");
-   void render();
-  },"dk-library-view-choice");
-  choice.dataset.view=value;choice.title=label;choice.setAttribute("aria-label",label);
-  viewSwitch.append(choice);
+ const viewSwitches=[];
+ function makeViewSwitch(key,label,section){
+  const group=create("div","dk-library-view-switch");
+  group.setAttribute("role","group");group.setAttribute("aria-label",label+" view");
+  for(const [value,symbol,name] of [["cards","▦","Cards view"],["list","☷","List view"]]){
+   const choice=cinemaButton(symbol,symbol,()=>{
+    const activeKey=key();
+    if(libraryViews[activeKey]===value)return;
+    libraryViews[activeKey]=value;
+    try{localStorage.setItem(libraryViewKey+".sections",JSON.stringify(libraryViews));}catch(_){}
+    syncViewSwitches();void render();
+   },"dk-library-view-choice");
+   choice.dataset.view=value;choice.title=name;choice.setAttribute("aria-label",label+" "+name);
+   group.append(choice);
+  }
+  viewSwitches.push({group,key,section});
+  return group;
+ }
+ function syncViewSwitches(){
+  for(const {group,key,section} of viewSwitches){
+   const value=libraryViews[key()];
+   section.classList.toggle("dk-library-list-view",value==="list");
+   for(const b of group.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===value));
+  }
  }
  titleCount.hidden=true;titleCount.setAttribute("aria-label","Library title count");
  titleLine.append(heading,titleCount);top.prepend(titleLine);
- bottom.prepend(viewSwitch);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Both actions appear beside each other, only on Movies and TV pages.
@@ -2989,7 +3010,9 @@ function setupCinema(){
  },"btn dk-cinema-rescan");
  rescan.id="dkCinemaRescan";rescan.hidden=true;
  rescan.setAttribute("aria-label","Rescan Movies folders");
- $("collectionTitle").closest(".section-heading").append(addFolder,rescan);
+ const collectionHead=$("collectionTitle").closest(".section-heading");
+ const collectionView=makeViewSwitch(collectionViewKey,"Collection",collectionHead.closest(".library-section"));
+ collectionHead.append(collectionView,addFolder,rescan);
  const discoverSection=create("section","library-section dk-discover-section");discoverSection.id="dkDiscoverSection";
  const discoverHeading=create("div","section-heading dk-discover-heading");
  const discoverH2=create("h2"),discoverToggle=cinemaButton("Discover","Discover",()=>{
@@ -3020,11 +3043,14 @@ function setupCinema(){
   const toggle=cinemaButton(en,ru,()=>{collapsed=!collapsed;apply();if(!collapsed)void render();},"dk-cinema-shelf-toggle");
   const arrow=create("span","dk-shelf-chevron"),label=create("span","dk-shelf-label",say(en,ru));arrow.setAttribute("aria-hidden","true");toggle.replaceChildren(arrow,label);toggle.setAttribute("aria-controls",list.id);
   function apply(){list.hidden=collapsed;toggle.setAttribute("aria-expanded",String(!collapsed));arrow.textContent=collapsed?"▸":"▾";}
-  title.append(toggle);head.append(title);section.append(head,list);shelves.append(section);apply();
+  title.append(toggle);head.append(title,makeViewSwitch(()=>shelfViewKey(kind),en,section));section.append(head,list);shelves.append(section);apply();
   return {title:label,list,toggle,apply};
  }
  const movies=shelf("movie","Your Movies","Ваши фильмы"),tv=shelf("tv","Your TV Shows","Ваши сериалы");
  const resume=$("continueWatching");
+ for(const [id,key,label] of [["continueSection","home-continue","Continue Watching"],["libraryUpNextSection","home-upNext","Up Next"]]){
+  const section=$(id);section.querySelector(".section-heading").append(makeViewSwitch(()=>key,label,section));
+ }
  // Continue Watching and Up Next must be interactive, not visual-only arrows.
  for(const [id,key] of [["continueToggle","continue"],["libraryUpNextToggle","upNext"]]){
   $(id)?.addEventListener("click",()=>{
@@ -3048,7 +3074,7 @@ function setupCinema(){
  },{passive:false});}
  main.insertBefore(discoverSection,$("libraryStatus"));discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitch,addFolder,rescan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,rescan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -3060,15 +3086,13 @@ function setOptions(key,label,values){
 function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections",studioOpen=Boolean($("dkStudio")?.open);
  n.shell.classList.toggle("dk-cinema-home",home&&!live&&!studioOpen);n.shell.classList.toggle("dk-cinema-watch",watch&&!live&&!studioOpen);
- n.shell.classList.toggle("dk-library-list-view",libraryView==="list");
+ n.syncViewSwitches();
  // The dedicated Movies and TV Shows grids use matching larger covers.
  // Episode stills, Home shelves, Watchlist and Collections keep their sizes.
  n.shell.classList.toggle("dk-cinema-large-title-posters",
   !home&&!watch&&!collections&&!live&&!studioOpen&&
   (mode==="movie"||mode==="tv"&&!selectedSeries));
- // Icon-only Cards/List controls stay in the sidebar, not in any page header.
- n.viewSwitch.hidden=live||studioOpen;
- for(const b of n.viewSwitch.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===libraryView));
+ for(const {group} of n.viewSwitches)group.hidden=live||studioOpen;
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;
  // Cinema browsing uses its single top filter bar, not a second category/clear row.
  if(collectionTools)collectionTools.bar.hidden=true;

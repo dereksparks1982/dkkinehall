@@ -240,3 +240,51 @@ html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-botto
 .dk-dvr-center .dk-dvr-speed-line-up{
  fill:none;stroke:#f18b9a;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;
 }
+
+
+/* RSS subscriptions remain part of the DVR Inspector, not a separate modal. */
+.dk-dvr-center .dk-dvr-rss{
+ display:flex;flex-direction:column;align-items:stretch;gap:9px;
+ min-width:0;padding-bottom:10px;
+}
+.dk-dvr-center .dk-dvr-rss h4{margin:2px 0;font-size:15px;color:#eff5ff}
+.dk-dvr-center .dk-dvr-rss-add,
+.dk-dvr-center .dk-dvr-rss-feed-controls{
+ display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+}
+.dk-dvr-center .dk-dvr-rss :is(input[type="url"],input[type="text"]){
+ box-sizing:border-box;min-width:150px;flex:1 1 180px;
+ max-width:100%;min-height:34px;padding:6px 9px;
+ color:#f0f6ff;background:#142b44;border:1px solid #7a96bb;
+ border-radius:5px;font-size:13px;
+}
+.dk-dvr-center .dk-dvr-rss-add input[type="url"]{flex:2 1 250px}
+.dk-dvr-center .dk-dvr-rss-autodownload{
+ display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+ color:#eaf2fd;font-size:12px;
+}
+.dk-dvr-center .dk-dvr-rss-autodownload input{
+ width:17px;height:17px;accent-color:#edf4ff;
+}
+.dk-dvr-center .dk-dvr-rss-feed{
+ display:flex;flex-direction:column;gap:6px;min-width:0;
+ border-top:2px solid #597898;padding:9px 0;
+}
+.dk-dvr-center .dk-dvr-rss-feed-name{
+ overflow-wrap:anywhere;color:#f0f7ff;font-size:13px;
+}
+.dk-dvr-center .dk-dvr-rss-feed small{color:#bacfe7}
+.dk-dvr-center .dk-dvr-rss-items{
+ max-height:260px;overflow:auto;border:1px solid #395675;
+ border-radius:6px;background:#102036;
+}
+.dk-dvr-center .dk-dvr-rss-item{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:10px;padding:6px 9px;border-bottom:1px solid #2f4b69;
+ font-size:12px;
+}
+.dk-dvr-center .dk-dvr-rss-item:last-child{border-bottom:0}
+.dk-dvr-center .dk-dvr-rss-item > span{
+ flex:1 1 150px;min-width:0;overflow-wrap:anywhere;
+}
+.dk-dvr-center .dk-dvr-rss-item button{white-space:nowrap}

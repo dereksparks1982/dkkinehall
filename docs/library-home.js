@@ -3394,7 +3394,11 @@ function renderCollections(){
   if(chosen.rows.length>count){const more=cinemaButton("Show more","Показать ещё",()=>{for(const row of chosen.rows.slice(count,count+72))list.insertBefore(createCard(row),more);count+=72;if(count>=chosen.rows.length)more.remove();pumpArtwork();});list.append(more);}
  }else{
   collectionBrowseId=null;$("collectionTitle").textContent=say("Your Collections","Ваши коллекции");$("collectionCount").textContent=say(groups.length+" collections",groups.length+" коллекций");
-  for(const group of groups.slice(0,700)){
+  const epoch=renderEpoch;let shown=0;
+  const appendGroups=()=>{
+  if(epoch!==renderEpoch)return;
+  more.remove();const end=Math.min(shown+72,groups.length);
+  for(const group of groups.slice(shown,end)){
    const card=create("button","library-card dk-boxset-card");card.type="button";
    const box=collectionCover(group);card.append(box,create("span","library-card-title",api.displayName(group.name)),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
    card.addEventListener("click",()=>{collectionBrowseId=seriesKey(group.name);void render();});
@@ -3402,8 +3406,11 @@ function renderCollections(){
    card.addEventListener("keydown",event=>{if(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10"){event.preventDefault();void collectionArtworkDialog(group);}});
    card.title=say("Open collection · Right-click for artwork","Открыть коллекцию · Правая кнопка для выбора обложки");
    list.append(card);
-   void paintCollectionArt(box,group,renderEpoch);
+   void paintCollectionArt(box,group,epoch);
   }
+  shown=end;if(shown<groups.length){more.textContent="Show more ("+shown+" of "+groups.length+")";list.append(more);}
+  };
+  const more=cinemaButton("Show more","Show more",appendGroups);appendGroups();
   if(!groups.length)list.append(create("p","helper",say("No collections yet. Add films from the same series or refresh their metadata.","Коллекций пока нет. Добавьте фильмы одной серии или обновите их метаданные.")));
  }
  if(collectionFetchError)toolbar.append(create("p","helper",say("Server collections unavailable. Local and saved collections remain accessible.","Коллекции сервера недоступны. Локальные и сохранённые коллекции доступны.")));

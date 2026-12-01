@@ -2507,7 +2507,9 @@
     rememberQueueSequence();
     if (plan.activate) load(plan.insertAt, plan.autoplay);
     else renderQueue();
-    status("Added " + accepted.length + (accepted.length === 1 ? " file" : " files") + " to the queue.", true);
+    // An explicit Library Play is not a queue-only action. Do not cover
+    // a real playback error with a misleading "Added to queue" notice.
+    if(mode!=="play-now")status("Added " + accepted.length + (accepted.length === 1 ? " file" : " files") + " to the queue.", true);
   };
 
   // Folder selection is permission-scoped. Chromium and standalone Kinehall
@@ -8416,7 +8418,16 @@
       return true;
     }catch(error){
       if(queueOnly)throw error;
-      status("Cannot open this library video. Reconnect its folder or grant permission.");
+      console.error("[DK Kinehall] Library video selection failed:",error);
+      const reason=String(error?.message||"");
+      const detail=/ENOENT|not found|unavailable|missing/i.test(reason)?
+        "File unavailable. Reconnect the drive or locate the video in Library.":
+        /EACCES|EPERM|permission|access denied/i.test(reason)?
+        "File access denied. Check permissions or reopen its library folder.":
+        /library|preload|native|bridge|IPC/i.test(reason)?
+        "Playback connection failed. Return to Library and try again.":
+        "Check the selected file and its drive connection.";
+      status("Could not open this library video. "+detail,false,true);
       return true;
     }
   };

@@ -22,6 +22,26 @@ const discoverTasteKey="dk-kinehall.discover.taste.v1";
 const discoverMinKey="dk-kinehall.discover.minimized.v1";
 let discoverTaste=(()=>{let v=null;try{v=JSON.parse(localStorage.getItem(discoverTasteKey)||"null");}catch(_){}return discoverTasteApi?.normalize(v)||{period:"80s-early90s",genres:[],movies:4};})();
 let discoverMinimized=(()=>{try{return localStorage.getItem(discoverMinKey)==="1";}catch(_){return false;}})();
+// Keep all Home shelves independently collapsible. The saved states are
+// presentation only; they never discard films or viewing progress.
+const homeShelfFoldKey="dk-kinehall.home.folded-shelves.v1";
+let homeShelfFolds=(()=>{try{const x=JSON.parse(localStorage.getItem(homeShelfFoldKey)||"{}");return {continue:!!x.continue,upNext:!!x.upNext};}catch(_){return {continue:false,upNext:false};}})();
+function persistHomeShelfFolds(){try{localStorage.setItem(homeShelfFoldKey,JSON.stringify(homeShelfFolds));}catch(_){}}
+function applyHomeShelfFolds(){
+ const resume=$("continueWatching"),continueToggle=$("continueToggle");
+ if(resume&&continueToggle){
+  resume.hidden=homeShelfFolds.continue;
+  continueToggle.setAttribute("aria-expanded",String(!homeShelfFolds.continue));
+  const chevron=continueToggle.querySelector(".dk-shelf-chevron");if(chevron)chevron.textContent=homeShelfFolds.continue?"▸":"▾";
+ }
+ const next=$("libraryUpNext"),nextToggle=$("libraryUpNextToggle");
+ if(next&&nextToggle){
+  const expanded=!homeShelfFolds.upNext&&next.children.length>0;
+  next.hidden=!expanded;
+  nextToggle.setAttribute("aria-expanded",String(expanded));
+  const chevron=$("libraryUpNextChevron");if(chevron)chevron.textContent=expanded?"▾":"▸";
+ }
+}
 let homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};
 let collectionFilter={kind:"",value:"",query:"",saved:false},collectionTools=null;
 let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
@@ -1226,7 +1246,7 @@ function paintLibraryUpNext(){
  const existing=new Map([...list.children].map(card=>[card.dataset.libraryId,card])),keep=new Set(rows.map(x=>x.row.id)),previous=list.firstElementChild?.dataset.libraryId;
  for(const [id,card] of existing)if(!keep.has(id)){for(const image of card.querySelectorAll("img")){if(imageUrls.delete(image.src))URL.revokeObjectURL(image.src);}card.remove();}
  rows.forEach(({row},i)=>{const card=existing.get(row.id)||createCard(row,{next:true});if(list.children[i]!==card)list.insertBefore(card,list.children[i]||null);});
- list.hidden=!rows.length;$("libraryUpNextChevron").textContent=rows.length?"▾":"▸";heading.parentElement.setAttribute("aria-expanded",String(!!rows.length));
+ applyHomeShelfFolds();
  revealNewestContinue(list,previous);pumpArtwork();
 }
 function dismissLibraryUpNext(){
@@ -2676,6 +2696,7 @@ function setupCinema(){
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Single entry point directly beside the Movies/TV collection heading.
  $("collectionTitle").closest(".section-heading").append(addFolder);
+ const discoverSection=create("section","library-section dk-discover-section");discoverSection.id="dkDiscoverSection";
  const discoverHeading=create("div","section-heading dk-discover-heading");
  const discoverH2=create("h2"),discoverToggle=cinemaButton("Discover","Discover",()=>{
   discoverMinimized=!discoverMinimized;try{localStorage.setItem(discoverMinKey,discoverMinimized?"1":"0");}catch(_){}
@@ -2710,6 +2731,14 @@ function setupCinema(){
  }
  const movies=shelf("movie","Your Movies","Ваши фильмы"),tv=shelf("tv","Your TV Shows","Ваши сериалы");
  const resume=$("continueWatching");
+ // Continue Watching and Up Next must be interactive, not visual-only arrows.
+ for(const [id,key] of [["continueToggle","continue"],["libraryUpNextToggle","upNext"]]){
+  $(id)?.addEventListener("click",()=>{
+   homeShelfFolds[key]=!homeShelfFolds[key];
+   persistHomeShelfFolds();applyHomeShelfFolds();
+  });
+ }
+ applyHomeShelfFolds();
  // Wheel over the resume shelf scrolls horizontally; at either end the
  // normal vertical page scroll resumes. Do not intercept Ctrl+wheel zoom.
  for(const shelf of [resume,$("libraryUpNext")]){attachShelfArrows(shelf);shelf.addEventListener("wheel",event=>{
@@ -2720,9 +2749,9 @@ function setupCinema(){
   if((delta<0&&shelf.scrollLeft<=1)||(delta>0&&shelf.scrollLeft>=max-1))return;
   event.preventDefault();shelf.scrollLeft+=delta;
  },{passive:false});}
- main.insertBefore(discoverHeading,$("libraryStatus"));discoverHeading.after(hero);hero.after(filters);$("libraryUpNextSection").after(shelves);
+ main.insertBefore(discoverSection,$("libraryStatus"));discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitch,addFolder,hero,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitch,addFolder,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,shelves,movies,tv,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -2746,12 +2775,16 @@ function syncCinema(){
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;
  // Cinema browsing uses its single top filter bar, not a second category/clear row.
  if(collectionTools)collectionTools.bar.hidden=true;
- n.discoverHeading.hidden=!home||live;n.hero.hidden=!home||live||discoverMinimized;n.shelves.hidden=!watch||live;n.collection.hidden=home||watch||live;n.filters.hidden=live||collections||(home&&!homeSearchOpen);
+ n.discoverSection.hidden=!home||live;
+ n.discoverHeading.hidden=!home||live;n.hero.hidden=!home||live||discoverMinimized;
+ n.shelves.hidden=!(home||watch)||live;n.collection.hidden=home||watch||live;
+ n.filters.hidden=live||collections||(home&&!homeSearchOpen);
  if(home&&!live)decorateDiscover();
  n.addFolder.hidden=home||watch||collections||live;
  if(!n.addFolder.hidden)n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");
  $("continueSection").hidden=!home||live;
  $("libraryUpNextSection").hidden=!home||live;
+ if(home&&!live)applyHomeShelfFolds();
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
  n.heading.textContent=recordings?say("DVR Centre","DVR Centre"):live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Watchlist","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
  // Count available library titles, not individual TV episodes. Preserve
@@ -2929,7 +2962,7 @@ function renderHome(){
  const n=cinema,home=homePage==="home",rows=all.filter(r=>cinemaEligible(r)&&matchesCinema(r)&&(home||window.DKCollections?.has(r)));
  const movies=sortCinema(rows.filter(r=>r.kind==="movie")),tv=sortCinema(uniqueSeries(rows.filter(r=>r.kind==="tv")));
  for(const [s,items,series] of [[n.movies,movies,false],[n.tv,tv,true]]){
-  if(home||s.list.hidden){s.list.replaceChildren();continue;}
+  if(s.list.hidden){s.list.replaceChildren();continue;}
   let count=home?72:72;
   s.list.replaceChildren(...items.slice(0,count).map(r=>createCard(r,{series})));
   if(!items.length)s.list.append(create("p","helper",say("No matching titles.","Нет подходящих наименований.")));
@@ -2939,6 +2972,7 @@ function renderHome(){
  if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft,previousFirst=resume.firstElementChild?.dataset.libraryId;resume.replaceChildren(...orderedContinueRows().filter(cinemaEligible).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;revealNewestContinue(resume,previousFirst);if(!featureTimer&&!externalBusy)nextLocal();}
  else $("continueWatching").replaceChildren();
  if(home){const next=$("libraryUpNext"),first=next.firstElementChild?.dataset.libraryId,scroll=next.scrollLeft;next.replaceChildren();paintLibraryUpNext();if(first&&next.firstElementChild?.dataset.libraryId===first)next.scrollLeft=scroll;}
+ if(home)applyHomeShelfFolds();
  if(!scanning)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");
  $("folderSummary").textContent=say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка");
 }

@@ -44,7 +44,11 @@ const xml='<?xml version="1.0"?><tv>'
  assert(preload.includes("liveTvAtscRecord:"));
  assert(preload.includes("onLiveTvAtscRecordingEnd:"));
  assert(ui.includes('localBroadcastGuide="https://epgshare01.online/epgshare01/epg_ripper_US_LOCALS1.xml.gz"'));
- assert(ui.includes('local?antennaGuideNames():[]'));
+ assert(ui.includes('const names=guideTargetNames();'),"EPG slices selected live channels, not entire feeds");
+ assert(ui.includes('const localSources=isWichitaAntenna()?'),"Wichita guide falls back to region-matched source");
+ assert(ui.includes('const counts=new Map();for(const raw of [...builtinRows.us'),"Builtin TV directories count toward guide source selection");
+ assert(ui.includes('readGuideHeader(data.text);'),"Provider-supplied guide URLs are retained");
+ assert(ui.includes('Channel unavailable: '),"Unavailable channels explain source errors");
  assert(ui.includes("#EXTVLCOPT:http-user-agent="));
  assert(ui.includes("#EXTVLCOPT:http-referrer="));
  assert(player.includes("media.captureStream?.()"));

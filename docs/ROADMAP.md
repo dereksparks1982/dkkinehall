@@ -1,3 +1,11 @@
+## µTorrent tracker-management build (1.35.0, 2026-12-01)
+
+Committed additively on `main`: Add, Refresh, and Remove controls live together in the **existing DVR Centre Trackers inspector**, not in another manager. The ported DK Media Plus libtorrent backend uses `torrent_handle::add_tracker` and `replace_trackers`. Removal targets one exact URL and preserves all remaining trackers and tiers; adding duplicates is rejected. URL input is restricted to bounded HTTP(S)/UDP tracker destinations without embedded credentials, fragments or control characters and has a second native check. A torrent supports up to 128 tracker entries. Existing fastresume persistence is used, with no media deletion, player or engine replacement.
+
+Development remains **1.35.0**: source-syntax checks are not a compiled native libtorrent binary or installed Linux acceptance. This is not a tagged release; no local install or GitHub Actions. Next µTorrent items are connection/port/proxy settings and native runtime validation, followed by remaining VLC and Studio parity.
+
+---
+
 ## 1.35.0 µTorrent parity slice: RSS subscriptions + weekly bandwidth schedule (2026-12-01)
 
 **DVR Centre now has an RSS Feeds inspector tab, not a separate manager.** Subscription inputs: a public HTTP(S) RSS/Atom URL, an optional case-insensitive title substring filter, and explicit opt-in to auto-add *new* magnet entries. First successful refresh is baseline only, never an automatic backfill of older entries. Each subscription is persistent with a bounded seen-identity ring; feeds refresh about every 30 minutes while the application is running or on demand. Manual `+ Queue magnet` remains possible. Duplicate subscriptions are rejected; up to 20 feeds are supported; auto-add is limited to three new valid magnets per feed refresh. Removing a feed never deletes previously queued transfers.

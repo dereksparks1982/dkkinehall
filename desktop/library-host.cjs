@@ -5255,7 +5255,7 @@ function luaReceivePlayerSnapshot(data){
   try{
    const values=JSON.parse(data.meta||"[]");
    const title=data.input!==null&&Array.isArray(values)&&typeof values[0]==="string"?
-     values[0].replace(/[\\x00-\\x1f\\x7f]/g," ").slice(0,180):"";
+     values[0].replace(/[\x00-\x1f\x7f]/g," ").slice(0,180):"";
    const position=Number.isFinite(data.position)?Math.max(0,Math.min(7*86400,Math.floor(data.position))):0;
    const duration=Array.isArray(values)&&Number.isFinite(values[2])?Math.max(0,Math.min(7*86400,Math.floor(values[2]))):0;
    const payload={title,state:data.state,position,duration,updated:Date.now()};

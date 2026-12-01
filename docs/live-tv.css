@@ -100,3 +100,41 @@ html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save[aria-pr
 .dk-virtual-network-row small{flex:1;min-width:min(100%,200px)}
 .dk-live-panel .dk-virtual-network-row .dk-live-small{margin-left:auto}
 .dk-live-workspace>p.dk-live-muted{flex:1 1 100%}
+
+
+/* Compact channel list is an alternative to cards and the time-grid EPG.
+ * Reuses the existing station controls, logos, Now/Next data and tuner paths. */
+.dk-live-grid.dk-live-list{display:flex!important;flex-direction:column!important;align-items:stretch;gap:5px!important}
+.dk-live-grid.dk-live-list .dk-live-card{
+ display:grid!important;grid-template-columns:minmax(210px,2fr) minmax(190px,2.25fr) minmax(155px,1fr)!important;
+ grid-template-rows:auto!important;align-items:center!important;
+ aspect-ratio:auto!important;min-height:82px!important;height:auto!important;
+ padding:7px 10px!important;gap:10px!important;border-radius:5px;
+ background:#16253b!important;
+}
+.dk-live-grid.dk-live-list .dk-live-identity{
+ grid-template-columns:48px minmax(0,1fr) 32px!important;gap:8px!important;align-items:center!important;
+ height:auto!important;min-height:0!important;
+}
+.dk-live-grid.dk-live-list .dk-live-art{width:44px!important;height:56px!important;aspect-ratio:2/3!important;flex-basis:44px!important}
+.dk-live-grid.dk-live-list .dk-live-name{line-height:1.2}
+.dk-live-grid.dk-live-list .dk-live-name :is(.dk-live-country,.dk-live-details){font-size:11px}
+.dk-live-grid.dk-live-list .dk-live-panel .dk-live-save{width:32px!important;height:32px!important}
+.dk-live-grid.dk-live-list .dk-live-programs{grid-template-columns:1fr 1fr!important;align-items:center}
+.dk-live-grid.dk-live-list .dk-live-program{grid-template-rows:auto auto auto!important;min-height:0!important;gap:2px!important}
+.dk-live-grid.dk-live-list .dk-live-program-title{-webkit-line-clamp:2}
+.dk-live-grid.dk-live-list .dk-live-card-actions{display:flex!important;flex-wrap:wrap;align-content:center;gap:4px!important}
+.dk-live-grid.dk-live-list .dk-live-card-actions .dk-live-small{
+ width:auto!important;flex:1 1 auto!important;min-width:0!important;
+ min-height:31px!important;height:31px!important;font-size:11px!important;
+}
+.dk-live-grid.dk-live-list .dk-live-card-actions .dk-live-watch{flex:1 0 100%!important}
+@media(max-width:930px){
+ .dk-live-grid.dk-live-list .dk-live-card{grid-template-columns:minmax(170px,1fr) minmax(160px,1fr)!important}
+ .dk-live-grid.dk-live-list .dk-live-card-actions{grid-column:1/-1;justify-content:flex-end}
+ .dk-live-grid.dk-live-list .dk-live-card-actions .dk-live-watch{flex:0 1 auto!important}
+}
+@media(max-width:580px){
+ .dk-live-grid.dk-live-list .dk-live-card{grid-template-columns:minmax(0,1fr)!important}
+ .dk-live-grid.dk-live-list .dk-live-card-actions{grid-column:auto}
+}

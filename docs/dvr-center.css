@@ -169,3 +169,19 @@ html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-botto
  font-size:13px;color:#e0eaf8;margin:12px 8px 5px;letter-spacing:.04em;
 }
 .dk-dvr-center .dk-dvr-cell-label{min-width:90px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+
+
+/* Temporary torrent streaming is opt-in and stays beside Add Torrent. */
+.dk-dvr-center .dk-dvr-stream-choice{
+ display:inline-flex;flex:0 0 auto;align-items:center;gap:7px;
+ padding:7px 10px;min-height:33px;box-sizing:border-box;
+ color:#eff5ff;background:#203951;border:1px solid #6f91b7;
+ border-radius:6px;font-size:13px;font-weight:650;white-space:nowrap;
+ cursor:pointer;
+}
+.dk-dvr-center .dk-dvr-stream-choice input{
+ width:17px;height:17px;min-width:17px;margin:0;accent-color:#f3f6ff;
+}
+.dk-dvr-center .dk-dvr-stream-choice:focus-within{
+ outline:2px solid #f2f7ff;outline-offset:1px;
+}

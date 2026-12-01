@@ -551,7 +551,7 @@
  }
  async function draw(force=false){
   if(!active()||loading)return;
-  if(!force&&panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-settings input,.dk-dvr-file-priority,.dk-dvr-rss input,.dk-dvr-rss select"))return;
+  if(panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-settings input,.dk-dvr-file-priority,.dk-dvr-rss input,.dk-dvr-rss select"))return;
   const seq=++requestId;loading=true;
   try{
    const [nextDownloads,nextTV]=await Promise.all([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);

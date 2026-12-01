@@ -4412,6 +4412,11 @@
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKLibraryBridge?.networkDiscover&&settingsDetails){
     const bridge=window.DKLibraryBridge;
+    const networkSources=window.DKNetworkSources;
+    const savedSourceKey="dk-kinehall.network.saved.v1";
+    const recentSourceKey="dk-kinehall.network.recent.v1";
+    let savedSources=networkSources?.list(read(savedSourceKey,[]),24)||[];
+    let recentSources=networkSources?.list(read(recentSourceKey,[]),12)||[];
     const dlg=document.createElement("dialog");dlg.className="dk-dvd-dialog dk-network-dialog";
     const translate=value=>window.DKLocale?.t(value)||value;
     const makeButton=(label,action)=>{
@@ -4501,6 +4506,9 @@
         const grant=datagram==="transfer"?await bridge.networkTransferGrant(address,document.documentElement.lang):datagram==="mms"?await bridge.networkMMSGrant(address,document.documentElement.lang):datagram==="rist"?await bridge.networkRISTGrant(address,document.documentElement.lang):datagram==="dash"?await bridge.networkDASHGrant(address,document.documentElement.lang):datagram==="srt"?await bridge.networkSRTGrant(address,document.documentElement.lang):datagram==="rtmp"?await bridge.networkRTMPGrant(address,document.documentElement.lang):datagram==="rtsp"?await bridge.networkRTSPGrant(address,document.documentElement.lang,rtspMode.value):datagram?await bridge.networkDatagramGrant(address):await bridge.networkGrant(serverId,address);
         if(!dlg.open||epoch!==generation){void bridge.networkRelease(grant.token).catch(()=>{});return;}
         const item=makeNetworkItem(grant,name,audio);if(datagram&&!["dash","mms","transfer"].includes(datagram))item.liveChannel=true;
+        // Only remember successfully granted direct sources; never write
+        // credentials, passwords, signed URLs or discovered server resources.
+        if(!serverId)rememberRecent(address,name,datagram);
         if(queueOnly.checked){
           const insertAt=state.current<0?0:state.current+1;
           state.queue.splice(insertAt,0,item);
@@ -4654,6 +4662,82 @@
         void addNetwork(null,address.href,name,/\.(mp3|flac|wav|m4a|aac|opus|ogg)$/i.test(name));
       }catch(_){say("Enter a valid network media URL.");}
     });
+    // VLC-style recent media and saved network locations live within
+    // the existing Network Media window. They only reuse the original
+    // validated native-grant path; no second network client or player.
+    const sourceLabel=document.createElement("input");
+    sourceLabel.type="text";sourceLabel.maxLength=100;
+    sourceLabel.placeholder="Name for saved source (optional)";
+    sourceLabel.setAttribute("aria-label","Saved network source name");
+    const saveSource=makeButton("Save network address",()=>{
+      if(!networkSources){say("Saved sources are unavailable.");return;}
+      try{
+        const entry=networkSources.source(url.value.trim(),sourceLabel.value.trim(),{
+          rtspMode:rtspMode.value,dash:dashMode.checked
+        });
+        savedSources=networkSources.add(savedSources,entry,24);
+        write(savedSourceKey,savedSources);renderSources();sourceLabel.value="";
+        say("Network address saved. Select it below to open later.");
+      }catch(_){
+        say("Cannot save this address. Links containing credentials must be entered when needed.");
+      }
+    });
+    const favoritesTitle=document.createElement("strong");
+    favoritesTitle.textContent="Saved network sources";
+    const favorites=document.createElement("div");favorites.className="dk-network-source-list";
+    const recentTitle=document.createElement("strong");
+    recentTitle.textContent="Recently opened network sources";
+    const recent=document.createElement("div");recent.className="dk-network-source-list";
+    const clearRecent=makeButton("Clear recent",()=>{
+      recentSources=[];write(recentSourceKey,[]);renderSources();
+      say("Recent network sources cleared.");
+    });
+    const sourceGroup=document.createElement("div");
+    sourceGroup.className="dk-network-source-group";
+    sourceGroup.append(sourceLabel,saveSource,favoritesTitle,favorites,
+      recentTitle,recent,clearRecent);
+    function renderSources(){
+      if(!networkSources)return;
+      const paint=(container,rows,kind)=>{
+        container.replaceChildren();
+        for(const row of rows){
+          const line=document.createElement("div");line.className="dk-network-source-row";
+          const name=document.createElement("span");name.className="dk-network-source-name";
+          name.textContent=row.label;name.title=row.address;
+          const play=makeButton("Open",()=>{
+            url.value=row.address;rtspMode.value=row.rtspMode;
+            dashMode.checked=row.dash;direct.click();
+          });
+          play.setAttribute("aria-label","Open "+row.label);
+          const remove=makeButton("Remove",()=>{
+            if(kind==="saved"){
+              savedSources=networkSources.remove(savedSources,row,24);
+              write(savedSourceKey,savedSources);
+            }else{
+              recentSources=networkSources.remove(recentSources,row,12);
+              write(recentSourceKey,recentSources);
+            }
+            renderSources();
+          });
+          remove.setAttribute("aria-label","Remove "+row.label);
+          line.append(name,play,remove);container.append(line);
+        }
+      };
+      paint(favorites,savedSources,"saved");paint(recent,recentSources,"recent");
+      favoritesTitle.hidden=favorites.hidden=!savedSources.length;
+      recentTitle.hidden=recent.hidden=clearRecent.hidden=!recentSources.length;
+    }
+    function rememberRecent(address,name,transport){
+      if(!networkSources)return;
+      try{
+        const entry=networkSources.source(address,name,{
+          rtspMode:rtspMode.value,dash:transport==="dash"
+        });
+        recentSources=networkSources.add(recentSources,entry,12);
+        write(recentSourceKey,recentSources);renderSources();
+      }catch(_){/* Sensitive URLs stay playable but are never persisted. */}
+    }
+    renderSources();
     const manual=makeButton("Connect to media server",async()=>{
       if(!bridge.networkRegister)return;
       const epoch=++generation;results.replaceChildren();say("Reading media server…");
@@ -4708,9 +4792,9 @@
       if(opening)return;
       const mode=queueOnly.checked?"queue":"open";settingsDetails.open=false;dlg.close();void openLocalFiles(mode);
     });
-    dlg.append(url,rtspLabel,dashLabel,direct,mounted,queueLabel,message,results,close);
+    dlg.append(url,rtspLabel,dashLabel,direct,mounted,queueLabel,sourceGroup,message,results,close);
     document.body.append(dlg);
-    const open=()=>{if(!dlg.open){results.replaceChildren();say("");dlg.showModal();window.DKLocale?.apply();}};
+    const open=()=>{if(!dlg.open){results.replaceChildren();say("");renderSources();dlg.showModal();window.DKLocale?.apply();}};
     dlg.addEventListener("close",()=>{generation++;results.replaceChildren();});
     const openNetworkButton=makeButton("Network media…",open);openNetworkButton.id="dkOpenNetwork";byId("openEmpty").after(openNetworkButton);
     const section=document.createElement("section");section.className="player-settings-section dk-picture-settings";

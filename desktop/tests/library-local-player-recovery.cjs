@@ -18,7 +18,7 @@ const source=(begin,end)=>{
   return host.slice(start,stop);
 };
 const cleanup=source("function disposeFailedPlayer(view){","// One language preference");
-const open=source("async function openPlayer(id,external=false,settingsOnly=false){",
+const open=source("let playerOpenQueue=Promise.resolve();",
   "// Local playlist import is intentionally separate");
 assert(open.includes('if(!showPage("player"))throw Error("Could not activate the player view")'));
 assert(open.includes("disposeFailedPlayer(view)"));

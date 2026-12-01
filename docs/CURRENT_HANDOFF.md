@@ -2,7 +2,31 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
-## CURRENT TOP PRIORITY: 1.33.0 integrated build and real local acceptance (2026-12-01)
+## 1.34.0 source build: temporary P2P streaming, bandwidth schedule/graphs, VLC sleep timer, Studio cut points (2026-12-01)
+
+**Committed to one `main` branch. No replacement of the Player, libtorrent or native editor tools. Local Ubuntu acceptance is still pending.**
+
+### µTorrent parity progress
+- DVR's opt-in **Stream only (temporary)** checkbox applies to magnet and .torrent sources. Each temporary transfer downloads into `app.userData/dvr-center-v1/stream-cache/<generated-id>`, never the user's Movies/DVR permanent folder. The job is not persisted to `queue.json`. The cache is erased after its unique Player stream is released, when the user navigates away from Player, or when the transient helper stops; a startup sweep removes stale app-owned 24-hex-id cache directories after crashes. No arbitrary path deletion. The auto-watch request launches the existing Player when metadata exposes a video file.
+- `Watch in Player` now chooses the previously selected video or a suitable video candidate automatically, preferring browser-native MP4/WebM. The same original libtorrent HTTP range server provides seeking. A different unsupported codec can still require future native decoder work.
+- Global **daily bandwidth schedule** in existing P2P inspector: 24-hour local Start/End times, down/up KiB/s caps, on/off toggle. Wraps midnight, matching start/end means full day; 0 means unlimited. Per-job saved limits are restored outside scheduled hours. The native helper's existing `limits` command applies the effective caps; no extra P2P engine is introduced.
+- **Activity transfer graph**: 120 in-memory samples (roughly five minutes) for up to 32 recent P2P jobs, showing real upload/download speeds in blue/red. No synthetic history or persistent telemetry.
+- **Caveats:** Temporary mode still uses *disk* for libtorrent's download pieces; it is auto-deleting cache, not a zero-disk streaming engine. No strict disk cap or native zero-priority piece-only policy is claimed. Complete µTorrent parity still needs per-day scheduling/RSS automation, advanced trackers/proxy/port controls, optional remote dashboard, meaningful speed/runtime tests and more.
+
+### VLC parity progress
+- Session-only 15/30/45/60/90/120-minute **Sleep Timer** inside original Player Settings. Uses the Player's own Stop behavior, retains resume/watched position and has an Off control. It does not replace the ten-episode "Still watching?" logic. Existing VLC-style EQ presets, playback info, speed, A-B, subtitles and crop stay unchanged.
+- Native interactive DVD/Blu-ray navigation, complete output/HDR coverage and full packaged codec acceptance remain open. No full VLC parity claim.
+
+### Studio progress
+- Studio Inspector includes **Relink local media** for the current session, non-destructive **In/Out seconds** saved with project metadata, **Mark In/Out at playhead**, **Preview range** and **Clear range**. Preview is browser-native via session object URLs (revoked when Studio closes); the saved project contains metadata only, not source bytes. Clip blocks display chosen in/out times.
+- Timeline is still a planning/edit-decision surface. Rendering a multitrack edited video file, true audio mixing and a color-node compositor are future work. Do not present it as DaVinci parity.
+- Bundled feature source touches `desktop/dvr-center.cjs`, `desktop/library-host.cjs`, `docs/dvr-center.js/css`, `docs/player.js/css`, `docs/library-home.js/css`, `docs/index.html`, `docs/library.html` and README. Development version **1.34.0**; release gate remains false.
+
+**Acceptance order:** Update local once from main; verify transient magnet/.torrent playback through Player and cleanup, ordinary permanent torrent untouched; test overnight scheduled caps and restoration; Activity speed chart; Player sleep timer and Studio session relinking/trims. Full hardware/runtime acceptance deferred to owner.
+
+---
+
+## PREVIOUS BUILD: 1.33.0 baseline for 1.34.0 (2026-12-01)
 
 The prior 1.32.0 Home layout directive below is **superseded** where it says hide Home Movies/TV. The user explicitly reported that change broke Home and requires scrolling to Movies and TV again. Source repairs now restore both Home shelves and their cards. The latest approved Home appearance: larger borderless art-forward Discover, plain collapsible heading (same as the other shelves, no highlighted tab), left click watch options, right click taste preferences, independently collapsible Continue Watching and Up Next, silver-blue understated dividers, larger List View rows and legible text. See `docs/library-home.js`, `docs/library-home.css`, `docs/library.html`.
 

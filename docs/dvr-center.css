@@ -185,3 +185,58 @@ html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-botto
 .dk-dvr-center .dk-dvr-stream-choice:focus-within{
  outline:2px solid #f2f7ff;outline-offset:1px;
 }
+
+
+/* DVR: compact daily libtorrent bandwidth policy alongside manual limits. */
+.dk-dvr-center .dk-dvr-schedule-controls{
+ display:flex;flex-wrap:wrap;align-items:end;gap:7px;
+ padding:8px 0;border-top:1px solid #4c6681;
+}
+.dk-dvr-center .dk-dvr-schedule-enabled{
+ display:inline-flex;align-items:center;gap:6px;min-height:32px;
+ color:#f4f8fc;font-size:13px;
+}
+.dk-dvr-center .dk-dvr-schedule-enabled input{
+ width:16px;height:16px;accent-color:#f3f5fb;
+}
+.dk-dvr-center .dk-dvr-schedule-time{
+ display:grid;gap:4px;color:#d2e4f4;font-size:12px;
+}
+.dk-dvr-center .dk-dvr-schedule-time input{
+ width:124px;min-height:34px;box-sizing:border-box;
+ padding:5px 8px;color:#f7fbff;background:#162c43;
+ border:1px solid #819ab7;border-radius:5px;
+ color-scheme:dark;
+}
+.dk-dvr-center .dk-dvr-schedule-note{
+ line-height:1.4;font-size:12px;max-width:780px;
+}
+/* Live rate samples: download blue, upload red, no misleading synthetic data. */
+.dk-dvr-center .dk-dvr-speed-history{
+ margin:12px 0;max-width:100%;padding:10px;
+ background:#101e31;border:1px solid #486481;border-radius:7px;
+}
+.dk-dvr-center .dk-dvr-speed-history h4{margin:0 0 6px;font-size:14px}
+.dk-dvr-center .dk-dvr-speed-legend{
+ display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+ font-size:13px;margin-bottom:8px;
+}
+.dk-dvr-center .dk-dvr-speed-down{color:#84b7ff;font-weight:700}
+.dk-dvr-center .dk-dvr-speed-up{color:#ff8d9e;font-weight:700}
+.dk-dvr-center .dk-dvr-speed-chart{
+ display:block;width:100%;max-height:205px;overflow:visible;
+ background:linear-gradient(180deg,#142943,#101b29);
+ border-radius:5px;
+}
+.dk-dvr-center .dk-dvr-speed-grid{
+ stroke:#69809b;stroke-width:1;stroke-opacity:.42;stroke-dasharray:3 5;
+}
+.dk-dvr-center .dk-dvr-speed-tick{
+ fill:#b5cde3;font-family:system-ui,sans-serif;font-size:11px;
+}
+.dk-dvr-center .dk-dvr-speed-line-down{
+ fill:none;stroke:#7bb2ff;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;
+}
+.dk-dvr-center .dk-dvr-speed-line-up{
+ fill:none;stroke:#f18b9a;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;
+}

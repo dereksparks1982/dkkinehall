@@ -2335,9 +2335,9 @@ async function discover(ticket,kind="movie"){
    create("p","dk-hero-description","The outside catalog could not supply a new "+(kind==="series"?"series":"movie")+
     ". Check the internet connection or retry. Your library and playback are unaffected."));
   const actions=create("div","dk-hero-actions");
-  actions.append(cinemaButton("Retry outside "+(kind==="series"?"TV":"movies"),"Retry",()=>void discover(ticket,kind)),
+  actions.append(cinemaButton("Retry outside "+(kind==="series"?"TV":"movies"),"Retry",()=>void discover(ticket,kind)));
+  content.append(actions);hero.append(content,
    cinemaButton("Next suggestion ›","Next suggestion ›",()=>nextSuggestion(ticket),"btn dk-hero-next"));
-  content.append(actions);hero.append(content);
   featureTimer=setTimeout(()=>rotateFeature(ticket),14000);
   return;
  }

@@ -755,3 +755,12 @@ html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings .dk-server-
 html.dk-standalone body:has(.library-shell) #dkInlineLibrarySettings .dk-server-settings #jellyfinPowerLabel{color:#141c29!important;}
 html.dk-standalone body:has(.library-shell) .topbar select#languageSelect.language-select{background-color:#ede8dc!important;color:#141c29!important;border-radius:7px!important;}
 html.dk-standalone body:has(.library-shell) .dk-library-settings-heading .dk-ui-close{position:static;}
+
+
+/* Discover watch-source links stay within the original Home hero. */
+.dk-discovery-watch-links{display:flex;flex-direction:column;gap:5px;max-width:min(740px,100%);margin-top:7px;position:relative;z-index:1}
+.dk-discovery-watch-links strong{font-size:.84rem;text-transform:uppercase;letter-spacing:.055em}
+.dk-discovery-source-hint{font-size:.71rem;opacity:.85;margin:2px 0}
+.dk-discovery-source-row{display:flex;flex-wrap:wrap;gap:6px;max-height:74px;overflow:auto;scrollbar-width:thin}
+.dk-discovery-source-chip{display:inline-flex;align-items:center;padding:5px 8px;min-height:29px;border:1px solid rgba(245,226,221,.42);border-radius:7px;color:#f5eae6;background:rgba(18,13,19,.72);font-size:.72rem;text-decoration:none}
+.dk-discovery-source-chip:is(:hover,:focus-visible){outline:1px solid #ece2da;background:rgba(47,34,39,.94)}

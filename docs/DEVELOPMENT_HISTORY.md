@@ -1,5 +1,9 @@
 # Development history
 
+## 2026-11-30 — related controls together: Audio selector consolidation and global UI rule
+
+Owner instructed that newly added features must be placed with related options throughout Kinehall rather than split into additional menus. Removed the newly added separate Stereo channel dropdown and merged Mono, Left, Right, and Reverse Stereo choices into the pre-existing Audio output selector alongside Automatic, Headphones, Stereo speakers and Surround. A pure `DKAudioChannelMode.outputSelection/selectedOutput` adapter maps each displayed choice back to the same existing output layout and optional PCM matrix, retaining the original audio graph, saved preferences and remembered volume safeguards. Updated the same `desktop/tests/vlc-stereo-mode.cjs` to assert a single selector and all eight choices. Added UI grouping principle to the master roadmap; no release tag, installed audio tests or broad whole-app audit implied.
+
 ## 2026-11-30 — VLC stereo channel modes, additive source-only build
 
 Added an opt-in five-mode decoded-PCM channel matrix (plus unchanged Original) under the existing Audio settings. New `docs/audio-channel-mode.js` implements Stereo, Mono, Left, Right, and Reverse Stereo matrices with native Web Audio nodes, no dependency or new media source. `docs/player.js` adds only a gated stage to the existing effect route when selected; the default graph and original audio output module are retained. `docs/index.html` loads the helper and the runtime package requires it. Added `desktop/tests/vlc-stereo-mode.cjs` source/invariant regression. No codec or app version change, local updater, tagged release, or hardware acceptance claimed. Decoder-specific bypass paths remain open.

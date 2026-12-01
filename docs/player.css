@@ -2185,3 +2185,28 @@ html.dk-standalone .dk-network-dialog .dk-network-source-name{
 html.dk-standalone .dk-network-dialog .dk-network-source-row button{
   padding:6px 9px;white-space:nowrap;
 }
+
+
+/* DVR/Live TV HUD, 2026-12-01: keep replay tools at the top-right of the
+   picture, not underneath the Player's top-left notification. */
+html.dk-standalone .screen > .dk-live-player-tools{
+  left:auto!important;right:12px!important;top:12px!important;
+  display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-start;
+  max-width:min(74%,650px);gap:5px;z-index:32;
+}
+html.dk-standalone .screen > .dk-live-player-tools .btn{
+  white-space:nowrap;padding:6px 9px;font-size:clamp(11px,.85vw,13px);
+}
+html.dk-standalone .dk-resizable-panel>.info-status.dk-notice-visible{
+  left:12px!important;top:12px!important;right:auto!important;
+  width:max-content!important;max-width:min(410px,44%)!important;
+  min-height:0!important;margin:0!important;padding:8px 11px!important;
+  border:1px solid #f5f7fb!important;border-radius:8px!important;
+  font-size:clamp(14px,1.15vw,18px)!important;font-weight:650!important;
+  line-height:1.3!important;overflow-wrap:anywhere!important;
+}
+@media(max-width:750px){
+  html.dk-standalone .screen > .dk-live-player-tools{right:7px!important;top:9px!important;max-width:53%!important;gap:4px}
+  html.dk-standalone .screen > .dk-live-player-tools .btn{font-size:11px;padding:5px 6px;white-space:normal}
+  html.dk-standalone .dk-resizable-panel>.info-status.dk-notice-visible{left:7px!important;top:9px!important;max-width:43%!important}
+}

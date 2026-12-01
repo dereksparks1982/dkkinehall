@@ -1,3 +1,9 @@
+## 1.45.0 DVR playlist foundation (2026-12-01)
+
+Explicit YouTube playlist URLs now use playlist mode, with dedicated per-job folders, ordered filenames, a persistent download archive, current-item title/index/count and progress, and completed output paths. Ordinary video URLs retain single-video mode, including watch links with a list parameter. Existing two-job concurrency and pause/retry controls retained. Only use for media authorised for downloading. Current UI uses the existing job row; separate per-item queue rows, user-named destination selection and Save to Station remain pending. Runtime yt-dlp behaviour, packaging and tagging unverified.
+
+---
+
 ## 1.44.1 DVR startup crash repair (2026-12-01)
 
 Corrected transfer dispatcher to pass youtubePath and p2pPath executable strings instead of engine availability booleans. Synchronous YouTube and rejected asynchronous P2P launch failures are recorded on the job rather than escaping the queue dispatcher. Existing queue and media are preserved. Installed verification pending. Full playlist import remains outstanding: current yt-dlp invocation explicitly uses --no-playlist.

@@ -1,3 +1,9 @@
+## 1.42.0 Viewport-aware library artwork (2026-12-01)
+
+Defer regular card artwork and associated metadata requests until cards approach the visible viewport (350px prefetch margin). Existing bounded artwork workers, navigation, paging and card/list layouts are retained. Disconnect observers on full render; browsers without IntersectionObserver retain the existing queue. This is an incremental rendering optimisation, not full DOM virtualization. Installed verification and benchmarks remain pending.
+
+---
+
 ## 1.41.0 Large-library catalogue path cache (2026-12-01)
 
 Reuse successful My TV file existence, canonical path and modification-time checks for 60 seconds across catalogue metadata publications. Cache entries are scoped to assigned source roots and pruned to current catalogue rows. Explicit refresh and tuning recovery invalidate the cache. Actual playback retains direct file validation. Guide availability may briefly lag a disconnected drive or changed file; no media files are modified. UI virtualization and installed performance benchmarks remain pending.

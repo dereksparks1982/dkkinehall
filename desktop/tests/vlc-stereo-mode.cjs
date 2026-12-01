@@ -43,13 +43,29 @@ const player=read("docs/player.js"),indexHtml=read("docs/index.html"),packer=rea
 assert(indexHtml.indexOf("audio-channel-mode.js")<indexHtml.indexOf('player.js?v='));
 assert(packer.includes('"audio-channel-mode.js"'));
 assert(player.includes('let channelMode=desktopVolume&&channelModeApi?'));
-assert(player.includes('if(desktopVolume&&channelModeApi){'));
+// The same Output mode selector now contains all layout and channel choices.
+assert.equal(player.split('modeSelect.id="audioOutputMode"').length-1,1);
+assert(!player.includes('modeSelectChannels'),"No second audio channel selector");
+for(const choice of ['"auto"','"headphones"','"stereo"','"surround"','"mono"','"left"','"right"','"reverse"']){
+  assert(player.includes(choice),"Missing unified Output mode choice "+choice);
+}
+assert(player.includes('modeSelect.value=channelModeApi?.selectedOutput(outputPrefs.mode,channelMode)||outputPrefs.mode;'));
+assert(player.includes('channelModeApi?.outputSelection(modeSelect.value)'));
+assert(player.includes('channelMode=nextChannels;'));
+for(const layout of ["auto","headphones","stereo","surround"]){
+  assert.deepEqual(api.outputSelection(layout),{outputMode:layout,channelMode:"original"});
+  assert.equal(api.selectedOutput(layout,"original"),layout);
+}
+for(const mode of ["mono","left","right","reverse"]){
+  assert.deepEqual(api.outputSelection(mode),{outputMode:"stereo",channelMode:mode});
+  assert.equal(api.selectedOutput("stereo",mode),mode);
+}
+assert.equal(api.outputSelection("not-valid"),null);
 assert(player.includes('channelStage=channelModeApi.create(context,channelMode);'));
 assert(player.includes('channelStage?.disconnect();channelStage=null;'));
 assert(player.includes('if(channelMode!=="original"&&channelModeApi){'));
 assert(player.includes('channelMode!=="original"&&!!channelModeApi;'));
 assert(player.includes('eq.frequencyProfile,channelMode].join(":")'));
-assert(player.includes('channelModeApi.normalized(modeSelectChannels.value)'));
 assert(player.includes('write(channelModeKey,channelMode)'));
 assert(player.includes('volumeAudioGraph?.effects?.apply()'));
 assert(player.includes('const source=context.createMediaElementSource(media);'));

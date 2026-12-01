@@ -2,6 +2,16 @@
 
 **Source baseline:** December 1, 2026. Work on **main** only. Priority is DVR/Live TV, not VLC parity. This document is the durable technical plan for future thread transitions.
 
+## Pending next increment: Westerns, Holiday and broadcaster recovery (2026-12-01)
+
+- **Westerns:** dedicated 24-hour channel using owned Western movies and television episodes. Prefer trusted genre metadata; conservative title/filename fallback and manual corrections where metadata is absent. Automatically incorporate newly indexed eligible titles, rotate programming and preserve independent clock-based scheduling.
+- **Holiday:** dedicated movie-only channel. Identify genuine holiday-related films using cached titles, keywords, plot metadata and curated known-title matching, with manual inclusion/exclusion. Cover Christmas, Halloween, Thanksgiving, Easter, Valentine's Day, Independence Day and New Year's, with extensible categories. Prioritize upcoming holidays while remaining available year-round. Do not classify generic horror or patriotic films as holiday movies without holiday-specific evidence. Never pad the schedule with unrelated films or TV episodes; show an explicit empty-channel state if no eligible films exist.
+- Preserve existing channels, custom networks, removed-preset preferences and schedules. New presets must migrate existing installations safely; no duplicate media copies. Maintain accurate guide entries and minimize repetition.
+- **Regression blocker:** owner screenshot shows Classics failing with “My TV: TV broadcaster returned an error”. Trace trusted local stream route, FFmpeg exit/stderr, source path availability (external drives now use /media/EXT1 10T and /media/EXT2 10T), codec/probe results and schedule lookup. Provide actionable errors, skip missing/unplayable entries with bounded recovery, avoid infinite retry loops and preserve existing player. Confirm tuning, continuous playback and guide alignment on installed Ubuntu runtime.
+- Scale selection and schedule generation for approximately 5,000 movies plus a large episode collection; existing channel/title/client bounds need review and measured acceptance, not silent removal or unverified capacity claims.
+
+**Status:** planned only; neither new channel nor regression repair is implemented by this documentation update.
+
 ## Product contract
 
 Build a genuine television experience inside Kinehall. The user chooses a network genre/era; Kinehall automatically determines and plays the programme sequence. Movies and episodes run on a real clock, not from the beginning when the channel is tuned. A themed Classic Westerns network should eventually select owned films matching actors such as John Wayne and Clint Eastwood and play them in sequence. Never assume particular films exist in the user's collection.

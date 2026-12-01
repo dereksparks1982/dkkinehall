@@ -1,3 +1,14 @@
+## Priority: large-library server acceptance and My TV recovery (2026-12-01)
+
+**Status: planned, not implemented or accepted.** Owner reports approximately 5,000 movies plus a substantial TV collection; two 12 TB external NTFS drives are now mounted read/write at /media/EXT1 10T and /media/EXT2 10T through UUID-based fstab entries. Reboot persistence is configured but not verified; EXT1 had an MFT mirror repair and still requires a complete filesystem check. Avoid write-heavy testing on EXT1 pending that check. Actual volume labels may still differ from desktop display names.
+
+- Add independent **Forget Folder** controls beside Add Folder on Movies and TV Shows. Show all assigned roots for that collection in a movable, closable manager with connected/disconnected status, indexed counts when known, and explicit per-root removal. Remove library associations/indexed records only, never source files; preserve disconnected assignments and viewing history. Retain collection-scoped scan/cancel controls and protect against races during scanning.
+- Repair My TV broadcaster regression: Classics reaches Player but shows “My TV: TV broadcaster returned an error”. Diagnose actual FFmpeg/proxy failure, stale source paths after drive relocation, and unavailable items; preserve existing channels and schedules, recover by skipping unavailable programmes with bounded retries, expose actionable diagnostics, and validate clock-based tuning and guide alignment. Do not assume the drive relocation caused the error.
+- Add **Westerns** and **Holiday** built-in channels, without overwriting existing/custom networks or reviving explicitly removed presets. See Virtual TV integration plan for selection rules.
+- Large-library acceptance: approximately 5,000 films plus television episodes, with a proposed long-term target of 100,000 media files (not a benchmark result). Measure initial and incremental indexing, cancellation, RAM/CPU, responsiveness, artwork and metadata caching, search/filter latency, duplicate detection, stable disconnected-drive handling and simultaneous Jellyfin streaming. Use bounded work queues and virtualized rendering; preserve existing features and user data. Do not certify capacity until measured on the installed application.
+
+---
+
 ## Collection-only Rescan Movies and Rescan TV (2026-12-01)
 
 - **Movies page:** The **Rescan Movies** button sits immediately next to **Add Folder** in the collection's existing action row.

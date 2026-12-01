@@ -706,8 +706,12 @@ function paintVirtualList(){
  for(const channel of virtualState?.channels||[]){
   const row=virtualRows.find(x=>x.id===channel.id),line=el("div","dk-virtual-network-row");
   line.append(el("strong","",channel.number+" · "+channel.name),
-   el("small","dk-live-muted",(row?.count||0)+" indexed titles · "+(channel.era==="classic"?"Classic/era-matched ad policy":"Current ad policy")+
+   el("small","dk-live-muted",(row?.count||0)+" indexed titles · "+(channel.kind==="radio"?"Radio · "+channel.network:"Commercial-free")+
     (row?.estimated?" · programme times may be approximate":"")));
+  if(channel.kind==="radio"){
+   const update=async(action,value)=>{try{const state=await bridge.virtualTV(action,value);if(state?.rows){virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();}}catch(e){report(String(e.message||e),"Station action failed");}};
+   line.append(button("Open Folder","Open Folder",()=>void update("open-station-folder",channel.id)),button("Add Media","Add Media",()=>void update("import-station-media",{id:channel.id})),button("Rescan Station","Rescan Station",()=>void update("status")));
+  }
   line.append(button("Remove","Remove",async()=>{
    if(!confirm("Remove this My TV channel? Your original media will not be changed."))return;
    try{const state=await bridge.virtualTV("remove",channel.id);virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);paintVirtualList();render();}
@@ -729,7 +733,7 @@ function showVirtual(){
  const filter=makeInput("text","Optional title or series keyword","Optional keyword");filter.maxLength=80;
  const kind=el("select","dk-live-input"),era=el("select","dk-live-input");
  for(const [v,t] of [["movie","Movies"],["tv","TV Shows"],["mixed","Movies and TV"]]){const option=el("option","",t);option.value=v;kind.append(option);}
- for(const [v,t] of [["modern","Modern scheduling and ads"],["classic","Classic network: era-matched ads"]]){const option=el("option","",t);option.value=v;era.append(option);}
+ for(const [v,t] of [["modern","Modern scheduling"],["classic","Classic network"]]){const option=el("option","",t);option.value=v;era.append(option);}
  const add=el("button","dk-live-small","Create Network");add.type="submit";
  form.append(name,kind,era,filter,add);
  form.addEventListener("submit",async event=>{
@@ -751,8 +755,11 @@ function showVirtual(){
   }catch(error){report("Cannot restore channels: "+String(error?.message||error).slice(0,150),"Cannot restore channels");}
   finally{restore.disabled=false;}
  },"dk-live-small");
- controls.append(form,restore,virtualList,el("p","dk-live-muted",
-  "Automatic commercial acquisition is not yet connected. The system will not invent current ads or interrupt source movies to simulate breaks."));
+ const radioForm=el("form","dk-virtual-editor"),stationName=makeInput("text","Station name (e.g. Flash FM)","Station name"),networkName=makeInput("text","Network (e.g. GTA Vice City)","Network");
+ stationName.required=true;stationName.maxLength=80;networkName.maxLength=80;
+ const createStation=el("button","dk-live-small","Create Station");createStation.type="submit";radioForm.append(stationName,networkName,createStation);
+ radioForm.addEventListener("submit",async event=>{event.preventDefault();createStation.disabled=true;try{const state=await bridge.virtualTV("create-radio",{name:stationName.value,network:networkName.value});virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);stationName.value="";paintVirtualList();render();report("Station created. Open Folder to drag recordings into it, or choose Add Media.","Station created");}catch(e){report(String(e.message||e),"Cannot create station");}finally{createStation.disabled=false;}});
+ controls.append(form,radioForm,restore,virtualList,el("p","dk-live-muted","Commercial-free broadcasting. Original recordings remain intact."));
  paintVirtualList();render();void loadVirtual();
 }
 

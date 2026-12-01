@@ -22,6 +22,10 @@ const open=source("async function openPlayer(id,external=false,settingsOnly=fals
   "// Local playlist import is intentionally separate");
 assert(open.includes('if(!showPage("player"))throw Error("Could not activate the player view")'));
 assert(open.includes("disposeFailedPlayer(view)"));
+assert(open.includes("let playerOpenQueue=Promise.resolve()"));
+assert(open.includes("openPlayerUnlocked(id,external,settingsOnly)"));
+assert(open.includes("playerOpenQueue=next.catch(()=>{})"));
+
 assert(open.includes("isCrashed?.()"),"Crashed Player views are not reusable");
 assert(open.includes("Native codec bridge unavailable; opening original player"));
 assert(open.includes("view.webContents.loadFile(playerFile,options)"));
@@ -45,7 +49,7 @@ function setup(){
     path:{join:(...parts)=>parts.join("/")},app:{getAppPath:()=>"/app"},
     console:{error:(...args)=>failures.push(args.join(" "))},
     require:()=>({install:()=>{if(env.codecFails)throw Error("optional codec unavailable");}}),
-    fileURLToPath:url=>url,codecFails:false,loadFails:false,
+    fileURLToPath:url=>url,codecFails:false,loadFails:false,loadGate:null,
     WebContentsView:function(){
       const view={url:"",destroyed:false,webContents:null,setVisible(){}};
       view.webContents={
@@ -53,6 +57,7 @@ function setup(){
         isDestroyed:()=>view.destroyed,getURL:()=>view.url,
         close:()=>{view.destroyed=true;},
         loadFile:async(file,opts)=>{
+          if(env.loadGate)await env.loadGate;
           if(env.loadFails)throw Error("HTML loading failed");
           view.url="file:///app/docs/index.html";view.options=opts;
         }
@@ -97,5 +102,23 @@ function setup(){
   assert.equal(crashed.views.length,2,"Crashed view must be recreated");
   assert.equal(crashed.views[0].destroyed,true,"Crashed view must be closed");
   assert.equal(crashed.views[1].options.query.libraryItem,"south-park-S06E07");
-  console.log("Original local Player launch, codec fallback, next episode, crashed view and load retry PASS");
+  // Reproduce the race: two episode requests before the first load finishes.
+  // No duplicate view or loss of the second selection is permitted.
+  const overlapping=setup();let finishFirstLoad;
+  overlapping.env.loadGate=new Promise(resolve=>{finishFirstLoad=resolve;});
+  const firstEpisode=overlapping.launch("south-park-S06E06");
+  const secondEpisode=overlapping.launch("south-park-S06E07");
+  for(let i=0;i<20&&!overlapping.views.length;i++)await Promise.resolve();
+  assert.equal(overlapping.views.length,1,"Only one Player view may be created during a pending load");
+  assert.equal(overlapping.views[0].url,"","Player document must still be loading");
+  finishFirstLoad();
+  assert.equal(await firstEpisode,true);
+  assert.equal(await secondEpisode,true);
+  assert.equal(overlapping.views.length,1,"Overlapping requests must reuse the original Player");
+  assert.equal(overlapping.views[0].destroyed,false,"The initial view must not be discarded");
+  assert.equal(overlapping.views[0].options.query.libraryItem,"south-park-S06E06");
+  assert.deepEqual(overlapping.views[0].lastCommand,{
+    channel:"dk-library:selection",id:"south-park-S06E07"
+  },"The most recent episode request must reach the ready Player");
+  console.log("Original local Player launch, codec fallback, concurrent episodes, crashed view and load retry PASS");
 })().catch(error=>{console.error(error);process.exitCode=1;});

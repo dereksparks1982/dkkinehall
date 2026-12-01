@@ -2,6 +2,18 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
+## LATEST: VLC parity resumed, digital passthrough safety (development 1.31.0, 2026-12-01)
+
+The user's newest direction was **"build whatever is next for vlcparity"**. This supersedes the older handoff's "VLC parity shelved" priority. The active owner-approved VLC queue at `docs/ROADMAP.md` identifies **compressed HDMI/IEC958 digital audio passthrough** as the current feature. Existing Kinehall native mpv/FFmpeg and decoded PCM paths are preserved; **do not begin queued HDR/DVD/Blu-ray items until digital audio reaches an accepted state or the owner changes priority**.
+
+**Committed source:** `desktop/digital-audio-route.cjs` supplies bounded, pure HDMI receiver ELD codec policy. `desktop/codec-host.cjs` matches the selected ALSA card to a uniquely connected receiver, checks format advertisement (AC-3/E-AC-3/DTS/DTS-HD/TrueHD), rejects known unsupported/disconnected routes, and periodically detects active receiver loss. The existing Player then returns to decoded PCM. `desktop/codec-preload.cjs` adds guarded read-only compatibility IPC. `docs/player.js` shows selected output capability and real error reason in the existing Audio settings. SPDIF and ambiguous HDMI routes stay explicitly **unverified**, with native mpv negotiation still mandatory.
+
+**Original-install packaging:** `maintenance/codec_bundle.py` includes the policy module in both source and installed-native-codec paths. `maintenance/sync_original_runtime.py` checks actual bundled bytes. Test: `desktop/tests/vlc-digital-receiver.cjs`. Player cache revision updated. Source verification only; neither a physical HDMI receiver nor a private redistributable LGPL mpv SDK was present to complete acceptance.
+
+**Version:** corrected to **1.31.0 development** because prior commits included several substantial Library/Live TV/DVR/Discover features, not merely bug fixes. Updated `desktop/library-host.cjs`, `maintenance/release-gate.json`, roadmap, README, release notes. `release_ready` remains **false**, and physical receiver acceptance remains unverified. **Git tag v1.31.0 still needs publication/verification** (the existing local updater has version-tag publishing; no tag claim until confirmed). No local update requested in this turn, no extra branch or GitHub Actions.
+
+---
+
 ## Active owner directions
 - Repository: https://github.com/dereksparks1982/dkkinehall ; **single main branch**, no GitHub Actions, no experimental release branch. User says **build** to authorize changes. Do not supply local-update commands unless requested. No gratuitous version bump.
 - **Priority shifted to DVR and Live TV. VLC parity is shelved.** Integrate parts thoughtfully, prefer original reliable Player, existing indexer, tuner, current IPTV guide, native P2P/yt-dlp DVR.

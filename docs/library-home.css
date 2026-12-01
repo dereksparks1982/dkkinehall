@@ -1193,13 +1193,17 @@ html.dk-standalone body .library-poster > .dk-watched-mark{
  display:block!important;box-sizing:border-box!important;
  width:33px!important;height:33px!important;min-width:33px!important;min-height:33px!important;
  padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
- background:#ffe02b!important;color:transparent!important;font-size:0!important;
+ background:#40536c!important;color:transparent!important;font-size:0!important;
  clip-path:polygon(0 0,100% 0,100% 100%)!important;
- opacity:.70;box-shadow:none!important;z-index:7!important;
+ opacity:.50;box-shadow:none!important;z-index:7!important;
  cursor:pointer;transition:opacity .15s,filter .15s;
 }
 html.dk-standalone body .library-poster > .dk-watched-mark[aria-pressed="true"]{
  background:#ffdf00!important;opacity:1;
+}
+/* Muted slate is a clickable Mark Watched control, never a completed badge. */
+html.dk-standalone body .library-poster > .dk-watched-mark[aria-pressed="false"]{
+ background:#40536c!important;opacity:.50;
 }
 html.dk-standalone body .library-poster > .dk-watched-mark:is(:hover,:focus-visible){opacity:1;filter:brightness(1.1)}
 html.dk-standalone body .library-poster > .dk-watched-mark::before,

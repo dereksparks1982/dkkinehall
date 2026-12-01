@@ -1170,6 +1170,22 @@ async function serveNetwork(req,res){
   const fail=(status=404)=>{if(!res.headersSent)res.writeHead(status,{"Cache-Control":"no-store"});res.end();};
   if(!entry||(part&&(!resource||resource.suffix!==part[3]))||!["GET","HEAD"].includes(req.method)||networkClients.size>=12)return fail();
   if(entry.rtsp||entry.rtmp||entry.dash||entry.mms||entry.transfer)return fail();
+  // Virtual TV grants are created exclusively from Kinehall-owned channel IDs.
+  // Never relax normal LAN address checks or proxy arbitrary localhost URLs.
+  if(entry.virtual){
+    if(!root)return fail();
+    const upstream=netHTTP.request(entry.virtual,{method:req.method,agent:false},reply=>{
+      if(reply.statusCode!==200){reply.destroy();return fail(502);}
+      res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+      if(req.method==="HEAD"){reply.destroy();return res.end();}
+      reply.pipe(res);
+    });
+    networkClients.add(upstream);entry.clients.add(upstream);
+    upstream.once("close",()=>{networkClients.delete(upstream);entry.clients.delete(upstream);});
+    upstream.once("error",()=>{if(!res.destroyed)res.destroy();});
+    res.once("close",()=>upstream.destroy());
+    upstream.end();return;
+  }
   if(entry.atsc){if(!root)return fail();return serveAtsc(req,res,entry,token);}
   if(entry.srt||entry.rist){if(!root)return fail();return serveSRT(req,res,entry);}
   if(entry.datagram){if(!root)return fail();return serveDatagram(req,res,entry);}
@@ -6115,7 +6131,7 @@ function install(originalWindow,originalPlayer){
     return {number:selected.number,name:selected.name};
   });
   ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[],httpHeaders=null)=>{
-    if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc"].includes(kind)||
+    if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc","virtual"].includes(kind)||
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");
     let grant=null;
     try{
@@ -6125,7 +6141,14 @@ function install(originalWindow,originalPlayer){
         if(typeof candidates[i]!=="string"||candidates[i].length>4096)continue;
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
-          grant=kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders);selected=i;break;
+          grant=kind==="virtual"?await (async()=>{
+            const status=await virtualTV.status(),row=status.rows.find(r=>r.id===candidates[i]);
+            if(!row)throw Error("Virtual channel unavailable");
+            if(networkGrants.size>=256)throw Error("Network media queue is full");
+            const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
+            networkGrants.set(token,{virtual:row.url,clients:new Set()});
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token};
+          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders);selected=i;break;
         }catch(error){if(kind==="atsc")throw error;}
       }
       if(!grant)throw Error("No compatible stream address");

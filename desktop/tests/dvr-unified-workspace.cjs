@@ -15,6 +15,8 @@ assert(libraryCSS.includes("max-height:var(--dk-nav-height)!important"));
 assert(libraryCSS.includes("white-space:nowrap!important"));
 assert(src.includes('bridge.dvrCenter("status")')&&src.includes('bridge.liveTvDVR("status")'));
 assert(src.includes('command("file-priority"')&&src.includes('tvCommand("cancel",job.id)'));
+assert(src.includes('tvCommand("remove-job",job.id)'),"Finished TV history can be cleared without deleting media");
+assert(read("desktop/library-host.cjs").includes('action==="remove-job"'),"Native TV history-only action exists");
 assert(!src.includes("innerHTML"),"Never inject filename or torrent metadata as HTML");
 
 class Node {

@@ -36,3 +36,10 @@ for(const c of channels){
 const only=new Map(channels.map(c=>[c.id,[films[0]]]));
 assert(planSchedules(channels,only,{},anchor,anchor+3600)[channels[1].id].length,"limited channels remain on air");
 console.log("DK My TV independent schedules, conflict avoidance and guide consistency PASS");
+
+const {presetMatches,PRESET_CHANNELS,holidays}=require("../virtual-tv.cjs");
+assert.equal(PRESET_CHANNELS.length,20);
+const p=k=>PRESET_CHANNELS.find(c=>c.preset===k);
+const film={kind:"movie",title:"Stagecoach",year:1939,genres:["Western"]};
+const cartoon={kind:"tv",title:"A Charlie Brown Christmas",year:1965,genres:["Animation"]};
+assert(presetMatches(p("all"),film));assert(!presetMatches(p("all"),cartoon));assert(presetMatches(p("classics"),film));assert(!presetMatches(p("classics"),{...cartoon,kind:"movie"}));assert(presetMatches(p("westerns"),film));assert(presetMatches(p("holiday"),cartoon));assert(!presetMatches(p("holiday"),{kind:"movie",title:"Alien",genres:["Horror"]}));assert(presetMatches(p("scifi"),{kind:"movie",genres:["Science Fiction"]}));

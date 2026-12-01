@@ -7,16 +7,200 @@ const path=require("node:path");
 const http=require("node:http");
 const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
-const CHANNEL_LIMIT=32,MEDIA_LIMIT=600,CLIENT_LIMIT=4;
-// Built-in local networks use 1, 2 and 3; user-created channels stay 901+.
+const CHANNEL_LIMIT=128,CLIENT_LIMIT=4;
 const PRESET_CHANNELS=Object.freeze([
- {preset:"all",number:"1",name:"All",kind:"mixed",era:"modern",filter:""},
- {preset:"cartoons",number:"2",name:"Cartoons",kind:"mixed",era:"modern",filter:""},
- {preset:"classics",number:"3",name:"Classics",kind:"mixed",era:"classic",filter:""}
+ {
+  "preset": "all",
+  "number": "1",
+  "name": "Movies",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "cartoons",
+  "number": "2",
+  "name": "Cartoons",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "classics",
+  "number": "3",
+  "name": "Classics",
+  "kind": "movie",
+  "era": "classic",
+  "filter": ""
+ },
+ {
+  "preset": "westerns",
+  "number": "4",
+  "name": "Westerns",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "holiday",
+  "number": "5",
+  "name": "Holiday",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "horror",
+  "number": "6",
+  "name": "Horror",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "scifi",
+  "number": "7",
+  "name": "Sci-Fi",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "comedy",
+  "number": "8",
+  "name": "Comedy",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "action",
+  "number": "9",
+  "name": "Action",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "drama",
+  "number": "10",
+  "name": "Drama",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "crime",
+  "number": "11",
+  "name": "Crime",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "war",
+  "number": "12",
+  "name": "War",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "documentary",
+  "number": "13",
+  "name": "Documentary",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "retrotv",
+  "number": "14",
+  "name": "Retro TV",
+  "kind": "tv",
+  "era": "classic",
+  "filter": ""
+ },
+ {
+  "preset": "family",
+  "number": "15",
+  "name": "Family",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "fantasy",
+  "number": "16",
+  "name": "Fantasy",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "thriller",
+  "number": "17",
+  "name": "Thriller",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "80s",
+  "number": "18",
+  "name": "80s Cinema",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "90s",
+  "number": "19",
+  "name": "90s Cinema",
+  "kind": "movie",
+  "era": "modern",
+  "filter": ""
+ },
+ {
+  "preset": "history",
+  "number": "20",
+  "name": "History",
+  "kind": "mixed",
+  "era": "modern",
+  "filter": ""
+ }
 ]);
 const CARTOON_SERIES=/\b(?:looney tunes|merrie melodies|tom and jerry|south park|the simpsons|the smurfs|scooby[ -]?doo|flintstones|jetsons|animaniacs|tiny toon adventures|pinky and the brain|popeye|betty boop|woody woodpecker|ren and stimpy|rugrats|ducktales|garfield|futurama|family guy|american dad|king of the hill|spongebob|batman the animated series)\b/i;
 const isCartoon=item=>Array.isArray(item.genres)&&item.genres.some(g=>/\banimation\b|\bcartoon\b/i.test(g))||
  CARTOON_SERIES.test([item.series,item.title,item.path].join(" "));
+
+const genrePatterns={westerns:/\bwestern\b/i,horror:/\bhorror\b/i,scifi:/\b(?:science fiction|sci[ -]?fi)\b/i,comedy:/\bcomedy\b/i,action:/\b(?:action|adventure)\b/i,drama:/\bdrama\b/i,crime:/\b(?:crime|mystery|detective)\b/i,war:/\bwar\b/i,documentary:/\b(?:documentary|documentaries)\b/i,family:/\bfamily\b/i,fantasy:/\bfantasy\b/i,thriller:/\bthriller\b/i,history:/\b(?:history|historical|period drama)\b/i};
+const holidayPatterns={
+ christmas:/\b(?:christmas|xmas|yuletide|santa claus|christmas eve|grinch|home alone|the polar express|it's a wonderful life|miracle on 34th street|jingle all the way|the santa clause|a christmas carol)\b/i,
+ halloween:/\b(?:halloween|hocus pocus|great pumpkin|trick or treat|the nightmare before christmas)\b/i,
+ thanksgiving:/\b(?:thanksgiving|planes trains and automobiles|planes, trains and automobiles|a charlie brown thanksgiving)\b/i,
+ easter:/\b(?:easter|easter bunny|easter parade|it's the easter beagle)\b/i,
+ valentines:/\b(?:valentine'?s day|be my valentine)\b/i,
+ independence:/\b(?:fourth of july|4th of july|independence day celebration|independence day holiday)\b/i,
+ newyear:/\b(?:new year'?s eve|new year'?s day|happy new year)\b/i};
+function holidays(item){
+ const title=[item.title,item.series].join(" "),meta=[...(item.keywords||[]),item.description||""].join(" ");
+ return Object.entries(holidayPatterns).filter(([key,re])=>re.test(title)||re.test(meta)).map(([key])=>key);
+}
+function seasonHoliday(now){return ["newyear","valentines","easter","easter","easter","independence","independence",null,"halloween","halloween","thanksgiving","christmas"][new Date(now*1000).getMonth()];}
+function presetMatches(channel,item){
+ const p=channel.preset,animated=isCartoon(item),movie=item.kind==="movie",year=item.year||0;
+ if(!p)return true;
+ if(p==="all")return movie&&!animated;
+ if(p==="cartoons")return animated;
+ if(p==="classics")return movie&&!animated&&year>0&&year<2000;
+ if(p==="retrotv")return !movie&&!animated&&year>0&&year<2000;
+ if(p==="holiday")return (movie||animated)&&holidays(item).length>0;
+ if(p==="80s")return movie&&year>=1980&&year<1990;
+ if(p==="90s")return movie&&year>=1990&&year<2000;
+ return !!genrePatterns[p]?.test((item.genres||[]).join(" "));
+}
+
 const escapeXML=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 const safeText=(value,n=100)=>String(value??"").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,n);
 function findItem(items,anchor,at){
@@ -68,7 +252,7 @@ function planSchedules(channels,pools,previous,start,end){
   for(const entry of old){
    if(entry.end<=start)continue;
    const item=byPath.get(entry.path);
-   if(!item||item.mtime!==entry.mtime||!Number.isFinite(entry.start)||!Number.isFinite(entry.end)||entry.end<=entry.start||(!rows.length&&entry.start>start)||(rows.length&&entry.start!==rows[rows.length-1].end))break;
+   if(!item||item.mtime!==entry.mtime||entry.end-entry.start!==Math.ceil(item.seconds)||!Number.isFinite(entry.start)||!Number.isFinite(entry.end)||entry.end<=entry.start||(!rows.length&&entry.start>start)||(rows.length&&entry.start!==rows[rows.length-1].end))break;
    rows.push({...entry,key:programmeKey(item)});
   }
   plans[channel.id]=rows;
@@ -116,6 +300,7 @@ class VirtualTV{
   this.base=path.join(app.getPath("userData"),"virtual-tv-v1");
   this.file=path.join(this.base,"channels.json");this.durationFile=path.join(this.base,"durations.json");
   this.presetMarker=path.join(this.base,"default-channels-v1.json");
+  this.lineupMarker=path.join(this.base,"default-channels-v2.json");
   this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
   this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;
@@ -124,18 +309,21 @@ class VirtualTV{
   try{const data=JSON.parse(fs.readFileSync(this.scheduleFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.schedules=data;}catch(_){}
   // Initial installation adds these once. Deleted presets never reappear
   // automatically, but Restore default channels remains available.
-  if(!fs.existsSync(this.presetMarker)){
+  if(!fs.existsSync(this.lineupMarker)){
    try{
-    this.restorePresets();
+    const old=fs.existsSync(this.presetMarker);
+    this.channels=this.channels.map(c=>{const p=PRESET_CHANNELS.find(p=>p.preset===c.preset);return p?{...c,...p}:c;});
+    this.restorePresets(old?4:1);
+    this.persist();
     fs.mkdirSync(this.base,{recursive:true,mode:0o700});
-    fs.writeFileSync(this.presetMarker,JSON.stringify({seeded:true,version:1}),{mode:0o600,flag:"wx"});
+    fs.writeFileSync(this.lineupMarker,JSON.stringify({seeded:true,version:2}),{mode:0o600,flag:"wx"});
    }catch(_){/* Missing permissions must not prevent the main app starting. */}
   }
  }
- restorePresets(){
+ restorePresets(minNumber=1){
   let added=0;const now=Math.floor(Date.now()/1000);
   for(const preset of PRESET_CHANNELS){
-   if(this.channels.length>=CHANNEL_LIMIT||
+   if(Number(preset.number)<minNumber||this.channels.length>=CHANNEL_LIMIT||
     this.channels.some(c=>c.preset===preset.preset||String(c.number)===preset.number))continue;
    this.channels.push({...preset,id:randomBytes(8).toString("hex"),anchor:now});
    added++;
@@ -162,7 +350,7 @@ class VirtualTV{
   return "";
  }
  catalog(){
-  let rows=[];try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json");if(fs.statSync(file).size>64*1024*1024)return [];rows=JSON.parse(fs.readFileSync(file,"utf8"));}catch(_){return [];}
+  let rows=[];try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=fs.statSync(file);if(st.size>64*1024*1024)return [];const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<15000)return this.catalogCache.rows;rows=JSON.parse(fs.readFileSync(file,"utf8"));this.catalogKey=key;}catch(_){return [];}
   if(!Array.isArray(rows))return [];
   const roots=this.getSources().map(r=>r.path),seen=new Set(),result=[];
   for(const r of rows){
@@ -177,23 +365,24 @@ class VirtualTV{
     seen.add(r.nativePath);result.push({path:actual,mtime:Math.floor(st.mtimeMs),kind:r.kind,
      title:safeText(r.episodeTitle||r.title||path.basename(actual),200),
      series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year,
-     genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[]});
+     genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[],description:safeText(r.description,1800),keywords:Array.isArray(r.keywords)?r.keywords.filter(x=>typeof x==="string").slice(0,20):[]});
    }catch(_){}
-   if(result.length>=3000)break;
+
   }
-  return result;
+  this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
  }
  chosen(channel,catalog){
   const search=String(channel.filter||"").toLowerCase();
-  // The Classics preset runs through the 1990s; user-created classic-era
-  // networks retain their original pre-1980 behavior.
-  const cutoff=channel.preset==="classics"?2000:channel.era==="classic"?1980:0;
-  return catalog.filter(item=>(channel.kind==="mixed"||item.kind===channel.kind)
-    &&(!cutoff||item.year>0&&item.year<cutoff)
-    &&(channel.preset!=="cartoons"||isCartoon(item))
-    &&(!search||[item.title,item.series].join(" ").toLowerCase().includes(search)))
-    .sort((a,b)=>a.kind.localeCompare(b.kind)||a.series.localeCompare(b.series)||a.season-b.season||a.episode-b.episode||a.year-b.year||a.title.localeCompare(b.title))
-    .slice(0,MEDIA_LIMIT);
+  const cutoff=!channel.preset&&channel.era==="classic"?1980:0;
+  const selected=catalog.filter(item=>(channel.kind==="mixed"||item.kind===channel.kind)
+    &&(!cutoff||item.year>0&&item.year<cutoff)&&presetMatches(channel,item)
+    &&(!search||[item.title,item.series].join(" ").toLowerCase().includes(search)));
+  if(channel.preset==="holiday"){
+   const season=seasonHoliday(Date.now()/1000);
+   const seasonal=selected.filter(item=>holidays(item).includes(season));
+   if(seasonal.length)return seasonal;
+  }
+  return selected;
  }
  duration(item){
   const existing=this.durations[item.path];
@@ -254,8 +443,9 @@ class VirtualTV{
   const rows=[],programs=[],{pools,plans}=this.schedule(catalog,now);
   for(const c of this.channels){
    const items=pools.get(c.id)||[],current=scheduledPoint(plans[c.id],items,now);
+   if(!items.length)continue;
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
-     guideId:"dk-virtual-"+c.id,categories:[c.preset==="cartoons"?"cartoons":c.preset==="classics"?"classics":c.kind==="movie"?"movies":"entertainment"],era:c.era,count:items.length,
+     guideId:"dk-virtual-"+c.id,categories:[c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,
      estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
@@ -317,11 +507,13 @@ class VirtualTV{
    if(!res.writableEnded)res.end("My TV channel unavailable: "+reason);};
   const stop=()=>{client.stopped=true;clearTimeout(retryTimer);this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
   res.once("close",stop);
-  const playNext=()=>{
+  const playNext=async()=>{
    if(client.stopped||res.destroyed)return;
    const now=Date.now()/1000,{pools,plans}=this.schedule(this.catalog(),Math.floor(now));
-   const point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
+   let point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
    if(!point)return res.end();
+   if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};const revised=this.schedule(this.catalog(),Math.floor(Date.now()/1000));point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
+   try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!this.getSources().some(root=>this.inSource(root.path,actual))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){this.catalogCache=null;return fail("media drive or file missing");}
    if(point.start===previousStart){
     // Avoid starting the next programme before its advertised airtime.
     // Estimated durations can leave a gap; reconnect rather than show a
@@ -368,4 +560,4 @@ class VirtualTV{
   this.clients.clear();this.server?.close();this.server=null;
  }
 }
-module.exports={VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide};
+module.exports={VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS};

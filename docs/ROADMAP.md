@@ -1,3 +1,9 @@
+## 1.37.0 My TV lineup (2026-12-01)
+
+Added twenty themed presets; migrated existing All to Movies (nonanimated films only), Classics to pre-2000 nonanimated films, retained IDs/custom channels and removed old presets. Holiday includes holiday films and animated specials, seasonal preference with conservative title/metadata matching. Empty channels hidden from guide, visible in management. Removed 3,000 catalog and 600 per-channel truncation; short catalog cache and duration-change schedule invalidation. Custom channel safety limit now 128 total stations, not unlimited. Actual runtime tuning, logos, manual holiday overrides, and full broadcaster recovery still pending. Duplicate Manager and updater shutdown improvements remain pending.
+
+---
+
 ## 1.36.0 collection management increment (2026-12-01)
 
 Implemented collection-scoped Clear Movies / Clear TV controls with one confirmation per operation; existing history-preserving catalog reset, assigned roots retained, viewer catalog republished via render. Added independent Forget Folder dialogs with source paths, connectivity and visible indexed counts. Controls are disabled during scans and maintenance. No physical deletion. JavaScript syntax checked; installed UI and server integration acceptance pending. Duplicate Manager, broadcaster regression, Westerns and Holiday remain planned.

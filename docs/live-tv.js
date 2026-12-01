@@ -706,7 +706,7 @@ function showVirtual(){
  const management=el("details","dk-my-tv-management");management.append(el("summary","","Manage My TV channels"));
   const controls=el("div","dk-my-tv-controls");management.append(controls);workspace.append(management);
   controls.append(el("p","dk-live-muted",
-  "Channels 1 All, 2 Cartoons and 3 Classics are included automatically. They play your indexed library on a clock schedule. You can still create and remove your own networks below."));
+  "Twenty themed starter channels are included, with independent clock schedules. Empty stations stay in management until matching media is indexed. You can create and remove your own networks below."));
  const form=el("form","dk-virtual-editor");
  const name=makeInput("text","Network name (e.g. Classic Westerns)","Network name");
  name.maxLength=80;name.required=true;

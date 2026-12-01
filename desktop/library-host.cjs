@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.36.0";
+const VERSION="1.37.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -2992,7 +2992,7 @@ function viewerPublish(rows){
     ...(Array.isArray(row.movieDetails?.genres)?row.movieDetails.genres:[]),
     ...(Array.isArray(row.episodeDetails?.genres)?row.episodeDetails.genres:[])
    ].filter(x=>typeof x==="string").map(x=>clip(x,60)))].slice(0,12);
-  result.push({id:row.id,nativePath:row.nativePath,kind:row.kind,title:clip(row.title,360)||path.basename(row.nativePath),series:clip(row.series,180),episodeTitle:clip(row.episodeTitle,180),year:Number(row.year)||null,season:Number(row.season)||0,episode:Number(row.episode)||0,genres});
+  result.push({id:row.id,nativePath:row.nativePath,kind:row.kind,title:clip(row.title,360)||path.basename(row.nativePath),series:clip(row.series,180),episodeTitle:clip(row.episodeTitle,180),year:Number(row.year)||null,season:Number(row.season)||0,episode:Number(row.episode)||0,genres,description:clip(row.description,1800),keywords:Array.isArray(row.keywords)?row.keywords.filter(x=>typeof x==="string").slice(0,20).map(x=>clip(x,80)):[]});
  }
  const body=JSON.stringify(result);if(Buffer.byteLength(body)>64*1024*1024)throw Error("Viewer catalog too large");
  const digest=require("node:crypto").createHash("sha256").update(body).digest("hex"),file=path.join(app.getPath("userData"),"viewer-catalog.json");

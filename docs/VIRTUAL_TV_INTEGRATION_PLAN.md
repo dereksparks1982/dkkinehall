@@ -12,6 +12,31 @@
 
 **Status:** planned only; neither new channel nor regression repair is implemented by this documentation update.
 
+## 1.37.0 approved lineup
+
+1. Movies
+2. Cartoons
+3. Classics
+4. Westerns
+5. Holiday
+6. Horror
+7. Sci-Fi
+8. Comedy
+9. Action
+10. Drama
+11. Crime
+12. War
+13. Documentary
+14. Retro TV
+15. Family
+16. Fantasy
+17. Thriller
+18. 80s Cinema
+19. 90s Cinema
+20. History
+
+Movies and Classics exclude cartoons and TV episodes; Holiday allows genuine holiday films and animated specials. Existing custom channels and saved preset identities survive migration. Empty channels stay in management. Genre-based classification depends on metadata completeness; holiday title/description/keyword heuristics need further review. No unlimited channel claim: 128 total safety ceiling. Logos and end-to-end broadcaster acceptance remain pending.
+
 ## Product contract
 
 Build a genuine television experience inside Kinehall. The user chooses a network genre/era; Kinehall automatically determines and plays the programme sequence. Movies and episodes run on a real clock, not from the beginning when the channel is tuned. A themed Classic Westerns network should eventually select owned films matching actors such as John Wayne and Clint Eastwood and play them in sequence. Never assume particular films exist in the user's collection.

@@ -88,6 +88,7 @@
   const job=current();if(!job||acting)return;
   if(job.kind==="tv"){
    if(action==="stop"&&["scheduled","recording"].includes(job.state))void tvCommand("cancel",job.id);
+   if(action==="remove"&&!["scheduled","recording"].includes(job.state))void tvCommand("remove-job",job.id);
    return;
   }
   if(action==="start"&&["paused","failed","queued"].includes(job.state))void command(job.state==="failed"?"retry":"resume",{id:job.id});
@@ -103,7 +104,7 @@
    start:able&&!isTV&&["paused","failed","queued"].includes(job.state),
    pause:able&&!isTV&&live,
    stop:able&&(isTV?["scheduled","recording"].includes(job.state):live),
-   remove:able&&!isTV,
+   remove:able&&(!isTV||!["scheduled","recording"].includes(job.state)),
    "queue-up":able&&!isTV,
    "queue-down":able&&!isTV
   };

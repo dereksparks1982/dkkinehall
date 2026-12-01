@@ -1,0 +1,13 @@
+"use strict";
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path");
+const root=path.join(__dirname,"../..");
+const js=fs.readFileSync(path.join(root,"docs/player.js"),"utf8");
+const html=fs.readFileSync(path.join(root,"docs/index.html"),"utf8");
+assert(js.includes('setTransportGlyph("playPause",isPlaying?"play":"pause");'),"modern glyph: play while running");
+assert(js.includes('else byId("playPause").textContent = isPlaying ? "▶" : "⏸";'),"fallback glyph: play while running");
+assert(js.includes('setTransportGlyph("playPause","pause");'),"initial glyph: pause when stopped");
+assert(html.includes('id="playPause" aria-label="Play" title="Play or pause">⏸</button>'));
+assert(js.includes('byId("playPause").classList.toggle("is-playing", isPlaying);'),"keep red/white state unchanged");
+assert(js.includes('byId("playPause").setAttribute("aria-label", isPlaying ? "Pause" : "Play");'),"keep click action accessibility");
+console.log("DK Kinehall transport icon direction and color state checks passed");

@@ -2,6 +2,19 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
+
+## Integrated DVR and Studio page-fit layout (2026-12-01)
+
+**User-approved page geometry:** DVR Centre and Studio fill only the available main content column to the right of the existing navigation sidebar, under the application top bar and above the fixed footer. Neither is a new fullscreen, standalone window or modal takeover. The navigation stays usable, and the original DVR controls, Player, recording/P2P/yt-dlp engines, and Studio's current three-pane editor features are unchanged.
+
+**DVR Centre:** Its existing panel flexes with the Library main grid and the transfers table/inspector consume the remaining height. Opening it always resets obsolete smaller saved dimensions. Manual Resize still works for that visit and Reset restores the page-fit default. DVR changes were confined to the page class, layout CSS, and sizing state: no downloaded files or user settings other than the legacy panel dimensions are modified.
+
+**Studio:** The existing `#dkStudio` renderer remains the same editor UI, but now opens as a non-modal inline Library page instead of a centered dialog. Close, main-sidebar navigation and live/DVR navigation remove the page and release session-only media previews normally. Existing Audio, Disc, Cover and Restoration Studio modes retain their current controls, and the original editing pipeline and project storage are untouched. The approved editor's Media Pool, preview, timeline, Inspector and page tabs are preserved without pretending that advanced editing/rendering functionality is already implemented.
+
+**Verification boundary:** Source syntax and regression source contracts are available, but physical Ubuntu layout acceptance remains unverified. Version **1.35.0** is unchanged because this is a layout correction rather than a new feature release.
+
+---
+
 ## DK Studio: non-destructive Split at Playhead (2026-12-01)
 
 **Built in source on main**, inside the existing DK Studio In/Out inspector: a selected local source clip can be split at the preview playhead into two adjacent timeline references. Split validates a finite source duration, current In/Out boundaries and minimum clearance from both ends; it preserves the original file and copies only reference metadata. Each side gets its own ID and session object URL from the same selected File, so subsequent relinking can be independent. The updated references save through the existing project store. The original Player, video decoder and media-export tools are unchanged.

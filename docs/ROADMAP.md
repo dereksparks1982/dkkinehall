@@ -6,6 +6,19 @@ This is **not** frame-accurate multitrack export, audio mixing or full DaVinci p
 
 ---
 
+
+## Integrated DVR and Studio page-fit layout (2026-12-01)
+
+**User-approved page geometry:** DVR Centre and Studio fill only the available main content column to the right of the existing navigation sidebar, under the application top bar and above the fixed footer. Neither is a new fullscreen, standalone window or modal takeover. The navigation stays usable, and the original DVR controls, Player, recording/P2P/yt-dlp engines, and Studio's current three-pane editor features are unchanged.
+
+**DVR Centre:** Its existing panel flexes with the Library main grid and the transfers table/inspector consume the remaining height. Opening it always resets obsolete smaller saved dimensions. Manual Resize still works for that visit and Reset restores the page-fit default. DVR changes were confined to the page class, layout CSS, and sizing state: no downloaded files or user settings other than the legacy panel dimensions are modified.
+
+**Studio:** The existing `#dkStudio` renderer remains the same editor UI, but now opens as a non-modal inline Library page instead of a centered dialog. Close, main-sidebar navigation and live/DVR navigation remove the page and release session-only media previews normally. Existing Audio, Disc, Cover and Restoration Studio modes retain their current controls, and the original editing pipeline and project storage are untouched. The approved editor's Media Pool, preview, timeline, Inspector and page tabs are preserved without pretending that advanced editing/rendering functionality is already implemented.
+
+**Verification boundary:** Source syntax and regression source contracts are available, but physical Ubuntu layout acceptance remains unverified. Version **1.35.0** is unchanged because this is a layout correction rather than a new feature release.
+
+---
+
 ## µTorrent tracker-management build (1.35.0, 2026-12-01)
 
 Committed additively on `main`: Add, Refresh, and Remove controls live together in the **existing DVR Centre Trackers inspector**, not in another manager. The ported DK Media Plus libtorrent backend uses `torrent_handle::add_tracker` and `replace_trackers`. Removal targets one exact URL and preserves all remaining trackers and tiers; adding duplicates is rejected. URL input is restricted to bounded HTTP(S)/UDP tracker destinations without embedded credentials, fragments or control characters and has a second native check. A torrent supports up to 128 tracker entries. Existing fastresume persistence is used, with no media deletion, player or engine replacement.

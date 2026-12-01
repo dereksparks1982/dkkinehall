@@ -7,8 +7,8 @@ const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const src=read("docs/dvr-center.js"),css=read("docs/dvr-center.css");
 const libraryCSS=read("docs/library-home.css"),html=read("docs/library.html");
 new vm.Script(src);
-assert(html.includes("dvr-center.js?v=20261201-dvr-trackers6"));
-assert(html.includes("dvr-center.css?v=20261201-dvr-trackers6"));
+assert(html.includes("dvr-center.js?v=20261201-page-fit8"));
+assert(html.includes("dvr-center.css?v=20261201-page-fit8"));
 assert(css.includes(".dk-dvr-table-area")&&css.includes(".dk-dvr-inspector"));
 assert(css.includes(".dk-dvr-splitter")&&src.includes("setPointerCapture"));
 assert(libraryCSS.includes("max-height:var(--dk-nav-height)!important"));
@@ -24,7 +24,7 @@ assert(src.includes('command("stream-stop",{id:job.id})'),"P2P local preview can
 class Node {
  constructor(tag){
   this.tagName=tag;this.children=[];this.className="";this.dataset={};this.attributes={};
-  this.style={setProperty:()=>{}};this.hidden=false;this.parentElement=null;
+  this.style={setProperty:()=>{},removeProperty:()=>{}};this.hidden=false;this.parentElement=null;
   this.events={};this.textContent="";this.value="";
   this.classList={add:()=>{},remove:()=>{},contains:()=>false};
  }
@@ -79,7 +79,7 @@ vm.runInNewContext(src,{window,document,Event:class Event{},setInterval:()=>1,cl
  const tbody=table.children.find(x=>x.tagName==="tbody"),inspector=findClass(panel,"dk-dvr-inspector");
  assert(panel&&!panel.hidden);
  assert.equal(tbody.children.length,3,"One table has yt-dlp, P2P and scheduled TV");
- assert(tbody.children.every(row=>row.children.length===10),"All job types share columns");
+ assert(tbody.children.every(row=>row.children.length===11),"All job types share columns");
  assert(inspector.children.length>=3,"One inspector is mounted");
  const tvRow=tbody.children.find(x=>x.dataset.job==="tv:t1");
  tvRow.events.click();

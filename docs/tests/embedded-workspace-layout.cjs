@@ -1,0 +1,34 @@
+"use strict";
+/* Page-fit geometry contract only. Keeps UI navigation and editing behavior,
+ * without requiring a media file, an installed Electron runtime or a network. */
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const root=path.resolve(__dirname,"../.."),read=name=>fs.readFileSync(path.join(root,name),"utf8");
+const home=read("docs/library-home.js"),homeCSS=read("docs/library-home.css");
+const dvr=read("docs/dvr-center.js"),dvrCSS=read("docs/dvr-center.css"),html=read("docs/library.html");
+new vm.Script(home,{filename:"library-home.js"});
+new vm.Script(dvr,{filename:"dvr-center.js"});
+assert(homeCSS.includes("main:is(.dk-dvr-active,.dk-studio-active)"),"Only page routes use fixed viewport grid");
+assert(homeCSS.includes("grid-template-rows:auto minmax(0,1fr)"),"App top bar above fitted page");
+assert(homeCSS.includes("--dk-library-zoom,1"),"Respect Library zoom");
+assert(homeCSS.includes("main.dk-dvr-active>:not(#dkDvrCenter)"),"Hide browsing only on DVR route");
+assert(homeCSS.includes("main.dk-studio-active>:not(#dkStudio)"),"Hide browsing only on Studio route");
+assert(dvr.includes("resetWindowSize(); // DVR always opens filling its Library page."));
+assert(dvr.includes('panel.dataset.dvrUserSize="true"'),"Keep manual resize");
+assert(dvr.includes("delete panel.dataset.dvrUserSize"),"Reset manual resize");
+assert(!dvr.includes("restoreWindowSize()"),"Do not restore old small window on navigation");
+assert(dvrCSS.includes('main.dk-dvr-active>.dk-dvr-center:not([data-dvr-user-size="true"])>.dk-dvr-workspace'),"Work area grows in page");
+assert(dvrCSS.includes("flex:1 1 auto;height:auto;min-height:0;max-height:none"));
+assert(home.includes('const embedded=id==="dkStudio"&&!!cinema?.main'),"Studio attached to Library, not body");
+assert(home.includes('cinema.main.append(dlg);cinema.main.classList.add("dk-studio-active")'));
+assert(home.includes('if(embedded)dlg.show();else dlg.showModal()'),"Studio page is nonmodal; other tools remain dialogs");
+assert(homeCSS.includes('main.dk-studio-active>#dkStudio[open].dk-studio-dialog.dk-studio-page'));
+assert(home.includes('window.addEventListener("dk-live-route-change",closeForOtherPage)'));
+assert(home.includes('nav.addEventListener("click",event=>'));
+assert(home.includes('if(destination&&destination.id!=="dkNavStudio")$("dkStudio")?.close()'));
+assert(home.includes('b(editRange,"Split at playhead"'),"Existing Studio editing action remains");
+assert(html.includes("dvr-center.css?v=20261201-page-fit8"));
+assert(html.includes("dvr-center.js?v=20261201-page-fit8"));
+assert(html.includes("library-home.css?v=20261201-embedded-pages15"));
+assert(html.includes("library-home.js?v=20261201-embedded-studio15"));
+console.log("DK Library embedded Studio/DVR page-fit source contract PASS");

@@ -5366,6 +5366,14 @@ function allowed(event){
 function installedWindow(){
   return player&&!player.webContents.isDestroyed();
 }
+// A failed initial player load must never leave a blank but "installed"
+// WebContentsView. Release it so the next Library selection can recover.
+function disposeFailedPlayer(view){
+  if(!view)return;
+  try{home?.contentView?.removeChildView(view);}catch(_){}
+  try{if(!view.webContents.isDestroyed())view.webContents.close();}catch(_){}
+  if(player===view)player=null;
+}
 // One language preference for the two persistent standalone views.
 let interfaceLanguage=null,languageRevision=0;
 const languageFile=()=>path.join(app.getPath("userData"),"interface-language.json");
@@ -5420,12 +5428,18 @@ async function openPlayer(id,external=false,settingsOnly=false){
     throw Error("Invalid library selection");
   if(installedWindow()){
     if(playerLoading)await playerLoading;
-    if(settingsOnly)return true;
-    showPage("player");
-    if(nav)player.webContents.send("dk-library:activate-player");
-    if(external)player.webContents.send("dk-library:external-ready");
-    else if(!nav)player.webContents.send("dk-library:selection",id);
-    return true;
+    // Never send a media selection into a blank or failed player view.
+    // It used to return success even when the renderer never loaded.
+    if(player?.webContents?.getURL()?.startsWith("file://")&&
+       player.webContents.getURL().includes("/index.html")){
+      if(settingsOnly)return true;
+      if(!showPage("player"))throw Error("Could not activate the player view");
+      if(nav)player.webContents.send("dk-library:activate-player");
+      if(external)player.webContents.send("dk-library:external-ready");
+      else if(!nav)player.webContents.send("dk-library:selection",id);
+      return true;
+    }
+    disposeFailedPlayer(player);
   }
   if(typeof WebContentsView!=="function")throw Error("Installed Electron does not support internal player views");
   const originalPrefs=home.webContents.getLastWebPreferences?.()||{};
@@ -5450,17 +5464,30 @@ async function openPlayer(id,external=false,settingsOnly=false){
     try{if(fileURLToPath(url)!==playerFile)event.preventDefault();}
     catch(_){event.preventDefault();}
   });
-  if(fs.existsSync(path.join(appRoot,"desktop","codec-host.cjs")))
-    require("./codec-host.cjs").install(home,view.webContents);
-  const options=settingsOnly?{query:{settingsOnly:"1"}}:nav?{}:{query:external?{externalItem:id}:{libraryItem:id}};
-  playerLoading=view.webContents.loadFile(playerFile,options);
+  // The original HTML player must remain available even when an optional
+  // native codec bridge fails to initialize. Keep its failure diagnostic.
   try{
+    if(fs.existsSync(path.join(appRoot,"desktop","codec-host.cjs")))
+      require("./codec-host.cjs").install(home,view.webContents);
+  }catch(error){
+    console.error("[DK Kinehall] Native codec bridge unavailable; opening original player:",error);
+  }
+  const options=settingsOnly?{query:{settingsOnly:"1"}}:nav?{}:{query:external?{externalItem:id}:{libraryItem:id}};
+  try{
+    playerLoading=view.webContents.loadFile(playerFile,options);
     await playerLoading;
-    if(home.isDestroyed())return false;
-    if(!settingsOnly)showPage("player");
+    if(home.isDestroyed())throw Error("Library window was closed");
+    const loadedURL=view.webContents.getURL();
+    if(!loadedURL.startsWith("file://")||!loadedURL.includes("/index.html"))
+      throw Error("Player document did not load");
+    if(!settingsOnly&&!showPage("player"))throw Error("Could not activate the player view");
     view.webContents.send("dk-library:scan-state",scanActive);
     view.webContents.send("dk-library:maintenance-status",{action:metadataRefreshing?"refresh":"trash",busy:maintenanceBusy,done:0,total:0});
     return true;
+  }catch(error){
+    console.error("[DK Kinehall] Could not load the internal player view:",error);
+    disposeFailedPlayer(view);
+    throw error;
   }finally{playerLoading=null;}
 }
 // Local playlist import is intentionally separate from the Live TV URL importer.

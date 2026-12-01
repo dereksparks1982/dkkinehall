@@ -8,10 +8,6 @@ DK Kinehall is a free, offline-first media player from **DK Softworks**, with an
 
 ![DK Kinehall interface screenshot](assets/images/Screenshot%20From%202026-11-30%2002-41-33.png)
 
-## VideoLAN components inside Kinehall
-
-We are filling specific VLC gaps by reusing proven upstream VideoLAN components **without replacing DK Kinehall's Player or interface**. The first source integration is VideoLAN's MIT-licensed biTStream PAT/PMT parser in the existing Linux antenna-TV helper. Its headers are bundled into the build; no extra media player or end-user package is required. More DVD, Blu-ray, network and broadcast integrations are tracked in [VideoLAN Component Integration](docs/VIDEOLAN_COMPONENTS.md). Source added on `main`; installed tuner playback still requires acceptance.
-
 ## Features
 
 - Play local movies, TV shows and music in a wide range of formats; ongoing universal format work including professional cinema, numbered image sequences, vintage games, scientific footage, archival codecs, legacy camera and surveillance formats, discontinued editing and screen capture codecs, historical game cinematics and elementary video streams.

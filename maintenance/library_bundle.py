@@ -119,7 +119,6 @@ class LibraryBundle:
         binary=Path(self.dvb_temp.name)/"dk-atsc"
         try:
             subprocess.run([compiler,"-std=c++17","-O2","-pthread",
-                "-I",str(source/"vendor"),
                 str(source/"dk-atsc.cpp"),str(source/"tuner_backend.cpp"),"-o",str(binary)],
                 check=True,timeout=180)
             self.dvb_binary=binary
@@ -131,17 +130,6 @@ class LibraryBundle:
         info=tarfile.TarInfo("./resources/app/bin/dk-atsc")
         info.size=len(data);info.mode=0o755
         archive.addfile(info,io.BytesIO(data))
-        # Preserve the vendor's own MIT notice alongside the compiled ATSC helper.
-        notice_source=self.root/"desktop"/"dvb"/"vendor"/"bitstream"/"COPYING"
-        if not notice_source.is_file():
-            raise RuntimeError("VideoLAN biTStream MIT license notice missing")
-        notice_name="./resources/app/third-party/VideoLAN-biTStream-LICENSE.txt"
-        if not any(name.lstrip("./")==notice_name.lstrip("./") for name in archive.getnames()):
-            notice=notice_source.read_bytes()
-            notice_info=tarfile.TarInfo(notice_name)
-            notice_info.size=len(notice)
-            notice_info.mode=0o644
-            archive.addfile(notice_info,io.BytesIO(notice))
         self.dvb_temp.cleanup()
     def add_host(self,archive,existing):
         for name,source in ((HOST,self.host),(INDEXER,self.indexer),(GUIDE_SLICE,self.guide_slice)):

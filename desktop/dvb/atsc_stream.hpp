@@ -2,9 +2,6 @@
 // DK Kinehall Linux ATSC 1.0 transport streamer. This adds no separate player.
 // The caller validates the tuner and saved channel using the original backend.
 #include "tuner_backend.hpp"
-// Unmodified VideoLAN biTStream headers, bundled with this source at build time.
-#include <bitstream/mpeg/psi/pat.h>
-#include <bitstream/mpeg/psi/pmt.h>
 #include <algorithm>
 #include <cerrno>
 #include <csignal>
@@ -61,40 +58,27 @@ inline bool section(const std::string& demux, unsigned short pid, unsigned char 
   return false;
 }
 
-// PSI sections are already complete in Linux DVB demux output. Validate their
-// declared lengths *before* calling the upstream header-only decoders.
-inline bool valid_psi_section(const std::vector<unsigned char>& bytes,
-                              unsigned char table) {
-  if(bytes.size()<12||bytes.size()>4096||bytes[0]!=table)return false;
-  const size_t length=static_cast<size_t>(3+psi_get_length(bytes.data()));
-  if(length!=bytes.size())return false;
-  return psi_validate(bytes.data())&&psi_check_crc(bytes.data());
-}
 inline unsigned short pmt_pid(const std::vector<unsigned char>& pat,int program){
-  if(program<=0||program>65535||!valid_psi_section(pat,0x00)||
-     !pat_validate(pat.data()))return 0;
-  // MPEG-2 PAT max size permits fewer than 256 program entries.
-  auto* section=const_cast<uint8_t*>(pat.data());
-  for(unsigned i=0;i<254;i++){
-    auto* entry=pat_get_program(section,static_cast<uint8_t>(i));
-    if(!entry)break;
-    if(patn_get_program(entry)==program)return patn_get_pid(entry);
+  if(pat.size()<12||pat[0]!=0x00)return 0;
+  for(size_t i=8;i+4<=pat.size()-4;i+=4){
+    const int number=(pat[i]<<8)|pat[i+1];
+    if(number==program)return static_cast<unsigned short>(((pat[i+2]&0x1f)<<8)|pat[i+3]);
   }
   return 0;
 }
 inline std::vector<unsigned short> service_pids(const std::vector<unsigned char>& pmt,int program){
   std::vector<unsigned short> pids;
-  if(program<=0||program>65535||!valid_psi_section(pmt,0x02)||
-     psi_get_tableidext(pmt.data())!=program||!pmt_validate(pmt.data()))return pids;
-  const auto add=[&](unsigned short value){
-    if(value!=0x1fff&&std::find(pids.begin(),pids.end(),value)==pids.end())pids.push_back(value);
-  };
-  // VideoLAN provides descriptor boundary validation and PID extraction.
-  add(pmt_get_pcrpid(pmt.data()));
-  auto* section=const_cast<uint8_t*>(pmt.data());
-  pmt_each_es(section,es){
-    if(pids.size()>=32)break;
-    add(pmtn_get_pid(es));
+  if(pmt.size()<16||pmt[0]!=0x02||((pmt[3]<<8)|pmt[4])!=program)return pids;
+  const auto add=[&](unsigned short value){if(value!=0x1fff&&std::find(pids.begin(),pids.end(),value)==pids.end())pids.push_back(value);};
+  add(static_cast<unsigned short>(((pmt[8]&0x1f)<<8)|pmt[9])); // PCR clock PID
+  size_t offset=12+(((pmt[10]&0x0f)<<8)|pmt[11]);
+  const size_t end=pmt.size()-4; // section CRC
+  if(offset>end)return {};
+  while(offset+5<=end && pids.size()<32){
+    const unsigned short pid=static_cast<unsigned short>(((pmt[offset+1]&0x1f)<<8)|pmt[offset+2]);
+    const size_t info=static_cast<size_t>(((pmt[offset+3]&0x0f)<<8)|pmt[offset+4]);
+    if(offset+5+info>end)return {};
+    add(pid);offset+=5+info;
   }
   return pids;
 }

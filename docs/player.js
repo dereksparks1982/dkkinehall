@@ -1553,7 +1553,41 @@
   const programmeTitle=p=>p?(p.kind==="tv"?[p.series,p.season&&p.episode?"S"+String(p.season).padStart(2,"0")+"E"+String(p.episode).padStart(2,"0"):"",p.title].filter(Boolean).join(" · "):p.title+(p.year?" ("+p.year+")":"")):"";
   const programmeOverlay=document.createElement("div");programmeOverlay.className="dk-virtual-now";programmeOverlay.hidden=true;screen.append(programmeOverlay);
   const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"?item.programme:null;programmeOverlay.hidden=!p||state.stopped;if(!p||state.stopped)return;const name=programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+" · Live TV";byId("nowSource").hidden=false;};
-  let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){const changed=!item.programme||JSON.stringify(p)!==JSON.stringify(item.programme);item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
+  // Never count a late tune-in, partial watch or a mere clock-based guide event.
+  // Only an encoder-confirmed full programme and continuous decoded playback
+  // can set watched status. Ambiguous decoder discontinuities fail closed.
+  let liveWatch=null,lastLiveCompletion="";
+  function observeLiveWatch(){
+    const item=current(),w=liveWatch;if(!w)return;
+    if(item!==w.item||item.playbackEpoch!==w.epoch||state.stopped){liveWatch=null;return;}
+    if(media.paused||media.seeking||media.readyState<2)return;
+    const position=Number(media.currentTime),at=performance.now();
+    if(!Number.isFinite(position))return;
+    if(w.first===null){if(position>.35){w.invalid=true;return;}w.first=position;w.last=position;w.at=at;return;}
+    const delta=position-w.last,elapsed=(at-w.at)/1000;
+    if(delta<-.05||delta>elapsed*Math.max(1,media.playbackRate)+.35||media.playbackRate!==1)w.invalid=true;
+    else if(delta>0)w.played+=delta;
+    w.last=position;w.at=at;
+  }
+  for(const event of ["timeupdate","playing"])media.addEventListener(event,observeLiveWatch);
+  for(const event of ["seeking","ratechange","pause","error","emptied"])media.addEventListener(event,()=>{if(liveWatch?.first!==null&&liveWatch)liveWatch.invalid=true;});
+  function trackLiveProgramme(item,p){
+    const completed=p?.completed,w=liveWatch;
+    if(completed?.instance&&completed.instance!==lastLiveCompletion&&w?.instance===completed.instance){
+      observeLiveWatch();
+      const length=completed.end-completed.start;
+      // ffprobe durations are rounded up to whole seconds. Require the
+      // encoder's successful end and at least the rounded-down media duration.
+      if(!w.invalid&&w.item===item&&w.epoch===item.playbackEpoch&&completed.offsetAtStart===0&&!completed.estimated&&completed.id&&w.first!==null&&length>1&&w.played>=length-1){
+        lastLiveCompletion=completed.instance;
+        void window.DKLibraryStore?.setWatched([completed.id],true).catch(()=>{});
+      }
+    }
+    if(!p?.instance||p.instance===liveWatch?.instance)return;
+    liveWatch=p.offsetAtStart===0&&!p.estimated&&p.id&&["movie","tv"].includes(p.kind)?{item,epoch:item.playbackEpoch,instance:p.instance,first:null,last:0,at:0,played:0,invalid:false}:null;
+    observeLiveWatch();
+  }
+  let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
   setInterval(()=>void pollProgramme(),1500);
   const paintQueueFavorite=star=>{if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
   const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};

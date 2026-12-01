@@ -1,3 +1,7 @@
+### 2026-12-01: RSS subscriptions and magnet automation added to DVR Centre
+
+Opt-in RSS/Atom feed subscriptions, safe bounded public-HTTP(S) reader, optional future-only magnet auto-add with title filters, manual magnet queue buttons, 30-minute in-app polling and 20-feed limit. Fixed Electron runtime archive source allowlist and post-build verification to include new `desktop/dvr-rss.cjs`. Integration is source-only pending Ubuntu installation, and remote .torrent enclosures remain unsupported.
+
 ### 2026-12-01: 1.34.0 temporary torrent stream cache, bandwidth scheduler/graphs, VLC sleep timer and Studio cuts
 
 Opt-in temporary magnet/.torrent sessions use isolated app-owned disk cache and auto-open Player after finding video metadata; the cache is cleaned after playback/page navigation and on next launch after crashes. Ordinary downloads are preserved. Existing native P2P speed caps now support one daily schedule with normal-limit restoration; real in-session speed samples charted in DVR Activity. Player Settings gains a sleep timer that calls original Stop, and Studio gains project In/Out metadata, source relinking and preview-range playback. Multi-track export, full µTorrent/VLC parity and installed verification remain open. Development version 1.34.0, release_ready=false.

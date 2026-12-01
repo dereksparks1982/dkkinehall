@@ -171,7 +171,7 @@ function render(){
  syncFilters(rows);
  if(categoryFilter)rows=rows.filter(x=>x.categories?.includes(categoryFilter)||x.group===categoryFilter);
  if(languageFilter)rows=rows.filter(x=>x.languages?.includes(languageFilter));
- if(query)rows=rows.filter(x=>normalize((x.number||"")+" "+x.name+" "+(x.country||"")+" "+(x.country?countryLabel(x.country):"")+" "+(x.group||"")+" "+(x.region||"")+" "+(x.categories||[]).join(" ")).includes(query));
+ if(query)rows=rows.filter(x=>normalize((x.number||"")+" "+x.name+" "+(x.country||"")+" "+(x.country?countryLabel(x.country):"")+" "+(x.group||"")+" "+(x.region||"")+" "+(x.network||"")+" "+(x.categories||[]).join(" ")).includes(query));
  for(const tile of panel.querySelectorAll(".dk-live-tile")){tile.setAttribute("aria-pressed",String(tile.classList.contains("dk-live-"+(mode==="antenna"?"scan":mode))));}
  heading.textContent=mode==="recent"?tr("Recently opened channels","Недавно открытые каналы"):mode==="saved"?tr("Saved Channels","Избранные каналы"):mode==="us"?tr("U.S. Digital TV","Цифровое ТВ США"):mode==="free"?tr("Free TV","Бесплатное ТВ"):mode==="antenna"?tr("Antenna TV","Эфирное ТВ"):mode==="virtual"?"My TV":mode==="radio"?"My Radio":mode==="mine"?tr("Imported Channels","Мои каналы"):mode==="world"?tr("World TV","Мировое телевидение"):tr("Channel Guide","Телепрограмма");
  const candidates=rows;logoObserver?.disconnect();checkObserver?.disconnect();logoGeneration++;logoQueue=[];checkQueue=[];
@@ -352,7 +352,7 @@ function pumpLogos(){
   }).catch(()=>{if(job.alternate&&job.alternate!==job.url&&job.generation===logoGeneration)logoQueue.push({...job,url:job.alternate,alternate:null});}).finally(()=>{logoBusy--;pumpLogos();});
  }
 }
-function clearWork(){workspace.replaceChildren();}
+function clearWork(){workspace.replaceChildren();virtualList=null;}
 function makeInput(type,en,russian){const input=el("input","dk-live-input");input.type=type;input.placeholder=tr(en,russian);input.setAttribute("aria-label",tr(en,russian));return input;}
 function showAll(){mode="all";country="";render();}
 async function loadLineup(value){
@@ -709,7 +709,7 @@ async function editRotation(channel){
  let included=new Set(channel.rotation?.ids||[]),excluded=new Set(channel.rotation?.excluded||[]),offset=0,rev=0,timer=null;
  source.value=channel.rotation?.mode||"hybrid";order.value=channel.rotation?.order||"shuffle";
  const previous=button("Previous","Previous",()=>{offset=Math.max(0,offset-80);void load();}),next=button("Next","Next",()=>{offset+=80;void load();});
- async function load(){const ticket=++rev;try{const result=await bridge.virtualTV("rotation-search",{id:channel.id,query:query.value,kind:kind.value,offset,selected:false});if(ticket!==rev||!dialog.open)return;list.replaceChildren();for(const row of result.rows){if(selected.checked&&!included.has(row.id)&&!excluded.has(row.id))continue;const line=el("div","dk-rotation-row"),title=el("strong","",row.kind==="tv"?[row.series,"S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0"),row.title].join(" · "):row.title+(row.year?" ("+row.year+")":"")),choice=select([["default","Automatic / not assigned"],["include","Include"],["exclude","Exclude"]],"Rotation action for "+row.title);choice.value=excluded.has(row.id)?"exclude":included.has(row.id)?"include":"default";choice.onchange=()=>{included.delete(row.id);excluded.delete(row.id);if(choice.value==="include")included.add(row.id);if(choice.value==="exclude")excluded.add(row.id);msg.textContent=included.size+" manual additions · "+excluded.size+" exclusions";};line.append(title,choice);list.append(line);}previous.disabled=offset===0;next.disabled=offset+80>=result.total;msg.textContent=(result.total?offset+1:0)+"–"+Math.min(offset+80,result.total)+" of "+result.total+" results · "+included.size+" additions · "+excluded.size+" exclusions";}catch(e){if(ticket===rev)msg.textContent=String(e.message||e);}}
+ async function load(){const ticket=++rev;try{const result=await bridge.virtualTV("rotation-search",{id:channel.id,query:query.value,kind:kind.value,offset,selected:selected.checked,selectedIds:selected.checked?[...new Set([...included,...excluded])]:[]});if(ticket!==rev||!dialog.open)return;list.replaceChildren();for(const row of result.rows){const line=el("div","dk-rotation-row"),title=el("strong","",row.kind==="tv"?[row.series,"S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0"),row.title].join(" · "):row.title+(row.year?" ("+row.year+")":"")),choice=select([["default","Automatic / not assigned"],["include","Include"],["exclude","Exclude"]],"Rotation action for "+row.title);choice.value=excluded.has(row.id)?"exclude":included.has(row.id)?"include":"default";choice.onchange=()=>{included.delete(row.id);excluded.delete(row.id);if(choice.value==="include")included.add(row.id);if(choice.value==="exclude")excluded.add(row.id);msg.textContent=included.size+" manual additions · "+excluded.size+" exclusions";};line.append(title,choice);list.append(line);}previous.disabled=offset===0;next.disabled=offset+80>=result.total;msg.textContent=(result.total?offset+1:0)+"–"+Math.min(offset+80,result.total)+" of "+result.total+" results · "+included.size+" additions · "+excluded.size+" exclusions";}catch(e){if(ticket===rev)msg.textContent=String(e.message||e);}}
  function refresh(){offset=0;clearTimeout(timer);timer=setTimeout(()=>void load(),180);}
  query.oninput=refresh;kind.onchange=refresh;selected.onchange=refresh;
  controls.append(source,order,query,kind,label);const nav=el("div","dk-rotation-nav");nav.append(previous,next,save,close);dialog.append(header,note,controls,list,msg,nav);document.body.append(dialog);dialog.addEventListener("close",()=>{rev++;clearTimeout(timer);dialog.remove();},{once:true});dialog.showModal();void load();
@@ -764,10 +764,10 @@ function showVirtual(radio=false){
   finally{add.disabled=false;}
  });
  virtualList=el("div","dk-virtual-network-list");
- const restore=button("Restore default channels","Restore default channels",async()=>{
+ const restore=button(radio?"Restore default radio stations":"Restore default channels",radio?"Restore default radio stations":"Restore default channels",async()=>{
   restore.disabled=true;
   try{
-   const state=await bridge.virtualTV("restore-presets");
+   const state=await bridge.virtualTV(radio?"restore-radio-presets":"restore-tv-presets");
    virtualState=state;virtualRows=state.rows;virtualPrograms=new Map(state.programs);
    paintVirtualList();render();report("Default channels restored.","Default channels restored");
   }catch(error){report("Cannot restore channels: "+String(error?.message||error).slice(0,150),"Cannot restore channels");}

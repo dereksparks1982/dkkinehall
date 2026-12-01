@@ -9943,6 +9943,7 @@
       const status=!item||state.stopped?0:media.error?6:media.ended?5:
         media.readyState===0?1:media.paused?4:media.readyState<3?2:3;
       const data={input:item?identities.get(item):null,state:status,
+        position:item&&Number.isFinite(media.currentTime)?Math.floor(Math.max(0,media.currentTime)/5)*5:null,
         meta:item?JSON.stringify([byId("nowTitle")?.textContent,item.episodeTitle,
           Number.isFinite(playbackDuration())?Math.round(playbackDuration()):null,
           item.codecAudioIndex,item.codecSubtitleIndex,
@@ -9952,7 +9953,7 @@
       void window.DKLibraryBridge.luaPlayerEvent(data).catch(()=>{if(last===signature)last="";});
     };
     const schedule=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;publish();});};
-    for(const event of ["loadstart","loadedmetadata","durationchange","playing","play","pause","waiting","canplay","ended","emptied","error","seeked"])
+    for(const event of ["loadstart","loadedmetadata","durationchange","playing","play","pause","waiting","canplay","ended","emptied","error","seeked","timeupdate"])
       media.addEventListener(event,schedule);
     const observer=new MutationObserver(schedule);
     observer.observe(byId("nowTitle"),{childList:true,characterData:true,subtree:true});

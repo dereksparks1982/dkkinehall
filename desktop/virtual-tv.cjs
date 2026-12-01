@@ -39,16 +39,89 @@ function guide(items,anchor,start,end){
  }
  return rows;
 }
+// Programme identities deliberately ignore duplicate copies of the same title.
+// Channel ordering is deterministic, but each persisted channel ID is a
+// separate seed. A common clock no longer means identical playlists.
+const norm=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function programmeKey(item){
+ if(item.kind==="tv")return "tv:"+norm(item.series)+":"+(norm(item.title)||String(item.season)+":"+item.episode);
+ return "movie:"+norm(item.title);
+}
+function seedHash(value){
+ let hash=2166136261;
+ for(const c of String(value))hash=Math.imul(hash^c.charCodeAt(0),16777619);
+ return hash>>>0;
+}
+// Retain a contiguous run of already scheduled programmes where possible.
+// Extend all channels in chronological order, avoiding overlap with any
+// already scheduled matching programme, including a different file copy.
+// If a channel has no conflict-free choice, keep it on air rather than stall.
+function planSchedules(channels,pools,previous,start,end){
+ const plans={},states=[];
+ for(const channel of channels){
+  const pool=(pools.get(channel.id)||[]).filter(x=>Number.isFinite(x.seconds)&&x.seconds>0);
+  if(!pool.length){plans[channel.id]=[];continue;}
+  const byPath=new Map(pool.map(x=>[x.path,x]));
+  const order=pool.slice().sort((a,b)=>seedHash(channel.id+":"+a.path)-seedHash(channel.id+":"+b.path)||a.path.localeCompare(b.path));
+  const old=Array.isArray(previous?.[channel.id])?previous[channel.id]:[];
+  const rows=[];
+  for(const entry of old){
+   if(entry.end<=start)continue;
+   const item=byPath.get(entry.path);
+   if(!item||item.mtime!==entry.mtime||!Number.isFinite(entry.start)||!Number.isFinite(entry.end)||entry.end<=entry.start||(!rows.length&&entry.start>start)||(rows.length&&entry.start!==rows[rows.length-1].end))break;
+   rows.push({...entry,key:programmeKey(item)});
+  }
+  plans[channel.id]=rows;
+  states.push({channel,order,rows,next:rows.length?rows[rows.length-1].end:start});
+ }
+ for(let guard=0;guard<300000;guard++){
+  states.sort((a,b)=>a.next-b.next||seedHash(a.channel.id)-seedHash(b.channel.id));
+  const state=states[0];if(!state||state.next>=end)break;
+  const {channel,order,rows,next}=state;
+  const last=rows[rows.length-1],previousIndex=last?order.findIndex(x=>x.path===last.path):-1;
+  const offset=previousIndex>=0?(previousIndex+1)%order.length:seedHash(channel.id+":"+next)%order.length;
+  let chosen=null,fallback=null;
+  for(let i=0;i<order.length;i++){
+   const item=order[(offset+i)%order.length],key=programmeKey(item);
+   if(!fallback)fallback=item;
+   if(order.length>1&&last?.key===key&&i<order.length-1)continue;
+   const finish=next+Math.ceil(item.seconds);
+   const overlaps=states.some(other=>other!==state&&other.rows.some(entry=>entry.key===key&&entry.start<finish&&entry.end>next));
+   if(!overlaps){chosen=item;break;}
+  }
+  chosen=chosen||fallback;
+  const finish=next+Math.ceil(chosen.seconds);
+  rows.push({path:chosen.path,mtime:chosen.mtime,start:next,end:finish,key:programmeKey(chosen),estimated:!!chosen.estimated});
+  state.next=finish;
+ }
+ return plans;
+}
+function scheduledPoint(plan,items,at){
+ const time=Math.floor(at),entry=plan?.find(x=>x.start<=time&&time<x.end);
+ if(!entry)return null;
+ const item=items.find(x=>x.path===entry.path&&x.mtime===entry.mtime);
+ if(!item)return null;
+ return {...item,start:entry.start,end:entry.end,offset:time-entry.start,remaining:entry.end-time,estimated:entry.estimated};
+}
+function scheduledGuide(plan,items,start,end){
+ const byPath=new Map(items.map(x=>[x.path,x]));
+ return (plan||[]).filter(x=>x.end>start&&x.start<end).map(entry=>{
+  const item=byPath.get(entry.path);if(!item)return null;
+  return {title:item.title,start:entry.start,end:entry.end,desc:item.kind==="tv"?item.series||"TV episode":"Movie",estimated:entry.estimated};
+ }).filter(Boolean);
+}
 class VirtualTV{
  constructor({app,getSources,inSource}){
   this.app=app;this.getSources=getSources;this.inSource=inSource;
   this.base=path.join(app.getPath("userData"),"virtual-tv-v1");
   this.file=path.join(this.base,"channels.json");this.durationFile=path.join(this.base,"durations.json");
   this.presetMarker=path.join(this.base,"default-channels-v1.json");
+  this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
   this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;
   try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
+  try{const data=JSON.parse(fs.readFileSync(this.scheduleFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.schedules=data;}catch(_){}
   // Initial installation adds these once. Deleted presets never reappear
   // automatically, but Restore default channels remains available.
   if(!fs.existsSync(this.presetMarker)){
@@ -153,6 +226,18 @@ class VirtualTV{
  items(channel,catalog){
   return this.chosen(channel,catalog).map(item=>({...item,...this.duration(item)}));
  }
+ schedule(catalog,now){
+  const pools=new Map(this.channels.map(c=>[c.id,this.items(c,catalog)]));
+  // Keep enough history for the guide, plus a stable future schedule.
+  const start=Math.floor(now/3600)*3600-2*3600,end=Math.floor(now/3600)*3600+26*3600;
+  const plans=planSchedules(this.channels,pools,this.schedules,start,end);
+  const before=JSON.stringify(this.schedules),after=JSON.stringify(plans);
+  this.schedules=plans;
+  if(before!==after){
+   try{fs.mkdirSync(this.base,{recursive:true,mode:0o700});const temp=this.scheduleFile+"."+process.pid+".tmp";fs.writeFileSync(temp,after,{mode:0o600});fs.renameSync(temp,this.scheduleFile);}catch(_){}
+  }
+  return {pools,plans};
+ }
  async ensureServer(){
   if(this.server?.listening)return this.server.address().port;
   if(this.listening)return this.listening;
@@ -166,13 +251,13 @@ class VirtualTV{
  async status(){
   const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
 
-  const rows=[],programs=[];
+  const rows=[],programs=[],{pools,plans}=this.schedule(catalog,now);
   for(const c of this.channels){
-   const items=this.items(c,catalog),current=findItem(items,c.anchor,now);
+   const items=pools.get(c.id)||[],current=scheduledPoint(plans[c.id],items,now);
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
      guideId:"dk-virtual-"+c.id,categories:[c.preset==="cartoons"?"cartoons":c.preset==="classics"?"classics":c.kind==="movie"?"movies":"entertainment"],era:c.era,count:items.length,
      estimated:items.some(x=>x.estimated),current:current?.title||"",commercials:c.era==="classic"?"era-matched":"modern"});
-   programs.push(["dk-virtual-"+c.id,guide(items,c.anchor,now-3600,now+24*3600)]);
+   programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
 
   return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,
@@ -221,24 +306,31 @@ class VirtualTV{
   if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"});return res.end();}
   if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
-  const items=this.items(channel,this.catalog());if(!items.length)return res.writeHead(503).end("Channel has no media");
+  const initial=this.schedule(this.catalog(),Math.floor(Date.now()/1000));
+  if(!initial.pools.get(channel.id)?.length)return res.writeHead(503).end("Channel has no media");
   const client={res,child:null,stopped:false};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
   // or missing codec libraries must produce 503, not a blank playable channel.
-  let startedOutput=false,failed=false,previousIndex=-1,skipIndex=null,attempts=0;
+  let startedOutput=false,failed=false,previousStart=null,retryTimer=null;
   const fail=reason=>{if(failed||res.destroyed)return;failed=true;
    if(!res.headersSent)res.writeHead(503,{"Content-Type":"text/plain","Cache-Control":"no-store"});
    if(!res.writableEnded)res.end("My TV channel unavailable: "+reason);};
-  const stop=()=>{client.stopped=true;this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
+  const stop=()=>{client.stopped=true;clearTimeout(retryTimer);this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
   res.once("close",stop);
   const playNext=()=>{
    if(client.stopped||res.destroyed)return;
-   let point=findItem(items,channel.anchor,Date.now()/1000);if(!point)return res.end();
-    if(skipIndex!==null||point.index===previousIndex){
-     const index=skipIndex??((previousIndex+1)%items.length),item=items[index];
-     point={...item,index,offset:0,remaining:item.seconds};
-    }
-    skipIndex=null;previousIndex=point.index;let produced=false;
+   const now=Date.now()/1000,{pools,plans}=this.schedule(this.catalog(),Math.floor(now));
+   const point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
+   if(!point)return res.end();
+   if(point.start===previousStart){
+    // Avoid starting the next programme before its advertised airtime.
+    // Estimated durations can leave a gap; reconnect rather than show a
+    // different title from the guide when that gap is substantial.
+    const delay=Math.max(10,Math.ceil((point.end-now)*1000));
+    if(delay>5000)return res.end();
+    retryTimer=setTimeout(playNext,delay);return;
+   }
+   previousStart=point.start;let produced=false;
    // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
    const started=Date.now(),args=["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
     "-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k",
@@ -252,7 +344,7 @@ class VirtualTV{
    child.stderr.on("data",value=>{stderr=(stderr+value).slice(-1600);});
    child.stdout.on("data",buf=>{
     if(client.stopped||res.destroyed)return;
-    produced=true;attempts=0;clearTimeout(startup);
+    produced=true;clearTimeout(startup);
      if(!startedOutput){startedOutput=true;
      res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
     }
@@ -263,10 +355,7 @@ class VirtualTV{
     clearTimeout(startup);
     if(client.stopped||res.destroyed||failed)return;
     if(!produced||code!==0){
-      if(++attempts>=Math.min(4,items.length)){
-       fail(/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
-      }
-      skipIndex=(point.index+1)%items.length;
+      fail(/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
      }
      setImmediate(playNext);
    });
@@ -279,4 +368,4 @@ class VirtualTV{
   this.clients.clear();this.server?.close();this.server=null;
  }
 }
-module.exports={VirtualTV,findItem,guide};
+module.exports={VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide};

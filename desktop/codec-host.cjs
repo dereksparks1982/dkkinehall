@@ -1139,8 +1139,8 @@ function serve(req,res) {
   if(active.colourPlan)filters.push(active.colourPlan.expression);
   if(active.restoration)filters.push(...active.restoration.filters);
   if(active.spatial)filters.push(active.spatial.expression);
-  if(active.smoothing)filters.push("minterpolate=fps="+active.smoothing+":mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1");
-  if(active.cadenceFps)filters.push("fps=fps="+active.cadenceFps+":round=near");
+  if(active.smoothing)filters.push("minterpolate=fps="+(active.smoothingFilterRate||active.smoothing)+":mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1");
+  if(active.cadenceFps)filters.push("fps=fps="+(active.cadenceFilterRate||active.cadenceFps)+":round=near");
   let styledWork=null;
   const removeStyledWork=()=>{if(styledWork){try{fs.rmSync(styledWork,{recursive:true,force:true});}catch(_){}styledWork=null;}};
   if(active.styledSubtitle){
@@ -1404,12 +1404,22 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
       fieldPlan.algorithm=alternate;
     }
   }
-  const targetFps=smoothing==="auto"?(!network&&info.autoSmoothing?60:0):[24,25,30,50,60,120].includes(Number(smoothing))?Number(smoothing):0;
+  // NTSC-derived fractional frame rates require rational FFmpeg expressions,
+  // not decimal shorthand that slowly drifts on long programmes.
+  const fractionalTargets={"23.976":{fps:24000/1001,rate:"24000/1001"},
+    "29.97":{fps:30000/1001,rate:"30000/1001"},
+    "59.94":{fps:60000/1001,rate:"60000/1001"}};
+  const fractional=fractionalTargets[smoothing]||null;
+  const targetFps=fractional?fractional.fps:
+    smoothing==="auto"?(!network&&info.autoSmoothing?60:0):
+    [24,25,30,50,60,120].includes(Number(smoothing))?Number(smoothing):0;
+  const targetFilterRate=fractional?.rate||String(targetFps);
+  const fpsTolerance=fractional?0.002:0.5;
   const effectiveFps=info.sourceFps*(fieldPlan?.doubleRate?2:1);
-  const smoothFps=info.hasVideo&&!frameStep&&targetFps&&effectiveFps&&effectiveFps<targetFps-0.5?targetFps:0;
+  const smoothFps=info.hasVideo&&!frameStep&&targetFps&&effectiveFps&&effectiveFps<targetFps-fpsTolerance?targetFps:0;
   // Lower output frame rates use timestamp-aware decimation, never interpolation.
   // This preserves programme duration and audio sync (not slow-motion playback).
-  const cadenceFps=info.hasVideo&&!frameStep&&targetFps&&effectiveFps&&effectiveFps>targetFps+0.5?targetFps:0;
+  const cadenceFps=info.hasVideo&&!frameStep&&targetFps&&effectiveFps&&effectiveFps>targetFps+fpsTolerance?targetFps:0;
   if(smoothFps){
     if(!smoothingCapability)smoothingCapability=processOutput(binary("ffmpeg"),["-hide_banner","-filters"],8000)
       .then(filters=>/\bminterpolate\s+V->V\b/.test(filters)).catch(error=>{smoothingCapability=null;throw error;});
@@ -1437,7 +1447,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   const token=crypto.randomBytes(24).toString("hex");
   session={token,path:target,sequence,dvd,network,transport,rtspOptions:transport==="rtsp"?require("./library-host.cjs").rtspOptions(localPath.token):null,networkToken:network?localPath.token:null,position,duration:info.duration,format:selectedFormat,hardware,hardwareMode:hardware?"vaapi-pending":selectedFormat==="mp4"&&copyVideo?"copy":"software",hardwareFallback:false,decoderStalled:false,decodeSpeed:null,
     encoder:available.h264Encoder,audioOrdinal,audioAdvance,hasVideo:info.hasVideo,hasAudio:info.hasAudio,videoStreamIndex:info.videoStreamIndex,videoOrdinal:ordinal,
-    copyVideo:selectedFormat==="mp4"&&copyVideo,copyAudio,audioOutput,deinterlace:filterMode,deinterlaceFilter:fieldPlan?.expression||null,smoothing:smoothFps,cadenceFps,bitmapSubtitle,styledSubtitle,hdrPlan,colourPlan,restoration,spatial,
+    copyVideo:selectedFormat==="mp4"&&copyVideo,copyAudio,audioOutput,deinterlace:filterMode,deinterlaceFilter:fieldPlan?.expression||null,smoothing:smoothFps,smoothingFilterRate:smoothFps?targetFilterRate:null,cadenceFps,cadenceFilterRate:cadenceFps?targetFilterRate:null,bitmapSubtitle,styledSubtitle,hdrPlan,colourPlan,restoration,spatial,
     process:null,response:null};
   return {...info,position,format:selectedFormat,deinterlace:filterMode||"off",smoothing:smoothFps||cadenceFps,frameRateProcessing:smoothFps?"interpolation":cadenceFps?"cadence":"off",hdrToneMapping:hdrPlan?.curve||"off",hdrUnavailable,colourMode:colourPlan?.mode||"off",colourUnavailable,restorationMode:restoration?.mode||"off",restorationUnavailable,spatialMode:spatial?.mode||"off",spatialUnavailable,
     selectedVideoTrack:ordinal,copyVideo:session.copyVideo,copyAudio:session.copyAudio,outputAudioChannels:info.hasAudio?audioOutput.channels:0,
@@ -2403,7 +2413,7 @@ function install(win,contents=win?.webContents) {
     const style=styledOptions&&typeof styledOptions==="object"?{delay:Number(styledOptions.delay),rate:Number(styledOptions.rate),external:subtitleIndex===-2?await resolveSource(styledOptions.external,checkVideo):null}:null;
     return start(await resolvePlaybackSource(localPath),
       offset,format,audioIndex,frameStep===true,deinterlaceModes.includes(deinterlace)?deinterlace:"off",
-      ["auto","24","25","30","50","60","120"].includes(smoothing)?smoothing:"off",Number.isInteger(subtitleIndex)?subtitleIndex:-1,hardwareEnabled!==false,hdrModes.includes(hdrMode)?hdrMode:"off",restorationModes.includes(restorationMode)?restorationMode:"off",spatialOptions&&typeof spatialOptions==="object"?{mode:spatialOptions.mode,yaw:spatialOptions.yaw,pitch:spatialOptions.pitch,fov:spatialOptions.fov}:null,audioAdvanceMs,style,Number.isInteger(videoIndex)?videoIndex:0);
+      ["auto","23.976","24","25","29.97","30","50","59.94","60","120"].includes(smoothing)?smoothing:"off",Number.isInteger(subtitleIndex)?subtitleIndex:-1,hardwareEnabled!==false,hdrModes.includes(hdrMode)?hdrMode:"off",restorationModes.includes(restorationMode)?restorationMode:"off",spatialOptions&&typeof spatialOptions==="object"?{mode:spatialOptions.mode,yaw:spatialOptions.yaw,pitch:spatialOptions.pitch,fov:spatialOptions.fov}:null,audioAdvanceMs,style,Number.isInteger(videoIndex)?videoIndex:0);
   });
   ipcMain.handle("dk-codec:stop",async event=>{
     if(!onlyWindow(event))return;

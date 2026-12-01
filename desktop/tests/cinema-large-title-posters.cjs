@@ -1,6 +1,7 @@
 "use strict";
-/* Oversized title covers are scoped to dedicated Movies / TV Shows pages.
- * Does not affect episode stills, the Home shelves or list rows. */
+/* Oversized title covers on both dedicated Movies / TV Shows pages and their
+ * corresponding Home shelves. Episode stills, the history shelves and list
+ * rows retain their independent layouts. */
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.resolve(__dirname,"../..");
@@ -16,7 +17,13 @@ assert(css.includes('repeat(auto-fill,minmax(min(100%,clamp(240px,21.5vw,340px))
 assert(css.includes('@media(max-width:700px)'));
 assert(css.includes('repeat(auto-fill,minmax(min(100%,180px),1fr))!important'));
 assert(html.includes('library-home.js?v=20261201-large-posters21'));
-assert(html.includes('library-home.css?v=20261201-large-posters21'));
+assert(html.includes('library-home.css?v=20261201-home-shelves23'));
+assert(css.includes('.dk-cinema-home #dkCinemaShelves .dk-cinema-shelf{'),"Home movie and TV shelves share a grid");
+assert(css.includes('repeat(auto-fill,minmax(min(100%,clamp(240px,23vw,340px)),1fr))!important'),"Home title cards are larger");
+assert(css.includes('.dk-cinema-home #dkCinemaShelves .dk-cinema-shelf[hidden]'),"Home shelves remain collapsible");
+assert(css.includes('.dk-cinema.dk-library-list-view :is(#libraryCollection,#continueWatching,#libraryUpNext,#dkCinemaShelf-movie,#dkCinemaShelf-tv)'),"List view keeps its separate sizing");
+assert(css.includes('#continueWatching > .library-card > .library-poster'),"Continue Watching keeps its scene images");
+assert(css.includes('#libraryUpNext > .library-card > .library-poster'),"Up Next keeps its scene images");
 // Existing episode-state assignment remains unchanged; only title grids grow.
 assert(js.includes('list.classList.toggle("dk-cinema-episodes",!!(tv&&selectedSeries))'));
 console.log("Dedicated Movies and TV series large poster layout contract PASS");

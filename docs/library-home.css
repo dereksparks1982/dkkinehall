@@ -1389,8 +1389,11 @@ html.dk-standalone .dk-cinema-home #dkCinemaShelves > .library-section::before{
  background:linear-gradient(90deg,#d5e1ef95,#82a4c0a0 40%,transparent);
  border-radius:99px;box-shadow:none;
 }
+/* HOME only: both "Your Movies" and "Your TV Shows" posters grow to roughly
+ * twice their old width. Dedicated collection tabs retain their current grid;
+ * the history shelves and episode stills are untouched. */
 html.dk-standalone .dk-cinema-home #dkCinemaShelves .dk-cinema-shelf{
- display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;
+ display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(240px,23vw,340px)),1fr))!important;
  grid-auto-columns:auto!important;grid-auto-flow:row!important;
  gap:18px 14px!important;overflow:visible!important;
 }

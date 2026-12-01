@@ -80,11 +80,29 @@ const localized=(record,field,fallback="")=>record?.localizations?.[lang()]?.[fi
 const localizedRecord=record=>({...record,title:localized(record,"title",record?.title),details:{...record?.details,description:localized(record,"description",record?.details?.description)}});
 const localizedSearch=record=>["en","ru"].map(code=>record?.localizations?.[code]?.title).filter(Boolean);
 const displaySeriesName=row=>localized(seriesMetadata.get(seriesKey(row.series)),"title",row.series||row.title);
+let libraryNoticeTimer=null,libraryNoticeFadeTimer=null;
 const status=(en,ru=null,error=false)=>{
-  const node=$("libraryStatus");
+  const node=$("libraryStatus");if(!node)return;
+  clearTimeout(libraryNoticeTimer);clearTimeout(libraryNoticeFadeTimer);
+  node.classList.remove("dk-status-leaving");
   node.textContent=ru?say(en,ru):en;
   node.classList.toggle("error",error);
   node.classList.toggle("dk-cinema-idle",en==="Library loaded from local cache."&&!error);
+  node.setAttribute("role",error?"alert":"status");
+  if(error){
+    // The previous 12px red status was illegible over movie artwork.
+    // Keep playback errors visible long enough to read, then fade them.
+    const message=node.textContent;
+    libraryNoticeTimer=setTimeout(()=>{
+      if(node.textContent!==message||!node.classList.contains("error"))return;
+      node.classList.add("dk-status-leaving");
+      libraryNoticeFadeTimer=setTimeout(()=>{
+        if(node.textContent!==message)return;
+        node.textContent="";node.classList.remove("error","dk-status-leaving");
+        node.setAttribute("role","status");
+      },350);
+    },8500);
+  }
 };
 const nameSort=(a,b)=>String(a).localeCompare(String(b),undefined,{
   numeric:true,sensitivity:"base"
@@ -1039,8 +1057,9 @@ async function openVideo(row){
     if(!child)location.assign(page.href);
     else child.focus();
   }catch(error){
-    status("Could not open the video player.",
-      "Не удалось открыть окно проигрывателя.",true);
+    console.error("[DK Kinehall] Library media launch failed:",error);
+    status("Could not open the video player. Please try again.",
+      "Не удалось открыть проигрыватель. Повторите попытку.",true);
   }
 }
 function switchMode(value){

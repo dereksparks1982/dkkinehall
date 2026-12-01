@@ -41,7 +41,7 @@ assert(js.includes('window.addEventListener("dk-live-route-change"'),"Navigating
 assert(tv.includes("function openRecordings(){open();void showDVR();}"),"Live TV exports Recordings route");
 assert(tv.includes('panel.parentElement.classList.remove("dk-live-recordings")'),"Recording selection clears on exit");
 assert(tv.includes("window.DKLiveTV={open,openRecordings,close,syncTabs}"),"Live TV route remains exposed");
-assert(html.includes("library-home.css?v=20261201-sidebar-recordings1"),"Library CSS asset version updated");
+assert(html.includes("library-home.css?v=20261201-home-blue2"),"Library CSS asset version updated");
 assert(html.includes("library-home.js?v=20261201-sidebar-recordings1"),"Library JS asset version updated");
 assert(html.includes("live-tv.js?v=20261201-sidebar-recordings1"),"Live TV JS asset version updated");
 

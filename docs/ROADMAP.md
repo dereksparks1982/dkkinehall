@@ -1,3 +1,9 @@
+## 1.47.0 Duplicate Manager and shared window controls (2026-12-01)
+
+Replaced the possible-duplicates report with per-copy Play, Keep, Show in Folder, File Information (on-demand resolution/codec) and Move to Trash; group Keep All and Skip, plus manual reopening from Settings maintenance. Native deletion for this manager is Trash-only, with confirmation and existing path revalidation; no automatic removal or permanent deletion. Matches remain title/episode candidates, not byte-verified identical files. Shared larger standalone HTML dialogs now use Player's ◢ and ↺ glyphs, 25px styling, anchored top-left resizing, zoom-adjusted coordinates, pointer capture cleanup and heading movement where supported. Reset restores original position/size; removed competing Discover drag handler. Compact/excluded dialogs retain existing behavior. Source committed; installed cursor tracking, other custom non-dialog surfaces, packaging and release tagging require acceptance.
+
+---
+
 ## 1.46.0 Movie detail action parity (2026-12-01)
 
 Left-click movie details now include an expanded Movie Options section populated from the same action configuration as the right-click menu. Reuse existing handlers, availability checks and deletion confirmations; retain Play, Add to Queue, Back and movie details. The redundant Movie Details action is omitted because details are already open; Continue Watching and Up Next removal remain specific to their respective shelves. Actions close the detail window before invoking existing handlers so nested dialogs and confirmations remain accessible. Installed UI, packaging and tagging remain unverified.

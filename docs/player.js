@@ -3494,7 +3494,7 @@
       screen.append(logoOverlay);
       const row=document.createElement("div");row.className="dk-video-logo-settings";
       row.dataset.mediaOnly="true";
-      const heading=document.createElement("strong");heading.textContent="Video logo overlay";
+      const heading=document.createElement("strong");heading.textContent="Video overlays";
       const logoInput=document.createElement("input");logoInput.type="file";
       logoInput.id="pictureLogoFile";logoInput.accept="image/png,image/jpeg,image/webp";
       logoInput.hidden=true;
@@ -3596,7 +3596,102 @@
         size.input.value="20";size.output.textContent="20%";
         pos.value="top-right";saveLogoOptions();
       });
-      row.append(heading,fileActions,posLabel,pos,opacity.wrap,size.wrap,help);
+      // VideoLAN-style marquee text shares this one overlay section with logos.
+      // Use textContent (never HTML) and source-frame-relative coordinates.
+      const marqueeKey="dk-kinehall.picture-marquee.v1";
+      const marqueeSaved=read(marqueeKey,{})||{};
+      const marqueePrefs={
+        text:typeof marqueeSaved.text==="string"?marqueeSaved.text.slice(0,120):"",
+        position:logoEngine.placements.some(p=>p[0]===marqueeSaved.position)?marqueeSaved.position:"bottom-left",
+        fontSize:Number.isFinite(marqueeSaved.fontSize)?Math.max(12,Math.min(54,marqueeSaved.fontSize)):24,
+        opacity:Number.isFinite(marqueeSaved.opacity)?Math.max(0,Math.min(100,marqueeSaved.opacity)):100,
+        color:typeof marqueeSaved.color==="string"&&/^#[0-9a-f]{6}$/i.test(marqueeSaved.color)?marqueeSaved.color:"#ffffff"
+      };
+      const marqueeOverlay=document.createElement("span");marqueeOverlay.id="dkVideoMarqueeOverlay";
+      marqueeOverlay.setAttribute("aria-hidden","true");marqueeOverlay.hidden=true;
+      screen.append(marqueeOverlay);
+      const marqueeTitle=document.createElement("strong");marqueeTitle.textContent="Text overlay";
+      const marqueeLabel=document.createElement("label");marqueeLabel.htmlFor="pictureMarqueeText";
+      marqueeLabel.textContent="Text shown over the video";
+      const marqueeText=document.createElement("input");marqueeText.id="pictureMarqueeText";
+      marqueeText.type="text";marqueeText.maxLength=120;marqueeText.value=marqueePrefs.text;
+      marqueeText.placeholder="Leave blank to disable";
+      const marqueePosLabel=document.createElement("label");marqueePosLabel.htmlFor="pictureMarqueePosition";
+      marqueePosLabel.textContent="Text position";
+      const marqueePosition=document.createElement("select");marqueePosition.id="pictureMarqueePosition";
+      for(const [value,label] of logoEngine.placements){
+        const option=document.createElement("option");option.value=value;option.textContent=label;marqueePosition.append(option);
+      }
+      marqueePosition.value=marqueePrefs.position;
+      const marqueeOpacity=makeRange("pictureMarqueeOpacity","Text opacity",0,100,marqueePrefs.opacity,"%");
+      const marqueeFont=makeRange("pictureMarqueeFontSize","Text size",12,54,marqueePrefs.fontSize,"px");
+      const marqueeColorLabel=document.createElement("label");marqueeColorLabel.htmlFor="pictureMarqueeColor";
+      marqueeColorLabel.textContent="Text color";
+      const marqueeColor=document.createElement("input");marqueeColor.type="color";
+      marqueeColor.id="pictureMarqueeColor";marqueeColor.value=marqueePrefs.color;
+      const marqueeHelp=document.createElement("p");marqueeHelp.className="helper";
+      marqueeHelp.textContent="Optional static text overlay, separate from subtitles. Display-only; not written to the original video, screenshots or recordings.";
+      const saveMarquee=()=>write(marqueeKey,marqueePrefs);
+      const renderMarquee=()=>{
+        if(!marqueePrefs.text.trim()||!current()||state.stopped||
+          screen.classList.contains("empty")||screen.classList.contains("audio")||
+          !(media.videoWidth>0&&media.videoHeight>0)){
+          marqueeOverlay.hidden=true;return;
+        }
+        marqueeOverlay.hidden=false;marqueeOverlay.style.visibility="hidden";
+        marqueeOverlay.style.fontSize=marqueePrefs.fontSize+"px";
+        marqueeOverlay.style.color=marqueePrefs.color;
+        marqueeOverlay.style.opacity=String(marqueePrefs.opacity/100);
+        marqueeOverlay.textContent=marqueePrefs.text;
+        marqueeOverlay.style.maxWidth=Math.max(1,screen.clientWidth*.8)+"px";
+        const measured=marqueeOverlay.getBoundingClientRect();
+        const rect=logoEngine.placeBox({
+          width:screen.clientWidth,height:screen.clientHeight,
+          sourceWidth:media.videoWidth,sourceHeight:media.videoHeight,
+          boxWidth:measured.width,boxHeight:measured.height,
+          position:marqueePrefs.position,fit:getComputedStyle(media).objectFit
+        });
+        if(!rect){marqueeOverlay.hidden=true;return;}
+        marqueeOverlay.style.left=rect.left+"px";marqueeOverlay.style.top=rect.top+"px";
+        marqueeOverlay.style.width=rect.width+"px";marqueeOverlay.style.visibility="visible";
+      };
+      marqueeText.addEventListener("input",()=>{
+        marqueePrefs.text=marqueeText.value.slice(0,120);renderMarquee();
+      });
+      marqueeText.addEventListener("change",saveMarquee);
+      marqueePosition.addEventListener("change",()=>{
+        marqueePrefs.position=marqueePosition.value;saveMarquee();renderMarquee();
+      });
+      marqueeOpacity.input.addEventListener("input",()=>{
+        marqueePrefs.opacity=Number(marqueeOpacity.input.value);
+        marqueeOpacity.output.textContent=marqueePrefs.opacity+"%";renderMarquee();
+      });
+      marqueeOpacity.input.addEventListener("change",saveMarquee);
+      marqueeFont.input.addEventListener("input",()=>{
+        marqueePrefs.fontSize=Number(marqueeFont.input.value);
+        marqueeFont.output.textContent=marqueePrefs.fontSize+"px";renderMarquee();
+      });
+      marqueeFont.input.addEventListener("change",saveMarquee);
+      marqueeColor.addEventListener("input",()=>{
+        marqueePrefs.color=marqueeColor.value;saveMarquee();renderMarquee();
+      });
+      for(const event of ["loadedmetadata","resize","emptied"]){
+        media.addEventListener(event,renderMarquee);
+      }
+      screen.addEventListener("fullscreenchange",renderMarquee);
+      window.addEventListener("resize",renderMarquee);
+      if(typeof ResizeObserver==="function")new ResizeObserver(renderMarquee).observe(screen);
+      section.addEventListener("dk-picture-reset",()=>{
+        Object.assign(marqueePrefs,{text:"",position:"bottom-left",fontSize:24,opacity:100,color:"#ffffff"});
+        marqueeText.value="";marqueePosition.value="bottom-left";
+        marqueeOpacity.input.value="100";marqueeOpacity.output.textContent="100%";
+        marqueeFont.input.value="24";marqueeFont.output.textContent="24px";
+        marqueeColor.value="#ffffff";marqueeOverlay.hidden=true;saveMarquee();
+      });
+      const logoSubheading=document.createElement("strong");logoSubheading.textContent="Logo image";
+      row.append(heading,logoSubheading,fileActions,posLabel,pos,opacity.wrap,size.wrap,help,
+        marqueeTitle,marqueeLabel,marqueeText,marqueePosLabel,marqueePosition,
+        marqueeOpacity.wrap,marqueeFont.wrap,marqueeColorLabel,marqueeColor,marqueeHelp);
       section.append(row);
     }
     const reset=document.createElement("button");

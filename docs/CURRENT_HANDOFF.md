@@ -6,7 +6,7 @@ Updated 2026-12-01. This file replaces older, superseded handoff instructions. D
 - Repository: https://github.com/dereksparks1982/dkkinehall ; **single main branch**, no GitHub Actions, no experimental release branch. User says **build** to authorize changes. Do not supply local-update commands unless requested. No gratuitous version bump.
 - **Priority shifted to DVR and Live TV. VLC parity is shelved.** Integrate parts thoughtfully, prefer original reliable Player, existing indexer, tuner, current IPTV guide, native P2P/yt-dlp DVR.
 - **Virtual television networks**: always advancing clock-based movies/episodes; central Live TV EPG. Normal channels get *modern/current* commercials so user can stay informed. Only retro-specific channels get era-matched commercials. Commercial insertion/source discovery must be automatic, not manual. Current code has scheduling foundation but NO automatic ad content feed.
-- Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
+- Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. The existing `dkNavRecordings` destination is visibly named **DVR Center**, with the same route/icon/selection behavior; do not rename the stable code ID. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
 - Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.
 
 ## Current committed source

@@ -1874,3 +1874,7 @@ html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.dk-sta
 html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.error.dk-status-operation{border:2px solid #f0b65a!important}
 html.dk-standalone .library-scan-issues:not([hidden]){background:#17243b;color:#fff;padding:12px 16px;border-radius:8px;font-size:16px;line-height:1.5}
 html.dk-standalone .library-scan-issues summary{color:#fff;font-weight:700}
+
+/* Keep the adjacent collection scan control usable while scanning. */
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading button.dk-cinema-rescan.dk-scan-running{background:#8b2332!important;color:#fff!important;border-color:#c75a68!important;opacity:1!important;cursor:pointer!important}
+html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading button.dk-cinema-rescan.dk-scan-running:hover{background:#a52d3f!important;color:#fff!important}

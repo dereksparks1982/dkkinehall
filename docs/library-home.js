@@ -1627,17 +1627,28 @@ function showScanIssues(errors){
     list.append(fragment);
   };
 }
+function syncScanButton(){
+ const button=cinema?.rescan;
+ if(!button)return;
+ const label=scanning?"Stop Scan":mode==="tv"?"Scan TV":"Scan Movies";
+ button.textContent=label;
+ button.setAttribute("aria-label",scanning?"Stop the current library scan":mode==="tv"?"Scan TV Shows folders":"Scan Movies folders");
+ button.setAttribute("aria-pressed",String(scanning));
+ button.classList.toggle("dk-scan-running",scanning);
+ button.disabled=maintaining&&!scanning;
+}
 async function scan(manual=false,scopeKind=null){
   if(scopeKind!==null&&!["movie","tv"].includes(scopeKind))return;
   if(maintaining)return;
   if(scanning){
     controller?.abort();
-    if(nativeBridge)void nativeBridge.cancelScan();
+    status("Stopping library scan…","Остановка проверки медиатеки…");
+    if(nativeBridge)void nativeBridge.cancelScan().catch(()=>{});
     return;
   }
   scanning=true;controller=new AbortController();
   status("Preparing library scan…","Подготовка проверки медиатеки…");
-  if(cinema?.rescan)cinema.rescan.disabled=true;
+  syncScanButton();
   if(nativeBridge)showScanIssues([]);
   if(nativeBridge?.internalPages)void nativeBridge.setScanState(true).catch(()=>{});
   $("scanLibrary").textContent=say("Stop Scan","Остановить");
@@ -1653,7 +1664,9 @@ async function scan(manual=false,scopeKind=null){
         status(scopeKind==="tv"?"Add a TV Shows folder before rescanning.":scopeKind==="movie"?"Add a Movies folder before rescanning.":"Add a Movies or TV Shows folder before scanning.");
         return;
       }
+      if(controller.signal.aborted){status("Scan stopped.");return;}
       stopListening=nativeBridge.onScanProgress(progress=>{
+        if(controller.signal.aborted)return;
         status("Scanning assigned folders: "+Number(progress.found||0).toLocaleString("en-US")+" videos found…",
           "Проверка выбранных папок: найдено видео "+progress.found+"…");
       });
@@ -1745,7 +1758,7 @@ async function scan(manual=false,scopeKind=null){
     if(nativeBridge?.internalPages)void nativeBridge.setScanState(false).catch(()=>{});
     $("scanLibrary").textContent=say("Scan Library","Проверить медиатеку");
     $("scanLibrary").setAttribute("aria-pressed","false");
-    if(cinema?.rescan)cinema.rescan.disabled=false;
+    syncScanButton();
   }
 }
 async function openLibraryManagement(){
@@ -3055,11 +3068,12 @@ function setupCinema(){
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Both actions appear beside each other, only on Movies and TV pages.
- const rescan=cinemaButton("Rescan Movies","Rescan Movies",()=>{
-  if(!scanning&&!maintaining)void scan(true,mode);
+ const rescan=cinemaButton("Scan Movies","Scan Movies",()=>{
+  if(scanning||!maintaining)void scan(true,mode);
  },"btn dk-cinema-rescan");
  rescan.id="dkCinemaRescan";rescan.hidden=true;
- rescan.setAttribute("aria-label","Rescan Movies folders");
+ rescan.setAttribute("aria-label","Scan Movies folders");
+ rescan.setAttribute("aria-pressed","false");
  const collectionHead=$("collectionTitle").closest(".section-heading");
  const collectionView=makeViewSwitch(collectionViewKey,"Collection",collectionHead.closest(".library-section"));
  collectionHead.append(collectionView,addFolder,rescan);
@@ -3153,11 +3167,9 @@ function syncCinema(){
  if(home&&!live)decorateDiscover();
  n.addFolder.hidden=home||watch||collections||live;
  n.rescan.hidden=n.addFolder.hidden||studioOpen;
- n.rescan.disabled=scanning||maintaining;
+ syncScanButton();
  if(!n.addFolder.hidden){
   n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");
-  n.rescan.textContent=mode==="tv"?"Rescan TV":"Rescan Movies";
-  n.rescan.setAttribute("aria-label",mode==="tv"?"Rescan TV Shows folders":"Rescan Movies folders");
  }
  $("continueSection").hidden=!home||live;
  $("libraryUpNextSection").hidden=!home||live;

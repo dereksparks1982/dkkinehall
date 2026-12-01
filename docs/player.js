@@ -1152,13 +1152,13 @@
   };
   if(modernTransport){
     for(const id of ["previous","rewind10","forward10","stop","next"])setTransportGlyph(id,id);
-    setTransportGlyph("playPause","play");
+    setTransportGlyph("playPause","pause");
   }
   const updateButtons = () => {
     const item = current();
     const isPlaying = !!item && (!media.paused&&!media.ended||item.kind==="network"&&item.autoplayRequested&&item.streamBuffering&&!state.stopped);
-    if(modernTransport)setTransportGlyph("playPause",isPlaying?"pause":"play");
-    else byId("playPause").textContent = isPlaying ? "⏸" : "▶";
+    if(modernTransport)setTransportGlyph("playPause",isPlaying?"play":"pause");
+    else byId("playPause").textContent = isPlaying ? "▶" : "⏸";
     byId("playPause").classList.toggle("is-playing", isPlaying);
     byId("playPause").setAttribute("aria-label", isPlaying ? "Pause" : "Play");
     byId("playPause").title = isPlaying ? "Pause" : "Play";

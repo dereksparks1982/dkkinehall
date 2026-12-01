@@ -2997,7 +2997,7 @@
         if(!result?.saved){status("No accessible local files were saved.");return;}
         status("Up Next playlist saved: "+result.filename+" · "+result.saved+" files"+
           (result.skipped?" · "+result.skipped+" skipped":""),true);
-      }catch(_){status("Could not save this playlist. Choose a new .m3u8 filename and try again.");}
+      }catch(_){status("Could not save this playlist. Choose a new playlist filename and try again.");}
       finally{importing=false;buttons.forEach(button=>button.disabled=false);}
     };
     for(const [anchor,mode] of [["openEmpty","open"],["addQueueFiles","queue"]]){

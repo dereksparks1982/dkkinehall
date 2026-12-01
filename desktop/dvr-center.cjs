@@ -281,8 +281,9 @@ class DVRCenter{
   for(const job of this.jobs){
    if(job.kind==="p2p"&&this.peers.has(job.id))this.applyBandwidth(job);
    if(job.state!=="queued")continue;
-   if(job.kind==="youtube"&&tools.youtube&&y<2){y++;this.launchYoutube(job,tools.youtube);}
-   if(job.kind==="p2p"&&tools.p2p&&p<2){p++;this.launchP2P(job,tools.p2p);}
+   const failLaunch=error=>{job.state="failed";job.error=cleanError(error?.message||error);job.speed=0;this.changed();};
+   if(job.kind==="youtube"&&tools.youtubePath&&y<2){y++;try{this.launchYoutube(job,tools.youtubePath);}catch(error){failLaunch(error);}}
+   if(job.kind==="p2p"&&tools.p2pPath&&p<2){p++;void this.launchP2P(job,tools.p2pPath).catch(failLaunch);}
   }
  }
  launchYoutube(job,bin){

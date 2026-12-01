@@ -1,3 +1,7 @@
+## 2026-11-30 — VLC Posterize added inside original Picture Enhancements
+
+Filled the missing VLC video Color → Posterize gap as an additive display-only SVG component-transfer filter. The new `docs/video-posterize.js` helper creates discrete, monotonically increasing RGB transfer tables for 2–256 levels; 0 is Off. `docs/player.js` extends the existing Picture Enhancements specification array, existing video filter string and existing per-video/default/preset/reset behavior. `docs/index.html` loads the helper before the original player, and `maintenance/sync_original_runtime.py` includes the file. Regression `desktop/tests/vlc-picture-posterize.cjs` checks quantization, off bypass, the original picture reset, one grouped control, and no audio/decoder alteration. No separate menu, no codec replacement, no version increment or native Ubuntu acceptance claimed.
+
 # Development history
 
 ## 2026-11-30 — optional room spatializer added alongside existing Audio Enhancements

@@ -9,6 +9,24 @@ Updated 2026-12-01. This file replaces older, superseded handoff instructions. D
 - Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. The existing `dkNavRecordings` destination is visibly named **DVR Center**, with the same route/icon/selection behavior; do not rename the stable code ID. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
 - Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.
 
+## Unified Classic DVR Center build, 2026-12-01 (latest)
+
+User approved one interface for yt-dlp downloads, torrents/magnets, and current Live TV recordings/schedules, modeled on traditional µTorrent Classic. Keep Kinehall's established player and engines, no duplicate managers. Sidebar DVR Center must stay on one line, and every sidebar navigation button has identical size.
+
+**Committed source:**
+- `docs/dvr-center.js` replaced the previous tall card list with one compact sortable 10-column job table, category pane, selection, shared job toolbar, responsive status footer, and keyboard/draggable lower inspector with General/Files/Peers/Trackers/Recording/Activity. P2P file priorities, reannounce/recheck, speed/seed controls, preview command remain in proper context. TV row cancellation and series rules use original Live TV DVR bridge. yt-dlp / P2P statuses still use the real native DVR Center bridge. Source strings use textContent, not innerHTML. Background refresh preserves selection, scroll positions and active edit inputs.
+- `docs/dvr-center.css`: compact desktop style integrated with current dark Kinehall colors, not a standalone separate app.
+- `docs/library-home.css`: expanded navigation width and exact same button heights. Labels including DVR Center are nowrap with desktop sizing; selected-white/unselected-blue and red Player remain unchanged.
+- `docs/library.html`: revisioned DVR JS/CSS and sidebar CSS for installed-cache updates.
+- `desktop/tests/dvr-unified-workspace.cjs`: deterministic mixed-job display and TV cancel routing check; `desktop/tests/library-sidebar-selected-color.cjs`: nav geometry check.
+- `README.md`, `docs/ROADMAP.md`, `docs/DVR_INTEGRATION_PLAN.md`: concise public description and detailed technical roadmap.
+
+**Scope truth:** Single UI now combines existing downloadable yt-dlp/P2P jobs with existing IPTV TV-DVR scheduled/recording jobs. It does not add unsupported native commands to the TV recorder. Recording from virtual channels, direct antenna programme scheduling, and screen capture feeding the DVR job database are still separate backend integration tasks. Real Ubuntu acceptance of installed UI, torrent libtorrent runtime and TV recordings remains outstanding. No additional developer branch, GitHub Actions, cloud sign-in or destructive changes to media files.
+
+**Next:** complete source checks, use original `maintenance/update_existing_linux.sh` to update the installed app when user requests, verify UI/torrent downloader/TV scheduler, then add truly supported antenna, virtual channel and screen-capture job adapters rather than pretending those were integrated.
+
+---
+ 
 ## Live TV reliability repair, 2026-12-01
 
 Owner supplied screenshots showing: failed public channels (BBC Food/Buzzr), failed newly created local virtual network even while its guide showed The Americans/Dr No, absent World TV / antenna guide content, a large upper-left network error toast overlapping live replay buttons.

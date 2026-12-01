@@ -2735,6 +2735,12 @@ function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections";
  n.shell.classList.toggle("dk-cinema-home",home&&!live);n.shell.classList.toggle("dk-cinema-watch",watch&&!live);
  n.shell.classList.toggle("dk-library-list-view",libraryView==="list");
+ // On browsing pages keep the larger Cards/List controls in a separate
+ // row immediately under the search/filter bar. Home has no visible search
+ // bar by default, so retain its switch in the heading to protect shelf space.
+ if(home)n.heading.parentElement.append(n.viewSwitch);
+ else n.filters.after(n.viewSwitch);
+ n.viewSwitch.classList.toggle("dk-library-view-under-filters",!home);
  n.viewSwitch.hidden=live;
  for(const b of n.viewSwitch.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===libraryView));
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;

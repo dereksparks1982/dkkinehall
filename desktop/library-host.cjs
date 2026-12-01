@@ -1272,6 +1272,29 @@ async function grantNetwork(id,value){
   return {token,src:"http://127.0.0.1:"+port+"/media/"+token};
 }
 // Public stream grants are session-scoped; redirects and HLS resources are validated individually.
+// Check a selected broadcaster before handing control to Player. A valid
+// URL is not proof of a working channel. Preserve DNS/redirect protections.
+async function preflightLiveStream(value,headers=null){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
+ let reply=null;
+ try{
+  const opened=await followStream(value,null,{signal:controller.signal,timeout:7000,headers:sanitizeTVHeaders(headers)});
+  reply=opened.reply;
+  const code=reply.statusCode;
+  if(code!==200&&code!==206)throw Error([401,403,451].includes(code)?"Broadcaster denied access":[404,410].includes(code)?"Channel stream no longer exists":"Broadcaster returned HTTP "+code);
+  const mime=String(reply.headers["content-type"]||"").split(";")[0].trim().toLowerCase();
+  const manifest=hlsMime(mime)||/\.m3u8?(?:$)/i.test(opened.url.pathname)||mime==="text/plain";
+  if(manifest){
+   const head=await boundedBody(reply,512*1024);
+   reply=null;
+   if(!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(head.toString("utf8"))||!/#EXT-X-/i.test(head.toString("utf8")))throw Error("Broadcaster did not return a valid live playlist");
+  }else if(/^(?:text\/html|application\/(?:json|xml)|text\/xml)$/.test(mime)){
+   throw Error("Broadcaster returned a web page instead of video");
+  }
+  return true;
+ }finally{reply?.destroy();clearTimeout(timer);}
+}
+
 async function grantExplicitLiveStream(value,headers=null){
  const u=new URL(value);
  if(privateIPv4(u.hostname)){
@@ -6136,11 +6159,12 @@ function install(originalWindow,originalPlayer){
     let grant=null;
     try{
       const candidates=kind==="url"?[value,...(Array.isArray(alternates)?alternates.slice(0,2):[])]:[value];
-      let selected=-1;
+      let selected=-1,lastChannelError=null;
       for(let i=0;i<candidates.length;i++){
         if(typeof candidates[i]!=="string"||candidates[i].length>4096)continue;
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
+          if(kind==="url")await preflightLiveStream(candidates[i],httpHeaders);
           grant=kind==="virtual"?await (async()=>{
             const status=await virtualTV.status(),row=status.rows.find(r=>r.id===candidates[i]);
             if(!row)throw Error("Virtual channel unavailable");
@@ -6149,9 +6173,9 @@ function install(originalWindow,originalPlayer){
             networkGrants.set(token,{virtual:row.url,clients:new Set()});
             return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual"};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders);selected=i;break;
-        }catch(error){if(kind==="atsc")throw error;}
+        }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }
-      if(!grant)throw Error("No compatible stream address");
+      if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");
       const entry=networkGrants.get(grant.token);
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);

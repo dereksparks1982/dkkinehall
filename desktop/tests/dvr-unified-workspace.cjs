@@ -18,6 +18,8 @@ assert(src.includes('command("file-priority"')&&src.includes('tvCommand("cancel"
 assert(src.includes('tvCommand("remove-job",job.id)'),"Finished TV history can be cleared without deleting media");
 assert(read("desktop/library-host.cjs").includes('action==="remove-job"'),"Native TV history-only action exists");
 assert(!src.includes("innerHTML"),"Never inject filename or torrent metadata as HTML");
+assert(src.includes('previewLinks.set(job.id,response.url)'),"P2P preview URL preserved in unified inspector");
+assert(src.includes('command("stream-stop",{id:job.id})'),"P2P local preview can be stopped");
 
 class Node {
  constructor(tag){

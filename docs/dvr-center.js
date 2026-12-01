@@ -529,13 +529,30 @@
   }else if(tab==="trackers"){
    if(job.kind!=="p2p")content.append(el("p","dk-dvr-muted","Torrent trackers apply to P2P jobs only."));
    else{
+    const active=["downloading","getting-metadata","seeding"].includes(job.state);
     const refresh=button("Refresh trackers",async()=>{
      const result=await command("trackers",{id:job.id});
      if(result){trackers.set(byId(job),result);paintInspector();}
-    });refresh.disabled=!["downloading","getting-metadata","seeding"].includes(job.state);content.append(refresh);
+    });refresh.disabled=!active;
+    const controls=el("div","dk-dvr-tracker-controls"),input=el("input");
+    input.type="url";input.placeholder="https://tracker.example/announce";
+    input.maxLength=2048;input.setAttribute("aria-label","New torrent tracker address");
+    const add=button("Add tracker",async()=>{
+     const result=await command("tracker-add",{id:job.id,url:input.value.trim()});
+     if(result){trackers.set(byId(job),result);paintInspector();}
+    });add.disabled=!active;
+    controls.append(input,add,refresh);content.append(controls);
     const rows=trackers.get(byId(job))?.trackers||[];
     if(!rows.length)content.append(el("p","dk-dvr-muted","No trackers loaded. Use Refresh trackers while the transfer is running."));
-    for(const item of rows.slice(0,120))content.append(dataField(String(item.url||"Tracker"),String(item.message||"")));
+    for(const item of rows.slice(0,120)){
+     const line=el("div","dk-dvr-tracker-row");
+     line.append(dataField(String(item.url||"Tracker"),String(item.message||"")));
+     const remove=button("Remove",async()=>{
+      const result=await command("tracker-remove",{id:job.id,url:item.url});
+      if(result){trackers.set(byId(job),result);paintInspector();}
+     });remove.disabled=!active;remove.setAttribute("aria-label","Remove torrent tracker "+String(item.url||""));
+     line.append(remove);content.append(line);
+    }
    }
   }else if(tab==="recording"){
    if(job.kind==="tv"){

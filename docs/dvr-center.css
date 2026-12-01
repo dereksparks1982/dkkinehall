@@ -290,6 +290,19 @@ html.dk-standalone main.dk-dvr-active .dk-dvr-center{margin-top:2px;margin-botto
 .dk-dvr-center .dk-dvr-rss-item button{white-space:nowrap}
 
 
+/* Editable torrent trackers in the original DVR inspector. */
+.dk-dvr-center .dk-dvr-tracker-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.dk-dvr-center .dk-dvr-tracker-controls input{
+ box-sizing:border-box;flex:1 1 230px;min-width:160px;max-width:100%;
+ min-height:36px;padding:6px 9px;color:#f1f7ff;background:#142b44;
+ border:1px solid #7796b7;border-radius:5px;font-size:14px
+}
+.dk-dvr-center .dk-dvr-tracker-row{
+ display:flex;justify-content:space-between;align-items:center;
+ flex-wrap:wrap;gap:10px;padding:7px 0;border-top:1px solid #3b5777
+}
+.dk-dvr-center .dk-dvr-tracker-row > :first-child{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.dk-dvr-center .dk-dvr-tracker-row button{flex:0 0 auto;white-space:nowrap}
 /* Weekly schedule choices, with no extra settings submenu. */
 .dk-dvr-center .dk-dvr-schedule-days{
  display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;

@@ -18,7 +18,12 @@ function inspect(deviceName,codec,cards){
  const card=matches[0],entries=Array.isArray(card.elds)?card.elds:[];
  if(!entries.length)return {status:"unverified",reason:"No HDMI receiver format report is available",codec:want};
  const active=entries.filter(e=>e&&e.connected&&e.valid&&Array.isArray(e.formats));
- if(active.length===0)return {status:"disconnected",reason:"No connected HDMI receiver reports valid audio capabilities",codec:want};
+ if(active.length===0){
+  // A present monitor with unreadable/stale ELD is not a disconnected receiver.
+  // Let the native output negotiate instead of rejecting a working HDMI path.
+  if(entries.some(e=>e&&e.connected))return {status:"unverified",reason:"HDMI receiver is connected, but its audio capability report is not valid",codec:want};
+  return {status:"disconnected",reason:"No HDMI receiver is connected",codec:want};
+ }
  if(active.length!==1)return {status:"unverified",reason:"Several receivers are connected; output mapping is uncertain",codec:want};
  const selected=active[0],formats=selected.formats.filter(v=>typeof v==="string").slice(0,32);
  const evidence={card:card.card,connector:selected.connector,name:String(selected.name||"").slice(0,100),formats};

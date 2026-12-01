@@ -3141,12 +3141,14 @@
   // container. Controls and seek previews retain their original geometry.
   if(window.DKLibraryBridge?.internalPages&&settingsDetails){
     const key="dk-kinehall.picture-geometry.v1";
-    const saved=read(key,{})||{};
+    const saved=read(key,{})||{},orientationEngine=window.DKPictureOrientation;
     const ratios={source:0,"4:3":4/3,"16:9":16/9,"1:1":1,"21:9":21/9,"2.35:1":2.35};
     const bound=(value,min,max,fallback)=>Number.isFinite(Number(value))&&value!=null?Math.max(min,Math.min(max,Number(value))):fallback;
     const prefs={fit:saved.fit==="fill"?"fill":"fit",
       aspect:Object.hasOwn(ratios,saved.aspect)?saved.aspect:"source",
-      zoom:bound(saved.zoom,50,300,100),x:bound(saved.x,-100,100,0),y:bound(saved.y,-100,100,0)};
+      zoom:bound(saved.zoom,50,300,100),x:bound(saved.x,-100,100,0),y:bound(saved.y,-100,100,0),
+      rotation:[0,90,180,270].includes(Number(saved.rotation))?Number(saved.rotation):0,
+      flipH:saved.flipH===true,flipV:saved.flipV===true};
     const section=document.createElement("section");
     section.className="player-settings-section dk-picture-settings";
     const title=document.createElement("strong");title.textContent="Zoom and cropping";section.append(title);
@@ -3159,6 +3161,16 @@
     const fit=select("picture-fit","Picture fit",[["fit","Fit full picture"],["fill","Fill frame (crop edges)"]]);
     const aspect=select("picture-aspect","Aspect ratio",[["source","Original aspect ratio"],...Object.keys(ratios).filter(x=>x!=="source").map(x=>[x,x])]);
     const preset=select("picture-zoom-preset","Zoom preset",[["50","50%"],["100","100%"],["150","150%"],["200","200%"],["custom","Custom zoom"]]);
+    const rotation=select("picture-rotation","Rotate picture",[["0","Original (0°)"],["90","90° clockwise"],["180","180°"],["270","270° clockwise"]]);
+    const flips={};
+    for(const [id,labelText] of [["flipH","Flip picture horizontally"],["flipV","Flip picture vertically"]]){
+      const label=document.createElement("label"),input=document.createElement("input");
+      label.className="dk-picture-orientation-toggle";
+      input.type="checkbox";input.id="picture-"+id;label.append(input,document.createTextNode(labelText));
+      flips[id]=input;section.append(label);
+      input.addEventListener("change",()=>{prefs[id]=input.checked;applyGeometry();write(key,prefs);});
+    }
+    rotation.addEventListener("change",()=>{prefs.rotation=Number(rotation.value);applyGeometry();write(key,prefs);});
     const ranges={};
     for(const [id,labelText,min,max] of [["zoom","Custom zoom",50,300],["x","Horizontal pan",-100,100],["y","Vertical pan",-100,100]]){
       const row=document.createElement("div");row.className="dk-picture-adjustment";
@@ -3171,28 +3183,36 @@
     }
     const applyGeometry=()=>{
       fit.value=prefs.fit;aspect.value=prefs.aspect;
+      rotation.value=String(prefs.rotation);
+      for(const [id,input] of Object.entries(flips))input.checked=prefs[id];
       preset.value=[50,100,150,200].includes(prefs.zoom)?String(prefs.zoom):"custom";
       for(const [id,entry] of Object.entries(ranges)){
         entry.input.value=String(prefs[id]);entry.output.textContent=prefs[id]+"%";
       }
       screen.classList.toggle("fit-cover",prefs.fit==="fill");
       const active=Boolean(media.videoWidth&&media.videoHeight&&current()&&!current().audio&&!state.stopped);
-      const custom=prefs.aspect!=="source"||prefs.zoom!==100||prefs.x!==0||prefs.y!==0;
+      const custom=prefs.aspect!=="source"||prefs.zoom!==100||prefs.x!==0||prefs.y!==0||
+        prefs.rotation!==0||prefs.flipH||prefs.flipV;
       if(!active||!custom||screen.clientWidth<=0||screen.clientHeight<=0){
         pictureGeometry=null;screen.classList.remove("dk-custom-picture");
-        for(const prop of ["--dk-picture-left","--dk-picture-top","--dk-picture-width","--dk-picture-height","--dk-picture-clip"])media.style.removeProperty(prop);
+        for(const prop of ["--dk-picture-left","--dk-picture-top","--dk-picture-width","--dk-picture-height","--dk-picture-clip","--dk-picture-transform"])media.style.removeProperty(prop);
+        if(pgsCanvas)pgsCanvas.style.transform="none";
         ranges.x.input.disabled=ranges.y.input.disabled=true;
         syncPgsOverlay();return;
       }
-      const W=screen.clientWidth,H=screen.clientHeight,ratio=ratios[prefs.aspect]||media.videoWidth/media.videoHeight;
-      const fitWidth=prefs.fit==="fill"?Math.max(W,H*ratio):Math.min(W,H*ratio);
-      const width=fitWidth*prefs.zoom/100,height=width/ratio;
-      const xOverflow=Math.max(0,width-W)/2,yOverflow=Math.max(0,height-H)/2;
-      const left=(W-width)/2+prefs.x*xOverflow/100,top=(H-height)/2+prefs.y*yOverflow/100;
-      const clip="inset("+Math.max(0,-top)+"px "+Math.max(0,left+width-W)+"px "+Math.max(0,top+height-H)+"px "+Math.max(0,-left)+"px)";
-      pictureGeometry={left,top,width,height,clip};
-      for(const [prop,value] of Object.entries({left:left+"px",top:top+"px",width:width+"px",height:height+"px",clip}))
+      const ratio=ratios[prefs.aspect]||media.videoWidth/media.videoHeight;
+      const geometry=orientationEngine?.layout({
+        screenWidth:screen.clientWidth,screenHeight:screen.clientHeight,
+        sourceWidth:media.videoWidth,sourceHeight:media.videoHeight,aspect:ratio,
+        fit:prefs.fit,zoom:prefs.zoom,x:prefs.x,y:prefs.y,
+        rotation:prefs.rotation,flipH:prefs.flipH,flipV:prefs.flipV
+      });
+      if(!geometry)return;
+      const {left,top,width,height,clip,transform,overflowX:xOverflow,overflowY:yOverflow}=geometry;
+      pictureGeometry={left,top,width,height,clip,transform};
+      for(const [prop,value] of Object.entries({left:left+"px",top:top+"px",width:width+"px",height:height+"px",clip,transform}))
         media.style.setProperty("--dk-picture-"+prop,value);
+      if(pgsCanvas){pgsCanvas.style.transform=transform;pgsCanvas.style.transformOrigin="center center";}
       screen.classList.add("dk-custom-picture");
       ranges.x.input.disabled=xOverflow<=0;ranges.y.input.disabled=yOverflow<=0;
       syncPgsOverlay();
@@ -3206,8 +3226,11 @@
     });
     const reset=document.createElement("button");reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset zoom and cropping";
     reset.addEventListener("click",()=>{Object.assign(prefs,{fit:"fit",aspect:"source",zoom:100,x:0,y:0});applyGeometry();write(key,prefs);});
-    const note=document.createElement("p");note.className="helper";note.textContent="Zoom and pan affect the picture only. Aspect ratio overrides may stretch the image.";
-    section.append(reset,note);
+    const resetOrientation=document.createElement("button");resetOrientation.type="button";resetOrientation.className="btn small dk-picture-reset";
+    resetOrientation.textContent="Reset rotation and flips";
+    resetOrientation.addEventListener("click",()=>{Object.assign(prefs,{rotation:0,flipH:false,flipV:false});applyGeometry();write(key,prefs);});
+    const note=document.createElement("p");note.className="helper";note.textContent="Rotation and flips affect the picture, not the player controls. External bitmap subtitle overlays follow the same orientation. Aspect ratio overrides may stretch the image.";
+    section.append(reset,resetOrientation,note);
     byId("pictureEnhancements")?.after(section);
     if(!section.isConnected)byId("playerSettingsPanel").append(section);
     for(const event of ["loadedmetadata","loadeddata","emptied","resize"])media.addEventListener(event,applyGeometry);

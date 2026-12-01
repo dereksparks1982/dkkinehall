@@ -2885,7 +2885,7 @@ function setupCinema(){
   server.id="dkSidebarServer";
   const lamp=create("span","dk-server-light");lamp.id="dkSidebarServerLight";lamp.dataset.state=jfLast?.state||"unknown";lamp.setAttribute("aria-hidden","true");
   const label=create("span","dk-cinema-nav-label",say("Server","Сервер"));
-  server.replaceChildren(label,lamp);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));$("languageSelect").before(server);
+  server.replaceChildren(label,lamp);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));bottom.append(server);
   if(jfLast)paintJellyfinState(jfLast);
  }
  tabs.hidden=true;
@@ -2895,16 +2895,19 @@ function setupCinema(){
  const heading=create("h1","dk-cinema-heading");
  const titleLine=create("div","dk-cinema-title-line"),titleCount=create("span","dk-cinema-title-count");
  const viewSwitch=create("div","dk-library-view-switch");viewSwitch.id="dkLibraryViewSwitch";
- for(const [value,label] of [["cards","▦ Cards"],["list","☷ List"]]){
-  const choice=cinemaButton(label,label,()=>{
+ viewSwitch.setAttribute("role","group");viewSwitch.setAttribute("aria-label","Library view");
+ for(const [value,symbol,label] of [["cards","▦","Cards view"],["list","☷","List view"]]){
+  const choice=cinemaButton(symbol,symbol,()=>{
    libraryView=value;try{localStorage.setItem(libraryViewKey,value);}catch(_){}
    cinema.shell.classList.toggle("dk-library-list-view",value==="list");
    void render();
   },"dk-library-view-choice");
-  choice.dataset.view=value;viewSwitch.append(choice);
+  choice.dataset.view=value;choice.title=label;choice.setAttribute("aria-label",label);
+  viewSwitch.append(choice);
  }
  titleCount.hidden=true;titleCount.setAttribute("aria-label","Library title count");
- titleLine.append(heading,titleCount,viewSwitch);top.prepend(titleLine);
+ titleLine.append(heading,titleCount);top.prepend(titleLine);
+ bottom.prepend(viewSwitch);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Single entry point directly beside the Movies/TV collection heading.
@@ -2980,12 +2983,7 @@ function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections",studioOpen=Boolean($("dkStudio")?.open);
  n.shell.classList.toggle("dk-cinema-home",home&&!live&&!studioOpen);n.shell.classList.toggle("dk-cinema-watch",watch&&!live&&!studioOpen);
  n.shell.classList.toggle("dk-library-list-view",libraryView==="list");
- // On browsing pages keep the larger Cards/List controls in a separate
- // row immediately under the search/filter bar. Home has no visible search
- // bar by default, so retain its switch in the heading to protect shelf space.
- if(home)n.heading.parentElement.append(n.viewSwitch);
- else n.filters.after(n.viewSwitch);
- n.viewSwitch.classList.toggle("dk-library-view-under-filters",!home);
+ // Icon-only Cards/List controls stay in the sidebar, not in any page header.
  n.viewSwitch.hidden=live||studioOpen;
  for(const b of n.viewSwitch.querySelectorAll("[data-view]"))b.setAttribute("aria-pressed",String(b.dataset.view===libraryView));
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;

@@ -1678,3 +1678,41 @@ html.dk-standalone main.dk-studio-active>#dkStudio[open].dk-studio-dialog.dk-stu
 html.dk-standalone main.dk-studio-active #dkStudio .dk-studio-layout{
  flex:1 1 auto;min-height:0;height:auto;
 }
+
+/* Reclaim the duplicate page-title row. Navigation already names each page. */
+html.dk-standalone .library-shell.dk-cinema>.topbar{
+ box-sizing:border-box!important;height:8px!important;min-height:8px!important;
+ max-height:8px!important;padding:0!important;margin:0!important;
+ border:0!important;overflow:hidden!important;
+}
+html.dk-standalone .library-shell.dk-cinema>.topbar .dk-cinema-title-line,
+html.dk-standalone .library-shell.dk-cinema>.topbar .library-tools{display:none!important}
+/* The icon-only view switch stays above Settings, Server is below Settings. */
+html.dk-standalone #dkCinemaSidebar .dk-library-view-switch{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+ align-items:center;gap:8px;width:100%;box-sizing:border-box;
+ min-height:48px;margin:0 0 8px!important;padding:0!important;
+}
+html.dk-standalone #dkCinemaSidebar .dk-library-view-switch[hidden]{display:none!important}
+html.dk-standalone body #dkCinemaSidebar .dk-library-view-choice,
+html.dk-standalone body #dkCinemaSidebar .dk-library-view-choice:is(:hover,:focus,:active,:focus-visible){
+ display:flex!important;align-items:center;justify-content:center;
+ box-sizing:border-box!important;width:100%!important;min-width:0!important;
+ height:44px!important;min-height:44px!important;max-height:44px!important;
+ margin:0!important;padding:2px!important;font-size:27px!important;line-height:1!important;
+ color:#eaf2ff!important;background:#234266!important;border:1px solid #6c8ab1!important;
+ border-radius:7px!important;box-shadow:none!important;
+}
+html.dk-standalone body #dkCinemaSidebar .dk-library-view-choice[aria-pressed="true"],
+html.dk-standalone body #dkCinemaSidebar .dk-library-view-choice[aria-pressed="true"]:is(:hover,:focus,:active){
+ background:#f3f6fc!important;color:#182b45!important;border-color:#f3f6fc!important;
+}
+html.dk-standalone body #dkCinemaSidebar .dk-library-view-choice:focus-visible{
+ outline:2px solid white!important;outline-offset:1px!important;
+}
+html.dk-standalone .dk-cinema-collapsed #dkCinemaSidebar .dk-library-view-switch{
+ grid-template-columns:1fr;gap:4px;
+}
+html.dk-standalone #dkCinemaSidebar .dk-cinema-bottom #dkSidebarServer{
+ width:100%!important;min-width:0!important;margin-top:2px;
+}

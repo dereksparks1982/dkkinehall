@@ -1549,6 +1549,10 @@
     renderQueue(); // Only queue DOM changes; media.src and playback remain intact.
     return true;
   };
+  const paintQueueFavorite=star=>{if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
+  const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};
+  window.addEventListener("dk-favorites-changed",syncQueueFavorites);
+  window.addEventListener("focus",syncQueueFavorites);
   const renderQueue = () => {
     if (queueHover) queueHover.stop();
     const scrollPosition=queueView.scrollTop;
@@ -1699,6 +1703,14 @@
         grip.addEventListener("pointercancel",end);
       });
       li.append(grip,play,remove);
+      if(window.DKCollections&&window.DKLibraryStore&&item.kind==="file"&&!item.audio&&!item.file?.dvdToken){
+        const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.textContent="☆";star.disabled=true;star.title="Finding library entry";star.setAttribute("aria-label",star.title);li.append(star);
+        const catalog=window.DKLibraryStore,entryId=item.libraryId||item.file?.nativeId;
+        void (async()=>{let row=entryId?await catalog.item(entryId):null;if(!row&&item.file)row=await catalog.resolvePlaybackEntry?.(item.file,entryId);if(!li.isConnected||!row||!["movie","tv"].includes(row.kind)){if(li.isConnected)star.title="Scan or add this video to the library first";return;}
+          star.dkFavoriteRow=row;star.disabled=false;paintQueueFavorite(star);
+          star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.toggle(row,"episode"))status("Could not save favorite.");};
+        })().catch(()=>{star.title="Library entry unavailable";});
+      }
       queueView.append(li);
     });
     queueView.scrollTop=scrollPosition;

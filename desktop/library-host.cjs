@@ -3789,6 +3789,30 @@ async function pickBroadcastInspection(event){
   if(!onlyPlayer(event)||activePage!=="player"||jfClosing)throw Error("Player unavailable");
   const after=fs.statSync(file);if(stat.size!==after.size||stat.mtimeMs!==after.mtimeMs)throw Error("Source changed during inspection");
   const report=broadcastDiagnosticReport(probe,path.basename(file),stat.size);
+  // Additive VideoLAN SCTE-35 cue inspection. All pre-existing ffprobe fields,
+  // file grants, broadcasts, tuners and the Player remain unchanged.
+  if(/\.(?:ts|mpegts|m2t)$/i.test(file)){
+    const scanner=path.join(app.getAppPath(),"bin","dk-scte35");
+    report.cueScan={status:"unavailable",reason:"Cue scanner is not bundled in this runtime"};
+    if(fs.existsSync(scanner)){
+      try{
+        const output=await new Promise((resolve,reject)=>
+          require("node:child_process").execFile(scanner,[file],
+            {timeout:45000,maxBuffer:1024*1024},
+            (error,stdout)=>error?reject(error):resolve(stdout)));
+        const cues=JSON.parse(output);
+        if(cues?.format==="mpegts-188"&&Array.isArray(cues.cues)&&
+           Number.isSafeInteger(cues.packets)&&Number.isSafeInteger(cues.sections))
+          report.cueScan={status:"scanned",...cues};
+        else report.cueScan={status:"unavailable",reason:"No valid cue report"};
+      }catch(_){report.cueScan={status:"unavailable",reason:"MPEG-TS cue scanning was unavailable"};}
+    }
+    if(!onlyPlayer(event)||activePage!=="player"||jfClosing)
+      throw Error("Player unavailable");
+    const scanned=fs.statSync(file);
+    if(scanned.size!==stat.size||scanned.mtimeMs!==stat.mtimeMs)
+      throw Error("Source changed during cue scan");
+  }
   broadcastInspection={owner:event.sender.id,report};return report;
  }finally{broadcastInspectionBusy=false;}
 }

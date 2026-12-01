@@ -2,6 +2,7 @@
 
 **Implemented on `main` (source; local visual acceptance pending):**
 - Home shows Discover, Continue Watching and Up Next. The extra Your Movies/Your TV Shows shelf is not displayed or built on Home. Movies and TV remain accessible through their navigation views.
+- Full-width understated silver-blue gradient dividers now separate Discover, Continue Watching and Up Next; matching dividers distinguish Movies/TV shelves in Watchlist and the owned collection pages. They do not re-add Movies/TV cards to Home.
 - Discover has a heading above its artwork card with the same chevron collapse button as other sections. The prior separate Minimize and Tune Suggestions buttons are removed from the card. The existing local minimize preference now controls the section chevron.
 - The card keeps cinematic backdrop rotation and only brief title/year/genre/description. **Left-click or Enter/Space** opens a movable and scrollable watch/search window with external sources, service management and reference links; locally owned movies also provide Kinehall Play and Details. External links are searches, not verified streaming availability.
 - **Right-click or Context Menu key** on Discover opens existing decade, multi-genre, and movie/TV suggestion preferences. The discreet next-suggestion arrow remains on the card and does not open the details window.

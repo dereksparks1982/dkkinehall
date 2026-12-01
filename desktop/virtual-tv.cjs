@@ -205,7 +205,7 @@ class VirtualTV{
    const status=await this.status().catch(()=>null);if(!status)return res.writeHead(503).end();
    let body="",mime="";
    if(pathname==="/channels.m3u"){
-    mime="audio/x-mpegurl";body="#EXTM3U\n"+status.rows.map(r=>"#EXTINF:-1 tvg-id=\""+r.guideId+"\" tvg-chno=\""+r.number+"\" group-title=\"DK Virtual TV\","+r.name.replace(/[\r\n,]/g," ")+"\n"+r.url+"\n").join("");
+    mime="audio/x-mpegurl";body="#EXTM3U\n"+status.rows.map(r=>"#EXTINF:-1 tvg-id=\""+r.guideId+"\" tvg-chno=\""+r.number+"\" group-title=\"My TV\","+r.name.replace(/[\r\n,]/g," ")+"\n"+r.url+"\n").join("");
    }else{
     mime="application/xml";const ts=t=>new Date(t*1000).toISOString().replace(/[-:T]/g,"").slice(0,14)+" +0000";
     body="<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv generator-info-name=\"DK Kinehall\">";
@@ -219,36 +219,41 @@ class VirtualTV{
   const match=/^\/channel\/([a-f0-9]{16})$/.exec(pathname),channel=match&&this.channels.find(c=>c.id===match[1]);
   if(!channel)return res.writeHead(404).end();
   if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"});return res.end();}
-  if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("Virtual TV tuner busy");
+  if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
   const items=this.items(channel,this.catalog());if(!items.length)return res.writeHead(503).end("Channel has no media");
   const client={res,child:null,stopped:false};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
   // or missing codec libraries must produce 503, not a blank playable channel.
-  let startedOutput=false,failed=false;
+  let startedOutput=false,failed=false,previousIndex=-1,skipIndex=null,attempts=0;
   const fail=reason=>{if(failed||res.destroyed)return;failed=true;
    if(!res.headersSent)res.writeHead(503,{"Content-Type":"text/plain","Cache-Control":"no-store"});
-   if(!res.writableEnded)res.end("Virtual channel unavailable: "+reason);};
+   if(!res.writableEnded)res.end("My TV channel unavailable: "+reason);};
   const stop=()=>{client.stopped=true;this.clients.delete(client);if(client.child&&!client.child.killed)client.child.kill("SIGTERM");};
   res.once("close",stop);
   const playNext=()=>{
    if(client.stopped||res.destroyed)return;
-   const point=findItem(items,channel.anchor,Date.now()/1000);if(!point)return res.end();
+   let point=findItem(items,channel.anchor,Date.now()/1000);if(!point)return res.end();
+    if(skipIndex!==null||point.index===previousIndex){
+     const index=skipIndex??((previousIndex+1)%items.length),item=items[index];
+     point={...item,index,offset:0,remaining:item.seconds};
+    }
+    skipIndex=null;previousIndex=point.index;let produced=false;
    // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
    const started=Date.now(),args=["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
-    "-map","0:v:0?","-map","0:a:0?","-c:v","mpeg2video","-q:v","5","-c:a","mp2","-b:a","192k",
-    "-t",String(Math.max(1,point.remaining)),"-f","mpegts","pipe:1"];
+    "-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k",
+    "-t",String(Math.max(1,point.remaining)),"-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"];
    let child;try{child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"],shell:false,env:this.codecEnv(ffmpeg)});}
    catch(_){fail("encoder could not start");return;}
    client.child=child;
-   const startup=setTimeout(()=>{if(!startedOutput&&!client.stopped){fail("encoder produced no video");child.kill("SIGTERM");}},18000);
+   const startup=setTimeout(()=>{if(!produced&&!client.stopped){child.kill("SIGTERM");}},18000);
    let stderr="";
    child.stderr.setEncoding("utf8");
    child.stderr.on("data",value=>{stderr=(stderr+value).slice(-1600);});
    child.stdout.on("data",buf=>{
     if(client.stopped||res.destroyed)return;
-    if(!startedOutput){
-     startedOutput=true;
+    produced=true;attempts=0;clearTimeout(startup);
+     if(!startedOutput){startedOutput=true;
      res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
     }
     if(!res.write(buf)){child.stdout.pause();res.once("drain",()=>child.stdout.resume());}
@@ -257,14 +262,13 @@ class VirtualTV{
    child.once("close",code=>{
     clearTimeout(startup);
     if(client.stopped||res.destroyed||failed)return;
-    if(code!==0||Date.now()-started<800){
-     if(!startedOutput)fail(/No such file|not found/i.test(stderr)?"media drive or file missing":"encoder failed");
-     else res.end();
-     return;
-    }
-    if(!startedOutput){fail("media did not produce video");return;}
-    // Each transition re-evaluates the wall clock. Existing media files stay intact.
-    setImmediate(playNext);
+    if(!produced||code!==0){
+      if(++attempts>=Math.min(4,items.length)){
+       fail(/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
+      }
+      skipIndex=(point.index+1)%items.length;
+     }
+     setImmediate(playNext);
    });
   };
   playNext();

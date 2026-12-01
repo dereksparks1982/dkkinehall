@@ -1415,7 +1415,7 @@ let viewerPublishTimer=null;
 function publishViewerCatalog(){
  if(!nativeBridge?.publishViewerCatalog)return;
  clearTimeout(viewerPublishTimer);viewerPublishTimer=setTimeout(()=>{
-  const rows=all.filter(r=>r.source==="native"&&!r.missing&&!r.unavailable&&!store.excludedDiscovery?.(r)).map(r=>({id:r.id,nativePath:r.nativePath,kind:r.kind,title:r.title,series:r.series,episodeTitle:r.episodeTitle,year:r.year,season:r.season,episode:r.episode}));
+  const rows=all.filter(r=>r.source==="native"&&!r.missing&&!r.unavailable&&!store.excludedDiscovery?.(r)).map(r=>({id:r.id,nativePath:r.nativePath,kind:r.kind,title:r.title,series:r.series,episodeTitle:r.episodeTitle,year:r.year,season:r.season,episode:r.episode,genres:cinemaGenres(r)}));
   void nativeBridge.publishViewerCatalog(rows).catch(()=>{});
  },350);
 }

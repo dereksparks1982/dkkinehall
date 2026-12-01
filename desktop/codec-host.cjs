@@ -980,7 +980,7 @@ async function probe(localPath) {
     if(transport==="rist"){if(caps&&!caps.rist)throw Error("Bundled decoder lacks RIST support");throw Error("RIST stream could not be opened");}
     if(transport==="srt"){if(caps&&!caps.srt)throw Error("Bundled decoder lacks SRT support");throw Error("SRT stream could not be opened");}
     if(transport!=="http"&&caps&&!caps.mpegts)throw Error("Bundled decoder lacks MPEG-TS support");
-    if(transport==="http"&&caps&&!caps.hls)throw Error("Bundled decoder lacks HLS support");
+    if(transport==="http"&&/\.m3u8$/.test(file)&&caps&&!caps.hls)throw Error("Bundled decoder lacks HLS support");
     if(caps&&!caps.http)throw Error("Bundled decoder lacks HTTP support");
     if(/timed out/i.test(msg))throw Error("TV stream timed out");
     throw Error("TV stream could not be decoded");

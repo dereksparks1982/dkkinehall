@@ -38,3 +38,21 @@
  .dk-classic-logo{width:28px;height:24px}.dk-classic-number{width:auto}
  .dk-classic-station-name{font-size:.7rem}.dk-classic-cell{font-size:.72rem;padding:5px}.dk-classic-hour{font-size:.7rem}
 }
+
+/* Shared satellite-style programme guide. */
+.dk-classic-guide{border-radius:8px;background:#06172c;border-color:#53769c;box-shadow:0 10px 32px #0008}
+.dk-classic-top{background:linear-gradient(115deg,#132e52,#204c77);color:#fff;min-height:120px;padding:18px 20px;border-bottom:2px solid #7596b7}
+.dk-classic-channel-label{color:#a7c7e8;font-size:14px}
+.dk-classic-programme-title{font-size:clamp(19px,2vw,28px);font-weight:750}
+.dk-classic-programme-time,.dk-classic-description{color:#e1ecf8;font-size:14px}
+.dk-classic-times{background:#1c3b61}
+.dk-classic-date,.dk-classic-hour{font-size:14px;padding:12px 6px;color:#e8f1fb}
+.dk-classic-row{background:#0b2444;min-height:63px}
+.dk-classic-row:nth-child(even){background:#102c50}
+.dk-classic-station{background:#081d36;border-right-color:#50759d}
+.dk-classic-number{color:#e7f0fb;font-size:17px}
+.dk-classic-station-name{font-size:14px}
+.dk-classic-cell{font-size:14px;border-right-color:#35577b;padding:10px}
+.dk-classic-cell.dk-classic-focused,.dk-classic-station.dk-classic-focused{background:#f4c85e;color:#10213a}
+.dk-classic-rows{max-height:calc(100vh - 330px);min-height:150px}
+@media(max-height:650px){.dk-classic-rows{max-height:340px}}

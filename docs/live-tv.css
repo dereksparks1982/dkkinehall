@@ -138,3 +138,18 @@ html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-save[aria-pr
  .dk-live-grid.dk-live-list .dk-live-card{grid-template-columns:minmax(0,1fr)!important}
  .dk-live-grid.dk-live-list .dk-live-card-actions{grid-column:auto}
 }
+
+/* Compact source navigation leaves the programme guide as the main view. */
+html.dk-standalone body .dk-live-panel{margin:8px 0;background:#0b1c31ef;border:1px solid #4d6f95;border-radius:9px;padding:10px;box-sizing:border-box}
+html.dk-standalone body .dk-live-toolbar{background:#102a48;border-radius:5px;padding:9px}
+html.dk-standalone body .dk-live-toolbar h2{margin:0 0 7px;font-size:18px}
+html.dk-standalone body .dk-live-tiles{display:flex;flex-wrap:wrap;gap:5px}
+html.dk-standalone body .dk-live-panel .dk-live-tile{flex:1 1 105px;flex-direction:row;min-height:38px;gap:6px;border-radius:5px;padding:4px 7px;font-size:13px}
+html.dk-standalone body .dk-live-panel .dk-live-icon{font-size:16px}
+html.dk-standalone body:has(.library-shell) .dk-live-panel .dk-live-tile[aria-pressed=true]{background:#f3f6fc!important;color:#132b48!important;border-color:#f3f6fc!important}
+.dk-my-tv-management{width:100%;background:#142d4c;border:1px solid #526f91;border-radius:5px;padding:8px 12px;box-sizing:border-box}
+.dk-my-tv-management summary{cursor:pointer;font-weight:700;color:#e6f0ff}
+.dk-my-tv-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+html.dk-standalone body .dk-live-guidebar{gap:6px;margin:8px 0}
+html.dk-standalone body .dk-live-guidebar h2{font-size:17px;margin-right:auto}
+html.dk-standalone body .dk-live-guidebar .dk-live-small{padding:6px 9px}

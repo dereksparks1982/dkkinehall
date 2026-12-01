@@ -1163,7 +1163,7 @@ function serveAtsc(req,res,entry,token){
 async function serveNetwork(req,res){
   if((req.url||"").startsWith("/voiceover/"))return serveVoiceover(req,res);
   if(serveBuffer(req,res))return;
-  const root=/^\/media\/([a-f0-9]{48})$/.exec(req.url||"");
+  const root=/^\/media\/([a-f0-9]{48})(?:\.m3u8)?$/.exec(req.url||"");
   const part=/^\/hls\/([a-f0-9]{48})\/([a-f0-9]{24})\.([a-z0-9]+)$/.exec(req.url||"");
   const token=(root||part)?.[1],entry=token&&networkGrants.get(token);
   const resource=part&&entry?.parts?.get(part[2]);
@@ -1208,12 +1208,13 @@ async function serveNetwork(req,res){
       if(reply.statusCode!==200){entry.failure=reply.statusCode===404||reply.statusCode===410?"offline":"upstream";reply.destroy();return fail(502);}
       res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
       if(req.method==="HEAD"){reply.destroy();return res.end();}
-      entry.failure=null;reply.pipe(res);
+      entry.failure=null;reply.on("error",()=>res.destroy());reply.on("aborted",()=>res.destroy());reply.pipe(res);
     });
     networkClients.add(upstream);entry.clients.add(upstream);
     upstream.once("close",()=>{networkClients.delete(upstream);entry.clients.delete(upstream);});
-    upstream.once("error",()=>{if(!res.destroyed)res.destroy();});
-    res.once("close",()=>upstream.destroy());
+    upstream.once("error",()=>{entry.failure="connection";if(!res.headersSent)fail(502);else if(!res.destroyed)res.destroy();});
+     upstream.setTimeout(25000,()=>upstream.destroy(Error("My TV stream timed out")));
+     res.once("close",()=>upstream.destroy());
     upstream.end();return;
   }
   if(entry.atsc){if(!root)return fail();return serveAtsc(req,res,entry,token);}
@@ -1308,7 +1309,8 @@ async function preflightLiveStream(value,headers=null){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
  let reply=null;
  try{
-  const opened=await followStream(value,null,{signal:controller.signal,timeout:7000,headers:sanitizeTVHeaders(headers)});
+  const target=new URL(value),lan=privateIPv4(target.hostname)?target.hostname:null;
+   const opened=await followStream(value,lan,{signal:controller.signal,timeout:7000,headers:sanitizeTVHeaders(headers)});
   reply=opened.reply;
   const code=reply.statusCode;
   if(code!==200&&code!==206)throw Error([401,403,451].includes(code)?"Broadcaster denied access":[404,410].includes(code)?"Channel stream no longer exists":"Broadcaster returned HTTP "+code);
@@ -1321,23 +1323,25 @@ async function preflightLiveStream(value,headers=null){
   }else if(/^(?:text\/html|application\/(?:json|xml)|text\/xml)$/.test(mime)){
    throw Error("Broadcaster returned a web page instead of video");
   }
-  return true;
+  return {hls:manifest};
  }finally{reply?.destroy();clearTimeout(timer);}
 }
 
-async function grantExplicitLiveStream(value,headers=null){
+async function grantExplicitLiveStream(value,headers=null,detected=null){
  const u=new URL(value);
  if(privateIPv4(u.hostname)){
   const grant=await grantNetwork(null,u.href),entry=networkGrants.get(grant.token);
-  if(entry)entry.httpHeaders=sanitizeTVHeaders(headers);
+  if(entry){entry.httpHeaders=sanitizeTVHeaders(headers);entry.hls=detected?.hls??/\.m3u8?$/i.test(u.pathname);}
+   if(entry?.hls)grant.src+=".m3u8";
   return grant;
  }
  await streamTarget(u.href);
  if(networkGrants.size>=256)throw Error("Network media queue is full");
  const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
  if(networkGrants.size>=256)throw Error("Network media queue is full");
- networkGrants.set(token,{url:u,clients:new Set(),httpHeaders:sanitizeTVHeaders(headers)});
- return {token,src:"http://127.0.0.1:"+port+"/media/"+token};
+ const hls=detected?.hls??/\.m3u8?$/i.test(u.pathname);
+  networkGrants.set(token,{url:u,clients:new Set(),httpHeaders:sanitizeTVHeaders(headers),hls});
+ return {token,src:"http://127.0.0.1:"+port+"/media/"+token+(hls?".m3u8":"")};
 }
 let liveResourceBusy=0;
 const tvData=()=>path.join(app.getPath("userData"),"live-tv-v2");
@@ -1724,7 +1728,7 @@ async function resolveNetworkMedia(token){
   if(entry.dash)return entry.dash;
   const port=await startNetworkProxy();
   if(!networkGrants.has(token))throw Error("Network media selection expired");
-  return "http://127.0.0.1:"+port+"/media/"+token;
+  return "http://127.0.0.1:"+port+"/media/"+token+(entry.hls?".m3u8":"");
 }
 function closeNetwork(){
   stopTVJobs();
@@ -6263,15 +6267,15 @@ function install(originalWindow,originalPlayer){
         if(typeof candidates[i]!=="string"||candidates[i].length>4096)continue;
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
-          if(kind==="url")await preflightLiveStream(candidates[i],httpHeaders);
+          const detected=kind==="url"?await preflightLiveStream(candidates[i],httpHeaders):null;
           grant=kind==="virtual"?await (async()=>{
             const status=await virtualTV.status(),row=status.rows.find(r=>r.id===candidates[i]);
-            if(!row)throw Error("Virtual channel unavailable");
+            if(!row||!row.count)throw Error("My TV channel has no indexed media");
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,clients:new Set()});
             return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual"};
-          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders);selected=i;break;
+          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");

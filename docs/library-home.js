@@ -354,6 +354,18 @@ function listCardFacts(row,series){
  }
  return facts.slice(0,8);
 }
+let cardArtworkObserver=null;
+function queueVisibleArtwork(task){
+ if(typeof IntersectionObserver!=="function"){imageQueue.push(task);return;}
+ if(!cardArtworkObserver)cardArtworkObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){if(!entry.isIntersecting)continue;
+   const box=entry.target;cardArtworkObserver.unobserve(box);const pending=box.dkPendingArtwork;delete box.dkPendingArtwork;
+   if(pending&&pending.epoch===renderEpoch&&box.isConnected)imageQueue.push(pending);
+  }
+  void pumpArtwork();
+ },{rootMargin:"350px"});
+ task.box.dkPendingArtwork=task;cardArtworkObserver.observe(task.box);
+}
 function createCard(row,{resume=false,series=false,next=false}={}){
   // Separate native buttons for playback and watched status. A button
   // inside another button is invalid and can trigger the wrong action.
@@ -425,7 +437,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
   const scene=resume||next;
-  imageQueue.push({id:scene?nextSceneId(row):artId(row,series),row,series,scene,box,epoch:renderEpoch});
+  queueVisibleArtwork({id:scene?nextSceneId(row):artId(row,series),row,series,scene,box,epoch:renderEpoch});
   return card;
 }
 function findLocalArtworkFolder(folder,relative,series=false){
@@ -1468,6 +1480,7 @@ async function render(){
   const epoch=++renderEpoch;
   recordNavigation();
   if(bottomObserver)bottomObserver.disconnect();
+  cardArtworkObserver?.disconnect();cardArtworkObserver=null;
   imageQueue.length=0;cleanImageUrls();
   historyRevision++;
   folders=await store.folders();

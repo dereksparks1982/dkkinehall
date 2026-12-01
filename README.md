@@ -43,6 +43,8 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
+**Current development version: 1.31.0.** A production-ready release is not yet certified.
+
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 
 Detailed implementation notes and work in progress are kept in the project documentation, not in this README.

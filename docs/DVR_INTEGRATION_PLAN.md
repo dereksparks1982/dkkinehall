@@ -1,4 +1,14 @@
-# DK Kinehall DVR Center implementation
+## Continuing 1.34.0 RSS parity slice (source, 2026-12-01)
+
+**DVR Centre now has an RSS Feeds inspector tab, not a separate manager.** Subscription inputs: a public HTTP(S) RSS/Atom URL, an optional case-insensitive title substring filter, and explicit opt-in to auto-add *new* magnet entries. First successful refresh is baseline only, never an automatic backfill of older entries. Each subscription is persistent with a bounded seen-identity ring; feeds refresh about every 30 minutes while the application is running or on demand. Manual `+ Queue magnet` remains possible. Duplicate subscriptions are rejected; up to 20 feeds are supported; auto-add is limited to three new valid magnets per feed refresh. Removing a feed never deletes previously queued transfers.
+
+**Trust/packaging boundary:** New `desktop/dvr-rss.cjs` reads up to 1 MiB of RSS/Atom XML, rejects DTD/external entities, accepts only standard-port public hostnames, pins a public IPv4 DNS resolution per request, caps redirects and times out network requests. The existing DVR coordinator calls its parser; it never accepts local file URLs, private-host fetches, or arbitrary executables. UI uses textContent for feed data. `maintenance/library_bundle.py` and `sync_original_runtime.py` explicitly include the new module in the Electron archive and verify its bytes, which is necessary to avoid breaking the installed standalone runtime.
+
+**Limitations:** Automatic downloads support valid `magnet:` links only. Feed HTTP(S) .torrent enclosures aren't imported as remote torrent metadata yet; an XML document is not a verified torrent source. RSS is opt-in, does not run with Kinehall closed, and no RSS runtime/network acceptance has been claimed. The existing native torrent engine and Player remain untouched.
+
+---
+
+# DK Kinehall DVR Centre implementation
 
 ## Unified Classic DVR Center contract, December 1 2026
 

@@ -90,7 +90,7 @@ class DVRCenter{
   for(const name of fs.readdirSync(this.streamRoot))
    if(/^[a-f0-9]{24}$/.test(name))this.clearStreamCache(name);
   this.processes=new Map();this.peers=new Map();this.bandwidthApplied=new Map();this.speedHistory=new Map();
-  this.schedule={enabled:false,start:"00:00",end:"06:00",down:0,up:0};
+  this.schedule={enabled:false,start:"00:00",end:"06:00",down:0,up:0,days:[0,1,2,3,4,5,6]};
   this.rssFeeds=[];this.rssRefreshing=new Set();
   this.stopping=false;this.dirty=false;
   this.toolDir=path.join(os.homedir(),".local","share","dk-kinehall","tools");
@@ -145,19 +145,26 @@ class DVRCenter{
   catch(_){return false;} // Retry on next startup if a helper is still exiting.
  }
  validSchedule(row){
-  if(!row||typeof row!=="object")return {enabled:false,start:"00:00",end:"06:00",down:0,up:0};
+  if(!row||typeof row!=="object")return {enabled:false,start:"00:00",end:"06:00",down:0,up:0,days:[0,1,2,3,4,5,6]};
   const time=value=>typeof value==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
   if(!time(row.start)||!time(row.end))throw Error("Use 24-hour HH:MM times");
   const cap=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=1000000;
   if(!cap(row.down)||!cap(row.up))throw Error("Speed caps must be 0–1,000,000 KiB/s");
-  return {enabled:row.enabled===true,start:row.start,end:row.end,down:Number(row.down),up:Number(row.up)};
+  const days=row.days===undefined?[0,1,2,3,4,5,6]:row.days;
+  if(!Array.isArray(days)||!days.length||days.length>7||days.some(d=>!Number.isInteger(d)||d<0||d>6)||new Set(days).size!==days.length)
+   throw Error("Select at least one valid weekday");
+  return {enabled:row.enabled===true,start:row.start,end:row.end,
+   down:Number(row.down),up:Number(row.up),days:days.slice().sort((a,b)=>a-b)};
  }
  scheduledNow(){
   if(!this.schedule.enabled)return false;
-  const at=new Date(),now=at.getHours()*60+at.getMinutes();
+  const at=new Date(),now=at.getHours()*60+at.getMinutes(),today=at.getDay(),yesterday=(today+6)%7;
   const minute=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
   const start=minute(this.schedule.start),end=minute(this.schedule.end);
-  return start===end||start<end?(start===end||now>=start&&now<end):(now>=start||now<end);
+  const days=new Set(this.schedule.days||[0,1,2,3,4,5,6]);
+  if(start===end)return days.has(today);
+  if(start<end)return days.has(today)&&now>=start&&now<end;
+  return days.has(today)&&now>=start||days.has(yesterday)&&now<end;
  }
  applyBandwidth(job){
   const peer=this.peers.get(job.id);

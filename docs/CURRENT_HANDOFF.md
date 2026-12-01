@@ -9,6 +9,17 @@ Updated 2026-12-01. This file replaces older, superseded handoff instructions. D
 - Sidebar all navigation buttons: **selected white, unselected blue**, including **Home**; Player red unchanged. The existing `dkNavRecordings` destination is visibly named **DVR Center**, with the same route/icon/selection behavior; do not rename the stable code ID. Discover suggestion hero must stay one uniform large size when the cards rotate. Scroll excess text inside, keep Next suggestion in the same fixed corner.
 - Keep README concise, developer detail here/in dedicated docs. User wants a well-polished release before public promotion.
 
+## 28-item companion expansion backlog, 2026-12-01
+
+User provided three rounds of media-center companion ideas in an attached pasted search conversation and asked that **all of them be added to the roadmap**. This is a documentation-only request, not authorization to start building 28 new systems. Completed documentation:
+- `docs/ROADMAP.md`: an explicit **28-item future checklist** grouped as practical companion integrations (10), extended media-center features (9) and experimental/hardware ideas (9).
+- `docs/MEDIA_CENTER_EXPANSION_BACKLOG.md`: **all 28 proposals**, including original named reference tools (Sonarr/Radarr/Lidarr, Bazarr, Jellyseerr/Ombi, TinyMediaManager, RetroArch/EmulationStation/Playnite, Sunshine/Moonlight, HDHomeRun, Symfonium/Feishin, Hyperion, ErsatzTV/dizqueTV, Threadfin, ARM, NFC/TapTo, Syncthing/IPFS/WebTorrent, Syncplay, Home Assistant, Anime4K/FSR/NNEDI3, TubeArchivist, weather ambience, intermissions, ESP32 physical effects, RF CRT coax, DeOldify/Real-ESRGAN/RIFE, Whisper/semantic scene search, offline portal, USB sneakernet, second screen). Includes distinctions between foundations and unbuilt functions, permissions/privacy and implementation ordering.
+- Existing DVR/Live TV priorities remain at the very top. Do NOT mistake ideas in the pasted material for owner-selected development work or verified product capabilities. **Modern commercials remain default; retro ads only on classic networks**, per current owner policy.
+
+**Next thread:** read the new backlog if owner asks for any of these companions or unusual features. Otherwise stay focused on physical DVR Center, Live TV and EPG acceptance.
+
+---
+
 ## Unified Classic DVR Center build, 2026-12-01 (latest)
 
 User approved one interface for yt-dlp downloads, torrents/magnets, and current Live TV recordings/schedules, modeled on traditional µTorrent Classic. Keep Kinehall's established player and engines, no duplicate managers. Sidebar DVR Center must stay on one line, and every sidebar navigation button has identical size.

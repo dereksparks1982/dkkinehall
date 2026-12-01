@@ -1,3 +1,9 @@
+## 1.50.0 My TV programme identity in Player (2026-12-01)
+
+Virtual TV grants include initial guide programme metadata; subsequent Player-only token-scoped lookup follows the actual encoder's programme after its first output. Player displays station and programme title, movie year or episode code, mouse-revealed overlay, queue title, cached artwork when available, and a Favorites action for the indexed movie/episode. The progress display follows scheduled programme time rather than the decoder's short buffer duration; seeking is disabled for virtual live streams, estimated lengths marked. Polling reads active stream state instead of rebuilding the entire guide. Encoder-to-screen buffering can delay transitions, uncached artwork falls back, and end-to-end runtime, packaging and tags remain unverified. No changes to regular local playback or programme selection.
+
+---
+
 ## 1.49.0 Favorites (2026-12-01)
 
 Renamed Watchlist to Favorites while preserving its existing localStorage key and saved movie/series IDs. Added top-left toggle stars to movie, series, episode, Continue Watching and Up Next cards; bottom-right star on Player queue items matched to indexed movies/episodes. Individual episodes have independent favorite identities; Favorites separates Movies, TV Shows and Episodes in collapsible sections. Shared storage-change events update both views; existing context actions and movie detail options use Favorites labels. Non-indexed queue items must be matched to the library before starring. Discover preference integration, identity stability across changed file IDs and installed cross-view verification remain pending. No media modifications. Packaging/tagging unverified.

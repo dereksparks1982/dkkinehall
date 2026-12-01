@@ -5706,17 +5706,48 @@ async function exportLocalPlaylist(sources){
       }catch(_){skipped++;}
     }
     if(!found.length)return {saved:0,skipped};
+    const formats=[
+      {name:"UTF-8 M3U playlist",extensions:["m3u8"]},
+      {name:"PLS playlist",extensions:["pls"]},
+      {name:"XSPF playlist",extensions:["xspf"]},
+      {name:"Windows Media playlist",extensions:["wpl"]},
+      {name:"ASX playlist",extensions:["asx"]}
+    ];
     const selected=await dialog.showSaveDialog(home,{
-      title:"Save Up Next as M3U8 playlist",
+      title:"Save Up Next playlist",
       defaultPath:path.join(app.getPath("documents"),"DK-Kinehall-Queue.m3u8"),
-      filters:[{name:"UTF-8 M3U playlist",extensions:["m3u8"]}]
+      filters:formats
     });
     if(selected.canceled||!selected.filePath)return {cancelled:true};
     let destination=selected.filePath;
-    if(!/\.m3u8$/i.test(destination))destination+=".m3u8";
-    // URL-encoded file entries preserve spaces, Unicode and # characters.
-    // No network source, shell command, or source media is modified.
-    const contents="#EXTM3U\n"+found.map(file=>pathToFileURL(file).href).join("\n")+"\n";
+    let extension=path.extname(destination).toLowerCase();
+    if(![".m3u8",".pls",".xspf",".wpl",".asx"].includes(extension)){
+      destination+=".m3u8";extension=".m3u8";
+    }
+    // URL-encoded file entries preserve spaces, Unicode, # and ? characters.
+    // Escaping applies independently to XML content and XML attributes.
+    const addresses=found.map(file=>pathToFileURL(file).href);
+    const xmlEscape=value=>value.replace(/&/g,"&amp;").replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+    let contents="";
+    if(extension===".m3u8"){
+      contents="#EXTM3U\n"+addresses.join("\n")+"\n";
+    }else if(extension===".pls"){
+      contents="[playlist]\n"+addresses.map((uri,i)=>"File"+(i+1)+"="+uri).join("\n")+
+        "\nNumberOfEntries="+addresses.length+"\nVersion=2\n";
+    }else if(extension===".xspf"){
+      contents='<?xml version="1.0" encoding="UTF-8"?>\n'+
+        '<playlist version="1" xmlns="http://xspf.org/ns/0/"><trackList>'+
+        addresses.map(uri=>"<track><location>"+xmlEscape(uri)+"</location></track>").join("")+
+        "</trackList></playlist>\n";
+    }else if(extension===".wpl"){
+      contents='<?wpl version="1.0"?>\n<smil><body><seq>'+
+        addresses.map(uri=>'<media src="'+xmlEscape(uri)+'"/>').join("")+
+        "</seq></body></smil>\n";
+    }else if(extension===".asx"){
+      contents='<asx version="3.0">'+addresses.map(uri=>
+        '<entry><ref href="'+xmlEscape(uri)+'"/></entry>').join("")+"</asx>\n";
+    }
     if(Buffer.byteLength(contents,"utf8")>1024*1024)throw Error("Playlist exceeds 1 MiB import limit");
     const temporary=destination+".dk-"+randomBytes(8).toString("hex")+".tmp";
     const output=await fs.promises.open(temporary,"wx",0o600);

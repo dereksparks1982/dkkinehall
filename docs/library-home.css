@@ -861,3 +861,39 @@ html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#d
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):focus-visible{
   outline:2px solid #fff!important;outline-offset:-3px!important;
 }
+
+
+/* Discover cards must never resize as their recommendations rotate.
+ * Enough room for modern streaming sources; the contents scroll within
+ * the same card when a title has exceptionally long metadata or links. */
+.dk-cinema-hero.dk-discovery{
+  height:clamp(450px,58vh,590px)!important;
+  min-height:450px!important;
+  max-height:590px!important;
+  box-sizing:border-box;
+  justify-content:flex-start;
+  overflow:hidden;
+}
+.dk-cinema-hero.dk-discovery .dk-discovery-content{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:flex-start;
+  gap:clamp(5px,1vh,10px);
+  width:100%;
+  height:100%;
+  min-height:0;
+  box-sizing:border-box;
+  padding:2px 12px 48px 0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+.dk-cinema-hero.dk-discovery .dk-discovery-content > :is(h1,.dk-hero-meta,.dk-hero-description){max-width:min(690px,100%)}
+.dk-cinema-hero.dk-discovery .dk-discovery-watch-links{max-width:min(740px,100%);flex:0 0 auto}
+.dk-cinema-hero.dk-discovery .dk-hero-next{z-index:3;bottom:14px;right:14px}
+@media(max-width:620px){
+  .dk-cinema-hero.dk-discovery{height:580px!important;min-height:580px!important;max-height:580px!important}
+  .dk-cinema-hero.dk-discovery .dk-discovery-content{padding-right:5px}
+}

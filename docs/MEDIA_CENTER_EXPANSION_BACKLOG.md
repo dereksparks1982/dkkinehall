@@ -84,7 +84,7 @@ All integrations should remain free/optional, without new compulsory user accoun
 
 ### Second-screen and companion context
 
-28. **Spoiler-aware live companion display (tablet/e-ink second screen)** — **Proposed.** Local synchronized context with actor credits, filmography, production notes and fictional maps keyed to current playback timestamp; prevent future-scene spoilers and respect metadata licensing. Browser or e-ink friendly, no required remote account. **Home:** Player / Server / Add-ons.
+28. **Spoiler-aware live companion display (tablet/e-ink second screen)** — **First source slice built (2026-12-01), remaining features proposed.** The existing home viewer now hosts a read-only `/companion` screen and `/api/companion` showing current Player title, state and rounded progress from a private native snapshot, without future spoilers, filesystem paths or remote controls. Source: `docs/player.js`, `desktop/library-host.cjs`, `desktop/library-indexer.cjs`. **Still pending:** actor credits, filmography, production notes and fictional maps keyed to verified playback timestamp, e-ink optimization and installed tablet acceptance. Respect metadata licensing; no required account. **Home:** Player / Server / Add-ons.
 
 ## Suggested ordering, not authorization
 

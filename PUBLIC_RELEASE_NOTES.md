@@ -1,3 +1,8 @@
+# DK Kinehall 1.54.0 development build
+
+Automatic My Radio station-folder detection and network-parent sorting, with a ten-second scan, 60-second modification-age safeguard, no overwrite or source deletion, persistent import receipts, and revision-based guide refresh. Existing station folders, rotation, artwork and playback engine retained. Unmatched files stay where they are. Source regression fixtures added; installed acceptance and tagging pending.
+
+---
 # DK Kinehall 1.53.0 development build
 
 Network-scoped automatic radio folder import with filename matching, folder picker and drag/drop, safe exclusive publication of completed recordings, and detailed import results. Original files are preserved; recently modified, ambiguous and unmatched recordings are skipped. Version reconciles the documented 1.52.0 development milestone and subsequent misnumbered 1.36.0–1.37.1 source changes. No historical tags are rewritten. Installed acceptance, standalone packaging and tag publication remain pending.

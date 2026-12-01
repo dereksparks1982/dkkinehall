@@ -11,6 +11,10 @@ const CHANNEL_LIMIT=1024,CLIENT_LIMIT=4;
 const RADIO_GROUPS=[["GTA Vice City",150,["Wildstyle","Flash FM","Fever 105","V-Rock","Radio Espantoso","Emotion 98.3","Wave 103","K-Chat","VCPR","Custom Radio"]],["GTA V",400,["Los Santos Rock Radio","Non-Stop-Pop FM","Radio Los Santos","Channel X","Rebel Radio","Soulwax FM","East Los FM","West Coast Classics","Blue Ark","Worldwide FM","FlyLo FM","The Lowdown 91.1","Radio Mirror Park","Space 103.2","Vinewood Boulevard Radio","WCTR","Blaine County Radio","The Lab","blonded Los Santos 97.8 FM","Los Santos Underground Radio","iFruit Radio","Still Slipping Los Santos","Kult FM","The Music Locker Radio","MOTOMAMI Los Santos","Media Player","Self Radio"]],["Mafia Definitive Edition",600,["WLH 570","WBDS"]],["Mafia",602,["Original Soundtrack"]]];
 const STATION_AUDIO=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac)$/i;
 const STATION_MEDIA=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i;
+// Keep partial downloader/encoder outputs out of radio rotations.
+function readyRadioFile(name,st,now=Date.now()){
+ return !name.startsWith(".")&&STATION_MEDIA.test(name)&&!/(?:\.part(?:\.|$)|\.partial(?:\.|$)|\.tmp(?:\.|$)|\.download(?:\.|$)|\.ytdl(?:\.|$))/i.test(name)&&st.isFile()&&!st.isSymbolicLink()&&st.size>0&&now-st.mtimeMs>=60000;
+}
 function stationComponent(value){const name=safeText(value,80);if(!name||name==="."||name===".."||/[\\/:*?"<>|]/.test(name)||name.startsWith("."))throw Error("Choose a valid station or network name");return name;}
 // Match whole normalized station names within a selected network only.
 // Longer exact names take precedence over shorter names contained in them.
@@ -401,6 +405,9 @@ class VirtualTV{
   this.lineupMarker=path.join(this.base,"default-channels-v2.json");
   this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
+  this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
+  this.radioReceiptFile=path.join(this.base,"radio-parent-imports-v1.json");this.radioReceipts=new Map();
+  try{const st=fs.statSync(this.radioReceiptFile);if(st.size<16*1024*1024){const rows=JSON.parse(fs.readFileSync(this.radioReceiptFile,"utf8"));if(Array.isArray(rows))this.radioReceipts=new Map(rows.filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string").slice(0,20000));}}catch(_){}
   this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;this.durationDirty=false;this.durationSaveTimer=null;
   try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
@@ -512,6 +519,54 @@ class VirtualTV{
    const st=fs.lstatSync(next);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Station folder must be a real directory");current=next;
   }return current;
  }
+ startRadioMonitor(){
+  if(this.radioMonitorTimer||this.closed)return;
+  const scan=()=>void this.scanRadioFolders().catch(()=>{});
+  this.radioMonitorTimer=setInterval(scan,10000);this.radioMonitorTimer.unref?.();scan();
+ }
+ async scanRadioFolders(){
+  if(this.closed||this.radioMonitorBusy)return this.radioRevision;
+  this.radioMonitorBusy=true;
+  try{
+   const groups=new Map();for(const c of this.channels)if(c.kind==="radio"){if(!groups.has(c.network))groups.set(c.network,[]);groups.get(c.network).push(c);}
+   let receiptsChanged=false;
+   for(const [network,channels] of groups){
+    if(this.closed)break;
+    try{
+     // Resolve only the existing Videos/Stations/network directories, not arbitrary paths.
+     let folder=await fs.promises.realpath(this.app.getPath("videos"));
+     for(const part of ["Stations",stationComponent(network)]){folder=path.join(folder,part);const st=await fs.promises.lstat(folder);if(!st.isDirectory()||st.isSymbolicLink())throw Error("Invalid radio folder");}
+     const dir=await fs.promises.opendir(folder),pending=[],fingerprints=new Map();let scanned=0;
+     for await(const entry of dir){
+      if(this.closed||++scanned>10000)break;
+      if(!entry.isFile()||entry.name.startsWith(".")||!STATION_MEDIA.test(entry.name)||!matchRadioStation(entry.name,channels,network))continue;
+      const file=path.join(folder,entry.name),st=await fs.promises.lstat(file).catch(()=>null);
+      if(!st||!readyRadioFile(entry.name,st))continue;
+      const signature=[st.dev,st.ino,st.size,st.mtimeMs].join(":");
+      if(this.radioReceipts.get(file)===signature)continue;
+      if(pending.length<100){pending.push(file);fingerprints.set(entry.name,{file,signature});}
+     }
+     if(pending.length&&!this.closed){
+      const result=await this.bulkImportRadio(network,pending);
+      for(const item of [...result.imported,...result.existing]){
+       const receipt=fingerprints.get(item.name);if(!receipt)continue;
+       if(this.radioReceipts.size>=20000&&!this.radioReceipts.has(receipt.file))continue;
+       this.radioReceipts.set(receipt.file,receipt.signature);receiptsChanged=true;
+      }
+     }
+    }catch(_){/* A missing or unreadable radio root must not interrupt the player. */}
+   }
+   if(receiptsChanged){try{
+    fs.mkdirSync(this.base,{recursive:true,mode:0o700});const temp=this.radioReceiptFile+"."+process.pid+".tmp";
+    fs.writeFileSync(temp,JSON.stringify([...this.radioReceipts]),{mode:0o600});fs.renameSync(temp,this.radioReceiptFile);
+   }catch(_){}}
+   // Fingerprint eligible files, including in-place modifications and deletions.
+   // No movie catalogue or EPG rebuilding happens unless the renderer requests it.
+   const fingerprint=JSON.stringify(this.channels.filter(c=>c.kind==="radio").map(c=>[c.id,this.stationItems(c).map(x=>[x.path,x.mtime,x.size,this.durations[x.path]?.seconds||0]).sort((a,b)=>a[0].localeCompare(b[0]))]));
+   if(fingerprint!==this.radioFingerprint){this.radioFingerprint=fingerprint;this.radioRevision++;}
+   return this.radioRevision;
+  }finally{this.radioMonitorBusy=false;}
+ }
  async bulkImportRadio(network,roots){
   const candidates=this.channels.filter(c=>c.kind==="radio"&&c.network===network);
   if(!candidates.length)throw Error("Choose an existing radio network");
@@ -536,7 +591,7 @@ class VirtualTV{
    const name=path.basename(file),channel=matchRadioStation(name,candidates,network);
    if(!channel){result.unmatched.push({name});continue;}
    // Do not import an in-progress recording, including files actively written by FFmpeg.
-   if(st.size===0||Date.now()-st.mtimeMs<60000){result.skipped.push({name,reason:"Empty or recently modified; try again after recording completes"});continue;}
+   if(!readyRadioFile(name,st)){result.skipped.push({name,reason:"Empty or recently modified; try again after recording completes"});continue;}
    let temp="";
    try{
     const folder=this.stationFolder(channel,true),dest=path.join(folder,name);
@@ -546,6 +601,8 @@ class VirtualTV{
     await fs.promises.copyFile(file,temp,fs.constants.COPYFILE_EXCL);
     const after=await fs.promises.lstat(file);
     if(!after.isFile()||after.isSymbolicLink()||after.size!==st.size||after.mtimeMs!==st.mtimeMs||after.ino!==st.ino||after.dev!==st.dev)throw Error("Source changed during copy");
+    // Preserve source timestamps so the completed copy is immediately eligible.
+    await fs.promises.utimes(temp,st.atime,st.mtime);
     // Publish only complete copies, atomically and without overwriting existing files.
     await fs.promises.link(temp,dest);
     result.imported.push({name,station:channel.name});
@@ -557,8 +614,8 @@ class VirtualTV{
  stationItems(channel){
   try{const folder=this.stationFolder(channel),items=[];for(const entry of fs.readdirSync(folder,{withFileTypes:true})){
    if(!entry.isFile()||!STATION_MEDIA.test(entry.name))continue;
-   const file=path.join(folder,entry.name),st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||this.failedMedia?.has(file))continue;
-   items.push({path:file,mtime:Math.floor(st.mtimeMs),kind:"radio",title:path.parse(entry.name).name,series:channel.name,genres:[],audioOnly:STATION_AUDIO.test(entry.name)});
+   const file=path.join(folder,entry.name),st=fs.lstatSync(file);if(!readyRadioFile(entry.name,st)||this.failedMedia?.has(file))continue;
+   items.push({path:file,mtime:Math.floor(st.mtimeMs),size:st.size,kind:"radio",title:path.parse(entry.name).name,series:channel.name,genres:[],audioOnly:STATION_AUDIO.test(entry.name)});
   }return items;}catch(_){return [];}
  }
  chosen(channel,catalog){
@@ -650,12 +707,13 @@ class VirtualTV{
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
 
-  return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,
+  return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,radioRevision:this.radioRevision,
    m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
    note:"Commercial-free My TV. Original recordings are preserved."};
  }
  async handle(action,value){
   if(action==="status")return this.status();
+  if(action==="radio-folder-revision")return this.radioRevision;
   if(action==="restore-radio-presets"){this.restoreRadioPresets();return this.status();}
   if(action==="restore-tv-presets"){this.restorePresets();return this.status();}
   if(action==="restore-presets"){this.restorePresets();this.restoreRadioPresets();return this.status();}
@@ -802,9 +860,9 @@ class VirtualTV{
   void playNext().catch(e=>fail(safeText(e.message,220)));
  }
  close(){
-  this.closed=true;this.probeQueue.length=0;clearTimeout(this.durationSaveTimer);this.durationSaveTimer=null;try{this.flushDurations();}catch(_){}
+  this.closed=true;clearInterval(this.radioMonitorTimer);this.radioMonitorTimer=null;this.probeQueue.length=0;clearTimeout(this.durationSaveTimer);this.durationSaveTimer=null;try{this.flushDurations();}catch(_){}
   for(const client of this.clients){client.stopped=true;client.child?.kill("SIGTERM");client.res.destroy();}
   this.clients.clear();this.server?.close();this.server=null;
  }
 }
-module.exports={VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation};
+module.exports={VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile};

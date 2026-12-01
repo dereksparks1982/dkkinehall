@@ -23,7 +23,7 @@ let host=read(keys.host,"");if(typeof host!=="string")host="";
 const builtinRows={us:[],free:[],state:[]},builtinLoading=new Set();
 let selectedState=read(keys.state,"");
 if(typeof selectedState!=="string"||!builtin?.states?.[selectedState])selectedState="";
-let virtualRows=[],virtualPrograms=new Map(),virtualState=null,virtualList=null;
+let virtualRows=[],virtualPrograms=new Map(),virtualState=null,virtualList=null,radioRefreshBusy=false;
 let tuner=[],localChannels=[],broadcastPrograms=new Map(),atscRunning=false,atscCancelled=false,programs=new Map(),xmlNames=new Map(),logoFiles=[],mode="us",country="",active=false,busy=false,panel=null,notice=null,workspace=null,grid=null,heading=null,search=null,serial=0;
 let guideMode=["grid","cards","list"].includes(read("dk-kinehall.live.guide-mode.v1","grid"))?read("dk-kinehall.live.guide-mode.v1","grid"):"grid",guideShift=0,guideSelected=null;
 const aliases=[
@@ -691,6 +691,11 @@ function world(){
 }
 function showSaved(){clearWork();mode="saved";render();}
 
+async function refreshRadioFolders(){
+ if(!active||mode!=="radio"||radioRefreshBusy||!bridge.virtualTV)return;
+ radioRefreshBusy=true;
+ try{const rev=await bridge.virtualTV("radio-folder-revision");if(active&&mode==="radio"&&Number.isFinite(rev)&&rev!==virtualState?.radioRevision)await loadVirtual();}catch(_){}finally{radioRefreshBusy=false;}
+}
 async function loadVirtual(){
  if(!bridge.virtualTV)return;
  try{
@@ -698,7 +703,7 @@ async function loadVirtual(){
   virtualState=state;
   virtualRows=Array.isArray(state.rows)?state.rows:[];
   virtualPrograms=new Map(Array.isArray(state.programs)?state.programs:[]);
-  if(active){render();if(["virtual","radio"].includes(mode))paintVirtualList();}
+  if(active){const oldScroll=grid?.querySelector(".dk-classic-rows")?.scrollTop;render();const guideRows=grid?.querySelector(".dk-classic-rows");if(guideRows&&Number.isFinite(oldScroll))guideRows.scrollTop=oldScroll;if(["virtual","radio"].includes(mode))paintVirtualList();}
  }catch(error){if(active)report("My TV unavailable: "+String(error?.message||error).slice(0,150),"My TV unavailable");}
 }
 async function editRotation(channel){
@@ -744,7 +749,7 @@ function showVirtual(radio=false){
  const management=el("details","dk-my-tv-management");management.append(el("summary","",radio?"Manage My Radio stations":"Manage My TV channels"));
   const controls=el("div","dk-my-tv-controls");management.append(controls);workspace.append(management);
   controls.append(el("p","dk-live-muted",
-  radio?"Drop your own recordings into individual stations. Empty stations appear Off Air.":"Automatic and custom rotations. Empty channels appear Off Air."));
+  radio?"Drop recordings into their station folder or the network folder in Videos/Stations. Completed recordings are detected automatically. Empty stations appear Off Air.":"Automatic and custom rotations. Empty channels appear Off Air."));
  const form=el("form","dk-virtual-editor");
  const name=makeInput("text","Network name (e.g. Classic Westerns)","Network name");
  name.maxLength=80;name.required=true;
@@ -843,6 +848,7 @@ function init(){
  if(!logoFiles.length)logoFiles=["12.3_Heroes.bmp","12.4_Outlaw.bmp","15.1_K29NL-D.bmp","15.2_QVC.bmp","15.3_HSN2.bmp","15.4_QVC2.bmp","15.5_QVC3.bmp","24.1_FOX.bmp","26.12_SPURS.bmp","26.13_DIVRCTY.bmp","26.14_QUINLEY.bmp","26.8_OAN.bmp","26.9_RAV.bmp","28.2_ESPANOL.bmp","30.1_KSMI-LD.bmp","30.3_Hasbro.bmp","30.4_REVACT.bmp","30.5_Family.bmp","30.6_Revival.bmp","30.7_GLTVii.bmp","33.2_Catchy.bmp","33.3_The365.bmp","33.4_StartTV.bmp","34.1_KFVT-LD.bmp","34.2_KFVT-LD.bmp","34.3_KFVT-LD.bmp","34.4_KFVT-LD.bmp","34.5_KFVT-LD.bmp","34.6_KFVT-LD.bmp","34.7_KFVT-LD.bmp","36.1_ROAR.bmp","36.2_TheNest.bmp","36.3_Charge_.bmp","36.4_TCN.bmp","365blk.bmp","46.1_Univisn.bmp","46.2_Grit.bmp","abc.bmp","action_channel.bmp","biztv.bmp","bounce.bmp","busted.bmp","buzzr.bmp","catchy.bmp","cbn.bmp","cbs.bmp","charge.bmp","comet.bmp","courttv.bmp","cozi.bmp","create.bmp","cw.bmp","daystar.bmp","daystar_espanol.bmp","defy.bmp","divercity.bmp","diya.bmp","family_channel.bmp","fox.bmp","great_american.bmp","greater_love.bmp","grit.bmp","hasbro_legends.bmp","heartland.bmp","heroes.bmp","hsn.bmp","hsn2.bmp","ion.bmp","ion_plus.bmp","jtv.bmp","metv.bmp","moviesphere_gold.bmp","mynetworktv.bmp","nbc.bmp","newsmax.bmp","ntd.bmp","oan.bmp","oan_plus.bmp","outlaw.bmp","oxygen.bmp","pbs.bmp","pbs_kids.bmp","quinnly.bmp","qvc.bmp","qvc2.bmp","qvc3.bmp","rav.bmp","retro.bmp","revival.bmp","roar.bmp","shoplc.bmp","silverspur.bmp","sonlife.bmp","starttv.bmp","tcn.bmp","telemundo.bmp","the_nest.bmp","true_crime.bmp","truecrime.bmp","univision.bmp","weathernation.bmp"];
  new MutationObserver(()=>{if(active)render();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  setInterval(()=>{if(active&&(programs.size||broadcastPrograms.size))render();},60000);
+ setInterval(()=>void refreshRadioFolders(),10000);
 }
 function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected","true");}
 function open(){

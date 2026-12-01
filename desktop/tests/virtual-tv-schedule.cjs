@@ -78,3 +78,26 @@ assert.equal(matchRadioStation("Radio Los Santos.mp3",radio,"GTA San Andreas"),r
 assert.equal(matchRadioStation("Radio Los Santos and Non-Stop-Pop FM.mp3",radio,"GTA V"),null);
 assert.equal(matchRadioStation("Unknown station.mp3",radio,"GTA V"),null);
 console.log("DK network-scoped radio import matching PASS");
+
+// A real temporary folder fixture for direct drops, parent sorting and removals.
+(async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"dk-radio-watch-"));
+ const data=path.join(root,"data"),videos=path.join(root,"Videos");fs.mkdirSync(data);fs.mkdirSync(videos);
+ const cfg=path.join(data,"virtual-tv-v1");fs.mkdirSync(cfg);
+ for(const marker of ["default-channels-v2.json","specialty-lineup-v1.json","radio-lineup-v1.json"])fs.writeFileSync(path.join(cfg,marker),"{}");
+ const channel={id:"abcdef0123456789",kind:"radio",name:"Flash FM",folderName:"Flash FM",network:"GTA Vice City",number:"151"};
+ fs.writeFileSync(path.join(cfg,"channels.json"),JSON.stringify([channel]));
+ const engine=new VirtualTV({app:{getPath:key=>key==="videos"?videos:data},getSources:()=>[],inSource:()=>false});
+ const write=(file,age=120000)=>{fs.writeFileSync(file,"fixture");const old=new Date(Date.now()-age);fs.utimesSync(file,old,old);};
+ try{
+  const folder=engine.stationFolder(channel,true),parent=path.dirname(folder);
+  const direct=path.join(folder,"Direct recording.mp3"),loose=path.join(parent,"GTA Vice City Flash FM.mp3"),target=path.join(folder,path.basename(loose));
+  write(direct);write(loose);write(path.join(folder,"Unfinished.part.mp3"));write(path.join(folder,"Recent.mp3"),0);write(path.join(parent,"Unknown.mp3"));
+  const rev=await engine.scanRadioFolders();assert(rev>0);assert(fs.existsSync(loose));assert(fs.existsSync(target));assert.equal(engine.stationItems(channel).length,2);assert.equal(await engine.scanRadioFolders(),rev);
+  fs.unlinkSync(target);assert(await engine.scanRadioFolders()>rev);assert(!fs.existsSync(target));assert.equal(engine.stationItems(channel).length,1);
+  const restarted=new VirtualTV({app:{getPath:key=>key==="videos"?videos:data},getSources:()=>[],inSource:()=>false});await restarted.scanRadioFolders();assert(!fs.existsSync(target));restarted.close();
+  fs.unlinkSync(direct);await engine.scanRadioFolders();assert.equal(engine.stationItems(channel).length,0);
+  console.log("DK direct folder detection, parent import, partial exclusion and persistent receipts PASS");
+ }finally{engine.close();fs.rmSync(root,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;});

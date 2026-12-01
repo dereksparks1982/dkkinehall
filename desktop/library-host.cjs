@@ -6160,6 +6160,7 @@ function install(originalWindow,originalPlayer){
   const virtualTV=new (require("./virtual-tv.cjs").VirtualTV)({
     app,getSources:getLibrarySources,inSource
   });
+  virtualTV.startRadioMonitor();
   app.once("before-quit",()=>virtualTV.close());
   ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{

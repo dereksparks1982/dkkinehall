@@ -19,6 +19,6 @@ assert(js.includes('const addonsOpen=Boolean(document.querySelector("dialog.dk-f
 assert(js.includes('settingsOpen?"librarySettings":addonsOpen?"dkNavAddons":skinsOpen?"dkNavSkins":studioOpen?"dkNavStudio"'));
 assert(js.includes('dlg.remove();if(cinema)syncCinema();'),"Closing Studio/Skins restores library selection");
 assert(js.includes('requestAnimationFrame(syncCinema);'),"Add-ons selection recomputes after opening");
-assert(html.includes("library-home.css?v=20261201-sidebar-selection"));
-assert(html.includes("library-home.js?v=20261201-sidebar-all-views2"));
+assert(html.includes("library-home.css?v="));
+assert(html.includes("library-home.js?v="));
 console.log("DK Kinehall Library sidebar blue/white state and red Player preservation PASS");

@@ -71,9 +71,47 @@
   const x=document.createElement("button");x.className="btn dk-ui-close";x.type="button";x.textContent="×";x.dataset.dkClosePrepared="1";
   x.setAttribute("aria-label",pair("Close","Закрыть"));x.title=x.getAttribute("aria-label");x.onclick=()=>closeDialog(d);d.prepend(x);
  };
+ // Apply the Player's Resize/Reset convention to larger modal menus.
+ // Small confirmation dialogs keep their compact size and existing actions.
+ const prepareSizing=d=>{
+  if(!d.open||d.classList.contains("dk-menu-no-resize")||d.querySelector(":scope > .dk-menu-size-actions"))return;
+  const bounds=d.getBoundingClientRect();
+  if(bounds.width<380||bounds.height<180)return;
+  d.classList.add("dk-sizeable-menu");
+  const actions=document.createElement("div");actions.className="dk-menu-size-actions";
+  const reset=document.createElement("button");reset.type="button";reset.className="dk-menu-size-reset";
+  reset.textContent="Reset";reset.title="Restore default menu size";reset.setAttribute("aria-label","Reset menu size");
+  const grip=document.createElement("button");grip.type="button";grip.className="dk-menu-size-grip";
+  grip.textContent="⇲";grip.title="Drag to resize menu";grip.setAttribute("aria-label","Resize menu");
+  const clamp=(value,min,max)=>Math.min(Math.max(value,min),max);
+  const apply=(width,height)=>{
+   d.style.width=clamp(Math.round(width),Math.min(300,window.innerWidth-24),Math.max(300,window.innerWidth-24))+"px";
+   d.style.height=clamp(Math.round(height),160,Math.max(160,window.innerHeight-24))+"px";
+  };
+  reset.addEventListener("click",()=>{d.style.removeProperty("width");d.style.removeProperty("height");});
+  let drag=null;
+  grip.addEventListener("pointerdown",event=>{
+   if(event.button!==0)return;
+   const rect=d.getBoundingClientRect();drag={id:event.pointerId,x:event.clientX,y:event.clientY,w:rect.width,h:rect.height};
+   grip.setPointerCapture(event.pointerId);event.preventDefault();
+  });
+  grip.addEventListener("pointermove",event=>{
+   if(!drag||drag.id!==event.pointerId)return;
+   apply(drag.w+event.clientX-drag.x,drag.h+event.clientY-drag.y);
+  });
+  const end=event=>{if(drag?.id===event.pointerId)drag=null;};
+  grip.addEventListener("pointerup",end);grip.addEventListener("pointercancel",end);
+  grip.addEventListener("keydown",event=>{
+   if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key))return;
+   event.preventDefault();const rect=d.getBoundingClientRect(),step=event.shiftKey?80:25;
+   apply(rect.width+(event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),
+    rect.height+(event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0));
+  });
+  actions.append(reset,grip);d.append(actions);
+ };
  let scheduled=false;
  function refresh(){
-  scheduled=false;for(const d of document.querySelectorAll("dialog[open]"))prepare(d);
+  scheduled=false;for(const d of document.querySelectorAll("dialog[open]")){prepare(d);prepareSizing(d);}
   for(const panel of [document.getElementById("dkInlineLibrarySettings"),document.getElementById("playerSettingsPanel")]){
    if(!panel||!panel.getClientRects().length)continue;
    let b=panel.querySelector(":scope > .dk-settings-back-top");

@@ -1,0 +1,51 @@
+# DK Kinehall: Virtual TV Networks and IPTV Integration
+
+**Source baseline:** December 1, 2026. Work on **main** only. Priority is DVR/Live TV, not VLC parity. This document is the durable technical plan for future thread transitions.
+
+## Product contract
+
+Build a genuine television experience inside Kinehall. The user chooses a network genre/era; Kinehall automatically determines and plays the programme sequence. Movies and episodes run on a real clock, not from the beginning when the channel is tuned. A themed Classic Westerns network should eventually select owned films matching actors such as John Wayne and Clint Eastwood and play them in sequence. Never assume particular films exist in the user's collection.
+
+**Ads and informational spots:** Modern, currently relevant commercials are the default. Only explicitly retro/classic networks use old, era-matched spots. The user does not want to acquire or insert commercials manually. Neither ErsatzTV nor dizqueTV supplies a live feed of current commercials: they schedule filler that is already available. Therefore ads need a legitimate, rights-cleared content source, automatic selection, rotation, rights checking, break scheduling and fallback. Never fabricate a feed, track viewing habits for advertising, or pretend the ad-sourcing integration is already done. If ads cannot be lawfully obtained, play programmes back-to-back or safe station continuity instead.
+
+**Single application:** Live TV owns channels and the electronic guide, including antenna, existing IPTV playlists and virtual TV. DVR remains a separate screen for recording, yt-dlp downloading and the DK Media Plus native P2P engine. Do not replace the existing player, codecs, indexer, or source media. Home is white only while selected and blue otherwise; the Player button stays red. Rotating Discover cards have identical fixed height with content scrolling internally.
+
+## Source implemented and committed
+
+- desktop/virtual-tv.cjs: isolated clock-based virtual channel engine. Reads only the already validated viewer-catalog.json records from existing selected Movies/TV folders. Stores private network configuration and duration cache, supports circular programme lookup and exports virtual-channel XMLTV/M3U. Local MPEG-TS playout via bundled/system FFmpeg. Bounds: 32 channels, 600 titles per channel, 4 streaming clients.
+- desktop/library-host.cjs: guarded IPC bridge and virtual IDs used to play through Kinehall's original Player proxy without relaxing ordinary IPTV localhost security.
+- desktop/library-preload.cjs: virtualTV action bridge to the native backend.
+- docs/live-tv.js: Virtual TV source tile, channel creation/removal, names, kinds and optional filter; virtual channels and programmes included in current guide and cards. Uses docs/classic-guide.js, not another guide UI. docs/live-tv.css adds editor styling.
+- maintenance/library_bundle.py and maintenance/sync_original_runtime.py: include and verify the native virtual engine in the existing Linux standalone runtime on updates.
+- docs/library-home.js and docs/library-home.css: Discover outside suggestions now use a fixed-height hero with a scrollable content wrapper, keeping Next suggestion pinned. Sidebar Home is white selected, blue unselected. docs/library.html revisions changed to invalidate stale assets.
+- Localhost-only M3U and XMLTV are scoped to virtual channels. The full combined antenna/IPTV/virtual network export is not built.
+
+The source was committed on main. Physical installed-app verification has NOT been completed here. Do not claim working TV broadcasts, a full DVR or commercial sourcing yet.
+
+## Known gaps
+
+1. Automatic modern commercial sourcing, refresh and legitimate rights-cleared placements are **not built**. Era selection is a channel policy placeholder, not ad insertion. Station bumpers, loudness matching and advertising rotation still need work.
+2. Genre/actor/era intelligent presets are **not built**. Current indexed metadata is limited to title, kind, series/episode, year and path. The current optional keyword filter is a temporary way to narrow items. Classic mode uses known movie years before 1980, not Western genre or actor detection.
+3. Duration cache currently does bounded FFprobe calls and estimated fallbacks. Need asynchronous probe/preflight, deterministic 24-48h guide snapshot and stable channel playout order when library media changes.
+4. Playback uses on-demand FFmpeg MPEG-2/MP2 output. CPU consumption, audio tracks, real boundaries, malformed files, disk unplug/replug and multi-client acceptance are pending. It is not yet a validated always-on broadcast encoder.
+5. Virtual-channel scheduling is not yet wired to the original DVR recording jobs. Existing antenna/IPTV DVR should not be damaged.
+6. Threadfin-style M3U consolidation, per-source health, duplicate channel resolution, EPG mapping conflicts, source credentials management and combined exported lineup need implementation. Existing in-app Live TV listing is only the starting point.
+7. Local virtual service intentionally listens on loopback only; LAN sharing requires deliberate opt-in and tested firewall/router behavior.
+
+## Next work, ordered
+
+1. Verify/fix actual FFmpeg playout: tune into the middle of a programme, reach natural end and roll into next programme, confirm audio, safe process cleanup, no Player or normal IPTV regression.
+2. Build asynchronous indexed-duration cache and immutable next-24h schedule snapshots, with EPG timestamps matching emitted video.
+3. Add metadata-driven smart virtual networks: Westerns, Classic Cinema, Modern Movies, TV Comedy, episode order, favorites, genre/actor matching, no manual programme entry.
+4. Merge external IPTV, antenna and virtual guide sources in one authoritative deduplicated channel manager; retain M3U/XMLTV import and export, add smart reconciliation.
+5. Research and integrate rights-cleared *modern* commercial/informational sources, with automatic matching, scheduling and fallback. Only classic networks get period-appropriate spots.
+6. Integrate programme/series recording of virtual networks with the existing DVR jobs, storage management, conflict resolution and recording history.
+7. On-device acceptance in the existing Ubuntu standalone app: Live TV guide, classic network, DVR/yt-dlp/P2P, source media integrity, Home/Movies button state, fixed Discover height, rotating links, timer, USB drive and player playback.
+
+## Next-thread breadcrumbs
+
+Read this file first, then docs/CURRENT_HANDOFF.md and docs/DVR_INTEGRATION_PLAN.md, then inspect the *current* main branch. Do not rely on the older handoff claim that VLC parity precedes DVR, or on previous snippets stating P2P/yt-dlp were not started. Check actual code.
+
+File map: desktop/virtual-tv.cjs (clock/playout); desktop/library-host.cjs (trusted routing/DVR); desktop/library-preload.cjs (renderer bridge); docs/live-tv.js / docs/classic-guide.js / docs/live-tv.css (UI + EPG); docs/live-tv-sources.js (public source definitions); docs/library-home.js (viewer catalog and Discover hero); desktop/dvr-center.cjs (DVR transfers); maintenance/library_bundle.py / maintenance/sync_original_runtime.py / maintenance/update_existing_linux.sh (real packaged updater).
+
+Reference projects: https://ersatztv.org/ , https://github.com/vexorian/dizquetv , https://github.com/Threadfin/Threadfin . Reuse compatible ideas with proper licenses, do not transplant competing UIs. One main branch, free distribution goals, no GitHub Actions, no gratuitous version increments, compact public README and one replaceable handoff file.

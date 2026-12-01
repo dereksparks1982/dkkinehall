@@ -1,5 +1,11 @@
 # DK Kinehall standalone codec packaging
 
+## Additive VideoLAN MPEG-TS cue inspector
+
+An **additional** native `dk-scte35` executable is compiled from `desktop/broadcast/scte35-scan.cpp` using the upstream MIT VideoLAN biTStream SCTE-35 parser vendored at `desktop/broadcast/vendor/bitstream`. The existing `dk-atsc` binary, parser and all playback/codec binaries remain unchanged. The original `LibraryBundle.prepare_dvb()` also stages the separate inspector when the build machine has C++; `add_dvb()` places the new executable in `resources/app/bin/` and VideoLAN's unchanged MIT notice in `resources/app/third-party/`. The optional inspector never asks end users to install VLC or a codec pack; if unavailable, the pre-existing broadcast diagnostic still works.
+
+This scanner accepts user-selected local 188-byte MPEG-TS recordings. Other containers retain the original FFprobe-based diagnostics and do not invoke the scanner. Actual native packaging and installed player tests remain pending.
+
 ## Goal
 
 The installed standalone Linux edition should ship its required video, audio, container and subtitle decoding components inside its own application, without asking users to install a browser, codec pack or separate media player. The hosted web edition retains the decoding restrictions of the Chromium browser being used.

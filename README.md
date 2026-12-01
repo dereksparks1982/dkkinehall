@@ -10,14 +10,14 @@
 
 ## Features
 
-- **Movies and TV:** Switch between cards and compact lists across Home, movies, TV, collections, Continue Watching and Up Next. Bright yellow corners toggle watched status without checkmarks. Open a title's details to play it or add it to your queue.
+- **Movies and TV:** Browse Home shelves for Continue Watching, Up Next, Movies and TV, or open dedicated collections. Switch between cards and larger, easier-to-read list rows. Bright yellow card corners toggle watched status without checkmarks.
 - **Local playback:** Play a wide range of modern and older video and audio formats with the available bundled codecs. Support depends on the file and installed runtime.
 - **Player controls:** Chapters, embedded and nearby subtitles, audio tracks, playback speed, frame stepping, zoom, picture-in-picture, fullscreen, keyboard shortcuts, repeat and shuffle.
-- **Picture and sound:** Picture adjustments and presets, audio enhancements, sound-device options, and volume up to 200% where supported.
+- **Picture and sound:** Picture adjustments, sound-device options and volume up to 200% where supported. The ten-band audio equalizer includes named presets you can save, recall and delete.
 - **Live TV:** Watch antenna, IPTV and online channels, schedule recordings from the programme guide, and create experimental clock-scheduled virtual TV channels from your local library.
-- **DVR Centre:** One resizable, classic desktop-style manager with a Reset size control for Live TV recording jobs, yt-dlp video downloads and magnet/torrent transfers through the DK Media Plus P2P engine when installed. View and sort all jobs in one table, manage supported controls and inspect files, peers, trackers and scheduled recordings. The Linux updater registers Kinehall as the magnet-link handler. Download or record only media you have permission to save.
+- **DVR Centre:** One resizable manager for TV recordings, yt-dlp downloads and libtorrent P2P transfers when the native helper is installed. Sort jobs, organise torrents with labels, and select **Watch in Player** to stream a downloading video using the local range server. Torrents still store pieces on disk; temporary stream-only cleanup and full classic µTorrent parity remain in development.
 - **Network media:** Open supported network streams, save frequently used addresses, revisit recent sources, and import M3U/M3U8, PLS, XSPF, ASX or WPL stream playlists.
-- **Media tools:** Convert, trim, join, inspect and record supported media using the integrated tools.
+- **DK Studio:** A three-pane editing workspace with Media Pool, session viewer, sequence-reference timeline, Inspector and Media/Cut/Edit/Color/Fairlight/Deliver pages. Native trim, join, conversion and recording tools remain accessible. Full multitrack rendering is not yet implemented.
 - **Discover:** Artwork-first suggestions with a matching collapse arrow. Click the card for a movable watch/search-options window; right-click to tune decades, genres and the movie/TV mix. External links are searches, not confirmed availability. Home keeps Continue Watching and Up Next without the extra movie shelf.
 - **Optional home viewer:** Browse your library and use a read-only companion display for the currently playing title and progress. Jellyfin integration is also available.
 

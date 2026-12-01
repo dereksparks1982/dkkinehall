@@ -6447,6 +6447,55 @@
       const option=document.createElement("option");option.value=value;option.textContent=label;preset.append(option);
     }
     section.append(presetLabel,preset);
+    // Named VLC-style EQ presets share the existing Audio Enhancements group.
+    // Only the 10 validated gain values are saved, never audio or media bytes.
+    const namedEqKey="dk-kinehall.audio-eq-saved.v1";
+    const namedEq=new Map();
+    try{
+      const savedNames=read(namedEqKey,{});
+      if(savedNames&&typeof savedNames==="object"&&!Array.isArray(savedNames))
+       for(const [name,gains] of Object.entries(savedNames).slice(0,24)){
+        if(name.length<1||name.length>32||!/^[-\w .()]+$/.test(name)||
+           !Array.isArray(gains)||gains.length!==eqFrequencies.length||
+           !gains.every(value=>Number.isFinite(value)&&value>=-12&&value<=12))continue;
+        namedEq.set(name,gains.map(value=>Math.round(value)));
+       }
+    }catch(_){}
+    const userPresetRow=document.createElement("div");
+    userPresetRow.className="inline-buttons dk-eq-preset-tools";
+    const userPresetName=document.createElement("input");
+    userPresetName.type="text";userPresetName.maxLength=32;
+    userPresetName.placeholder="Preset name";userPresetName.setAttribute("aria-label","Name for saved equalizer preset");
+    const saveEq=document.createElement("button"),deleteEq=document.createElement("button");
+    saveEq.type="button";deleteEq.type="button";
+    saveEq.className="btn small";deleteEq.className="btn small";
+    saveEq.textContent="Save EQ preset";deleteEq.textContent="Delete saved preset";
+    userPresetRow.append(userPresetName,saveEq,deleteEq);section.append(userPresetRow);
+    const syncNamedEq=()=>{
+      for(const option of [...preset.options])if(option.dataset.userEq==="true")option.remove();
+      for(const name of [...namedEq.keys()].sort((a,b)=>a.localeCompare(b))){
+        const option=document.createElement("option");option.dataset.userEq="true";
+        option.value="saved:"+name;option.textContent=name;preset.append(option);
+      }
+      deleteEq.disabled=!preset.value.startsWith("saved:");
+    };
+    const saveNamedEq=()=>write(namedEqKey,Object.fromEntries(namedEq));
+    saveEq.addEventListener("click",()=>{
+      const name=userPresetName.value.trim();
+      if(!name||name.length>32||!/^[-\w .()]+$/.test(name)){status("Choose a name of 1–32 letters, numbers, spaces or common punctuation.");return;}
+      if(!namedEq.has(name)&&namedEq.size>=24){status("Remove a saved EQ preset before adding another.");return;}
+      namedEq.set(name,eq.bands.map(value=>eqClamp(value,-12,12)));
+      saveNamedEq();syncNamedEq();preset.value="saved:"+name;deleteEq.disabled=false;
+      status("Saved equalizer preset: "+name,true);
+    });
+    deleteEq.addEventListener("click",()=>{
+      const selected=preset.value;
+      if(!selected.startsWith("saved:"))return;
+      const name=selected.slice(6);if(!namedEq.delete(name))return;
+      saveNamedEq();syncNamedEq();applyAudioSettings();
+      status("Deleted equalizer preset: "+name,true);
+    });
+    syncNamedEq();
     const bands=document.createElement("div");bands.className="dk-eq-bands";bands.setAttribute("role","group");bands.setAttribute("aria-label","Ten-band equalizer");
     const entries=[];
     for(const [index,frequency] of eqFrequencies.entries()){
@@ -6584,7 +6633,9 @@
       replaySelect.value=eq.replayGainMode;
       for(const c of dynamicsControls){c.toggle.checked=eq[c.flag];c.input.value=String(eq[c.strength]);c.input.disabled=!eq[c.flag]||!supportsVolumeBoost;c.output.textContent=eq[c.strength]+"%";}
       const matching=Object.keys(eqPresets).find(name=>eqPresets[name].every((value,index)=>value===eq.bands[index]));
-      preset.value=matching||"custom";
+      const savedMatching=[...namedEq].find(([,values])=>values.every((value,index)=>value===eq.bands[index]));
+      preset.value=savedMatching?"saved:"+savedMatching[0]:matching||"custom";
+      deleteEq.disabled=!preset.value.startsWith("saved:");
       const db=value=>(value>0?"+":"")+value+" "+(window.DKLocale?.get()==="ru"?"дБ":"dB");
       const ru=window.DKLocale?.get()==="ru";
       for(const [index,entry] of entries.entries()){
@@ -6634,8 +6685,9 @@
     protect.addEventListener("change",()=>{outputPrefs.protect=protect.checked;write(outputKey,outputPrefs);applyAudioSettings();});
     enable.addEventListener("change",()=>{eq.enabled=enable.checked;applyAudioSettings();write(eqKey,eq);});
     preset.addEventListener("change",()=>{
-      if(!eqPresets[preset.value])return;
-      eq.bands=[...eqPresets[preset.value]];eq.enabled=true;applyAudioSettings();write(eqKey,eq);
+      const gains=preset.value.startsWith("saved:")?namedEq.get(preset.value.slice(6)):eqPresets[preset.value];
+      if(!gains)return;
+      eq.bands=[...gains];eq.enabled=true;applyAudioSettings();write(eqKey,eq);
     });
     headroom.addEventListener("change",()=>{eq.headroom=headroom.checked;applyAudioSettings();write(eqKey,eq);});
     reset.addEventListener("click",()=>{

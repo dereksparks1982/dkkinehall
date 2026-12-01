@@ -5,7 +5,7 @@
 - **Discover:** Fix the unintentional modern-movie fallback when the selected vintage era has no catalog matches. The default remains 1980–1994, weighted toward the 1980s; if that era runs out, prefer other pre-2000 classics, not recent releases. Search unfiltered film catalogs when a genre-limited search is overly modern, and allow previously shown vintage suggestions to repeat before using a modern film. If no suitable vintage film exists, show the existing unavailable/retry message rather than falsely claiming a modern title matched. Explicit 2000s/2010s/recent tastes still honor those user choices.
 - **Later build: local profiles:** After the current UI/DVR/Studio work is settled, plan a household profile switcher with a shared media library and **separate watch history, resume progress, watchlist, Up Next and Discover taste preferences**. Migrate existing data into the default profile without losing it. Keep profiles local and optional, **no account, sign-in, pairing, cloud sync or mandatory passwords**; no server/engine replacement. Profile UI, persistence migration, and acceptance tests are **roadmap only, not implemented yet**.
 
-Version **1.35.0** remains the current development version. Native Ubuntu appearance and mixed-library acceptance still require installed testing.
+Even the optional "Any year" period prefers pre-2000 films about 97% of the time when such titles appear in the catalog, while explicit modern-period choices remain honored. Version **1.35.0** remains the current development version. Native Ubuntu appearance and mixed-library acceptance still require installed testing.
 
 ---
 

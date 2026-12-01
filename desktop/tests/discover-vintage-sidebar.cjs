@@ -18,6 +18,8 @@ assert.equal(taste.choose([sample[0],sample[3]],taste.defaults(),new Set(),()=>0
 assert.equal(taste.choose([sample[0]],taste.defaults(),new Set(),()=>0),null,"no modern fallback");
 assert.equal(taste.choose([sample[0]],{period:"80s",movies:4},new Set(),()=>0),null,"explicit 1980s protected");
 assert.equal(taste.choose([sample[0]],{period:"recent",movies:4},new Set(),()=>0).id,"modern","modern choice remains possible");
+assert.equal(taste.choose([sample[0],sample[3]],{period:"any"},new Set(),()=>.5).id,"70s","Any year strongly favors older films");
+assert.equal(taste.choose([sample[0],sample[3]],{period:"any"},new Set(),()=>.99).id,"modern","Any year still occasionally permits modern films");
 const home=read("docs/library-home.js"),css=read("docs/library-home.css"),html=read("docs/library.html");
 new vm.Script(home);
 assert(home.includes('bottom.append(server);'),"Server is under Settings in sidebar");
@@ -33,7 +35,7 @@ assert(css.includes('#dkCinemaSidebar .dk-library-view-choice'),"Sidebar views s
 assert(css.includes('#dkCinemaSidebar .dk-cinema-bottom #dkSidebarServer'),"Server in sidebar");
 assert(home.includes('const classicPages=await Promise.all([0,100,200,300,400]'),"Broad older-film retry");
 assert(home.includes('discoverTasteApi?.choose(candidates,discoverTaste,new Set())'),"Repeat old film before modern fallback");
-assert(html.includes('library-home.js?v=20261201-vintage-bias17'));
+assert(html.includes('library-home.js?v=20261201-vintage-bias18'));
 assert(html.includes('library-home.css?v=20261201-home-sidebar16'));
-assert(html.includes('discover-taste.js?v=20261201-vintage-bias3'));
+assert(html.includes('discover-taste.js?v=20261201-vintage-bias4'));
 console.log("Vintage Discover and icon-only sidebar source contracts PASS");

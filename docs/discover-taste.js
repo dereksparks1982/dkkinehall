@@ -32,6 +32,11 @@
     options=options.filter(r=>{const y=year(r);return y>=1900&&y<2000;});
     if(!options.length)return null;
    }
+  }else{
+   // Even "Any year" mostly serves classics by default (97% when available).
+   // Explicit 2000s / 2010s / recent period choices retain their own ranges.
+   const classics=options.filter(r=>{const y=year(r);return y>=1900&&y<2000;});
+   if(classics.length&&(Number(random())||0)<.97)options=classics;
   }
   const genresPreferred=options.filter(r=>genreMatch(r,p));
   if(p.genres.length&&genresPreferred.length)options=genresPreferred;

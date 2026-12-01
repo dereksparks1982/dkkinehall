@@ -2456,14 +2456,15 @@ async function discover(ticket,kind="movie"){
  try{
   // Fetch more than the current popular 100 so decade preferences can find
   // older films, not only today's most popular titles. Cache each page.
-  const pages=kind==="movie"&&discoverTaste.period!=="any"?[0,100,200,300,400]:[0,100];
+  const pages=kind==="movie"?[0,100,200,300,400]:[0,100];
   const batches=await Promise.all(pages.map(skip=>discoveryRows(genre,kind,skip).catch(()=>[])));
   rows=batches.flat();
   if(!rows.length&&genre)rows=await discoveryRows(null,kind);
   // Genre catalog pages can skew contemporary. Search the broader catalog
   // before falling back to other pre-2000 classics.
-  if(kind==="movie"&&targetEra&&targetEra[1]<2000&&
-   !rows.some(item=>{const y=discoverTasteApi.year(item);return y>=targetEra[0]&&y<=targetEra[1];})){
+  if(kind==="movie"&&(!targetEra||targetEra[1]<2000)&&
+   !rows.some(item=>{const y=discoverTasteApi.year(item);return targetEra?
+    y>=targetEra[0]&&y<=targetEra[1]:y>=1900&&y<2000;})){
    const classicPages=await Promise.all([0,100,200,300,400].map(skip=>discoveryRows(null,kind,skip).catch(()=>[])));
    rows=rows.concat(...classicPages);
   }

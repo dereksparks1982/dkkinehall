@@ -158,6 +158,7 @@ const nativeLibrary=Object.freeze({
   remoteReply:(id,result)=>libIpc.invoke("dk-library:remote-reply",String(id),result),
   globalMediaKeys:(action,value=false)=>libIpc.invoke("dk-library:global-media-keys",String(action),value===true),
   librarySources:()=>libIpc.invoke("dk-library:sources"),
+  sourceStatuses:()=>libIpc.invoke("dk-library:source-statuses"),
   addLibrarySource:(kind,language)=>libIpc.invoke("dk-library:add-source",String(kind),String(language)),
   removeLibrarySource:id=>libIpc.invoke("dk-library:remove-source",String(id)),
   discover:manual=>libIpc.invoke("dk-library:discover",Boolean(manual)),

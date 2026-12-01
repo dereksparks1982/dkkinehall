@@ -272,6 +272,8 @@ html.dk-standalone body .dk-cinema #dkCinemaSidebar #jellyfinPower{flex:1;min-wi
 .dk-cinema-collapsed #dkCinemaSidebar #jellyfinPower::after{content:"⏻";font-size:16px}
 html.dk-standalone .library-shell.dk-cinema>.topbar{grid-column:2;grid-row:1;padding:clamp(10px,1.6vh,20px) var(--dk-cinema-pad) 9px;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0;container-type:normal}
 .dk-cinema-heading{font-size:clamp(1rem,1.6vw,1.4rem);color:#f5f7fb;margin:0;font-weight:750}
+.dk-cinema-add-folder{margin-left:auto;white-space:nowrap;flex:0 0 auto;min-height:32px;padding:5px 12px}
+.dk-cinema-add-folder[hidden]{display:none!important}
 html.dk-standalone .library-shell.dk-cinema>.topbar>.library-tools>select.language-select{background-color:#fff!important;color:#17243b!important;border-color:#647fa9!important;font-size:.83rem;height:30px;min-height:30px;padding-left:6px;max-width:110px;width:auto;background-size:10px 7px}
 html.dk-standalone .dk-cinema .dk-management-only{display:none!important}
 html.dk-standalone .dk-cinema>main{grid-column:2;grid-row:2;min-width:0;width:100%;max-width:none;padding:0 var(--dk-cinema-pad) 16px;margin:0}

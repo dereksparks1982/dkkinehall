@@ -18,6 +18,22 @@ let cinema=null,homePage=nativeBridge?.internalPages?"home":null,seriesMetadata=
 let homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};
 let collectionFilter={kind:"",value:"",query:"",saved:false},collectionTools=null;
 let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
+// Only filter the visible catalog. Preserve records, art and resume data.
+let sourceConnectivity=new Map();
+async function refreshSourceConnectivity(){
+ if(!nativeBridge?.sourceStatuses)return false;
+ const statuses=await nativeBridge.sourceStatuses();
+ if(!Array.isArray(statuses))return false;
+ const next=new Map(statuses.filter(s=>typeof s?.id==="string"&&typeof s.connected==="boolean").map(s=>[s.id,s.connected]));
+ const changed=next.size!==sourceConnectivity.size||[...next].some(([id,value])=>sourceConnectivity.get(id)!==value);
+ sourceConnectivity=next;return changed;
+}
+function connectedLibraryItem(row){
+ if(!nativeBridge||row.source!=="native")return true;
+ const source=assignedSources.find(src=>src.id===row.sourceId||src.path===row.nativeRoot||
+  typeof row.nativePath==="string"&&(row.nativePath===src.path||row.nativePath.startsWith(src.path+"/")));
+ return !source||sourceConnectivity.get(source.id)!==false;
+}
 let scanning=false,controller=null,repaintTimer=null;
 let maintaining=false,refreshCancelled=false;
 let bottomObserver=null;
@@ -1320,7 +1336,7 @@ async function render(){
   imageQueue.length=0;cleanImageUrls();
   historyRevision++;
   folders=await store.folders();
-  all=(await store.entries()).filter(row=>!nativeBridge||!store.excludedDiscovery?.(row));
+  all=(await store.entries()).filter(row=>(!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row));
   if(epoch!==renderEpoch)return;
   window.DKCollections?.rebuildLocal(all);
   publishViewerCatalog();
@@ -1499,6 +1515,11 @@ async function scan(manual=false){
           "Проверка выбранных папок: найдено видео "+progress.found+"…");
       });
       const discovered=await nativeBridge.discover(manual);
+      // Disconnected sources are not empty folders: never mark their records missing.
+      if(nativeBridge.sourceStatuses){
+       try{await refreshSourceConnectivity();if([...sourceConnectivity.values()].some(connected=>!connected))discovered.complete=false;}
+       catch(_){discovered.complete=false;}
+      }
       // Cancellation retains successfully discovered records. Never mark
       // unseen records missing after an interrupted or errored scan.
       let cancelled=!!discovered.cancelled||controller.signal.aborted;
@@ -1607,10 +1628,18 @@ async function openLibraryManagement(){
  }
  try{assignedSources=await nativeBridge.librarySources();draw();dlg.showModal();}catch(_){dlg.remove();status("Could not open Library Management.","Не удалось открыть управление медиатекой.",true);}
 }
-async function chooseFolder(){
+async function chooseFolder(kind=mode){
   if(scanning||maintaining)return;
   if(nativeBridge?.addLibrarySource){
-    try{assignedSources=await nativeBridge.addLibrarySource(mode,lang());await store.applyNativeScope(assignedSources);await render();status("Folders saved. Select Scan Library when ready.","Папки сохранены. Запустите проверку медиатеки.");}catch(_){status("Could not add folder. Library folders must not overlap.","Не удалось добавить папку. Папки не должны пересекаться.",true);}return;
+    try{
+      const old=new Set(assignedSources.map(source=>source.id));
+      assignedSources=await nativeBridge.addLibrarySource(kind,lang());
+      if(!assignedSources.some(source=>!old.has(source.id)))return;
+      await store.applyNativeScope(assignedSources);
+      if(nativeBridge.sourceStatuses)await refreshSourceConnectivity();
+      await render();
+      void scan(true);
+    }catch(_){status("Could not add folder. Library folders must not overlap.","Не удалось добавить папку. Папки не должны пересекаться.",true);}return;
   }
   if(typeof window.showDirectoryPicker!=="function"){
     status("Persistent folder selection is unavailable in this browser.",
@@ -2479,6 +2508,9 @@ function setupCinema(){
  const footer=shell.querySelector(".dk-branded-footer");if(footer){footer.classList.add("dk-cinema-window-footer");shell.append(footer);}
  for(const id of ["addLibraryFolder","scanLibrary","libraryEmptyTrash","libraryRefreshMetadata"])$(id)?.classList.add("dk-management-only");
  const heading=create("h1","dk-cinema-heading");top.prepend(heading);
+ const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
+ addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
+ top.append(addFolder);
  const hero=create("section","dk-cinema-hero");hero.id="dkCinemaHero";hero.hidden=true;hero.setAttribute("aria-live","polite");
  const filters=create("div","dk-cinema-filters"),input=create("input","select");filters.id="dkCinemaFilters";input.id="dkCinemaSearch";input.type="search";filters.append(input);
  let searchTimer=null;input.addEventListener("input",()=>{homeFilters.query=input.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{visibleCount=72;void render();},180);});
@@ -2509,7 +2541,7 @@ function setupCinema(){
  },{passive:false});}
  main.insertBefore(hero,$("libraryStatus"));hero.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,hero,filters,input,controls,reset,shelves,movies,tv,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,addFolder,hero,filters,input,controls,reset,shelves,movies,tv,collection};
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
 function setOptions(key,label,values){
@@ -2522,6 +2554,8 @@ function syncCinema(){
  n.shell.classList.toggle("dk-cinema-home",home&&!live);n.shell.classList.toggle("dk-cinema-watch",watch&&!live);
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;if(collectionTools)collectionTools.bar.hidden=collections;
  n.hero.hidden=!home||live;n.shelves.hidden=!(home||watch)||live;n.collection.hidden=home||watch||live;n.filters.hidden=live||collections||(home&&!homeSearchOpen);
+ n.addFolder.hidden=home||watch||collections||live;
+ if(!n.addFolder.hidden)n.addFolder.setAttribute("aria-label","Add "+(mode==="tv"?"TV Shows":"Movies")+" folder");
  $("continueSection").hidden=!home||live;
  $("libraryUpNextSection").hidden=!home||live;
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
@@ -3217,8 +3251,20 @@ function connect(){
     matchResumeCards();
     requestAnimationFrame(matchResumeCards);
   }
-  void (async()=>{if(nativeBridge?.librarySources){assignedSources=await nativeBridge.librarySources();await store.applyNativeScope(assignedSources);}await render();})().then(()=>{
+  void (async()=>{if(nativeBridge?.librarySources){assignedSources=await nativeBridge.librarySources();await store.applyNativeScope(assignedSources);if(nativeBridge.sourceStatuses)await refreshSourceConnectivity();}await render();})().then(()=>{
     recordNavigation();
+    if(nativeBridge?.sourceStatuses){
+     let checking=false;
+     const poll=async()=>{
+      if(checking||document.hidden)return;
+      checking=true;
+      try{if(await refreshSourceConnectivity())await render();}catch(_){}
+      finally{checking=false;}
+     };
+     window.addEventListener("focus",()=>void poll());
+     document.addEventListener("visibilitychange",()=>{if(!document.hidden)void poll();});
+     setInterval(()=>void poll(),6000);
+    }
     // Render saved posters immediately. A bounded, one-shot rescan is
     // attempted only after initialization; no daemon or persistent server.
     const start=()=>{

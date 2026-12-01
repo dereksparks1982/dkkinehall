@@ -20,6 +20,22 @@ function getLibrarySources(){
 function inSource(root,target){
  const rel=path.relative(root,target);return rel===""||(!path.isAbsolute(rel)&&rel!==".."&&!rel.startsWith(".."+path.sep));
 }
+// Media source connection status is transient; it never alters the catalog.
+function sourceMounted(source){
+ const target=source?.path;
+ if(typeof target!=="string"||!path.isAbsolute(target))return false;
+ try{
+  if(!fs.statSync(target).isDirectory())return false;
+  const removable=["/media","/run/media","/mnt"];
+  if(!removable.some(root=>inSource(root,target)))return true;
+  const mounts=fs.readFileSync("/proc/self/mountinfo","utf8");
+  for(const line of mounts.split("\n")){
+   const fields=line.split(" "),point=String(fields[4]||"").replace(/\\([0-7]{3})/g,(_m,v)=>String.fromCharCode(parseInt(v,8)));
+   if(point!=="/"&&removable.some(root=>inSource(root,point))&&inSource(point,target))return true;
+  }
+  return false;
+ }catch(_){return false;}
+}
 function saveLibrarySources(rows){
  const dest=sourceFile(),temp=dest+".tmp";fs.mkdirSync(path.dirname(dest),{recursive:true});
  fs.writeFileSync(temp,JSON.stringify(rows),{mode:0o600});fs.renameSync(temp,dest);
@@ -6333,6 +6349,10 @@ function install(originalWindow,originalPlayer){
   getLibrarySources();
   ipcMain.handle("dk-library:sources",event=>{
     if(!allowed(event))throw Error("Library sources request rejected");return getLibrarySources();
+  });
+  ipcMain.handle("dk-library:source-statuses",event=>{
+    if(!allowed(event))throw Error("Library drive status request rejected");
+    return getLibrarySources().map(source=>({id:source.id,connected:sourceMounted(source)}));
   });
   ipcMain.handle("dk-library:add-source",async(event,kind,language)=>{
     if(!allowed(event)||!["movie","tv"].includes(kind)||scanPromise)throw Error("Library source request rejected");

@@ -1,3 +1,9 @@
+## Cards/List browsing controls: bigger, under the filters (1.32.0, 2026-12-01)
+
+**Built in source, not yet visually accepted on installed Ubuntu:** Movies, TV, Watchlist and Collections now place the shared Cards/List switch in its own horizontal row directly **below** the library search/filter bar (or below the hidden filter anchor in Collections). Both buttons are 116px wide and 43px tall with enlarged labels, preserving the existing blue inactive and white active states. Home keeps its existing heading location because the search filter is hidden there by default; this avoids consuming vertical space intended for Continue Watching and Up Next. The same persistent Cards/List preference and click behavior remain. Changes: `docs/library-home.js`, `docs/library-home.css`, and asset versions in `docs/library.html`. No player/codec changes or independent version bump.
+
+---
+
 ## Latest Home + Discover design (1.32.0 development, 2026-12-01)
 
 **Implemented on `main` (source; local visual acceptance pending):**

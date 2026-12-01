@@ -808,3 +808,31 @@ html.dk-standalone body:has(.library-shell) #dkCinemaSidebar button.dk-cinema-na
   text-shadow:none!important;box-shadow:none!important;
   outline:2px solid #fff!important;outline-offset:-3px!important;
 }
+
+
+/* Playback launch failures must never become tiny red text over movie art.
+   One accessible, high-contrast white-on-dark notification above Library. */
+html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.error{
+  box-sizing:border-box!important;position:fixed!important;z-index:10050!important;
+  top:clamp(28px,9vh,100px)!important;left:50%!important;
+  transform:translateX(-50%)!important;
+  width:max-content!important;max-width:min(760px,calc(100vw - 32px))!important;
+  margin:0!important;padding:16px 22px!important;
+  background:#101827f5!important;color:#fff!important;
+  border:2px solid #fff!important;border-radius:11px!important;
+  box-shadow:0 12px 40px #000d!important;
+  font-size:clamp(20px,2.2vw,28px)!important;
+  font-weight:750!important;line-height:1.3!important;
+  letter-spacing:0!important;text-align:center!important;
+  text-shadow:none!important;opacity:1!important;
+  overflow-wrap:anywhere;pointer-events:none;
+  transition:opacity .32s ease,visibility .32s ease!important;
+}
+html.dk-standalone body:has(.library-shell) #libraryStatus.error.dk-status-leaving{
+  opacity:0!important;visibility:hidden!important;
+}
+@media(prefers-reduced-motion:reduce){
+  html.dk-standalone body:has(.library-shell) #libraryStatus.error{
+    transition:none!important;
+  }
+}

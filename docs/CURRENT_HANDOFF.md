@@ -2,6 +2,18 @@
 
 Updated 2026-12-01. This file replaces older, superseded handoff instructions. Delete when its contents are fully absorbed into the authoritative plans. No dated handoff pile.
 
+## Full-workspace layout repair: DVR, watched corners and DK Studio (2026-12-01)
+
+Three user-reported interface issues have source fixes committed directly to the single `main` branch:
+
+- **Watched corners:** The prior shared CSS gave *all* cards a yellow triangle even when `aria-pressed="false"`. Only completed episodes, movie cards or fully watched series now receive bright yellow; unwatched cards have muted slate clickable corners. The existing completion calculation, click actions, and watch-history database are unchanged.
+- **DVR Centre:** Opens occupying the full height and width of the application content region beside the existing sidebar, between top bar and footer. The job table/inspector fill the available height. A previously saved small size is no longer restored; manual size drags are session-only and Reset returns to full-page display. All original DVR engines and Player remain intact.
+- **DK Studio:** The Studio modal uses the **entire viewport** as a proper editing workstation, without forced floating width/height limits or the unrelated small-dialog resize controls. Its source preview monitor, three track lanes, sequence time ruler, media pool, Inspector and Resolve-inspired workflow pages are all visible even with no project selected. A selected local media source exposes a live source-time readout and known clip durations are represented by wider timeline reference blocks. Unknown durations are not presented as measured lengths. The preexisting non-destructive trim, split, relink and native media tool launchers remain unchanged.
+
+**Verification:** JavaScript syntax and focused source-contract tests protect the new rules; installed Ubuntu GUI/actual media testing has not yet been confirmed. Studio remains a non-destructive reference timeline, **not** a complete compositor, mixer or DaVinci Resolve replacement. Development version remains **1.35.0**; no production tag or new branch.
+
+---
+
 ## DK Studio: non-destructive Split at Playhead (2026-12-01)
 
 **Built in source on main**, inside the existing DK Studio In/Out inspector: a selected local source clip can be split at the preview playhead into two adjacent timeline references. Split validates a finite source duration, current In/Out boundaries and minimum clearance from both ends; it preserves the original file and copies only reference metadata. Each side gets its own ID and session object URL from the same selected File, so subsequent relinking can be independent. The updated references save through the existing project store. The original Player, video decoder and media-export tools are unchanged.

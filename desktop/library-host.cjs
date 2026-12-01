@@ -5430,7 +5430,8 @@ async function openPlayer(id,external=false,settingsOnly=false){
     if(playerLoading)await playerLoading;
     // Never send a media selection into a blank or failed player view.
     // It used to return success even when the renderer never loaded.
-    if(player?.webContents?.getURL()?.startsWith("file://")&&
+    if(!player?.webContents?.isCrashed?.()&&
+       player?.webContents?.getURL()?.startsWith("file://")&&
        player.webContents.getURL().includes("/index.html")){
       if(settingsOnly)return true;
       if(!showPage("player"))throw Error("Could not activate the player view");

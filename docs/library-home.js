@@ -2083,6 +2083,7 @@ function cinemaButton(en,ru,action,cls="btn"){
 }
 let featureId=null,featureTimer=null,featureEpoch=0,externalShowing=false,externalBusy=false;
 let featureSlot=0,discoveryDisplayId=null;
+const discoveryIdentity=window.DKDiscoverIdentity;
 const discoveryCache=new Map(),discovered=new Set();
 function profile(){
  const scores=new Map(),seen=new Set();
@@ -2107,7 +2108,7 @@ function clearFeature(){
 }
 function nextLocal(){
  if(homePage!=="home"||!cinema)return;
- clearFeature();const p=profile(),r=pickMovie(p);featureId=r?.id||null;
+ clearFeature();featureSlot=0;const p=profile(),r=pickMovie(p);featureId=r?.id||null;
  const hero=cinema.hero;hero.replaceChildren();hero.classList.remove("dk-discovery");
  if(r){
   const d=cinemaDetails(r);
@@ -2169,19 +2170,24 @@ function discoverySearchSources(title,genres,year){
   ["Prime Video","https://www.amazon.com/s?k="+encodeURIComponent(title)+"&i=instant-video"]
  ];
  const subscribed=subscribedServices();
- services.sort((a,b)=>Number(subscribed.has(b[0]))-Number(subscribed.has(a[0])));
+ services.splice(0,services.length,...(discoveryIdentity?.prioritizeServices(services,[...subscribed])||services));
  const make=(name,url)=>{
   const anchor=create("a","dk-discovery-source-chip",name+" · Search");
   anchor.href=url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
  };
  for(const [name,url] of services){
-  const group=create("span","dk-discovery-provider");
+  const group=create("span","dk-discovery-provider");group.dataset.service=name;
   group.append(make(name,url));
   const toggle=cinemaButton(subscribed.has(name)?"✓ My service":"+ My service","",()=>{
    if(subscribed.has(name))subscribed.delete(name);else subscribed.add(name);
    try{localStorage.setItem(discoveryServiceKey,JSON.stringify([...subscribed]));}catch(_){}
    toggle.textContent=subscribed.has(name)?"✓ My service":"+ My service";
+   toggle.setAttribute("aria-pressed",subscribed.has(name)?"true":"false");
+   toggle.setAttribute("aria-label",(subscribed.has(name)?"Remove ":"Add ")+name+" subscription preference");
+   const ordered=(discoveryIdentity?.prioritizeServices([...stream.children].map(child=>[child.dataset.service,child]),[...subscribed])||[...stream.children].map(child=>[child.dataset.service,child]));
+   stream.replaceChildren(...ordered.map(pair=>pair[1]));
   },"dk-discovery-service-toggle");
+  toggle.setAttribute("aria-pressed",subscribed.has(name)?"true":"false");
   toggle.setAttribute("aria-label",(subscribed.has(name)?"Remove ":"Add ")+name+" subscription preference");
   group.append(toggle);stream.append(group);
  }
@@ -2203,13 +2209,12 @@ async function discover(ticket,kind="movie"){
  let rows=[];try{rows=await discoveryRows(genre,kind);if(!rows.length&&genre)rows=await discoveryRows(null,kind);}catch(_){}
  if(ticket!==featureEpoch||homePage!=="home"){externalBusy=false;return;}
  externalBusy=false;
- const owned=new Set(all.filter(r=>r.kind===(kind==="movie"?"movie":"tv")).map(r=>seriesKey(kind==="movie"?r.title:(r.series||r.title))));
- const ids=new Set(all.filter(r=>r.kind===(kind==="movie"?"movie":"tv")).map(r=>r.jellyfinIdentity?.providerIds?.Imdb||r.movieDetails?.imdbId).filter(Boolean));
- const candidates=rows.filter(r=>r&&/^tt\d{6,11}$/.test(r.id||"")&&typeof r.name==="string"&&r.name.trim()&&!owned.has(seriesKey(r.name))&&!ids.has(r.id));
+ const indexed=discoveryIdentity?.ownedIndex(all,kind);
+ const candidates=indexed?discoveryIdentity.candidates(rows,indexed):[];
  let fresh=candidates.filter(r=>!discovered.has(kind+":"+r.id));if(!fresh.length)fresh=candidates;
  const r=fresh[Math.floor(Math.random()*Math.min(fresh.length,20))];
  if(!r){if(kind==="movie"){featureSlot=2;void discover(ticket,"series");return;}featureSlot=0;nextLocal();return;}
- discovered.add(kind+":"+r.id);externalShowing=true;discoveryDisplayId=kind+":"+r.id;
+ discovered.add(kind+":"+r.id);if(discovered.size>2000)discovered.clear();externalShowing=true;discoveryDisplayId=kind+":"+r.id;
  const hero=cinema.hero;clearBackdrop(hero);hero.replaceChildren();hero.classList.add("dk-discovery");
  const year=String(r.releaseInfo||r.year||"").slice(0,4),genres=Array.isArray(r.genres)?r.genres:[];
  hero.append(create("span","dk-hero-kicker","Discover: Outside Suggestion"),create("h1",null,r.name),

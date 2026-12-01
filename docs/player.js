@@ -295,7 +295,7 @@
     }
     if(!window.DKLibraryBridge?.internalPages){load(state.queue.indexOf(item),true);return;}
     const fromEpisode=queuedEpisode(completed),toEpisode=queuedEpisode(item);
-    const automaticEpisode=!!episodeFlow?.sequential(fromEpisode,toEpisode);
+    const automaticEpisode=!!window.DKEpisodeContinuity?.sequential(fromEpisode,toEpisode);
     const startQueuedNext=automatic=>{
       const index=state.queue.indexOf(item);
       if(index<0){cancelNextCountdown();return;}
@@ -316,8 +316,8 @@
       overlay.innerHTML='<div class="dk-next-card"><strong>Up Next</strong><span class="dk-next-title"></span><span class="dk-next-clock" role="status" aria-live="polite"></span><div class="dk-next-actions"><button type="button" class="btn primary" data-next-play>Play now</button><button type="button" class="btn" data-next-cancel>Cancel</button></div></div>';
       screen.append(overlay);
       overlay.querySelector("[data-next-play]").addEventListener("click",()=>{
-        const pending=nextCountdown;if(!pending)return;
-        startQueuedNext(false);
+        const pending=nextCountdown;if(!pending?.playNow)return;
+        pending.playNow();
       });
       overlay.querySelector("[data-next-cancel]").addEventListener("click",cancelNextCountdown);
       overlay.addEventListener("dblclick",e=>e.stopPropagation());
@@ -333,7 +333,7 @@
       if(!remaining){startQueuedNext(true);return;}
       clock.textContent=(window.DKLocale?.get()==="ru"?"Начало через ":"Starting in ")+remaining+(window.DKLocale?.get()==="ru"?" с":" s");
     };
-    nextCountdown={item,timer:setInterval(tick,100)};
+    nextCountdown={item,timer:setInterval(tick,100),playNow:()=>startQueuedNext(false)};
     overlay.hidden=false;tick();window.DKLocale?.apply();
   };
 
@@ -393,7 +393,7 @@
       collections?.reload?.();collections?.rebuildLocal(rows);
       const row=chooseEndRecommendation(rows,finished,collections?.groups()||[],r=>collections?.movieIdentity(r)||r.id);
       if(!row)return;
-      const automaticEpisode=!!episodeFlow?.sequential(finished,row);
+      const automaticEpisode=!!window.DKEpisodeContinuity?.sequential(finished,row);
       const startSuggestedEpisode=async automatic=>{
         if(!valid())return cancelNextCountdown();
         cancelNextCountdown();

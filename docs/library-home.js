@@ -2358,7 +2358,7 @@ async function discover(ticket,kind="movie"){
  }catch(_){}
 }
 function navigateCinema(page){
- window.DKLiveTV?.close();clearFeature();homeSearchOpen=false;homePage=page;collectionBrowseId=null;selectedSeries=null;selectedSeason=null;visibleCount=72;collectionFilter={kind:"",value:"",query:"",saved:false};void render();
+ window.DKLiveTV?.close();window.DKDVR?.close();clearFeature();homeSearchOpen=false;homePage=page;collectionBrowseId=null;selectedSeries=null;selectedSeason=null;visibleCount=72;collectionFilter={kind:"",value:"",query:"",saved:false};void render();
 }
 
 const studioKey="dk-kinehall.studio.projects.v1";
@@ -2513,7 +2513,7 @@ function setupCinema(){
  nav.append(navButton("dkNavWatch","☆","Watchlist","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")),
   navButton("dkNavRecordings","▣","DVR","DVR",()=>{
    homePage=null;homeSearchOpen=false;
-   window.DKLiveTV?.openRecordings?.();
+   window.DKDVR?.open();
    if(cinema)syncCinema();
    recordNavigation();
   }));
@@ -2581,7 +2581,7 @@ function setOptions(key,label,values){
  s.value=homeFilters[key];if(s.selectedIndex<0){homeFilters[key]=key==="sort"?"title":"";s.value=homeFilters[key];}
 }
 function syncCinema(){
- const n=cinema,live=n.main.classList.contains("dk-live-active"),recordings=live&&n.main.classList.contains("dk-live-recordings"),home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections";
+ const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections";
  n.shell.classList.toggle("dk-cinema-home",home&&!live);n.shell.classList.toggle("dk-cinema-watch",watch&&!live);
  if($("dkBoxSetTools"))$("dkBoxSetTools").hidden=!collections||live;
  // Cinema browsing uses its single top filter bar, not a second category/clear row.
@@ -2592,7 +2592,7 @@ function syncCinema(){
  $("continueSection").hidden=!home||live;
  $("libraryUpNextSection").hidden=!home||live;
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
- n.heading.textContent=recordings?say("Recordings","Записи"):live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Watchlist","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
+ n.heading.textContent=recordings?say("DVR","DVR"):live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Watchlist","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
  // Count available library titles, not individual TV episodes. Preserve
  // source records and use the existing series grouping; never mutate data.
  n.titleCount.hidden=home||watch||collections||live;
@@ -2922,7 +2922,7 @@ function connect(){
       const local=navStates.get(routeKey(value)),v=local||value;
       mode=v.mode;homePage=v.homePage??null;selectedSeries=v.series;selectedSeason=v.season;collectionBrowseId=v.collectionBrowseId||null;
       homeFilters={...homeFilters,...v.homeFilters};collectionFilter={kind:"",value:"",query:"",saved:false,...v.collectionFilter};watchedFilter=v.watchedFilter||"";visibleCount=v.visibleCount||72;
-      if(v.live)window.DKLiveTV?.open();else window.DKLiveTV?.close();
+      if(v.live)window.DKLiveTV?.open();else window.DKLiveTV?.close();window.DKDVR?.close();
       lastLibraryRoute=routeKey(v);
       void render().finally(()=>{window.scrollTo(0,v.scroll||0);restoringNavigation=false;});
     });

@@ -1,0 +1,256 @@
+"use strict";
+// DK Kinehall DVR transfer coordinator. The existing TV DVR is independent.
+// Jobs use private appData state, explicit destinations and isolated processes.
+const fs=require("node:fs");
+const path=require("node:path");
+const os=require("node:os");
+const {spawn,spawnSync}=require("node:child_process");
+const {randomBytes}=require("node:crypto");
+const activeStates=new Set(["queued","downloading","seeding","getting-metadata"]);
+const validMagnet=value=>{
+ if(typeof value!=="string"||value.length>8192||/[\x00-\x1f\x7f]/.test(value))return false;
+ try{const u=new URL(value);return u.protocol==="magnet:"&&u.searchParams.getAll("xt").some(x=>/^urn:(btih|btmh):[a-z0-9]+$/i.test(x));}catch(_){return false;}
+};
+const validMediaURL=value=>{
+ if(typeof value!=="string"||value.length>4096||/[\x00-\x20\x7f]/.test(value))return false;
+ try{const u=new URL(value);return ["http:","https:"].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.hash;}catch(_){return false;}
+};
+function executable(file){
+ try{const s=fs.statSync(file);return s.isFile()&&(s.mode&0o111)!==0;}catch(_){return false;}
+}
+function binaryFromPath(name){
+ for(const dir of (process.env.PATH||"").split(path.delimiter)){
+  if(!dir||!path.isAbsolute(dir))continue;
+  const file=path.join(dir,name);if(executable(file))return file;
+ }
+ return "";
+}
+function cleanError(value){return String(value||"").replace(/[\x00-\x1f\x7f]/g," ").slice(0,450);}
+class PeerProcess{
+ constructor(binary,job,config,onEnd){
+  this.job=job;this.pending=new Map();this.seq=0;this.buffer="";this.closed=false;
+  const local=path.join(config,"p2p",job.id);
+  fs.mkdirSync(local,{recursive:true,mode:0o700});
+  this.resumeFile=path.join(local,"dk-kinehall","dvr-p2p","active.fastresume");
+  this.child=spawn(binary,[],{stdio:["pipe","pipe","pipe"],env:{...process.env,XDG_CONFIG_HOME:local},shell:false});
+  this.child.stdout.setEncoding("utf8");
+  this.child.stdout.on("data",chunk=>{
+   this.buffer+=chunk;
+   if(this.buffer.length>2*1024*1024){this.child.kill();return;}
+   let newline;
+   while((newline=this.buffer.indexOf("\n"))>=0){
+    const line=this.buffer.slice(0,newline);this.buffer=this.buffer.slice(newline+1);
+    let row;try{row=JSON.parse(line);}catch(_){continue;}
+    const pending=this.pending.get(row.id);if(!pending)continue;
+    this.pending.delete(row.id);clearTimeout(pending.timer);
+    if(row.ok)pending.resolve(row);else pending.reject(Error(cleanError(row.error||"P2P operation failed")));
+   }
+  });
+  this.child.stderr.on("data",()=>{});
+  this.child.on("error",error=>{this.error=cleanError(error.message);});
+  this.child.on("close",()=>{
+   this.closed=true;
+   for(const item of this.pending.values()){clearTimeout(item.timer);item.reject(Error(this.error||"P2P helper stopped"));}
+   this.pending.clear();onEnd(this);
+  });
+ }
+ request(action,...values){
+  if(this.closed||!this.child.stdin.writable)return Promise.reject(Error("P2P helper unavailable"));
+  const id=++this.seq;
+  const args=values.map(value=>String(value??""));
+  if(args.some(v=>/[\x00-\x1f\x7f]/.test(v)))return Promise.reject(Error("Invalid P2P argument"));
+  return new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{this.pending.delete(id);reject(Error("P2P helper did not respond"));},16000);
+   this.pending.set(id,{resolve,reject,timer});
+   this.child.stdin.write([id,action,...args].join("\t")+"\n",err=>{
+    if(err){const p=this.pending.get(id);if(p){this.pending.delete(id);clearTimeout(p.timer);reject(err);}}
+   });
+  });
+ }
+ shutdown(){
+  if(!this.closed&&this.child.stdin.writable){void this.request("quit").catch(()=>{});setTimeout(()=>{if(!this.closed)this.child.kill("SIGTERM");},3000).unref();}
+ }
+}
+class DVRCenter{
+ constructor({app,dialog,home,getTVFolder,setTVFolder}){
+  this.app=app;this.dialog=dialog;this.home=home;this.getTVFolder=getTVFolder;this.setTVFolder=setTVFolder;
+  this.base=path.join(app.getPath("userData"),"dvr-center-v1");
+  this.file=path.join(this.base,"queue.json");this.jobs=[];this.folder="";
+  this.processes=new Map();this.peers=new Map();this.stopping=false;this.dirty=false;
+  this.toolDir=path.join(os.homedir(),".local","share","dk-kinehall","tools");
+  try{
+   const saved=JSON.parse(fs.readFileSync(this.file,"utf8"));
+   this.folder=typeof saved.folder==="string"&&path.isAbsolute(saved.folder)?saved.folder:"";
+   if(Array.isArray(saved.jobs))this.jobs=saved.jobs.filter(j=>j&&typeof j.id==="string"&&["youtube","p2p"].includes(j.kind)&&typeof j.url==="string").slice(-700).map(j=>({...j,state:activeStates.has(j.state)?"queued":j.state,progress:Math.max(0,Math.min(100,Number(j.progress)||0)),speed:0,peers:0}));
+  }catch(_){}
+  this.tickTimer=setInterval(()=>this.pump(),3500);this.tickTimer.unref?.();
+  setImmediate(()=>this.pump());
+ }
+ destination(){
+  const base=this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR");
+  if(!path.isAbsolute(base)||base===path.parse(base).root)throw Error("Choose a DVR recording folder");
+  fs.mkdirSync(base,{recursive:true,mode:0o700});return fs.realpathSync(base);
+ }
+ save(){
+  fs.mkdirSync(this.base,{recursive:true,mode:0o700});
+  const tmp=this.file+"."+process.pid+".tmp";
+  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,jobs:this.jobs},null,2),{mode:0o600});
+  fs.renameSync(tmp,this.file);
+ }
+ changed(){this.save();if(!this.home?.isDestroyed())this.home.webContents.send("dk-dvr:changed");}
+ tools(){
+  const youtube=[path.join(this.toolDir,"yt-dlp"),path.join(this.app.getAppPath(),"bin","yt-dlp"),binaryFromPath("yt-dlp")].find(executable)||"";
+  const p2p=[path.join(this.toolDir,"dk-kinehall-p2p"),path.join(this.app.getAppPath(),"bin","dk-kinehall-p2p")].find(executable)||"";
+  return {youtube:!!youtube,p2p:!!p2p,youtubePath:youtube,p2pPath:p2p};
+ }
+ list(){
+  return {folder:this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR"),
+   jobs:this.jobs.slice().reverse().map(j=>({...j,files:Array.isArray(j.files)?j.files.slice(0,300):[]})),
+   engines:{youtube:this.tools().youtube,p2p:this.tools().p2p},active:this.processes.size+this.peers.size};
+ }
+ add(url,options={}){
+  const kind=validMagnet(url)||options.torrentFile?"p2p":validMediaURL(url)?"youtube":null;
+  if(!kind)throw Error("Enter a supported video URL, magnet link or torrent file");
+  const previous=this.jobs.find(j=>j.url===url&&["queued","downloading","seeding","paused","getting-metadata"].includes(j.state));
+  if(previous)return previous.id;
+  if(this.jobs.length>=700)throw Error("DVR list full; remove older jobs");
+  const job={id:randomBytes(12).toString("hex"),kind,url,quality:["best","1080","720","480"].includes(options.quality)?options.quality:"best",
+   state:"queued",progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":"Online video",
+   added:Date.now(),output:"",error:"",files:[],total:0,downloaded:0};
+  this.destination();this.jobs.push(job);this.changed();this.pump();return job.id;
+ }
+ async pickTorrent(){
+  const answer=await this.dialog.showOpenDialog(this.home,{properties:["openFile"],filters:[{name:"Torrent metadata",extensions:["torrent"]}]});
+  if(answer.canceled||!answer.filePaths?.[0])return null;
+  const file=fs.realpathSync(answer.filePaths[0]),stat=fs.statSync(file);
+  if(!stat.isFile()||stat.size>8*1024*1024||!file.toLowerCase().endsWith(".torrent"))throw Error("Invalid torrent file");
+  return this.add(file,{torrentFile:true});
+ }
+ async selectFolder(){
+  const answer=await this.dialog.showOpenDialog(this.home,{properties:["openDirectory","createDirectory"]});
+  if(answer.canceled||!answer.filePaths?.[0])return false;
+  const dir=fs.realpathSync(answer.filePaths[0]);if(!fs.statSync(dir).isDirectory())throw Error("Invalid recording folder");
+  this.folder=dir;this.setTVFolder?.(dir);this.changed();return true;
+ }
+ pump(){
+  if(this.stopping)return;
+  const tools=this.tools();
+  const activeYT=[...this.processes.values()].length,activeP2P=this.peers.size;
+  let y=activeYT,p=activeP2P;
+  for(const job of this.jobs){
+   if(job.state!=="queued")continue;
+   if(job.kind==="youtube"&&tools.youtube&&y<2){y++;this.launchYoutube(job,tools.youtube);}
+   if(job.kind==="p2p"&&tools.p2p&&p<2){p++;this.launchP2P(job,tools.p2p);}
+  }
+ }
+ launchYoutube(job,bin){
+  const folder=this.destination();
+  const quality=job.quality==="best"?"bv*+ba/b": "bv*[height<="+job.quality+"]+ba/b[height<="+job.quality+"]";
+  const args=["--ignore-config","--newline","--continue","--no-playlist","--no-overwrites",
+    "--progress-template","download:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s",
+    "--print","after_move:filepath","-P",folder,"-o","%(title).160B [%(id)s].%(ext)s",
+    "-f",quality,"--merge-output-format","mkv","--",job.url];
+  const ffmpeg=path.join(this.app.getAppPath(),"bin","ffmpeg");
+  if(executable(ffmpeg))args.splice(args.length-2,0,"--ffmpeg-location",path.dirname(ffmpeg));
+  const child=spawn(bin,args,{stdio:["ignore","pipe","pipe"],shell:false,env:{...process.env,NO_COLOR:"1"}});
+  this.processes.set(job.id,child);job.state="downloading";job.error="";this.changed();
+  let buffer="",errors="";
+  child.stdout.setEncoding("utf8");child.stderr.setEncoding("utf8");
+  child.stdout.on("data",chunk=>{
+   buffer+=chunk;
+   if(buffer.length>200000)buffer=buffer.slice(-100000);
+   let end;
+   while((end=buffer.indexOf("\n"))>=0){
+    const line=buffer.slice(0,end).trim();buffer=buffer.slice(end+1);
+    if(line.startsWith("download:")){
+     const cols=line.slice(9).split("|");const percent=Number((cols[0]||"").replace(/[^0-9.]/g,""));
+     if(Number.isFinite(percent))job.progress=Math.max(0,Math.min(100,percent));
+     job.downloaded=Number(cols[1])||job.downloaded;job.total=Number(cols[2])||job.total;job.speed=Number(cols[3])||0;job.eta=Number(cols[4])||0;
+    }else if(line.startsWith(folder+path.sep)){job.output=line.slice(0,4096);job.name=path.basename(job.output);}
+   }
+  });
+  child.stderr.on("data",chunk=>{errors=(errors+chunk).slice(-2800);});
+  child.on("error",e=>{job.error=cleanError(e.message);});
+  child.on("close",code=>{
+   this.processes.delete(job.id);
+   if(job.state==="downloading"){
+    job.state=code===0?"complete":"failed";if(code===0)job.progress=100;
+    else job.error=cleanError(job.error||errors||"yt-dlp exited "+code);
+   }
+   job.speed=0;this.changed();this.pump();
+  });
+ }
+ async launchP2P(job,bin){
+  const folder=this.destination();
+  const peer=new PeerProcess(bin,job,this.base,()=>{this.peers.delete(job.id);if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();}});
+  this.peers.set(job.id,peer);
+  job.state="getting-metadata";job.error="";this.changed();
+  try{
+   const restored=fs.existsSync(peer.resumeFile);
+   const result=restored?await peer.request("restore"):
+      await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);
+   if(!result.ok)throw Error(result.error||"Could not start P2P");
+   job.state="downloading";this.changed();
+   const timer=setInterval(async()=>{
+    if(peer.closed){clearInterval(timer);return;}
+    try{
+     const row=await peer.request("status");const st=row.status||{};
+     job.name=String(st.name||job.name).slice(0,200);job.progress=Math.max(0,Math.min(100,Number(st.progress||0)*100));
+     job.downloaded=Number(st.downloaded)||0;job.total=Number(st.total)||0;job.speed=Number(st.download_rate)||0;
+     job.uploadSpeed=Number(st.upload_rate)||0;job.ratio=Number(st.share_ratio)||0;job.peers=Number(st.peers)||0;
+     job.seeds=Number(st.seeds)||0;job.state=st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
+     if(st.error)job.error=cleanError(st.error);
+     if(Array.isArray(row.files))job.files=row.files.slice(0,300);
+     this.changed();
+    }catch(e){job.error=cleanError(e.message);}
+   },2500);
+   timer.unref?.();peer.timer=timer;
+  }catch(e){
+   job.state="failed";job.error=cleanError(e.message);this.changed();peer.shutdown();this.pump();
+  }
+ }
+ async handle(action,value){
+  if(action==="status")return this.list();
+  if(action==="folder")return this.selectFolder();
+  if(action==="torrent-file")return this.pickTorrent();
+  if(action==="add")return this.add(typeof value==="string"?value:value?.url,typeof value==="object"?value:{});
+  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","stream-start","stream-stop"].includes(action))throw Error("Unknown DVR action");
+  const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
+  const peer=this.peers.get(job.id),child=this.processes.get(job.id);
+  if(action==="remove"){
+   if(peer){try{await peer.request("remove");}catch(_){}clearInterval(peer.timer);peer.shutdown();this.peers.delete(job.id);}
+   if(child)child.kill("SIGINT");
+   job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.changed();this.pump();return this.list();
+  }
+  if(action==="pause"){
+   if(peer){await peer.request("pause");clearInterval(peer.timer);job.state="paused";job.speed=0;}
+   else if(child){job.state="paused";child.kill("SIGINT");}
+   else if(job.state==="queued")job.state="paused";
+   else throw Error("Job cannot be paused");
+   this.changed();this.pump();return this.list();
+  }
+  if(["resume","retry"].includes(action)){
+   if(peer&&!peer.closed){await peer.request("resume");job.state="downloading";const old=peer;clearInterval(old.timer);this.peers.delete(job.id);old.shutdown();}
+   if(child)throw Error("Download is already active");
+   if(!["paused","failed","cancelled","queued","downloading"].includes(job.state))throw Error("Job cannot be restarted");
+   job.state="queued";job.error="";this.changed();this.pump();return this.list();
+  }
+  if(job.kind!=="p2p"||!peer||peer.closed)throw Error("P2P transfer is not running");
+  const map={"file-priority":"priority","select-file":"select","speed-limits":"limits","seed-rules":"seed-rules","reannounce":"reannounce","recheck":"recheck","queue-up":"queue-up","queue-down":"queue-down","trackers":"trackers","stream-start":"stream-start","stream-stop":"stream-stop"};
+  let args=[];
+  if(action==="file-priority")args=[Math.trunc(Number(value.index)||0),Math.min(7,Math.max(0,Math.trunc(Number(value.priority)||0)))];
+  if(action==="select-file")args=[Math.trunc(Number(value.index)||0)];
+  if(action==="speed-limits")args=[Math.max(0,Math.trunc(Number(value.down)||0)),Math.max(0,Math.trunc(Number(value.up)||0))];
+  if(action==="seed-rules")args=[Math.max(0,Number(value.ratio)||0),Math.max(0,Math.trunc(Number(value.minutes)||0))];
+  const response=await peer.request(map[action],...args);
+  if(action==="trackers"||action==="stream-start")return response;
+  this.changed();return this.list();
+ }
+ close(){
+  this.stopping=true;clearInterval(this.tickTimer);
+  for(const [id,child] of this.processes){child.kill("SIGINT");const job=this.jobs.find(j=>j.id===id);if(job?.state==="downloading")job.state="queued";}
+  for(const [id,peer] of this.peers){clearInterval(peer.timer);peer.shutdown();const job=this.jobs.find(j=>j.id===id);if(job&&["downloading","getting-metadata","seeding"].includes(job.state))job.state="queued";}
+  this.save();
+ }
+}
+module.exports={DVRCenter,validMagnet,validMediaURL};

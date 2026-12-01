@@ -1,6 +1,23 @@
-# DK Kinehall DVR: future integration plan
+# DK Kinehall DVR Center implementation
 
-**Status: PLANNED ONLY, NOT IMPLEMENTED.** Owner decision 2026-12-01. First finish the existing VLC parity/native capability work; this is the *next product workstream after that*. The sidebar button is now **DVR**, directly below Collections. The present route continues to open the working Live TV recording manager. Do not imply yt-dlp or the old P2P backend is installed in Kinehall.
+**Owner priority changed 2026-12-01: DVR work now takes precedence. VLC parity remains shelved.** Live TV and DVR are different destinations, each with its own screen. This supersedes the older sequencing below.
+
+## Built in source
+
+- Separate `docs/dvr-center.js` and CSS surface, launched by the DVR sidebar button. Live TV guide and channel tiles remain in their own page.
+- Original TV scheduler and series rules are reused through `liveTvDVR`; new downloads are persisted independently by `desktop/dvr-center.cjs`.
+- yt-dlp uses direct spawned processes, bounded progress capture, restartable `.part` downloads, configurable folder and quality options. The Linux updater installs the official checksum-verified standalone yt-dlp binary if network allows.
+- Linux magnet protocol .desktop registration forwards external URIs to the original Kinehall process, which queues transfers and navigates to DVR, not qBittorrent.
+- Real original DK Media Plus libtorrent engine source must be shipped in `desktop/dvr/` with a small IPC helper. The updater compiles it when libtorrent headers/links are present; if missing the DVR reports P2P unavailable, never fakes transfers.
+- Removing a download job never deletes the user's media. DVR uses the same selected recording folder as the existing TV scheduler; app/player decoding is unchanged.
+
+## Remaining work and acceptance
+
+- Verify real P2P engine compilation and physical transfer with permitted test magnet, resume, seeding, file priority, and preview. Native P2P needs the actual libtorrent-rasterbar development/runtime dependency, not a stub.
+- Review/probe completed outputs, opt-in library import, metadata quality reporting, recording conflicts, season-pass scheduling, and full multi-device TiVo-style management.
+- Verify Firefox magnet handler preference, live TV guide recording and yt-dlp with appropriate permitted sources on the installed Linux machine. The source was committed without execution acceptance.
+
+## Original design/source inventory
 
 ## Product outcome
 

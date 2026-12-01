@@ -325,7 +325,7 @@ html.dk-standalone .dk-cinema .library-continue .library-poster img,html.dk-stan
 .dk-cinema .library-progress{z-index:2;height:4px}
 .dk-cinema .dk-watched-mark{width:23px;height:23px;top:5px;right:5px;font-size:.8rem;z-index:3}
 .dk-cinema .dk-collection-tools input[type=search],.dk-cinema .dk-collection-tools .dk-watchlist-filter,.dk-cinema #watchedFilter{display:none}
-html.dk-standalone .dk-cinema main.dk-live-active>:is(#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
+html.dk-standalone .dk-cinema main:is(.dk-live-active,.dk-dvr-active)>:is(#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
 @media(max-width:900px){html.dk-standalone .library-shell.dk-cinema{--dk-sidebar-width:160px}.dk-cinema-home .dk-cinema-shelf{grid-auto-columns:calc((100% - 3 * 12px)/4)}.dk-cinema-hero h1{max-width:78%}.dk-hero-description{max-width:75%}}
 @media(max-width:620px){html.dk-standalone .library-shell.dk-cinema{--dk-sidebar-width:68px;--dk-cinema-pad:10px}.dk-cinema-sidebar{padding:12px 8px}.dk-cinema :is(.brandname,.dk-cinema-nav-label){display:none!important}.dk-cinema-brand-row{flex-direction:column}html.dk-standalone body .dk-cinema .dk-cinema-nav-button{justify-content:center;padding-inline:0}.dk-cinema .dk-jellyfin-controls{padding:0;gap:4px}.dk-cinema #dkCinemaSidebar #jellyfinPower::after{content:"⏻";font-size:16px}.dk-cinema-hero h1,.dk-hero-description,.dk-hero-meta{max-width:100%}.dk-cinema-hero{padding-bottom:40px}html.dk-standalone .dk-cinema .library-continue{grid-auto-columns:calc((100% - 12px)/2)}.dk-cinema-home .dk-cinema-shelf{grid-auto-columns:calc((100% - 2 * 12px)/3)}}
 

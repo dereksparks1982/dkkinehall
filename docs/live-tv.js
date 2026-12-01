@@ -250,19 +250,6 @@ function showSchedule(row){
  if(row.kind==="url"&&programme.end>Date.now()/1000)line.append(button("Record","Записать",()=>void recordRow(row,programme)),button("Record Series","Записать сериал",()=>void recordRow(row,programme,true)));listBox.append(line);}};
  from.addEventListener("change",draw);draw();
 }
-async function showDVR(){
- clearWork();
- // Recordings is a first-class sidebar destination, powered by the
- // existing DVR workspace. No parallel recording manager is created.
- panel.parentElement.classList.add("dk-live-recordings");
- window.dispatchEvent(new Event("dk-live-route-change"));
- const wrap=el("div","dk-live-schedule");workspace.append(wrap);
- try{const s=await dvr();if(!wrap.isConnected)return;wrap.append(el("h2","",tr("Recordings","Записи")),el("p","",s.folder||tr("Choose a recording folder.","Выберите папку записей.")),el("p","dk-live-muted",tr("Keep Kinehall open for scheduled recordings. One recording at a time.","Для записи по расписанию не закрывайте проигрыватель. Одна запись одновременно.")),button("Recording Folder","Папка записей",async()=>{await dvr("folder");void showDVR();}),button("Refresh","Обновить",()=>void showDVR()));
- const names={scheduled:["Scheduled","Запланировано"],recording:["Recording","Запись"],complete:["Complete","Завершено"],cancelled:["Cancelled","Отменено"],missed:["Missed","Пропущено"],failed:["Failed","Ошибка"],interrupted:["Interrupted","Прервано"]};
- for(const job of [...s.jobs].reverse().slice(0,100)){const line=el("div","dk-live-schedule-row");line.append(el("span","",job.name+" · "+job.title+" · "+new Date(job.start*1000).toLocaleString()+" · "+tr(...(names[job.state]||names.failed))));if(["scheduled","recording"].includes(job.state))line.append(button("Cancel","Отменить",async()=>{await dvr("cancel",job.id);void showDVR();}));wrap.append(line);}
- for(const rule of s.series){const line=el("div","dk-live-schedule-row");line.append(el("span","",tr("Series: ","Сериал: ")+rule.title),button("Remove rule","Убрать правило",async()=>{await dvr("remove-series",rule);void showDVR();}));wrap.append(line);}
- }catch(_){wrap.append(el("p","",tr("Recordings unavailable.","Записи недоступны.")));}
-}
 function saveGuideCache(){
  clearTimeout(guideSaveTimer);guideSaveTimer=setTimeout(()=>{
   const now=Date.now()/1000,rows=[];let count=0;
@@ -674,7 +661,7 @@ function init(){
  const gridChoice=button("Grid Guide","Таблица",()=>{guideMode="grid";write("dk-kinehall.live.guide-mode.v1",guideMode);render();}),
   cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write("dk-kinehall.live.guide-mode.v1",guideMode);render();});
  gridChoice.classList.add("dk-guide-view-mode");cardsChoice.classList.add("dk-guide-view-mode");
- guideBar.append(heading,gridChoice,cardsChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Recordings","Записи",()=>void showDVR()),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),cat,lang,availabilityLabel,search);
+ guideBar.append(heading,gridChoice,cardsChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),cat,lang,availabilityLabel,search);
  grid=el("div","dk-live-grid");panel.append(top,workspace,notice,guideBar,grid);
  $("libraryStatus").after(panel);
  fetch("./assets/channel_logos/manifest.json").then(r=>r.json()).then(m=>{logoFiles=m.files.map(x=>x.name);if(active)render();}).catch(()=>{});
@@ -686,6 +673,7 @@ function init(){
 }
 function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected","true");}
 function open(){
+ window.DKDVR?.close();
  init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");
  if(panel.parentElement.classList.contains("dk-live-recordings"))clearWork();
  syncTabs();
@@ -693,7 +681,7 @@ function open(){
  void restoreGuide();void enrichCatalog();clearInterval(guideRefreshTimer);
  guideRefreshTimer=setInterval(()=>{if(active){render();void autoGuide();}},5*60*1000);
 }
-function openRecordings(){open();void showDVR();}
+
 function close(){if(!active)return;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active","dk-live-recordings");$("libraryLiveTV")?.setAttribute("aria-selected","false");}
-window.DKLiveTV={open,openRecordings,close,syncTabs};
+window.DKLiveTV={open,close,syncTabs};
 })();

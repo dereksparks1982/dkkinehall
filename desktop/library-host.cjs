@@ -2655,7 +2655,7 @@ async function identifySpeakers(event,source,audioIndex,ticket){
   }
 }
 
-let externalSelections=[],externalWork=Promise.resolve();
+let externalSelections=[],externalWork=Promise.resolve(),dvrDownloads=null;
 let installed=false,home=null,player=null,playerFile=null,playerLoading=null,activePage="library",scanActive=false;
 let scanController=null,scanPromise=null;
 let metadataBusy=0;
@@ -5831,14 +5831,35 @@ async function openExternal(argv,cwd){
   return true;
 }
 function enqueueExternal(argv,cwd){
-  externalWork=externalWork.catch(()=>{}).then(()=>openExternal(argv,cwd));
-  void externalWork.catch(()=>{});
+  const external=argv.filter(arg=>typeof arg==="string"&&/^magnet:/i.test(arg));
+  for(const uri of external){
+    if(!dvrDownloads)continue;
+    try{
+      dvrDownloads.add(uri);
+      showPage("library");
+      const deliver=()=>{if(!home?.isDestroyed())home.webContents.send("dk-dvr:incoming");};
+      if(home.webContents.isLoading())home.webContents.once("did-finish-load",deliver);
+      else deliver();
+    }catch(error){console.warn("DVR magnet rejected:",String(error.message||error).slice(0,200));}
+  }
+  const remaining=argv.filter(arg=>typeof arg!=="string"||!/^magnet:/i.test(arg));
+  if(remaining.length>1){externalWork=externalWork.catch(()=>{}).then(()=>openExternal(remaining,cwd));void externalWork.catch(()=>{});}
 }
 function install(originalWindow,originalPlayer){
   if(installed)return;
   if(!originalWindow?.webContents||typeof originalPlayer!=="string")
     throw new Error("Existing DK Kinehall window was not provided");
   installed=true;home=originalWindow;playerFile=originalPlayer;
+  dvrDownloads=new (require("./dvr-center.cjs").DVRCenter)({
+    app,dialog,home,getTVFolder:()=>getDVR().folder,
+    setTVFolder:folder=>{getDVR().folder=folder;saveDVR();}
+  });
+  app.once("before-quit",()=>dvrDownloads?.close());
+  app.on("open-url",(event,url)=>{event.preventDefault();enqueueExternal(["dk-kinehall",url],process.cwd());});
+  ipcMain.handle("dk-dvr:center",(event,action,value)=>{
+    if(!allowed(event)||activePage!=="library")throw Error("DVR request rejected");
+    return dvrDownloads.handle(action,value);
+  });
   home.once("closed",stopVideoWallpaper);
   app.once("before-quit",stopVideoWallpaper);
   ipcMain.handle("dk-library:video-wallpaper",(event,action)=>{

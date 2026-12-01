@@ -1,3 +1,7 @@
+## PRIORITY SHIFT 2026-12-01: DVR Center first
+
+Owner explicitly shelved VLC parity and approved a distinct, TiVo-style DVR center. Live TV is a separate screen for watching and scheduling, not a container for DVR. The new DVR UI, transfer queue, Linux magnet integration, yt-dlp provisioning and real DK Media Plus P2P adaptation are the active workstream. Finish packaging and installed acceptance, persistent jobs, P2P controls, completed media inspection, and recording rules before returning to VLC work. Do not replace working playback code. See `docs/DVR_INTEGRATION_PLAN.md`.
+
 # DK Kinehall master development and acceptance roadmap
 
 ## VLC parity: adjacent subtitle subfolder fallback (2026-12-01)

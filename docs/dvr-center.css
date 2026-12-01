@@ -1,0 +1,28 @@
+/* Standalone DVR page, separate from the Live TV guide. */
+html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.library-section,#folderSummary,#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
+.dk-dvr-center[hidden]{display:none!important}
+.dk-dvr-center{color:#f5f7fb;margin:12px 0 40px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.dk-dvr-header{display:flex;justify-content:space-between;align-items:start;gap:20px;background:linear-gradient(110deg,#192c45,#101827);padding:23px 26px;border:1px solid #49627f;border-radius:13px}
+.dk-dvr-header h2{font-size:1.55rem;margin:0 0 8px}.dk-dvr-intro p{margin:0;max-width:640px;color:#c9d6e7}.dk-dvr-summary{font-size:.84rem;color:#dae4f3;text-align:right;max-width:350px;overflow-wrap:anywhere}
+.dk-dvr-add,.dk-dvr-tabs,.dk-dvr-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dk-dvr-add{padding:14px;background:#192438;border-radius:9px;border:1px solid #425675}
+.dk-dvr-address,.dk-dvr-quality{background:#101827;border:1px solid #647fa9;color:#fff;border-radius:7px;padding:11px 12px;font:inherit}
+.dk-dvr-address{min-width:260px;flex:1}
+.dk-dvr-button{background:#213b61;color:#f5f7fb;border:1px solid #7189af;border-radius:7px;padding:10px 13px;font:inherit;font-weight:550;cursor:pointer}
+.dk-dvr-button:hover,.dk-dvr-button:focus-visible{border-color:white;outline:1px solid #fff}
+.dk-dvr-tabs{padding:2px 0 10px;border-bottom:1px solid #3c506c}
+.dk-dvr-tabs .dk-dvr-button[aria-current="true"]{background:#fff;color:#13213c}
+.dk-dvr-rows{display:flex;flex-direction:column;gap:12px}.dk-dvr-list{display:grid;gap:11px}
+.dk-dvr-row{padding:16px 18px;border:1px solid #485b78;background:#172237;border-radius:10px;min-width:0}
+.dk-dvr-job-heading{display:flex;gap:11px;flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}
+.dk-dvr-job-heading strong{font-size:1.08rem}
+.dk-dvr-kind,.dk-dvr-state{font-size:.82rem;color:#dae6fa;border:1px solid #647fa9;border-radius:5px;padding:3px 6px}
+.dk-dvr-progress{display:block;width:100%;height:10px;margin-top:13px;accent-color:#668dd9}
+.dk-dvr-job-detail{margin:10px 0;color:#e0e9f6;font-variant-numeric:tabular-nums}
+.dk-dvr-alert,.dk-dvr-job-error{font-weight:600;color:#fff;background:#8e2929;padding:10px;border-radius:6px;overflow-wrap:anywhere}
+.dk-dvr-hint,.dk-dvr-empty{color:#c4d1e5;margin:0;padding:7px 0}
+.dk-dvr-peer-options{border-top:1px solid #405678;margin-top:15px;padding-top:12px}
+.dk-dvr-file{display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:8px 3px;border-bottom:1px solid #394962;overflow-wrap:anywhere}
+.dk-dvr-file span{flex:1;min-width:200px}
+.dk-dvr-rules{background:#172237;border:1px solid #485b78;border-radius:10px;padding:16px}
+@media(max-width:820px){.dk-dvr-header{flex-direction:column}.dk-dvr-summary{text-align:left}.dk-dvr-address{min-width:130px}}

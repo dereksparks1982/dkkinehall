@@ -1,3 +1,7 @@
+## 2026-12-01: Dedicated DVR Center workstream
+
+Owner changed priority to a proper TiVo-style DVR, separate from Live TV. Implemented dedicated DVR page, persistent downloads coordination, yt-dlp job launch, saved magnet/torrent ingress, optional helper provisioning, original TV schedule presentation, and Linux magnet-handler registration. Preserved existing decoder, channel guide and tuner/scheduler. Native libtorrent helper is a real dependency; must not claim tested until installed. Details: `docs/DVR_INTEGRATION_PLAN.md`.
+
 2026-12-01 (VLC sidecar fallback, source): Retained the original subtitle loader and added one-level `Subs` / `Subtitles` lookup after adjacent exact-match candidates, skipping symlink directories. Expanded native reader fixtures; player decoder, CC preferences and media sources unchanged. Installed acceptance pending.
 
 2026-12-01 | Native-first VLC parity acceleration approved: grouped future builds and targeted replacement where necessary; do not comment out working code prematurely. Network Media bundle source added: saved and recent streams, M3U/M3U8/PLS/XSPF/ASX/WPL network playlist importer using original native protocol grants and Up Next queue. Staged helper resources in installed runtime and updater. Local receiver/protocol testing pending.\n

@@ -161,6 +161,11 @@ PYTHON
 
 python3 "$WORK/repo/maintenance/sync_original_runtime.py" "$APP" "$WORK/repo"
 
+# The dedicated DVR has optional verified yt-dlp and native DK Media Plus P2P
+# helpers. A missing online release or build dependency never breaks playback.
+python3 "$WORK/repo/maintenance/install_dvr_tools_linux.py" "$WORK/repo" "$APP" ||
+  echo "WARNING: Optional DVR engines were not provisioned; TV recording and playback are preserved."
+
 # Import the pinned separately licensed runtime only once. Failure leaves the player usable.
 JELLYFIN="$HOME/.local/share/dk-kinehall/jellyfin"
 if [[ ! -e "$JELLYFIN" ]]; then

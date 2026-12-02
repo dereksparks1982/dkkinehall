@@ -1,3 +1,7 @@
+# 1.58.0 AM/FM receiver integration (2026-12-02)
+
+Reviewed DK Media Plus modules-radio.js, modules-radio-modes.js and src/radio/radio_backend.cpp and v4l2_radio_provider.cpp. Ported the native V4L2 FM/cx231xx ALSA capture and RTL-SDR AM/FM command paths into a scoped Kinehall receiver. Local opaque loopback grants, bounded receiver detection, child process cleanup, Player radio identity and hardware frequency stepping. No old web host dependency; no arbitrary shell. Physical receiver availability and reception require installed testing; legacy scan, gain/squelch, favorites and other radio services remain pending. No media folders modified.
+
 # 1.57.0 Live TV isolation and separate Radio (2026-12-02)
 
 Radio has a dedicated sidebar entry below Live TV, with scoped guide calls and saved navigation identity. Opening ordinary Live TV no longer reads the local movie catalogue or calculates radio schedules. Async catalogue path checks, deduplicated scoped status and artwork requests, bounded programme generation and native renderer-exit logging. Radio seek/rate commands blocked and previous/next tune on-air stations; power off/on reconnects rather than pausing the broadcast. Prior DK Media Plus radio source audit identified modules-radio.js, modules-radio-modes.js, src/radio/radio_backend.cpp/.hpp and v4l2_radio_provider.cpp/.hpp; reuse AM/FM receiver capabilities with a verified supported device, not a simulated receiver. Hardware integration remains a separate pending milestone. Installed crash resolution and playout acceptance unverified.

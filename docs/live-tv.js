@@ -763,9 +763,23 @@ function paintVirtualList(){
  }
  if(!channels.length)virtualList.append(el("p","dk-live-muted","No stations yet. Restore the starter stations or create your own."));
 }
+function hardwareRadioPanel(){
+ const details=el("details","dk-my-tv-management dk-hardware-radio");details.append(el("summary","","AM / FM Radio"));
+ const form=el("div","dk-virtual-editor"),device=el("select","dk-live-input"),band=el("select","dk-live-input"),freq=makeInput("number","Frequency","Frequency"),msg=el("p","dk-live-muted"),units=el("small","","MHz");let receivers=[];
+ device.setAttribute("aria-label","Radio receiver");band.setAttribute("aria-label","Radio band");freq.setAttribute("aria-label","Frequency");msg.style.gridColumn="1 / -1";
+ const option=(v,t)=>{const o=el("option","",t);o.value=v;return o;};
+ function syncBand(){const fm=band.value==="FM";freq.min=fm?"87.5":"530";freq.max=fm?"108":"1710";freq.step=fm?"0.1":"10";freq.value=fm?"100.1":"1000";units.textContent=fm?"MHz":"kHz";}
+ function syncDevice(){const d=receivers.find(x=>x.id===device.value);band.replaceChildren(...(d?.bands||["FM"]).map(x=>option(x,x)));syncBand();tune.disabled=!d?.ready;}
+ const tune=button("Tune Live","Tune Live",async()=>{tune.disabled=true;try{await bridge.virtualTV("radio-hardware-tune",{device:device.value,band:band.value,hz:Math.round(Number(freq.value)*(band.value==="FM"?1000000:1000))});msg.textContent="Receiver sent to Player.";}catch(e){msg.textContent=String(e.message||e);}finally{tune.disabled=!receivers.find(x=>x.id===device.value)?.ready;}});
+ async function refresh(){try{const state=await bridge.virtualTV("radio-hardware-status");receivers=state.devices||[];device.replaceChildren(...receivers.map(d=>option(d.id,d.name+(d.ready?"":" (unavailable)"))));if(!receivers.length)device.append(option("","No compatible receiver detected"));syncDevice();msg.textContent=state.note+" Tools: V4L2 "+(state.tools.v4l2?"available":"missing")+", ALSA "+(state.tools.alsa?"available":"missing")+", RTL-SDR "+(state.tools.rtl?"available":"missing")+".";}catch(e){msg.textContent=String(e.message||e);tune.disabled=true;}}
+ tune.disabled=true;device.onchange=syncDevice;band.onchange=syncBand;
+ form.append(device,band,freq,units,tune,button("Detect Receivers","Detect Receivers",()=>void refresh()),msg);
+ details.append(form);details.addEventListener("toggle",()=>{if(details.open)void refresh();});return details;
+}
 function showVirtual(radio=false){
  clearWork();mode=radio?"radio":"virtual";syncTabs();country="";categoryFilter="";languageFilter="";guideShift=0;guideMode="grid";
  if(virtualState?.scope!==(radio?"radio":"tv")){virtualState=null;virtualRows=[];virtualPrograms=new Map();}
+ if(radio)workspace.append(hardwareRadioPanel());
  const management=el("details","dk-my-tv-management");management.append(el("summary","",radio?"Manage My Radio stations":"Manage My TV channels"));
   const controls=el("div","dk-my-tv-controls");management.append(controls);workspace.append(management);
   controls.append(el("p","dk-live-muted",

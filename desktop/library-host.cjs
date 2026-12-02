@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.57.0";
+const VERSION="1.58.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -6166,6 +6166,13 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
+    if(action==="radio-hardware-status")return virtualTV.hardwareStatus();
+    if(action==="radio-hardware-tune")return (async()=>{
+      const receiver=await virtualTV.hardwareGrant(value);if(networkGrants.size>=256)throw Error("Network media queue is full");
+      const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");networkGrants.set(token,{virtual:receiver.url,hardwareRadio:{device:value.device,band:value.band,hz:Number(value.hz)},clients:new Set()});
+      const grant={token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",radio:true,programme:receiver.programme};
+      try{await openPlayer(null,false,true);if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");showPage("player");player.webContents.send("dk-live-tv:play-channel",{grant,name:receiver.label,artwork:""});return true;}catch(error){dropTVGrant(token);throw error;}
+    })();
     if(action==="bulk-radio-folder"||action==="bulk-radio-drop")return (async()=>{
       const network=typeof value?.network==="string"?value.network:"";
       if(!virtualTV.channels.some(c=>c.kind==="radio"&&c.network===network))throw Error("Choose a radio network");
@@ -6264,7 +6271,11 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:channel-step",async(event,token,direction)=>{
     if(!onlyPlayer(event)||typeof token!=="string"||!/^[a-f0-9]{48}$/.test(token)||![1,-1].includes(direction))
       throw Error("Antenna navigation rejected");
-    const entry=networkGrants.get(token),radioChannel=entry?.virtualId&&virtualTV.channels.find(c=>c.id===entry.virtualId&&c.kind==="radio");
+    const entry=networkGrants.get(token);
+    if(entry?.hardwareRadio){const cfg=entry.hardwareRadio,step=cfg.band==="FM"?200000:10000,min=cfg.band==="FM"?87500000:530000,max=cfg.band==="FM"?108000000:1710000;let hz=cfg.hz+direction*step;if(hz>max)hz=min;if(hz<min)hz=max;
+      const receiver=await virtualTV.hardwareGrant({...cfg,hz});if(networkGrants.size>=256)throw Error("Network media queue is full");const port=await startNetworkProxy(),nextToken=randomBytes(24).toString("hex");networkGrants.set(nextToken,{virtual:receiver.url,hardwareRadio:{...cfg,hz},clients:new Set()});
+      const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",radio:true,programme:receiver.programme};try{player.webContents.send("dk-live-tv:play-channel",{grant,name:receiver.label,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}return {name:receiver.label};}
+    const radioChannel=entry?.virtualId&&virtualTV.channels.find(c=>c.id===entry.virtualId&&c.kind==="radio");
     if(radioChannel){
       const state=await virtualTV.status("radio"),rows=state.rows.filter(r=>r.radio&&!r.offAir).sort((a,b)=>Number(a.number)-Number(b.number));
       if(!rows.length)throw Error("No radio stations are on air");

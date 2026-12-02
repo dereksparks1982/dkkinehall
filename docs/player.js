@@ -1571,7 +1571,7 @@
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"","MY RADIO"].filter(Boolean).join(" · ");
    radioName.textContent=p.channel||item.name;radioTitle.textContent=p.title||"";
    const span=Math.max(0,p.end-p.start),elapsed=Math.max(0,Math.min(span,Date.now()/1000-p.start));radioProgress.value=span?elapsed/span:0;
-   radioClock.textContent=(media.paused?"PAUSED":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
+   radioProgress.hidden=!!p.hardware;radioClock.textContent=p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
   }
   const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"?item.programme:null;paintRadio(item,p);programmeOverlay.hidden=!p||state.stopped||!radioDisplay.hidden;if(!p||state.stopped)return;const name=programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+(p.kind==="radio"?" · My Radio":" · Live TV");byId("nowSource").hidden=false;};
   // Never count a late tune-in, partial watch or a mere clock-based guide event.
@@ -4547,6 +4547,7 @@
       // Channel surfing replaces the last antenna programme in Up Next.
       // Let load() clean up the old stream first, then remove its queue entry.
       if(payload.surf&&index>0&&(state.queue[index-1]?.networkTransport==="atsc"||isLiveRadio(state.queue[index-1]))){
+        if(isLiveRadio(state.queue[index-1]))releaseNetwork(state.queue[index-1]);
         state.queue.splice(index-1,1);state.current--;renderQueue();updateButtons();
       }
     });

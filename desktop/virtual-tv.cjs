@@ -407,7 +407,7 @@ class VirtualTV{
   this.lineupMarker=path.join(this.base,"default-channels-v2.json");
   this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
-  this.statusPending=new Map();this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
+  this.hardwareRadio=new Map();this.hardwareClient=null;this.statusPending=new Map();this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
   this.radioReceiptFile=path.join(this.base,"radio-parent-imports-v1.json");this.radioReceipts=new Map();
   try{const st=fs.statSync(this.radioReceiptFile);if(st.size<16*1024*1024){const rows=JSON.parse(fs.readFileSync(this.radioReceiptFile,"utf8"));if(Array.isArray(rows))this.radioReceipts=new Map(rows.filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string").slice(0,20000));}}catch(_){}
   this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;this.durationDirty=false;this.durationSaveTimer=null;
@@ -543,6 +543,55 @@ class VirtualTV{
 
   }
   this.pathChecks={rootKey,entries};this.catalogCache={key:catalogKey,at:Date.now(),rows:result};return result;
+ }
+ // Hardware adaptation of DK Media Plus radio_backend and V4L2 provider.
+ hardwareStatus(){
+  const devices=[];let capture="";
+  try{for(const line of fs.readFileSync("/proc/asound/cards","utf8").split("\n")){const m=/^\s*(\d+)\s+/.exec(line);if(m&&/cx231xx|hauppauge|conexant hybrid/i.test(line)){capture="plughw:"+m[1]+",0";break;}}}catch(_){}
+  const tools={v4l2:!!this.executable("v4l2-ctl"),alsa:!!this.executable("arecord"),rtl:!!this.executable("rtl_fm"),ffmpeg:!!this.executable("ffmpeg")};
+  try{for(const name of fs.readdirSync("/dev").filter(n=>/^radio\d+$/.test(n)).slice(0,32)){
+   const id="/dev/"+name;let accessible=false;try{fs.accessSync(id,fs.constants.R_OK|fs.constants.W_OK);accessible=true;}catch(_){}
+   devices.push({id,name:"Native FM "+name,backend:"v4l2",bands:["FM"],ready:!!(accessible&&capture&&tools.v4l2&&tools.alsa&&tools.ffmpeg),capture});
+  }}catch(_){}
+  if(tools.rtl)devices.push({id:"rtl",name:"RTL-SDR (compatible receiver required)",backend:"rtl",bands:["AM","FM"],ready:tools.ffmpeg});
+  return {devices,tools,note:"DVB television frontends are not AM/FM receivers. AM requires hardware supporting medium-wave reception."};
+ }
+ async hardwareGrant(value){
+  const band=value?.band,hz=Number(value?.hz),device=this.hardwareStatus().devices.find(d=>d.id===value?.device);
+  if(!device?.ready||!device.bands.includes(band)||!Number.isSafeInteger(hz)||(band==="FM"?(hz<87500000||hz>108000000):(hz<530000||hz>1710000)))throw Error("Choose an available receiver and a valid AM/FM frequency");
+  const port=await this.ensureServer(),id=randomBytes(24).toString("hex");
+  if(this.hardwareRadio.size>=32)this.hardwareRadio.delete(this.hardwareRadio.keys().next().value);
+  const label=band==="FM"?(hz/1000000).toFixed(1)+" FM":String(hz/1000)+" AM";
+  this.hardwareRadio.set(id,{device:device.id,band,hz,label});
+  return {url:"http://127.0.0.1:"+port+"/hardware-radio/"+id,label,programme:{kind:"radio",audioOnly:true,hardware:true,channel:label,network:"AM/FM Radio",title:"Live antenna reception",start:0,end:0}};
+ }
+ async serveHardware(req,res,id){
+  const cfg=this.hardwareRadio.get(id);if(!cfg)return res.writeHead(404).end();
+  if(req.method==="HEAD")return res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"}).end();
+  const device=this.hardwareStatus().devices.find(d=>d.id===cfg.device&&d.ready);
+  if(!device)return res.writeHead(503).end("Radio receiver unavailable");
+  this.hardwareClient?.stop();
+  let capture=null,encoder=null,timer=null,closed=false;
+  const stop=()=>{if(closed)return;closed=true;clearTimeout(timer);capture?.kill("SIGTERM");encoder?.kill("SIGTERM");if(this.hardwareClient?.stop===stop)this.hardwareClient=null;if(!res.writableEnded)res.end();};
+  const fail=reason=>{console.error("[DK Radio]",String(reason).slice(0,220));if(!res.headersSent&&!res.destroyed)res.writeHead(503);stop();};
+  this.hardwareClient={stop};res.once("close",stop);
+  try{
+   let executable,args,channels;
+   if(device.backend==="v4l2"){
+    await new Promise((resolve,reject)=>execFile(this.executable("v4l2-ctl"),["--device="+device.id,"--set-freq="+String(cfg.hz/1000000)],{timeout:5000,maxBuffer:32768},e=>e?reject(e):resolve()));
+    executable=this.executable("arecord");args=["-q","-D",device.capture,"-t","raw","-f","S16_LE","-r","48000","-c","2"];channels="2";
+   }else{
+    executable=this.executable("rtl_fm");args=["-f",String(cfg.hz),"-M",cfg.band==="FM"?"wbfm":"am","-s",cfg.band==="FM"?"200000":"12000","-r","48000"];channels="1";
+   }
+   if(closed||res.destroyed)return stop();
+   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg||!executable)throw Error("Receiver tools unavailable");
+   capture=spawn(executable,args,{shell:false,stdio:["ignore","pipe","pipe"],env:this.codecEnv(executable)});
+   encoder=spawn(ffmpeg,["-nostdin","-hide_banner","-loglevel","error","-f","s16le","-ar","48000","-ac",channels,"-i","pipe:0","-f","lavfi","-i","color=c=0x17243b:s=640x360:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","8","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-shortest","-f","mpegts","pipe:1"],{shell:false,stdio:["pipe","pipe","pipe"],env:this.codecEnv(ffmpeg)});
+   let diagnostic="";for(const proc of [capture,encoder]){proc.on("error",e=>fail(e.message));proc.stderr.on("data",c=>{diagnostic=(diagnostic+c).slice(-2048);});proc.on("close",()=>{if(!closed)fail(diagnostic||"Radio receiver disconnected");});}
+   encoder.stdin.on("error",e=>{if(!closed)fail(e.message);});capture.stdout.pipe(encoder.stdin);
+   timer=setTimeout(()=>fail("Receiver produced no audio"),12000);
+   encoder.stdout.once("data",chunk=>{if(closed)return;clearTimeout(timer);res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"});res.write(chunk);encoder.stdout.pipe(res);});
+  }catch(e){fail(e.message||e);}
  }
  radioArtwork(channel){
   if(!channel||channel.kind!=="radio"||!/^[a-f0-9]{16}$/.test(channel.id))return "";
@@ -854,6 +903,7 @@ class VirtualTV{
  async serve(req,res){
   const pathname=(()=>{try{return new URL(req.url,"http://127.0.0.1").pathname;}catch(_){return "";}})();
   if(!["GET","HEAD"].includes(req.method))return res.writeHead(405).end();
+  const hardware=/^\/hardware-radio\/([a-f0-9]{48})$/.exec(pathname);if(hardware)return this.serveHardware(req,res,hardware[1]);
   if(pathname==="/channels.m3u"||pathname==="/guide.xml"){
    const status=await this.status().catch(()=>null);if(!status)return res.writeHead(503).end();
    let body="",mime="";
@@ -942,7 +992,7 @@ class VirtualTV{
   void playNext().catch(e=>fail(safeText(e.message,220)));
  }
  close(){
-  this.closed=true;clearInterval(this.radioMonitorTimer);this.radioMonitorTimer=null;this.probeQueue.length=0;clearTimeout(this.durationSaveTimer);this.durationSaveTimer=null;try{this.flushDurations();}catch(_){}
+  this.closed=true;this.hardwareClient?.stop();this.hardwareRadio.clear();clearInterval(this.radioMonitorTimer);this.radioMonitorTimer=null;this.probeQueue.length=0;clearTimeout(this.durationSaveTimer);this.durationSaveTimer=null;try{this.flushDurations();}catch(_){}
   for(const client of this.clients){client.stopped=true;client.child?.kill("SIGTERM");client.res.destroy();}
   this.clients.clear();this.server?.close();this.server=null;
  }

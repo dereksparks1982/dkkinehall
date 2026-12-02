@@ -1,3 +1,9 @@
+# DK Kinehall 1.58.0 development build
+
+AM/FM hardware receiver panel alongside My Radio, adapted from DK Media Plus. V4L2/ALSA FM and optional RTL-SDR AM/FM paths, frequency tuning and live Player integration. Supported hardware/tools are required; physical acceptance remains pending. Includes 1.57.0 Live TV isolation and independent Radio sidebar.
+
+---
+
 # DK Kinehall 1.57.0 development build
 
 Independent Radio sidebar, on-demand television/radio schedule scopes, async catalogue checks, bounded scheduling, deduplicated requests and live-only radio controls. Native renderer-exit diagnostics. AM/FM source audit completed; hardware receiver integration pending. Installed verification pending.

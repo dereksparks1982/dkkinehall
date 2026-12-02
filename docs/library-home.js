@@ -53,10 +53,12 @@ function applyHomeShelfFolds(){
 let homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};
 let collectionFilter={kind:"",value:"",query:"",saved:false},collectionTools=null;
 let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
-let catalogueRevision=0,catalogueLoaded=-1,catalogueLoad=null,indexSource=null,rowById=new Map(),seriesIndex=new Map();
+let catalogueRevision=0,catalogueLoaded=-1,catalogueLoad=null,indexSource=null,rowById=new Map(),seriesIndex=new Map(),kindIndex=new Map();
 let facetRevision=0;
 function invalidateCatalogue(){catalogueRevision++;facetRevision++;}
-function ensureCatalogueIndex(){if(indexSource===all)return;const ids=new Map(),groups=new Map();for(let i=0;i<all.length;i++){const row=all[i];ids.set(row.id,i);if(row.kind==='tv'){const key=seriesKey(row.series);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}}rowById=ids;seriesIndex=groups;indexSource=all;}
+function ensureCatalogueIndex(){if(indexSource===all)return;const ids=new Map(),groups=new Map(),kinds=new Map();for(let i=0;i<all.length;i++){const row=all[i];ids.set(row.id,i);if(!kinds.has(row.kind))kinds.set(row.kind,[]);kinds.get(row.kind).push(row);if(row.kind==='tv'){const key=seriesKey(row.series);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}}rowById=ids;seriesIndex=groups;kindIndex=kinds;indexSource=all;}
+function catalogueKind(kind){ensureCatalogueIndex();return kindIndex.get(kind)||[];}
+function catalogueSeries(series){ensureCatalogueIndex();return seriesIndex.get(seriesKey(series))||[];}
 function catalogueItem(id){ensureCatalogueIndex();const i=rowById.get(id);return i===undefined?null:all[i];}
 function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||old.series!==row.series){all[i]=row;indexSource=null;}else Object.assign(old,row);facetRevision++;return true;}
 const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -350,7 +352,7 @@ function paintWatchedCard(card,row,series=false){
     mark.addEventListener("click",async event=>{
       event.preventDefault();event.stopPropagation();
       if(mark.disabled)return;
-      const latest=all.find(item=>item.id===card.dataset.libraryId);
+      const latest=catalogueItem(card.dataset.libraryId);
       if(!latest)return;
       const targets=card.dataset.displayRole==="series"?seriesRows(latest):[latest];
       if(!targets.length)return;
@@ -438,7 +440,7 @@ async function showMediaDuplicates(force=false){
 function refreshSeasonWatched(){
   const count=$("seasonWatchedCount");
   if(!count||!selectedSeries)return;
-  const rows=all.filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesKey(selectedSeries)&&x.season===selectedSeason);
+  const rows=catalogueSeries(selectedSeries).filter(x=>x.season===selectedSeason);
   count.textContent=say(rows.filter(x=>x.completed).length+" of "+rows.length+" watched","Просмотрено "+rows.filter(x=>x.completed).length+" из "+rows.length);
 }
 function refreshWatchedCards(){
@@ -774,7 +776,7 @@ function displayArtwork(view,blob){
 }
 async function fillCachedDetails(row,series){
   if(!nativeBridge||!artworkFinder||!navigator.onLine||titleAttempted.has(row.id)||networkTitleCount>=TITLE_LOOKUP_LIMIT)return;
-  const latest=all.find(item=>item.id===row.id)||row;
+  const latest=catalogueItem(row.id)||row;
   if(latest.kind==="movie"?!!latest.movieDetails:series||!!latest.metadataVerified)return;
   titleAttempted.add(row.id);networkTitleCount++;
   try{
@@ -1100,7 +1102,7 @@ function mediaDetailActions(dialog,row){
    if(source.hidden||source.id==="movieDetailsAction")continue;
    const b=create("button","btn small",source.textContent);b.type="button";b.disabled=source.disabled;
    b.addEventListener("click",()=>{
-    const latest=all.find(item=>item.id===row.id)||row;
+    const latest=catalogueItem(row.id)||row;
     configureContextActions(latest,false,false,false);
     if(source.hidden||source.disabled){hideContextMenu();return;}
     dialog.close();source.click();
@@ -1714,15 +1716,19 @@ async function renderCatalogue(){
   await loadCatalogue();
   if(epoch!==renderEpoch)return;
   const tv=mode==="tv";
-  if(cinema){syncCinema();if(cinema.main.classList.contains("dk-live-active")||cinema.main.classList.contains("dk-dvr-active"))return;if(homePage){if(homePage==="collections")renderCollections();else renderHome();pumpArtwork();return;}}
+  if(cinema){syncCinema();if(cinema.main.classList.contains("dk-live-active")||cinema.main.classList.contains("dk-dvr-active"))return;if(homePage){if(homePage==="collections")renderCollections();else await renderHome(epoch);if(epoch===renderEpoch)pumpArtwork();return;}}
   $("tabMovies").setAttribute("aria-selected",String(!tv));
   $("tabTV").setAttribute("aria-selected",String(tv));
   window.DKLiveTV?.syncTabs();
-  const unfiltered=all.filter(x=>x.kind===mode&&!(nativeBridge&&/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(x.filename)));
+  const eligible=x=>!(nativeBridge&&/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(x.filename));
+  const unfiltered=catalogueKind(mode).filter(eligible);
   syncCollectionTools(unfiltered,tv);
-  const baseActive=window.DKCollections?window.DKCollections.filter(unfiltered,collectionFilter.kind,collectionFilter.value,collectionFilter.query,collectionFilter.saved):unfiltered;
+  const scoped=tv&&selectedSeries?catalogueSeries(selectedSeries).filter(eligible):unfiltered;
+  const f={...collectionFilter};
+  const baseActive=window.DKCollections&&(f.kind&&f.value||f.query||f.saved)?window.DKCollections.filter(scoped,f.kind,f.value,f.query,f.saved):scoped;
   const activeBase=nativeBridge&&watchedFilter?baseActive.filter(row=>historyBucket(row)===watchedFilter):baseActive;
-  const active=cinema?(tv&&!selectedSeries?activeBase.filter(matchesCinema):sortCinema(activeBase.filter(matchesCinema))):activeBase;
+  const active=cinema?await filterCinema(activeBase,epoch):activeBase;
+  if(!active||epoch!==renderEpoch)return;
   $("watchedFilter").hidden=!nativeBridge;
   $("watchedFilter").value=watchedFilter;
   const visibleIds=new Set(unfiltered.map(row=>row.id));
@@ -1739,8 +1745,8 @@ async function renderCatalogue(){
   list.classList.toggle("dk-cinema-episodes",!!(tv&&selectedSeries));
   let cards=[];
   if(tv&&selectedSeries){
-    const rows=active.filter(row=>seriesKey(row.series)===seriesKey(selectedSeries));
-    const seasonRows=unfiltered.filter(row=>seriesKey(row.series)===seriesKey(selectedSeries));
+    const rows=active;
+    const seasonRows=scoped;
     const seasons=[...new Set(seasonRows.map(x=>x.season))].sort((a,b)=>a-b);
     if(!seasons.includes(selectedSeason))
       selectedSeason=seasons.length?seasons[0]:null;
@@ -2516,7 +2522,7 @@ async function chooseArtworkDialog(target=null,scope=null,backdropOnly=false){
 }
 
 const hierarchyKey=(row,scope)=>scope==="season"?"tv-season:"+String(row.series||"").normalize("NFKC").toLowerCase()+":"+row.season:artId(row,true);
-const tvRepresentative=(scope)=>all.find(row=>row.kind==="tv"&&!row.missing&&!row.unavailable&&seriesKey(row.series)===seriesKey(selectedSeries)&&(scope!=="season"||row.season===selectedSeason));
+const tvRepresentative=(scope)=>catalogueSeries(selectedSeries).find(row=>!row.missing&&!row.unavailable&&(scope!=="season"||row.season===selectedSeason));
 async function tvRecord(row,scope,force=false){
   const latest=await store.item(row.id)||row;
   const key=scope==="item"?null:hierarchyKey(row,scope);
@@ -2616,10 +2622,33 @@ async function readSeriesMetadata(){
  for(let i=0;i<rows.length;i++){const v=records[i]?.record;if(v)next.set(seriesKey(rows[i].series),v);}
  seriesMetadata=next;facetRevision++;
 }
-function matchesCinema(r){
- const f=homeFilters,q=seriesKey(f.query),d=cinemaDetails(r);
- return (!q||[cinemaTitle(r),r.title,r.series,r.episodeTitle,...localizedSearch(r),...localizedSearch(seriesMetadata.get(seriesKey(r.series))),d.originalTitle,...(Array.isArray(d.alternativeTitles)?d.alternativeTitles:[]),...cinemaGenres(r),...(Array.isArray(d.cast)?d.cast:[])].some(x=>seriesKey(x).includes(q)))&&
- (!f.genre||cinemaGenres(r).some(g=>seriesKey(g)===seriesKey(f.genre)))&&(!f.year||cinemaYear(r)===Number(f.year))&&(!f.rating||cinemaRating(r)>=Number(f.rating))&&(!f.watched||historyBucket(r)===f.watched);
+function makeCinemaPredicate(f){
+ const q=seriesKey(f.query),genre=seriesKey(f.genre),year=Number(f.year),rating=Number(f.rating),watched=f.watched;
+ if(!q&&!f.genre&&!f.year&&!f.rating&&!watched)return ()=>true;
+ return r=>{
+  if(watched&&historyBucket(r)!==watched)return false;
+  if(f.year&&cinemaYear(r)!==year)return false;
+  if(f.rating&&cinemaRating(r)<rating)return false;
+  if(f.genre&&!cinemaGenres(r).some(g=>seriesKey(g)===genre))return false;
+  if(!q)return true;
+  const d=cinemaDetails(r);
+  return [cinemaTitle(r),r.title,r.series,r.episodeTitle,...localizedSearch(r),...localizedSearch(seriesMetadata.get(seriesKey(r.series))),d.originalTitle,...(Array.isArray(d.alternativeTitles)?d.alternativeTitles:[]),...cinemaGenres(r),...(Array.isArray(d.cast)?d.cast:[])].some(x=>seriesKey(x).includes(q));
+ };
+}
+// Yield between slices, abandoning obsolete searches as soon as a new
+// render takes ownership. No partial result is ever published.
+async function cooperativeFilter(rows,predicate,isCurrent,yieldNow,batch=512){
+ const result=[];
+ for(let i=0;i<rows.length;i++){
+  if(predicate(rows[i]))result.push(rows[i]);
+  if((i+1)%batch===0&&i+1<rows.length){await yieldNow();if(!isCurrent())return null;}
+ }
+ return isCurrent()?result:null;
+}
+function matchesCinema(r){return makeCinemaPredicate(homeFilters)(r);}
+async function filterCinema(rows,epoch,eligible=()=>true){
+ const predicate=makeCinemaPredicate({...homeFilters});
+ return cooperativeFilter(rows,row=>eligible(row)&&predicate(row),()=>epoch===renderEpoch,uiYield);
 }
 function sortCinema(rows){
  const s=homeFilters.sort;
@@ -2902,7 +2931,7 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
 async function discover(ticket,kind="movie"){
  if(ticket!==featureEpoch||homePage!=="home"||externalBusy)return;
  clearTimeout(featureTimer);externalBusy=true;externalShowing=false;
- const p=profile(),top=[...p.scores].sort((a,b)=>b[1]-a[1])[0]?.[0],local=all.find(r=>r.id===featureId);
+ const p=profile(),top=[...p.scores].sort((a,b)=>b[1]-a[1])[0]?.[0],local=catalogueItem(featureId);
  const preferred=discoverTaste.genres;
  const genre=preferred.length?preferred[Math.floor(Math.random()*preferred.length)]:
   publicGenres.find(g=>seriesKey(g)===top)||publicGenres.find(g=>local&&cinemaGenres(local).some(x=>seriesKey(x)===seriesKey(g)));
@@ -3477,7 +3506,8 @@ function setupCinema(){
 }
 function setOptions(key,label,values){
  const s=cinema.controls[key];s.setAttribute("aria-label",label);
- s.replaceChildren(...values.map(([v,t])=>{const o=create("option",null,t);o.value=String(v);return o;}));
+ const signature=JSON.stringify(values);
+ if(s.dkOptionSignature!==signature){s.replaceChildren(...values.map(([v,t])=>{const o=create("option",null,t);o.value=String(v);return o;}));s.dkOptionSignature=signature;}
  s.value=homeFilters[key];if(s.selectedIndex<0){homeFilters[key]=key==="sort"?"title":"";s.value=homeFilters[key];}
 }
 
@@ -3561,8 +3591,9 @@ function syncCinema(){
 }
 let collectionBrowseId=null,collectionFetchAt=0,collectionFetchBusy=false,collectionFetchError=false;
 function collectionRows(group){
+ ensureCatalogueIndex();
  const members=new Set(group.members);
- return all.filter(r=>r.kind==="movie"&&cinemaEligible(r)&&members.has(r.id)).sort((a,b)=>(Number(a.year)||9999)-(Number(b.year)||9999)||nameSort(a.title,b.title));
+ return [...members].map(catalogueItem).filter(r=>r&&r.kind==="movie"&&cinemaEligible(r)).sort((a,b)=>(Number(a.year)||9999)-(Number(b.year)||9999)||nameSort(a.title,b.title)||rowById.get(a.id)-rowById.get(b.id));
 }
 async function refreshAutomaticCollections(force=false){
  if(collectionFetchBusy||(!force&&Date.now()-collectionFetchAt<300000))return;
@@ -3704,8 +3735,9 @@ function renderCollections(){
  else if(collectionFetchBusy)toolbar.append(create("p","helper",say("Refreshing collections…","Обновление коллекций…")));
  void refreshAutomaticCollections();
 }
-function renderHome(){
- const n=cinema,home=homePage==="home",rows=all.filter(r=>cinemaEligible(r)&&matchesCinema(r));
+async function renderHome(epoch){
+ const n=cinema,home=homePage==="home",rows=await filterCinema(all,epoch,cinemaEligible);
+ if(!rows||epoch!==renderEpoch)return;
  const movies=sortCinema(rows.filter(r=>r.kind==="movie"&&(home||window.DKCollections?.has(r)))),tv=sortCinema(uniqueSeries(rows.filter(r=>r.kind==="tv"&&(home||window.DKCollections?.has(r,"series"))))),episodes=home?[]:sortCinema(rows.filter(r=>r.kind==="tv"&&window.DKCollections?.has(r,"episode")));
  for(const [s,items,series] of [[n.movies,movies,false],[n.tv,tv,true],[n.episodes,episodes,false]]){
   if(s.list.hidden||s.list.parentElement.hidden){s.list.replaceChildren();continue;}
@@ -3755,7 +3787,7 @@ function connect(){
   $("markUnwatched").addEventListener("click",()=>markContext(false));
   $("watchedFilter").addEventListener("change",event=>{watchedFilter=event.target.value;visibleCount=72;void render();});
   for(const [id,watched] of [["markSeasonWatched",true],["markSeasonUnwatched",false]]){
-    $(id).addEventListener("click",()=>void markHistory(all.filter(row=>row.kind==="tv"&&seriesKey(row.series)===seriesKey(selectedSeries)&&row.season===selectedSeason),watched));
+    $(id).addEventListener("click",()=>void markHistory(catalogueSeries(selectedSeries).filter(row=>row.season===selectedSeason),watched));
   }
   $("removeContinueWatching").addEventListener("click",()=>void removeContinueWatching());
   $("removeLibraryUpNext")?.addEventListener("click",dismissLibraryUpNext);

@@ -1,3 +1,9 @@
+# 1.74.0 cooperative search and indexed browsing (2026-12-02)
+
+- Evaluate search filters in cooperative 512-record slices with cancellation when a newer navigation or search render supersedes the current one. Compile query and filter normalization once; skip metadata lookups when no filters are selected. Do not publish partial search results.
+- Index movie/TV groups and selected-series episodes, avoid unnecessary collection filtering and duplicate sorting, resolve collection members by ID instead of scanning the entire library for each collection, reuse unchanged filter option elements, and use indexed lookup for card and feature actions. Preserve episode and collection ordering, all search fields, favorite semantics, and existing media.
+- Source syntax, 100,000-record search equivalence and cancellation, index/collection membership and ordering fixtures checked. Cooperative filtering is not worker isolation and sorting remains synchronous. Installed geometry, actual response latency and simultaneous playback remain unverified; no new library limits, local update, dependencies or database migration.
+
 # 1.73.0 cached navigation and performance diagnostics (2026-12-02)
 
 - Cache library counts and genre/year filter options in a single indexed catalogue pass, reusing the result until records or hierarchy metadata change. Use one reusable numeric title collator instead of creating locale options for every comparison.

@@ -1,3 +1,9 @@
+# DK Kinehall 1.62.0 development build
+
+Radio TV network tabs, On Air first, station favorites and Wiki references, optional Wiki artwork and non-destructive display clicks. VLC-style speed keyboard shortcuts for finite playback. Actual artwork retrieval and installed behaviour remain unverified.
+
+---
+
 # DK Kinehall 1.61.0 development build
 
 Antenna and IPTV programme guide matching, PSIP/online fallback, direct guide refresh, search-scoped guide requests and actual listing coverage. Existing stations and local My TV/Radio schedules retained. Installed tuner and online guide coverage remain unverified.

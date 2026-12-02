@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.61.0";
+const VERSION="1.62.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -6162,11 +6162,20 @@ function install(originalWindow,originalPlayer){
   const virtualTV=new (require("./virtual-tv.cjs").VirtualTV)({
     app,getSources:getLibrarySources,inSource
   });
+  const radioWikiInfo=c=>{if(!c||c.kind!=="radio")return null;const name=c.folderName||c.name;
+    if(["GTA V","GTA Vice City"].includes(c.network)){const overrides={"VCPR":"Vice_City_Public_Radio","Custom Radio":"Custom_Radio_Stations","Self Radio":"Self_Radio"};const title=overrides[name]||name.replace(/ /g,"_");return {host:"gta.fandom.com",title,art:name!=="Custom Radio"&&name!=="Self Radio"};}
+    if(c.network==="Mafia Definitive Edition"&&["WLH 570","WBDS"].includes(name))return {host:"mafiagame.fandom.com",title:name==="WLH 570"?"WLH":"WBDS",art:true};return null;};
+  const radioWikiCache=new Map(),radioWikiPending=new Map();let radioWikiActive=0;
+  const radioWikiCached=c=>{const local=virtualTV.radioArtwork(c);if(local.startsWith("data:image/png;"))return local;return radioWikiCache.get(c?.id)?.art||local;};
+  const radioWikiArtwork=async c=>{const fallback=radioWikiCached(c),info=radioWikiInfo(c);if(!info?.art||fallback.startsWith("data:image/png;"))return fallback;if(radioWikiPending.has(c.id))return radioWikiPending.get(c.id);if(Date.now()-(radioWikiCache.get(c.id)?.at||0)<3600000||radioWikiActive>=3)return fallback;
+    radioWikiActive++;const work=(async()=>{let art="";try{const url=new URL("https://"+info.host+"/api.php");url.search=new URLSearchParams({action:"query",format:"json",redirects:"1",prop:"pageimages",piprop:"thumbnail|name",pithumbsize:"320",titles:info.title}).toString();const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);try{const {reply}=await followStream(url.href,null,{signal:ctl.signal,timeout:8000});if(reply.statusCode!==200){reply.destroy();throw Error("Wiki unavailable");}const result=JSON.parse((await boundedBody(reply,256*1024)).toString("utf8"));const page=Object.values(result.query?.pages||{})[0],src=page?.thumbnail?.source;if(!src||!page.pageimage)throw Error("No station artwork");const imageURL=new URL(src);if(imageURL.protocol!=="https:"||!["static.wikia.nocookie.net","static.wikia.com","vignette.wikia.nocookie.net"].includes(imageURL.hostname))throw Error("Unexpected image host");const data=await liveResource(imageURL.href,"logo");if(!/^image\/(png|jpeg|webp|gif)$/.test(data.mime))throw Error("Unsupported artwork");let image=nativeImage.createFromBuffer(Buffer.from(data.base64,"base64"));if(image.isEmpty())throw Error("Invalid artwork");const size=image.getSize(),ratio=Math.min(1,256/Math.max(size.width,size.height));image=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio))});const png=image.toPNG();if(png.length>290000)throw Error("Artwork too large");art="data:image/png;base64,"+png.toString("base64");}finally{clearTimeout(timer);}}catch(_){}radioWikiCache.set(c.id,{at:Date.now(),art});while(radioWikiCache.size>128)radioWikiCache.delete(radioWikiCache.keys().next().value);return radioWikiCached(c);})().finally(()=>{radioWikiActive--;radioWikiPending.delete(c.id);});radioWikiPending.set(c.id,work);return work;};
   virtualTV.startRadioMonitor();
   app.once("before-quit",()=>virtualTV.close());
   ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
+    if(["radio-wiki","radio-artwork"].includes(action)){if(!(allowed(event)&&activePage==="library")&&!(onlyPlayer(event)&&activePage==="player"))throw Error("Radio request rejected");const c=virtualTV.channels.find(c=>c.kind==="radio"&&c.id===value);if(!c)throw Error("Unknown radio station");if(action==="radio-artwork")return radioWikiArtwork(c);const info=radioWikiInfo(c);if(!info)throw Error("No station Wiki");return shell.openExternal("https://"+info.host+"/wiki/"+encodeURIComponent(info.title)).then(()=>true);}
     if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
+    if(action==="radio-network-source"&&value==="GTA Vice City")return shell.openExternal("https://www.youtube.com/playlist?list=PLLvWV__Bn2_PScPt0yoDe1f_kdJq58fGR").then(()=>true);
     if(action==="radio-hardware-status")return virtualTV.hardwareStatus();
     if(action==="radio-hardware-tune")return (async()=>{
       const receiver=await virtualTV.hardwareGrant(value);if(networkGrants.size>=256)throw Error("Network media queue is full");
@@ -6278,14 +6287,14 @@ function install(originalWindow,originalPlayer){
       const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",radio:true,programme:receiver.programme};try{player.webContents.send("dk-live-tv:play-channel",{grant,name:receiver.label,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}return {name:receiver.label};}
     const radioChannel=entry?.virtualId&&virtualTV.channels.find(c=>c.id===entry.virtualId&&c.kind==="radio");
     if(radioChannel){
-      const state=await virtualTV.status("radio"),rows=state.rows.filter(r=>r.radio&&!r.offAir).sort((a,b)=>Number(a.number)-Number(b.number));
+      const state=await virtualTV.status("radio"),rows=state.rows.filter(r=>r.radio&&!r.offAir&&r.network===radioChannel.network).sort((a,b)=>Number(a.number)-Number(b.number));
       if(!rows.length)throw Error("No radio stations are on air");
       const index=rows.findIndex(r=>r.id===radioChannel.id),row=rows[(index+direction+rows.length)%rows.length];
       if(row.id===radioChannel.id)return {number:row.number,name:row.name};
       if(networkGrants.size>=256)throw Error("Network media queue is full");
       const port=await startNetworkProxy(),nextToken=randomBytes(24).toString("hex");
       networkGrants.set(nextToken,{virtual:row.url,virtualId:row.id,clients:new Set()});
-      const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",programme:row.programme,radio:true,radioArtwork:virtualTV.radioArtwork(virtualTV.channels.find(c=>c.id===row.id))};
+      const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(virtualTV.channels.find(c=>c.id===row.id)),radioArtwork:radioWikiCached(virtualTV.channels.find(c=>c.id===row.id))};
       try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}
       return {number:row.number,name:row.name};
     }
@@ -6335,7 +6344,7 @@ function install(originalWindow,originalPlayer){
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
-            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme,radio:row.radio,radioArtwork:row.radio?virtualTV.radioArtwork(virtualTV.channels.find(c=>c.id===row.id)):""};
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }

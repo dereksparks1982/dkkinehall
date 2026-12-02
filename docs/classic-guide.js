@@ -46,11 +46,11 @@
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
-   controls.append(favorite);details.append(description,controls);
+   controls.append(favorite);const wiki=o.wiki?.(row);if(wiki)controls.append(btn("Station Wiki",wiki));details.append(description,controls);
    focused?.classList.remove("dk-classic-focused");focused=cell;focused?.classList.add("dk-classic-focused");
    onSelect({key:key(row),start:event?.start??null});
   }
-  const sorted=[...rows].sort((a,b)=>number(a)-number(b)||String(a.name||"").localeCompare(String(b.name||""),undefined,{numeric:true})).slice(0,250);
+  const sorted=[...rows].sort((a,b)=>(a.radio&&b.radio?Number(!!a.offAir)-Number(!!b.offAir):0)||number(a)-number(b)||String(a.name||"").localeCompare(String(b.name||""),undefined,{numeric:true})).slice(0,250);
   let initialRow=null,initialEvent=null,initialCell=null;
   for(const row of sorted){
    const rowKey=key(row),line=element("div","dk-classic-row"+(row.kind==="virtual"?" dk-classic-local":"")+(row.offAir?" dk-classic-off-air":""));

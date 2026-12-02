@@ -3182,7 +3182,7 @@ function setupCinema(){
   b.replaceChildren(svg,create("span","dk-cinema-nav-label",say(en,ru)));return b;
  }
  nav.append(navButton("dkNavSearch","⌕","Search","Поиск",()=>{if(main.classList.contains("dk-live-active"))navigateCinema("home");homeSearchOpen=true;if(cinema)syncCinema();requestAnimationFrame(()=>$("dkCinemaSearch").focus());}),navButton("dkNavHome","⌂","Home","Главная",()=>navigateCinema("home")));
- for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"],["libraryRadio","♫","Radio","Radio"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
+ for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"],["libraryRadio","♫","Radio TV","Radio TV"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
  nav.append(navButton("dkNavWatch","☆","Favorites","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")),
   navButton("dkNavRecordings","▣","DVR Centre","DVR Centre",()=>{
    homePage=null;homeSearchOpen=false;
@@ -3353,7 +3353,7 @@ function syncCinema(){
  $("libraryUpNextSection").hidden=!home||live;
  if(home&&!live)applyHomeShelfFolds();
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
- n.heading.textContent=studioOpen?say("Studio","Студия"):recordings?say("DVR Centre","DVR Centre"):live?say("Live TV","Прямой эфир"):home?say("Home","Главная"):watch?say("Favorites","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
+ n.heading.textContent=studioOpen?say("Studio","Студия"):recordings?say("DVR Centre","DVR Centre"):live?(window.DKLiveTV?.isRadio?.()?"Radio TV":say("Live TV","Прямой эфир")):home?say("Home","Главная"):watch?say("Favorites","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
  // Count available library titles, not individual TV episodes. Preserve
  // source records and use the existing series grouping; never mutate data.
  n.titleCount.hidden=home||watch||collections||live||studioOpen;
@@ -3725,7 +3725,7 @@ function connect(){
     tv.setAttribute("aria-controls","liveTvPanel");
     $("tabTV").after(tv);
     tv.addEventListener("click",()=>{homePage=null;homeSearchOpen=false;window.DKLiveTV?.open("tv");if(cinema)syncCinema();recordNavigation();});
-    const radio=create("button","btn primary","Radio");radio.type="button";radio.id="libraryRadio";radio.setAttribute("role","tab");radio.setAttribute("aria-selected","false");radio.setAttribute("aria-controls","liveTvPanel");tv.after(radio);
+    const radio=create("button","btn primary","Radio TV");radio.type="button";radio.id="libraryRadio";radio.setAttribute("role","tab");radio.setAttribute("aria-selected","false");radio.setAttribute("aria-controls","liveTvPanel");tv.after(radio);
     radio.addEventListener("click",()=>{homePage=null;homeSearchOpen=false;window.DKLiveTV?.open("radio");if(cinema)syncCinema();recordNavigation();});
     window.DKLocale?.apply();
   }

@@ -145,5 +145,10 @@ function filter(rows,kind,value,query,onlySaved){
   return !q||[row.title,row.series,row.episodeTitle,row.filename,...words(row.movieDetails?.cast),...words(row.movieDetails?.directors),...words(row.movieDetails?.genres)].some(x=>norm(x).includes(q));
  });
 }
-window.DKCollections=Object.freeze({has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+const radioKey="dk-kinehall.radio.favorites.v1";
+function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){const a=JSON.parse(raw);return new Set(Array.isArray(a)?a.filter(x=>/^[a-f0-9]{16}$/.test(x)):[]);}const old=JSON.parse(localStorage.getItem("dk-kinehall.live.saved.v1")||"[]");return new Set(Array.isArray(old)?old.filter(x=>x.radio&&/^[a-f0-9]{16}$/.test(x.id)).map(x=>x.id):[]);}catch(_){return new Set();}}
+const radioHas=id=>radioIds().has(id);
+function radioToggle(id){if(!/^[a-f0-9]{16}$/.test(id))return false;const ids=radioIds();if(ids.has(id))ids.delete(id);else ids.add(id);try{localStorage.setItem(radioKey,JSON.stringify([...ids]));window.dispatchEvent(new Event("dk-radio-favorites-changed"));return true;}catch(_){return false;}}
+window.addEventListener("storage",e=>{if(e.key===radioKey)window.dispatchEvent(new Event("dk-radio-favorites-changed"));});
+window.DKCollections=Object.freeze({radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

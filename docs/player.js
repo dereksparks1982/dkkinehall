@@ -1562,11 +1562,15 @@
   const radioNetwork=document.createElement("small"),radioName=document.createElement("strong"),radioTitle=document.createElement("span"),radioClock=document.createElement("small"),radioProgress=document.createElement("progress");
   radioProgress.max=1;radioProgress.value=0;radioProgress.setAttribute("aria-label","Current recording progress");
   const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";
-  radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
+  const radioWikiButton=document.createElement("button");radioWikiButton.type="button";radioWikiButton.className="btn small";radioWikiButton.textContent="Station Wiki";radioWikiButton.hidden=true;
+  const openStationWiki=()=>{const id=current()?.radioStationId;if(id)void window.DKLibraryBridge?.virtualTV?.("radio-wiki",id).catch(e=>status(String(e.message||e)));};
+  radioWikiButton.addEventListener("click",event=>{event.stopPropagation();openStationWiki();});
+  radioDisplay.addEventListener("click",event=>{event.stopPropagation();cancelVideoClick();revealControls();});
+  radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(item?.networkTransport==="virtual"&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
-   radioDisplay.hidden=!on;if(!on)return;
+   radioDisplay.hidden=!on;if(!on)return;radioWikiButton.hidden=!item.radioWiki;
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"","MY RADIO"].filter(Boolean).join(" · ");
    radioName.textContent=p.channel||item.name;radioTitle.textContent=p.title||"";
@@ -1610,9 +1614,9 @@
   }
   let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
   setInterval(()=>void pollProgramme(),1500);
-  const paintQueueFavorite=star=>{if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
+  const paintQueueFavorite=star=>{if(star.dkRadioId){const active=window.DKCollections?.radioHas(star.dkRadioId);star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" radio Favorites";star.setAttribute("aria-label",star.title);return;}if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
   const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};
-  window.addEventListener("dk-favorites-changed",syncQueueFavorites);
+  window.addEventListener("dk-favorites-changed",syncQueueFavorites);window.addEventListener("dk-radio-favorites-changed",syncQueueFavorites);
   window.addEventListener("focus",syncQueueFavorites);
   const renderQueue = () => {
     if (queueHover) queueHover.stop();
@@ -1766,7 +1770,8 @@
         grip.addEventListener("pointercancel",end);
       });
       li.append(grip,play,remove);
-      if(window.DKCollections&&window.DKLibraryStore&&(item.kind==="file"&&!item.audio&&!item.file?.dvdToken||item.programme?.id&&["movie","tv"].includes(item.programme.kind))){
+      if(isLiveRadio(item)&&item.radioStationId&&window.DKCollections){const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.dkRadioId=item.radioStationId;paintQueueFavorite(star);star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.radioToggle(item.radioStationId))status("Could not save radio favorite.");};li.append(star);}
+      else if(window.DKCollections&&window.DKLibraryStore&&(item.kind==="file"&&!item.audio&&!item.file?.dvdToken||item.programme?.id&&["movie","tv"].includes(item.programme.kind))){
         const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.textContent="☆";star.disabled=true;star.title="Finding library entry";star.setAttribute("aria-label",star.title);li.append(star);
         const catalog=window.DKLibraryStore,entryId=item.programme?.id||item.libraryId||item.file?.nativeId;
         void (async()=>{let row=entryId?await catalog.item(entryId):null;if(!row&&item.file)row=await catalog.resolvePlaybackEntry?.(item.file,entryId);if(!li.isConnected||!row||!["movie","tv"].includes(row.kind)){if(li.isConnected)star.title="Scan or add this video to the library first";return;}
@@ -4541,9 +4546,10 @@
       if(!grant?.token||!grant?.src)return;
       deferStartup=false;settingsDetails.open=false;
       const item=makeNetworkItem(grant,payload.name||"Live TV",false);
-      item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
+      item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;item.radioStationId=grant.radioStationId||"";item.radioWiki=grant.radioWiki===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
+      if(item.radioStationId)void bridge.virtualTV?.("radio-artwork",item.radioStationId).then(art=>{if(state.queue.includes(item)&&radioArtAllowed(art)&&item.channelArtwork!==art){item.channelArtwork=art;renderQueue();if(current()===item)paintProgramme();}}).catch(()=>{});
       // Channel surfing replaces the last antenna programme in Up Next.
       // Let load() clean up the old stream first, then remove its queue entry.
       if(payload.surf&&index>0&&(state.queue[index-1]?.networkTransport==="atsc"||isLiveRadio(state.queue[index-1]))){
@@ -5423,6 +5429,7 @@
   media.addEventListener("click", event => {
     if (!current()) return;
     revealControls();
+    if(isLiveRadio(current())){cancelVideoClick();return;}
     if (event.detail > 1) { cancelVideoClick(); return; }
     cancelVideoClick();
     pendingVideoClick = setTimeout(() => {
@@ -7897,7 +7904,8 @@
     const close=document.createElement("button");close.type="button";close.className="dk-menu-close";close.textContent="×";close.setAttribute("aria-label",streamSay("Close","Закрыть"));close.onclick=closeContextMenu;contextMenu.append(close);
     activeMenuSection = contextMenu;
     addMenuHeading("Playback");
-    addMenuItem(media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
+    if(isLiveRadio(current())&&current()?.radioWiki)addMenuItem("Station Wiki",openStationWiki);
+    addMenuItem(isLiveRadio(current())?(state.stopped?"Power On":"Power Off"):media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
     addMenuItem("⏹  Stop", () => byId("stop").click());
     addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled:current()?.networkTransport!=="atsc"&&state.current <= 0});
     addMenuItem("⏭  Next", () => byId("next").click(), {disabled:current()?.networkTransport!=="atsc"&&state.current >= state.queue.length - 1});
@@ -8649,6 +8657,11 @@
       return;
     }
     if (!current()) return;
+    if(["+","-","="].includes(key)&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&!isLiveRadio(current())&&!state.stopped&&!menuOpen&&!settingsDetails?.open&&infoPanel.hidden&&!document.querySelector("dialog[open]")&&Number.isFinite(playbackDuration())){
+      const control=byId("rate"),rates=Array.from(control.options,o=>Number(o.value)).filter(Number.isFinite).sort((a,b)=>a-b),rate=media.playbackRate;
+      const next=key==="="?1:key==="+"?(rates.find(x=>x>rate+.001)??rates.at(-1)):([...rates].reverse().find(x=>x<rate-.001)??rates[0]);
+      if(Number.isFinite(next)){event.preventDefault();control.value=String(next);control.dispatchEvent(new Event("change",{bubbles:true}));revealControls();status("Playback speed: "+next+"×");}return;
+    }
     if ([" ", "k", "arrowleft", "arrowright", "arrowup", "arrowdown", "m"].includes(key)) event.preventDefault();
     if (key === " " || key === "k") byId("playPause").click();
     if (key === "m") byId("mute").click();

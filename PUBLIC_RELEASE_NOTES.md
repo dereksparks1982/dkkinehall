@@ -1,3 +1,9 @@
+# DK Kinehall 1.61.0 development build
+
+Antenna and IPTV programme guide matching, PSIP/online fallback, direct guide refresh, search-scoped guide requests and actual listing coverage. Existing stations and local My TV/Radio schedules retained. Installed tuner and online guide coverage remain unverified.
+
+---
+
 # DK Kinehall 1.60.0 development build
 
 Restores immediate My TV station visibility before programme scheduling, remembers My TV, isolates stale online guide work, allows WebVTT and E-AC-3 for IPTV playback and DVR, and extends graceful Jellyfin shutdown. Saved stations and rotations are preserved. Installed verification pending.

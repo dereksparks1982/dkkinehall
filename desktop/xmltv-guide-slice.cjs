@@ -7,7 +7,8 @@
 const {createGunzip}=require("node:zlib");
 const {StringDecoder}=require("node:string_decoder");
 const LETTERS=/[^a-z0-9]/gi;
-const normalize=value=>String(value||"").replace(/\.(?:us_locals\d+|us\d+|[a-z]{2}\d*)(?:@[^.]+)?$/i,"").replace(LETTERS,"").toUpperCase();
+const normalize=value=>String(value||"").replace(/@[^@]+$/,"").replace(/\.(?:us_locals\d+|[a-z]{2}\d*)$/i,"").replace(LETTERS,"").toUpperCase();
+const decodeLabel=s=>String(s||"").replace(/&(?:amp|quot|apos|lt|gt);/gi,m=>({"&amp;":"&","&quot;":'"',"&apos;":"'","&lt;":"<","&gt;":">"})[m.toLowerCase()]||m);
 const attr=(tag,name)=>new RegExp("\\b"+name+"\\s*=\\s*[\"']([^\"']+)[\"']","i").exec(tag)?.[1]||"";
 function picker(names){
  const keep=new Set((Array.isArray(names)?names:[]).filter(x=>typeof x==="string"&&x.length<=100).map(normalize).filter(x=>x.length>=3));
@@ -31,12 +32,16 @@ function picker(names){
    if(kind==="channel"){
     const id=attr(start,"id");
     const labels=[id,...[...fragment.matchAll(/<display-name\b[^>]*>([^<]{1,200})<\/display-name>/gi)].map(m=>m[1])];
-    if(id&&labels.some(value=>keep.has(normalize(value)))){
+    if(id&&labels.some(value=>keep.has(normalize(decodeLabel(value))))){
      ids.add(id);push(fragment);channels.push(fragment);matches++;
     }
    }else{
     const id=attr(start,"channel");
-    if(ids.has(id)){push(fragment);events.push(fragment);}
+    if(ids.has(id)){
+     const stamp=attr(start,"stop"),m=/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4}|Z)?$/.exec(stamp.trim());
+     if(m){const tz=m[7],offset=tz&&tz!=="Z"?(tz[0]==="-"?-1:1)*(Number(tz.slice(1,3))*60+Number(tz.slice(3))):0;const end=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))-offset*60000;if(end<Date.now()-3600000)continue;}
+     push(fragment);events.push(fragment);
+    }
    }
   }
  }

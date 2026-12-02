@@ -96,3 +96,7 @@ html.dk-standalone #liveTvPanel .dk-classic-guide{display:flex;flex-direction:co
 html.dk-standalone #liveTvPanel .dk-classic-guide>:is(.dk-classic-top,.dk-classic-times){flex:none;}
 html.dk-standalone #liveTvPanel .dk-classic-rows{flex:1 1 0;height:auto;min-height:0;max-height:none;overflow:auto;}
 html.dk-standalone #liveTvPanel .dk-classic-cell{overflow-wrap:normal;word-break:normal;text-overflow:ellipsis;}
+
+/* Inline-size containment must not determine the guide's intrinsic width. */
+#liveTvPanel .dk-classic-guide{width:100%;align-self:stretch;flex:1 1 0;min-height:0;}
+#liveTvPanel .dk-classic-rows{width:100%;align-self:stretch;}

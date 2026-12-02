@@ -1,3 +1,9 @@
+# DK Kinehall 1.66.0 development repair
+
+Radio and Live TV Grid Guide, Channel Cards and Channel List sizing repaired; stale network filters cleared. Existing radio playback unchanged. Chromium layout fixture and syntax checks passed; installed visual acceptance pending.
+
+---
+
 # DK Kinehall 1.65.0 development repair
 
 Movies and TV Shows totals share the collection toolbar with the enlarged, high-contrast controls. No playback or guide changes. Installed visual acceptance pending.

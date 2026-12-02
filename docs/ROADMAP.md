@@ -1,3 +1,7 @@
+# 1.66.0 TV and Radio view geometry repair (2026-12-02)
+
+Fix collapsed Grid Guide via full-width stretch under flex and inline-size containment. Give Cards explicit column width and stable equal 360px height; List rows retain full width and do not shrink to fit the viewport. Reset stale search/category/language filters when selecting a radio network or entering its page; no station data modified. Remove disabled recording action from radio cards. Chromium layout fixture at 1150px width verified guide 1150×700, cards 374×360 and list rows 1150×164, with internal scrolling. This fixture is not the installed Electron application or full stylesheet integration; installed rendering and prior guide/artwork acceptance remain pending.
+
 # 1.65.0 Movies and TV toolbar correction (2026-12-02)
 
 Move the existing total into the collection heading itself, on the left of the Cards/List and folder/scan actions, with no standalone count row. Larger high-contrast white action text, equal 154 × 46 px action buttons and 48 × 46 px view buttons; responsive wrapping at narrow widths. Preserve existing scan stop state and callbacks. Count semantics and other pages unchanged. Source validation only; installed visual acceptance remains pending.

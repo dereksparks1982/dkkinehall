@@ -6,7 +6,8 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.72.0";
+const VERSION="1.73.0";
+let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -3304,6 +3305,7 @@ async function jfDiagnostics(){
  const ffmpeg=executableExists(path.join(app.getAppPath(),"bin","ffmpeg")),ffprobe=executableExists(path.join(app.getAppPath(),"bin","ffprobe"));
  add("codecTools",ffmpeg&&ffprobe?"passed":"attention",Number(ffmpeg)+Number(ffprobe));
  add("assignedFolders",facts.folderCount?"information":"attention",facts.folderCount);
+ add("nativeScanWorker",nativeScanWorkerState==="failed"?"attention":nativeScanWorkerState==="not-started"?"notTested":"information",nativeScanWorkerState);
  let available=0;
  for(const root of getLibrarySources()){try{if(fs.statSync(root.path).isDirectory())available++;}catch(_){}}
  add("availableFolders",facts.folderCount===0?"notTested":available===facts.folderCount?"passed":"attention",available);
@@ -6775,19 +6777,19 @@ function install(originalWindow,originalPlayer){
       finally{controller=null;}
      });`;
     const w=new Worker(workerMain,{eval:true,workerData:{indexer:require.resolve("./library-indexer.cjs"),probeBin,probeAvailable,appPath:app.getAppPath()}});
-    scanWorker=w;
-    const failed=e=>{if(scanWorker!==w)return;scanWorker=null;const job=scanWorkerJob;scanWorkerJob=null;if(job)job.finish(e);};
+    scanWorker=w;nativeScanWorkerState="idle";
+    const failed=e=>{if(scanWorker!==w)return;scanWorker=null;nativeScanWorkerState="failed";const job=scanWorkerJob;scanWorkerJob=null;if(job)job.finish(e);};
     w.on("error",failed);w.on("exit",code=>failed(Error("Library scan worker exited ("+code+")")));
-    w.on("message",m=>{const job=scanWorkerJob;if(!job||job.id!==m.id)return;if(m.progress){job.onProgress(m.progress);return;}scanWorkerJob=null;w.unref();job.finish(m.error?Error(m.error):null,m.result);});
+    w.on("message",m=>{const job=scanWorkerJob;if(!job||job.id!==m.id)return;if(m.progress){job.onProgress(m.progress);return;}scanWorkerJob=null;nativeScanWorkerState=m.error?"failed":"idle";w.unref();job.finish(m.error?Error(m.error):null,m.result);});
     w.unref();
    }
    const w=scanWorker,id=++scanWorkerSequence;w.ref();
    return new Promise((resolve,reject)=>{
     const abort=()=>{try{w.postMessage({type:"cancel",id});}catch(_){}};
     const finish=(error,result)=>{signal?.removeEventListener("abort",abort);if(error)reject(error);else resolve(result);};
-    scanWorkerJob={id,finish,onProgress};
+    scanWorkerJob={id,finish,onProgress};nativeScanWorkerState="scanning";
     try{w.postMessage({type:"scan",id,roots,manual});signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)abort();}
-    catch(e){scanWorkerJob=null;w.unref();finish(e);}
+    catch(e){scanWorkerJob=null;nativeScanWorkerState="failed";w.unref();finish(e);}
    });
   }
   getLibrarySources();

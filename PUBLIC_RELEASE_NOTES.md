@@ -1,3 +1,9 @@
+# DK Kinehall 1.73.0 development navigation and performance diagnostics build
+
+- Cache library counts and genre/year filter options in a single indexed catalogue pass, reusing the result until records or hierarchy metadata change. Use one reusable numeric title collator instead of creating locale options for every comparison.
+- Extend Settings → Server → Diagnostic Centre reports with actual native scan, catalogue and online provider worker states, pending jobs, observed renderer long tasks, render wall times, mounted cards, artwork memory and current maintenance activity. A local fallback is explicitly identified; no diagnostic claims that untested playback or latency checks passed. Reports retain no new paths, titles, credentials or raw logs. Long-task metrics observe visible renderer tasks only; maintenance attribution is based on callback-time state, and render duration includes async reads.
+- Syntax checks, 100,000-record/500-series facet equivalence, sorting and counter fixtures passed at source level. Installed Electron worker state, geometry, device timing and simultaneous playback still need acceptance; the owner is currently testing 1.72.0. No local update or interruption, no media changes, no new library cap.
+
 # DK Kinehall 1.72.0 development metadata provider worker build
 
 - Run public-provider JSON parsing, movie and episode matching, classification and artwork selection in a dedicated worker. Preserve the native metadata bridge, URL allowlist, response limits and provider rate controls; direct Jellyfin/native image requests continue through the established bridge. Fall back to local matching only when the worker cannot start or for later requests after a worker failure.

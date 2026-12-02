@@ -8,7 +8,7 @@
  // Use the exact production parser and database transactions in a dedicated
  // Blob worker. Verify shared IndexedDB before dispatching any writes.
  const operations=new Set(["prepareNativeCatalogue","applyNativeScope","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
- let starting=null,worker=null,sequence=0,prepared=null;
+ let starting=null,worker=null,sequence=0,prepared=null,workerState="not-started";
  const pending=new Map();
  function workerProgram(){
  globalThis.DKMediaMetadata=globalThis.__dkParserFactory();
@@ -24,6 +24,7 @@
  function launch(){
    if(starting)return starting;
    if(!root.DKLibraryBridge?.internalPages||typeof Worker!=="function"||!root.DKMediaMetadataWorkerSource)return Promise.resolve(null);
+   workerState="starting";
    starting=(async()=>{
      let token=null,candidate=null,url=null,ready=false;
      try{
@@ -43,7 +44,7 @@
        const w=candidate;
        const fail=()=>{
          if(worker!==w)return;
-         worker=null;starting=null;prepared=null;w.terminate();
+         worker=null;starting=null;prepared=null;workerState="failed";w.terminate();
          for(const request of pending.values())request.reject(Error("Catalogue worker stopped; operation may have partially completed. Retry explicitly."));
          pending.clear();
        };
@@ -54,11 +55,11 @@
          const request=pending.get(m.id);if(!request)return;pending.delete(m.id);
          if(m.error)request.reject(Error(m.error));else request.resolve(m.value);
        };
-       worker=w;ready=true;return w;
+       worker=w;ready=true;workerState="active";return w;
      }catch(error){console.warn("DK Kinehall: catalogue worker startup failed",error);return null;}
      finally{
        if(url)URL.revokeObjectURL(url);
-       if(!ready)candidate?.terminate();
+       if(!ready){workerState="local-fallback";candidate?.terminate();}
        if(token)try{await api.workerProbe(token,"delete");}catch(_){}
      }
    })();
@@ -75,7 +76,7 @@
      catch(error){pending.delete(id);reject(error);}
    });
  }
- const exposed={...api};
+ const exposed={...api,workerStatus:()=>({state:!root.DKLibraryBridge?.internalPages?"not-applicable":typeof Worker!=="function"||!root.DKMediaMetadataWorkerSource?"unavailable":workerState,pending:pending.size})};
  for(const op of operations)exposed[op]=(...args)=>call(op,args);
  exposed.entries=async()=>{
    if(!root.DKLibraryBridge?.internalPages)return api.entries();

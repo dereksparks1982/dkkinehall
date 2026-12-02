@@ -7,7 +7,7 @@
 (function(root,factory){
  const api=factory();
  if(typeof module==="object"&&module.exports)module.exports=api;
- else root.DKMediaMetadata=api;
+ else {root.DKMediaMetadata=api;Object.defineProperty(root,"DKMediaMetadataWorkerSource",{value:factory.toString(),configurable:true});}
 })(typeof window!=="undefined"?window:globalThis,function(){
  "use strict";
  const TV="https://api.tvmaze.com";

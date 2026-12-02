@@ -56,6 +56,7 @@ let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
 let catalogueRevision=0,catalogueLoaded=-1,catalogueLoad=null,indexSource=null,rowById=new Map(),seriesIndex=new Map();
 function invalidateCatalogue(){catalogueRevision++;}
 function ensureCatalogueIndex(){if(indexSource===all)return;const ids=new Map(),groups=new Map();for(let i=0;i<all.length;i++){const row=all[i];ids.set(row.id,i);if(row.kind==='tv'){const key=seriesKey(row.series);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}}rowById=ids;seriesIndex=groups;indexSource=all;}
+function catalogueItem(id){ensureCatalogueIndex();const i=rowById.get(id);return i===undefined?null:all[i];}
 function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||old.series!==row.series){all[i]=row;indexSource=null;}else Object.assign(old,row);return true;}
 const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
 async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=rows;ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
@@ -76,7 +77,8 @@ function connectedLibraryItem(row){
  return !source||sourceConnectivity.get(source.id)!==false;
 }
 let scanning=false,controller=null,repaintTimer=null;
-let maintaining=false,refreshCancelled=false;
+let maintaining=false,refreshCancelled=false,maintenanceCatalogueDirty=false;
+function flushMaintenanceCatalogue(){if(maintenanceCatalogueDirty){maintenanceCatalogueDirty=false;invalidateCatalogue();}}
 let bottomObserver=null;
 let contextRow=null,contextSeries=false,watchedFilter="";
 let libraryZoom=100;
@@ -469,7 +471,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
         "Откройте сериал и выберите серию для удаления.");
       return;
     }
-    showContextMenu(all.find(item=>item.id===row.id)||row,event.clientX,event.clientY,resume,false,next);
+    showContextMenu(catalogueItem(row.id)||row,event.clientX,event.clientY,resume,false,next);
   });
   card.addEventListener("click",()=>{
     if(series){
@@ -478,7 +480,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
       selectedSeason=null;
       visibleCount=72;
       void render().then(recordNavigation);
-    }else {const latest=all.find(item=>item.id===row.id)||row;if(resume||next)void openVideo(latest);else void showMovieDetails(latest,false);}
+    }else {const latest=catalogueItem(row.id)||row;if(resume||next)void openVideo(latest);else void showMovieDetails(latest,false);}
   });
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
@@ -1866,20 +1868,22 @@ async function scan(manual=false,scopeKind=null){
       if(!cancelled)status("Reconciling library records…","Сверка записей медиатеки…");
       const merged=cancelled?0:await store.reconcileNative();
       // Publish the filesystem catalog before optional online enrichment.
-      if(!cancelled&&(manual||counts.added||counts.updated||counts.missing||merged))await render();
+      if(!cancelled&&(manual||counts.added||counts.updated||counts.missing||merged)){flushMaintenanceCatalogue();await render();}
       if(!cancelled&&manual&&navigator.onLine){
         const selectedRoots=scopeKind?new Set(selectedSources.map(source=>source.path)):null;
         const candidates=(await store.entries()).filter(row=>row.source==="native"&&
           (!selectedRoots||selectedRoots.has(row.nativeRoot))&&
           !store.excludedDiscovery(row)&&!row.missing&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&
           (row.kind==="tv"&&!Number(row.episode)||row.kind==="movie"&&window.DKMediaMetadata?.parseFilename(row.filename)?.type==="episode"));
+        let lastCategoryProgress=0;
         for(let i=0;i<candidates.length&&!controller.signal.aborted&&navigator.onLine;i++){
-          status("Checking media categories: "+(i+1)+" / "+candidates.length,"Проверка категорий: "+(i+1)+" / "+candidates.length);
+          if(i===0||i===candidates.length-1||Date.now()-lastCategoryProgress>=500){lastCategoryProgress=Date.now();status("Checking media categories: "+(i+1)+" / "+candidates.length,"Проверка категорий: "+(i+1)+" / "+candidates.length);}
           try{await verifyMediaCategory(candidates[i]);}catch(_){}
+          await uiYield();
         }
       }
       cancelled=cancelled||controller.signal.aborted;
-      if(manual||counts.added||counts.updated||counts.missing||merged)await render();
+      if(manual||counts.added||counts.updated||counts.missing||merged||maintenanceCatalogueDirty){flushMaintenanceCatalogue();await render();}
       else scheduleHistoryRefresh();
       if(!cancelled&&(manual||counts.added))await showMediaDuplicates();
       const errors=Array.isArray(discovered.errors)?discovered.errors:[];
@@ -1918,7 +1922,7 @@ async function scan(manual=false,scopeKind=null){
       result.partial+=row.complete===false?1:0;
       return result;
     },{added:0,updated:0,missing:0,permissions:0,partial:0});
-    await render();
+    flushMaintenanceCatalogue();await render();
     const partial=counts.partial+counts.permissions;
     saveScanReport({...counts,scope:scopeKind||"all",merged:0,partial:!!partial,cancelled:controller.signal.aborted,errors:[]});
     status((partial?"Scan incomplete: ":"Scan finished: ")+
@@ -1939,6 +1943,7 @@ async function scan(manual=false,scopeKind=null){
   }finally{
     stopListening?.();
     scanning=false;controller=null;
+    if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}
     $("libraryStatus")?.classList.remove("dk-status-active","dk-status-determinate");
     if(nativeBridge?.internalPages)void nativeBridge.setScanState(false).catch(()=>{});
     $("scanLibrary").textContent=say("Scan Library","Проверить медиатеку");
@@ -1954,9 +1959,9 @@ async function clearCollection(kind){
  try{
   await store.resetNativeLibrary(kind,true);
   selectedSeries=null;selectedSeason=null;visibleCount=72;artAttempted.clear();titleAttempted.clear();
-  await render();status(name+" cleared. Files and assigned folders unchanged. Scan when ready.");
+  flushMaintenanceCatalogue();await render();status(name+" cleared. Files and assigned folders unchanged. Scan when ready.");
  }catch(error){status("Could not clear "+name+": "+error.message,undefined,true);}
- finally{maintaining=false;syncScanButton();}
+ finally{maintaining=false;if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}syncScanButton();}
 }
 async function forgetCollectionFolders(kind){
  if(!nativeBridge||scanning||maintaining||recoveringFile)return;
@@ -1979,9 +1984,9 @@ async function forgetCollectionFolders(kind){
     if(scanning||maintaining||recoveringFile)return;
     if(!confirm("Forget this folder? Original files will not be deleted."))return;
     maintaining=true;syncScanButton();body.inert=true;close.disabled=true;
-    try{assignedSources=await nativeBridge.removeLibrarySource(source.id);await store.applyNativeScope(assignedSources);await render();await draw();}
+    try{assignedSources=await nativeBridge.removeLibrarySource(source.id);await store.applyNativeScope(assignedSources);flushMaintenanceCatalogue();await render();await draw();}
     catch(error){status("Could not forget folder: "+error.message,undefined,true);}
-    finally{maintaining=false;syncScanButton();body.inert=false;close.disabled=false;}
+    finally{maintaining=false;if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}syncScanButton();body.inert=false;close.disabled=false;}
    };line.append(info,remove);body.append(line);
   }
  }
@@ -2082,7 +2087,7 @@ async function libraryMaintenance(action,selection=null){
       }
       const removed=await store.emptyTrash(confirmed);
       result={busy:false,removed,merged:0};
-      await render();
+      flushMaintenanceCatalogue();await render();
       status("Empty Trash: "+removed+" deleted-file records removed. "+uncertain+" uncertain paths retained.",
         "Корзина очищена: удалено записей "+removed+". Сохранено непроверенных путей: "+uncertain+".");
     }else if(action==="refresh"){
@@ -2116,14 +2121,14 @@ async function libraryMaintenance(action,selection=null){
         if(done===tasks.length||Date.now()-lastProgressAt>=500){lastProgressAt=Date.now();status("Refreshing metadata: "+done+" / "+tasks.length,"Обновление данных: "+done+" / "+tasks.length);await send({busy:true,done,total:tasks.length});}await uiYield();
       }
       result={busy:false,done,total:tasks.length,cancelled:refreshCancelled};
-      await render();
+      flushMaintenanceCatalogue();await render();
       status(refreshCancelled?"Metadata refresh stopped.":"Metadata refresh finished; existing data retained when providers had no match.",
         refreshCancelled?"Обновление остановлено.":"Обновление завершено; прежние данные сохранены при отсутствии совпадений.");
     }
   }catch(_){
     result={busy:false,failed:true};
     status("Library maintenance failed.","Не удалось выполнить обслуживание медиатеки.",true);
-  }finally{maintaining=false;await send(result);}
+  }finally{maintaining=false;if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}await send(result);}
 }
 let jfLast=null,jfPollBusy=false,jfPowerBusy=false,jfRevision=0;
 let openCinemaSettings=null;
@@ -4048,7 +4053,7 @@ function connect(){
     selectedSeason=Number(event.target.value);visibleCount=72;void render().then(recordNavigation);
   });
   store.onChange(event=>{
-    if(event.entries||event.folders)invalidateCatalogue();
+    if(event.entries||event.folders){if(scanning||maintaining)maintenanceCatalogueDirty=true;else invalidateCatalogue();}
     if(event.artwork&&event.id){forgetMemoryArtwork(event.id);return;}
     if(event.hierarchy&&event.key){if(event.key.startsWith("tv-series:"))void store.hierarchyMetadata(event.key).then(v=>{const key=seriesKey(event.key.slice(10));if(v?.record)seriesMetadata.set(key,v.record);else seriesMetadata.delete(key);publishViewerCatalog();}).catch(()=>{});return;}
     if(event.metadata&&event.id&&!event.entries){
@@ -4058,9 +4063,8 @@ function connect(){
         if(!row)return;
         updateCatalogueRow(row);publishViewerCatalog();
         if(detailMovieId===row.id&&$("movieDetailsDialog").open)displayMovieDetails(row);
-        for(const card of document.querySelectorAll(".library-card")){
-          if(card.dataset.libraryId!==row.id ||
-             card.dataset.displayRole==="series")continue;
+        const selector='.library-card[data-library-id="'+CSS.escape(String(row.id))+'"]:not([data-display-role=series])';
+        for(const card of document.querySelectorAll(selector)){
           const detail=card.querySelector(".library-card-detail");
           if(row.kind==="tv"){if(detail)detail.textContent=row.episodeTitle||"";}
           else{const title=card.querySelector(".library-card-title");if(title)title.textContent=nativeBridge?row.title:mediaName(row);if(detail)detail.textContent=nativeBridge?(row.year||""):"";}

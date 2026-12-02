@@ -1,3 +1,9 @@
+# DK Kinehall 1.71.0 development catalogue worker build
+
+- Route native scope updates, scan ingestion, reconciliation, initial title repair, library reset/trash, verified metadata, artwork and selected catalogue writes through a dedicated browser worker using the existing IndexedDB transactions and exact filename parser. Verify shared storage before dispatch; local fallback only if worker startup fails. Playback history writes remain independent. Never silently replay an interrupted mutation.
+- Coalesce catalogue invalidation during scans and maintenance; refresh snapshots at phase boundaries, yield during category enrichment, throttle status updates and use indexed card lookups.
+- Source syntax and worker factory/parser fixtures checked. Installed Electron Blob worker launch, shared IndexedDB, concurrent playback and cancellation, provider latency and performance require actual device testing. Provider requests remain asynchronous in the renderer and use the existing native bridge; full provider-worker isolation is not established. No changes to media files, library caps or database schema.
+
 # DK Kinehall 1.70.0 development performance build
 
 - Move native filesystem discovery and FFprobe validation into a persistent worker thread, retaining cancellation, partial results and the warm verification cache.

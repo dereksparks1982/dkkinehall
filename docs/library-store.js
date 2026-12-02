@@ -3,18 +3,96 @@
  * remain in their original directories. There are no background processes.
  */
 (function(root,factory) {
-  const api=factory();
-  if(typeof module==="object"&&module.exports)module.exports=api;
-  else root.DKLibraryStore=api;
-})(typeof window!=="undefined"?window:globalThis,function(){
+ const api=factory();
+ if(typeof module==="object"&&module.exports){module.exports=api;return;}
+ // Use the exact production parser and database transactions in a dedicated
+ // Blob worker. Verify shared IndexedDB before dispatching any writes.
+ const operations=new Set(["prepareNativeCatalogue","applyNativeScope","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
+ let starting=null,worker=null,sequence=0,prepared=null;
+ const pending=new Map();
+ function workerProgram(){
+ globalThis.DKMediaMetadata=globalThis.__dkParserFactory();
+ const store=globalThis.__dkStoreFactory({workerMode:true,nativeMode:true}),allowed=new Set(globalThis.__dkWorkerOperations);
+ store.onChange(event=>postMessage({type:"change",event}));
+ globalThis.onmessage=async ({data:m})=>{
+   if(m.type==="probe"){try{postMessage({type:"ready",ok:await store.workerProbe(m.token,"read")===m.token});}catch(_){postMessage({type:"ready",ok:false});}return;}
+   if(m.type!=="call"||!allowed.has(m.op)||!Array.isArray(m.args))return;
+   try{const value=await store[m.op](...m.args);postMessage({type:"result",id:m.id,value});}
+   catch(error){postMessage({type:"result",id:m.id,error:String(error?.message||error)});}
+ };
+}
+ function launch(){
+   if(starting)return starting;
+   if(!root.DKLibraryBridge?.internalPages||typeof Worker!=="function"||!root.DKMediaMetadataWorkerSource)return Promise.resolve(null);
+   starting=(async()=>{
+     let token=null,candidate=null,url=null,ready=false;
+     try{
+       token=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,"0")).join("");
+       await api.workerProbe(token,"write");
+       const code="globalThis.__dkParserFactory=("+root.DKMediaMetadataWorkerSource+");globalThis.__dkStoreFactory=("+factory.toString()+");globalThis.__dkWorkerOperations="+JSON.stringify([...operations])+";("+workerProgram.toString()+")();";
+       url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+       candidate=new Worker(url,{name:"DK Kinehall catalogue"});
+       const ok=await new Promise(resolve=>{
+         const timer=setTimeout(()=>resolve(false),4000);
+         const finish=value=>{clearTimeout(timer);resolve(value);};
+         candidate.onmessage=({data:m})=>{if(m.type==="ready")finish(m.ok===true);};
+         candidate.onerror=()=>finish(false);candidate.onmessageerror=()=>finish(false);
+         candidate.postMessage({type:"probe",token});
+       });
+       if(!ok){console.warn("DK Kinehall: catalogue worker could not verify shared storage; using local transactions.");return null;}
+       const w=candidate;
+       const fail=()=>{
+         if(worker!==w)return;
+         worker=null;starting=null;prepared=null;w.terminate();
+         for(const request of pending.values())request.reject(Error("Catalogue worker stopped; operation may have partially completed. Retry explicitly."));
+         pending.clear();
+       };
+       w.onerror=fail;w.onmessageerror=fail;
+       w.onmessage=({data:m})=>{
+         if(m.type==="change"){api.forwardWorkerChange(m.event);return;}
+         if(m.type!=="result")return;
+         const request=pending.get(m.id);if(!request)return;pending.delete(m.id);
+         if(m.error)request.reject(Error(m.error));else request.resolve(m.value);
+       };
+       worker=w;ready=true;return w;
+     }catch(error){console.warn("DK Kinehall: catalogue worker startup failed",error);return null;}
+     finally{
+       if(url)URL.revokeObjectURL(url);
+       if(!ready)candidate?.terminate();
+       if(token)try{await api.workerProbe(token,"delete");}catch(_){}
+     }
+   })();
+   return starting;
+ }
+ async function call(op,args){
+   const w=await launch();
+   // Fallback only before dispatch: never silently replay an interrupted mutation.
+   if(!w)return api[op](...args);
+   if(w!==worker)throw Error("Catalogue worker unavailable; retry explicitly.");
+   return new Promise((resolve,reject)=>{
+     const id=++sequence;pending.set(id,{resolve,reject});
+     try{w.postMessage({type:"call",id,op,args});}
+     catch(error){pending.delete(id);reject(error);}
+   });
+ }
+ const exposed={...api};
+ for(const op of operations)exposed[op]=(...args)=>call(op,args);
+ exposed.entries=async()=>{
+   if(!root.DKLibraryBridge?.internalPages)return api.entries();
+   if(!prepared)prepared=call("prepareNativeCatalogue",[]).catch(error=>{prepared=null;throw error;});
+   await prepared;return api.entries({skipRepair:true});
+ };
+ root.DKLibraryStore=Object.freeze(exposed);
+})(typeof window!=="undefined"?window:globalThis,function(options){
 "use strict";
+const {workerMode=false,nativeMode=false}=options||{};
 const DB_NAME="dk-kinehall.local-library.v1",VERSION=1;
 const MAX_FILES=25000,MAX_VISITS=60000,MAX_DEPTH=12,MAX_IMAGE_BYTES=3*1024*1024;
 const CHANNEL="dk-kinehall-library";
 let dbPromise=null;
 const listeners=new Set();
 let channel=null;
-if(typeof BroadcastChannel==="function"){
+if(!workerMode&&typeof window!=="undefined"&&typeof BroadcastChannel==="function"){
   try{
     channel=new BroadcastChannel(CHANNEL);
     channel.addEventListener("message",event=>{
@@ -29,6 +107,11 @@ function changed(detail={}) {
   const event={type:"updated",...detail};
   notify(event);
   try{channel?.postMessage(event);}catch(_){}
+}
+function forwardWorkerChange(event){
+ if(event?.type!=="updated")return;
+ notify(event);
+ try{channel?.postMessage(event);}catch(_){}
 }
 function onChange(callback) {
   listeners.add(callback);
@@ -106,7 +189,7 @@ async function putBatch(table,rows){
 function classify(name,relative=name){
   if(!/\.(mp4|m4v|mov|qt|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut|fli|flc|r3d|roq|flx|cdxl|anm|smk|bik|bk2|mve|vmd|str|viv|vivo|nsv|nuv|ivf|h263|h264|264|hevc|h265|265|vvc|h266|266|vc1|mjpeg|mjpg|m1v|pva|gxf|y4m|cpk|thp|wtv|dxa|xmv|4xm|amv|drc|dirac|vqa|ser|apng|h261|obu|av1|ogm|m2t|trp|tod|dvr-ms|mj2|mjp2|cine|mlv|dav|dhav|mvi|bfi|c93|rl2|rpl|sga|siff|yop|pmp|jv|mtv|cavs|vc2|mod|mxg|bmv|gdv|hnm|tmv|ipu)$/i.test(name))return null;
   if(/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(name))return null;
-  const parsed=typeof window!=="undefined"?window.DKMediaMetadata?.parseFilename?.(name):null;
+  const parsed=globalThis.DKMediaMetadata?.parseFilename?.(name)||null;
   if(parsed?.type==="episode")return {
     kind:"tv",title:parsed.series,series:parsed.series,season:parsed.season,
     episode:parsed.episode,episodeTitle:parsed.episodeTitle||"",
@@ -187,7 +270,7 @@ async function removeFolder(id) {
 let goldenGunRepair=null;
 function goldenGunIdentity(row){
   if(row?.kind!=="movie")return false;
-  const parsed=typeof window!=="undefined"?window.DKMediaMetadata?.parseFilename?.(row.filename):null;
+  const parsed=globalThis.DKMediaMetadata?.parseFilename?.(row.filename)||null;
   const norm=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   return parsed?.type==="movie"&&parsed.year===1974&&norm(parsed.title)==="the man with the golden gun"||
     Number(row.year)===1974&&["the with the golden gun","the man with the golden gun"].includes(norm(row.title));
@@ -213,7 +296,7 @@ async function repairGoldenGun(){
           };
         }
         else if(!row.userHidden&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.sequenceRepairV2){
-          const parser=window.DKMediaMetadata,parsed=parser?.parseFilename(row.filename),original=parser?.parseFilename(row.filename,{keepSequence:true});
+          const parser=globalThis.DKMediaMetadata,parsed=parser?.parseFilename(row.filename),original=parser?.parseFilename(row.filename,{keepSequence:true});
           if(parsed?.type==="movie"&&original?.type==="movie"&&parser.normalize(parsed.title)!==parser.normalize(original.title)&&(parser.normalize(row.title)===parser.normalize(original.title)||parser.normalize(row.title)===parser.normalize(row.filename.replace(/\.[^.]+$/,""))||parser.normalize(row.title)===parser.normalize(original.title+" "+(parsed.year||"")))){
             cursor.update({...row,title:parsed.title,year:parsed.year||row.year,movieMetadataVerified:false,movieDetails:null,movieProvider:null,verifiedClassification:null,jellyfinIdentity:null,sequenceRepairV2:true});
             const cached=art.get(row.id);
@@ -228,9 +311,18 @@ async function repairGoldenGun(){
   })().catch(error=>{goldenGunRepair=null;throw error;});
   return goldenGunRepair;
 }
-async function entries(){
-  if(typeof window!=="undefined"&&window.DKLibraryBridge?.internalPages)await repairGoldenGun();
-  return list("entries");
+async function prepareNativeCatalogue(){return repairGoldenGun();}
+async function entries({skipRepair=false}={}){
+ if(!skipRepair&&(nativeMode||globalThis.DKLibraryBridge?.internalPages))await repairGoldenGun();
+ return list("entries");
+}
+async function workerProbe(token,action){
+ if(typeof token!=="string"||!/^[a-f0-9]{32}$/.test(token))throw Error("Invalid worker probe");
+ const id="dk-worker-probe:"+token;
+ if(action==="write"){await put("art",{id,token});return;}
+ if(action==="delete"){await erase("art",id);return;}
+ if(action==="read")return (await get("art",id))?.token;
+ throw Error("Invalid worker probe action");
 }
 async function folderEntries(folderId){
   return operation("entries","readonly",s=>s.index("folderId").getAll(folderId));
@@ -504,7 +596,7 @@ async function ingestNative(scan){
       info={...info,title:"The Man with the Golden Gun",year:1974};
     // A provider label must not preserve an obviously wrong title/year
     // once the original filename has been classified correctly.
-    const normalized=value=>window.DKMediaMetadata?.normalize(value)||String(value||"").toLowerCase().trim();
+    const normalized=value=>globalThis.DKMediaMetadata?.normalize(value)||String(value||"").toLowerCase().trim();
     const validMovie=info.kind==="movie"&&previous?.kind==="movie"&&previous.movieMetadataVerified&&
       (previous.manualMatch||previous.manualFields||normalized(previous.title)===normalized(info.title)&&(!info.year||!previous.year||Number(previous.year)===Number(info.year)));
     const staleMovie=info.kind==="movie"&&previous?.movieMetadataVerified&&!validMovie;
@@ -1052,7 +1144,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
   changed({artwork:true,id});
   return true;
 }
-return Object.freeze({excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
+return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
   checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,artwork,saveArtwork,removeArtwork,onChange,

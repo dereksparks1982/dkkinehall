@@ -1,3 +1,9 @@
+# 1.71.0 catalogue maintenance worker (2026-12-02)
+
+- Route native scope updates, scan ingestion, reconciliation, initial title repair, library reset/trash, verified metadata, artwork and selected catalogue writes through a dedicated browser worker using the existing IndexedDB transactions and exact filename parser. Verify shared storage before dispatch; local fallback only if worker startup fails. Playback history writes remain independent. Never silently replay an interrupted mutation.
+- Coalesce catalogue invalidation during scans and maintenance; refresh snapshots at phase boundaries, yield during category enrichment, throttle status updates and use indexed card lookups.
+- Source syntax and worker factory/parser fixtures checked. Installed Electron Blob worker launch, shared IndexedDB, concurrent playback and cancellation, provider latency and performance require actual device testing. Provider requests remain asynchronous in the renderer and use the existing native bridge; full provider-worker isolation is not established. No changes to media files, library caps or database schema.
+
 # 1.70.0 native scan isolation and windowed grids (2026-12-02)
 
 Native filesystem discovery runs in a persistent worker with cooperative cancellation and retained partial results. Vertical catalogue grids mount viewport rows plus overscan and discard offscreen artwork URLs. Existing catalogue records, filters, card actions and ordering are retained. No library cap. Source syntax and range fixtures only; installed Electron worker/FFprobe, card geometry, keyboard accessibility, concurrent playback, memory/CPU and real-world benchmarks still require validation. Renderer IndexedDB ingestion and online metadata updates remain cooperative; full renderer isolation is outstanding.

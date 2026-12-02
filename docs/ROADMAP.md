@@ -1,3 +1,7 @@
+# 1.59.0 Live TV startup hardening (2026-12-02)
+
+Defer TV background startup until the page is visible; restore bounded, validated programme cache entries, load public directories sequentially, and prevent automatic guide requests without channel names. Catalog resources are fetched sequentially, and stale TV guide responses do not update My Radio. Preserve all station recordings, library assignments and AM/FM hardware integration. These changes address source-level startup memory pressure; the original installed crash has not been reproduced or certified fixed. Installed acceptance and tagging pending.
+
 # 1.58.0 AM/FM receiver integration (2026-12-02)
 
 Reviewed DK Media Plus modules-radio.js, modules-radio-modes.js and src/radio/radio_backend.cpp and v4l2_radio_provider.cpp. Ported the native V4L2 FM/cx231xx ALSA capture and RTL-SDR AM/FM command paths into a scoped Kinehall receiver. Local opaque loopback grants, bounded receiver detection, child process cleanup, Player radio identity and hardware frequency stepping. No old web host dependency; no arbitrary shell. Physical receiver availability and reception require installed testing; legacy scan, gain/squelch, favorites and other radio services remain pending. No media folders modified.

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.58.0";
+const VERSION="1.59.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -1428,9 +1428,10 @@ async function getTvCatalog(){
    const data=await liveResource("https://iptv-org.github.io/api/"+name+".json","catalog");
    const rows=JSON.parse(data.text);if(!Array.isArray(rows)||rows.length>250000)throw Error("Invalid catalog");return rows;
   };
-  const sets=await Promise.allSettled(["channels","feeds","logos","streams"].map(get));
-  if(sets[0].status!=="fulfilled")throw Error("Channel catalog unavailable");
-  const [channels,feeds,logos,streams]=sets.map(x=>x.status==="fulfilled"?x.value:[]);
+  // Avoid four concurrent large response buffers during Live TV startup.
+  const channels=await get("channels");
+  const optional=async name=>{try{return await get(name);}catch(_){return [];}};
+  const feeds=await optional("feeds"),logos=await optional("logos"),streams=await optional("streams");
   const byId=new Map(),byURL=new Map(),byFeed=new Map(),art=new Map();
   for(const row of channels)if(row&&typeof row.id==="string")byId.set(row.id,row);
   for(const row of feeds)if(row&&byId.has(row.channel)&&typeof row.id==="string")byFeed.set(row.channel+"@"+row.id,row);

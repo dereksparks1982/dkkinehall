@@ -1,3 +1,9 @@
+# DK Kinehall 1.59.0 development build
+
+Live TV startup hardening: deferred startup, sequential public channel/catalog loads, validated programme cache restoration and no unfiltered automatic XMLTV fetch. Radio remains independent and existing recordings are untouched. Installed crash resolution and hardware reception remain unverified.
+
+---
+
 # DK Kinehall 1.58.0 development build
 
 AM/FM hardware receiver panel alongside My Radio, adapted from DK Media Plus. V4L2/ALSA FM and optional RTL-SDR AM/FM paths, frequency tuning and live Player integration. Supported hardware/tools are required; physical acceptance remains pending. Includes 1.57.0 Live TV isolation and independent Radio sidebar.

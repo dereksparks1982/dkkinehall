@@ -355,7 +355,7 @@ function attachLogo(art,row){
   const fallback=myTVMark(row);if(fallback)art.replaceChildren(fallback);
   const paint=src=>{if(!/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src)||src.length>400000)return;const img=el("img");img.alt="";img.src=src;img.onerror=()=>{if(fallback)art.replaceChildren(fallback);};art.replaceChildren(img);};
   if(radioArtCache.has(cacheKey))paint(radioArtCache.get(cacheKey));
-  else {if(!radioArtPending.has(cacheKey)){const pending=Promise.resolve(bridge.virtualTV("radio-artwork",row.id)).then(src=>{if(typeof src==="string"&&src.length<400000){radioArtCache.set(cacheKey,src);while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);}return src;}).finally(()=>radioArtPending.delete(cacheKey));radioArtPending.set(cacheKey,pending);}radioArtPending.get(cacheKey).then(src=>{if(art.isConnected&&typeof src==="string")paint(src);}).catch(()=>{});}
+  else {if(!radioArtPending.has(cacheKey)){const pending=Promise.resolve(bridge.virtualTV("radio-artwork",row.id)).then(src=>{if(typeof src==="string"&&src.length<400000&&src.startsWith("data:image/png;")){radioArtCache.set(cacheKey,src);while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);}return src;}).finally(()=>radioArtPending.delete(cacheKey));radioArtPending.set(cacheKey,pending);}radioArtPending.get(cacheKey).then(src=>{if(art.isConnected&&typeof src==="string")paint(src);}).catch(()=>{});}
   return;
  }
  const mark=myTVMark(row);if(mark){art.replaceChildren(mark);return;}
@@ -601,7 +601,7 @@ function guideTargetRows(){
    mode==="saved"?saved:mode==="mine"?imported:
    [...localChannels,...imported,...directory,...builtinRows.us,...builtinRows.free];
  const query=normalize(search?.value),rows=[...new Map([...current,...(mode==="antenna"?[]:saved)].filter(x=>x&&x.kind!=="virtual").map(x=>[entryKey(x),x])).values()];
- return (query?rows.filter(r=>normalize([r.name,r.number,r.guideId].join(" ")).includes(query)):rows).slice(0,160);
+ return (query?rows.filter(r=>normalize([r.name,r.number,r.guideId].join(" ")).includes(query)):rows).sort((a,b)=>(Number(a.number)||Infinity)-(Number(b.number)||Infinity)||String(a.name).localeCompare(String(b.name))).slice(0,250);
 }
 function guideTargetNames(){
  const names=[];
@@ -611,7 +611,7 @@ function guideTargetNames(){
    if(typeof value==="string"&&value.length>=3&&value.length<=100){names.push(value);const base=guideBase(value);if(base!==value&&base.length>=3)names.push(base);}
   }
  }
- return [...new Set(names)].slice(0,300);
+ return [...new Set(names)].slice(0,1200);
 }
 
 let guideLoading=false,guideFollowup=false;
@@ -651,7 +651,8 @@ async function autoGuide(force=false){
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
  const localGuide=mode==="antenna"&&localChannels.length>0;
  const localSources=isWichitaAntenna()?["https://vcicio.github.io/US-EPG/states/KS.xml.gz",...localBroadcastGuideSources]:localBroadcastGuideSources;
- const urls=localGuide?[...new Set([...localSources,...guideSources])]:[...new Set([...guideSources,...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,4);
+ const freeSources=["https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/FreeTV_guide.xml.gz","https://i.mjh.nz/PlutoTV/us.xml.gz","https://i.mjh.nz/SamsungTVPlus/us.xml.gz","https://i.mjh.nz/Plex/us.xml.gz"],usSources=["https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.xml.gz"];
+ const urls=localGuide?[...new Set([...localSources,...usSources,...guideSources])]:[...new Set([...guideSources,...(top.includes("US")||mode==="free"?[...freeSources,...usSources]:[]),...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,10);
  if(!urls.length){if(force)report("Select a supported country or enter a free XMLTV guide URL.","Выберите поддерживаемую страну или введите адрес бесплатной телепрограммы.");return;}
  const rev=serial,atMode=mode,atCountry=country;for(const url of urls){if(!epoch(rev)||!tvActive()||mode!==atMode||country!==atCountry)break;await fetchGuide(url,force);if(guideTargetRows().every(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)))break;}
  if(epoch(rev)&&tvActive()&&mode===atMode&&country===atCountry){const rows=guideTargetRows(),covered=rows.filter(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)).length;report("Programme guide: "+covered+" of "+rows.length+" selected channels have current or upcoming listings."+ (covered<rows.length?" Unmatched listings are unavailable.":""),"Programme guide refreshed.");}

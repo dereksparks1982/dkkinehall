@@ -91,3 +91,8 @@
  .dk-classic-cell{font-size:14px;padding:4px}
  .dk-classic-date,.dk-classic-hour{font-size:12px}
 }
+
+html.dk-standalone #liveTvPanel .dk-classic-guide{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;border:0;border-radius:0;box-shadow:none;}
+html.dk-standalone #liveTvPanel .dk-classic-guide>:is(.dk-classic-top,.dk-classic-times){flex:none;}
+html.dk-standalone #liveTvPanel .dk-classic-rows{flex:1 1 0;height:auto;min-height:0;max-height:none;overflow:auto;}
+html.dk-standalone #liveTvPanel .dk-classic-cell{overflow-wrap:normal;word-break:normal;text-overflow:ellipsis;}

@@ -1,3 +1,9 @@
+# DK Kinehall 1.63.0 development repair
+
+Flush Live TV and Radio TV layout, batched local catalogue checks, broader guide sources, and direct artwork sources for 24 GTA stations. Installed results not verified.
+
+---
+
 # DK Kinehall 1.62.0 development build
 
 Radio TV network tabs, On Air first, station favorites and Wiki references, optional Wiki artwork and non-destructive display clicks. VLC-style speed keyboard shortcuts for finite playback. Actual artwork retrieval and installed behaviour remain unverified.

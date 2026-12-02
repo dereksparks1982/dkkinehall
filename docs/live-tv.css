@@ -191,3 +191,12 @@ html.dk-standalone body .dk-live-guidebar .dk-live-small{padding:6px 9px}
 .dk-radio-manager-art{width:112px;height:84px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:#17243b}.dk-radio-manager-art img,.dk-radio-manager-art svg{width:100%;height:100%;object-fit:contain}.dk-radio-editor{width:min(500px,90vw);max-height:90vh;overflow:auto}.dk-radio-editor .dk-live-input{display:block;width:100%;box-sizing:border-box;margin:6px 0 14px}.dk-radio-editor .dk-rotation-nav{margin-top:12px}
 
 .dk-live-panel.dk-radio-page .dk-live-toolbar{display:none}.dk-live-panel.dk-radio-page .dk-live-guidebar .dk-live-small:not(.dk-guide-view-mode){display:none}
+
+html.dk-standalone body main.dk-live-active>#liveTvPanel.dk-live-panel{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;width:100%;height:100%;max-width:none;margin:0!important;padding:0!important;border:0;border-radius:0!important;background:#10253d;overflow:hidden;box-shadow:none;}
+html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-toolbar{flex:none;border-radius:0;}
+html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-workspace{flex:0 1 auto;min-height:0;max-height:40%;overflow:auto;margin:0;padding:0;}
+html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-guidebar{flex:none;margin:0;padding:5px;}
+html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-notice{flex:none;margin:0;padding:4px 6px;}
+html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-grid{flex:1 1 0;min-height:0;min-width:0;overflow:auto;margin:0;padding:0;}
+html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-grid.dk-classic-active{display:flex;flex-direction:column;overflow:hidden;}
+html.dk-standalone body #liveTvPanel .dk-radio-network-tabs button[aria-pressed=true]{background:#fff!important;color:#132b48!important;}

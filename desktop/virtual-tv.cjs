@@ -515,19 +515,20 @@ class VirtualTV{
   this.pathChecks={rootKey,entries};this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
  }
  async catalogAsync(){
-  let rows=[],catalogKey="";try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=await fs.promises.stat(file);if(st.size>64*1024*1024)throw Error("Local media catalogue exceeds the current size limit");const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<15000)return this.catalogCache.rows;rows=JSON.parse(await fs.promises.readFile(file,"utf8"));catalogKey=key;}catch(error){if(error.code==="ENOENT")return [];throw Error("Local media catalogue unavailable: "+String(error.message||error).slice(0,160));}
+  let rows=[],catalogKey="";try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=await fs.promises.stat(file);if(st.size>64*1024*1024)throw Error("Local media catalogue exceeds the current size limit");const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<300000)return this.catalogCache.rows;rows=JSON.parse(await fs.promises.readFile(file,"utf8"));catalogKey=key;}catch(error){if(error.code==="ENOENT")return [];throw Error("Local media catalogue unavailable: "+String(error.message||error).slice(0,160));}
   if(!Array.isArray(rows))return [];
   const roots=this.getSources().map(r=>r.path),seen=new Set(),result=[];
   // Reuse verified paths briefly across catalogue publications, including metadata-only updates.
   const rootKey=JSON.stringify(roots),now=Date.now();
   const previous=this.pathChecks?.rootKey===rootKey?this.pathChecks.entries:new Map(),entries=new Map();
-  for(const r of rows){
-   if(!r||!["movie","tv"].includes(r.kind)||typeof r.nativePath!=="string"||seen.has(r.nativePath))continue;
+  const candidates=rows.filter(r=>r&&["movie","tv"].includes(r.kind)&&typeof r.nativePath==="string"&&!seen.has(r.nativePath)&&seen.add(r.nativePath));seen.clear();
+  for(let i=0;i<candidates.length;i+=48){await Promise.all(candidates.slice(i,i+48).map(async r=>{
+   if(seen.has(r.nativePath))return;
    try{
     let check=previous.get(r.nativePath);
-    if(!check||now-check.at>=60000){
+    if(!check||now-check.at>=300000){
      const actual=await fs.promises.realpath(r.nativePath),st=await fs.promises.stat(actual);
-     if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))continue;
+     if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))return;
      check={actual,mtime:Math.floor(st.mtimeMs),at:now};
     }
     entries.set(r.nativePath,check);const actual=check.actual;
@@ -540,8 +541,8 @@ class VirtualTV{
      series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year,
      genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[],description:safeText(r.description,1800),keywords:Array.isArray(r.keywords)?r.keywords.filter(x=>typeof x==="string").slice(0,20):[]});
    }catch(_){}
-
-  }
+  }));}
+  result.sort((a,b)=>a.path.localeCompare(b.path));
   this.pathChecks={rootKey,entries};this.catalogCache={key:catalogKey,at:Date.now(),rows:result};return result;
  }
  // Hardware adaptation of DK Media Plus radio_backend and V4L2 provider.

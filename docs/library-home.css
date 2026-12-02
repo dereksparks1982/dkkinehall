@@ -1897,3 +1897,9 @@ html.dk-standalone .library-poster.dk-completed-corner::after{content:"";positio
 
 /* Persistent scan reports: scoped, readable, scrollable file actions. */
 html.dk-standalone .dk-scan-history{width:min(960px,calc(100vw - 30px));max-height:90vh;overflow:auto}.dk-scan-history-nav,.dk-scan-history-issue{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.dk-scan-history-select{flex:1;min-width:180px;max-width:100%;padding:8px;background:#17243b;color:white}.dk-scan-history-issue{padding:12px;border:1px solid #647fa9;border-radius:7px;background:#17243b;color:white}.dk-scan-history-path{flex:1 1 100%;white-space:normal!important;overflow-wrap:anywhere;text-align:left!important;font-size:15px;text-decoration:underline}.dk-scan-history .helper{white-space:pre-wrap;overflow-wrap:anywhere}.library-scan-issues .dk-scan-history-path{background:none;color:inherit;border:0;padding:0}
+
+/* Same flush workspace as Studio and DVR. */
+html.dk-standalone .library-shell.dk-cinema:has(>main.dk-live-active){box-sizing:border-box;height:calc(100dvh / var(--dk-library-zoom,1));min-height:0;grid-template-rows:minmax(0,1fr)!important;overflow:hidden;}
+html.dk-standalone .library-shell.dk-cinema>main.dk-live-active{box-sizing:border-box;display:flex;flex-direction:column;grid-column:2;grid-row:1!important;min-width:0;min-height:0;width:100%;max-width:none;overflow:hidden;margin:0!important;padding:0!important;}
+html.dk-standalone .library-shell.dk-cinema>main.dk-live-active>:not(#liveTvPanel){display:none!important;}
+html.dk-standalone body:has(main.dk-live-active){overflow:hidden;}

@@ -1,3 +1,9 @@
+# DK Kinehall 1.65.0 development repair
+
+Movies and TV Shows totals share the collection toolbar with the enlarged, high-contrast controls. No playback or guide changes. Installed visual acceptance pending.
+
+---
+
 # DK Kinehall 1.64.0 development build
 
 Persistent left-aligned movie, TV series, radio station, My TV and IPTV counts. No episode or on/off-air totals. Existing playback and guide code retained. Prior acceptance remains pending.

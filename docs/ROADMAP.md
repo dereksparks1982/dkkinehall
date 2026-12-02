@@ -1,3 +1,7 @@
+# 1.65.0 Movies and TV toolbar correction (2026-12-02)
+
+Move the existing total into the collection heading itself, on the left of the Cards/List and folder/scan actions, with no standalone count row. Larger high-contrast white action text, equal 154 × 46 px action buttons and 48 × 46 px view buttons; responsive wrapping at narrow widths. Preserve existing scan stop state and callbacks. Count semantics and other pages unchanged. Source validation only; installed visual acceptance remains pending.
+
 # 1.64.0 Library and channel totals (2026-12-02)
 
 Move the existing Movies and TV Shows count out of the hidden top bar to a plain left-aligned heading beneath scan status. Count eligible movie IDs and distinct TV series, not episodes. The existing Live TV/Radio guide heading displays source/network totals before text, category, availability and rendering filters: Radio Stations, My TV Channels, IPTV Channels and Antenna TV. No extra episode or on/off-air counters. Library totals update when the scan publishes indexed entries, not while unindexed files are merely discovered. No other feature changes. Prior rejected repairs still require installed acceptance; no release certification.

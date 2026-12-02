@@ -3240,7 +3240,7 @@ function setupCinema(){
  }
  titleCount.hidden=true;titleCount.setAttribute("aria-label","Library title count");
  titleLine.append(heading);top.prepend(titleLine);
- titleCount.id="dkLibraryTitleTotal";titleCount.setAttribute("role","heading");titleCount.setAttribute("aria-level","2");$("libraryStatus").after(titleCount);
+ titleCount.id="dkLibraryTitleTotal";titleCount.setAttribute("role","heading");titleCount.setAttribute("aria-level","2");
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Both actions appear beside each other, only on Movies and TV pages.
@@ -3255,7 +3255,8 @@ function setupCinema(){
  clearCollectionButton.hidden=true;forgetFolder.hidden=true;
  const collectionHead=$("collectionTitle").closest(".section-heading");
  const collectionView=makeViewSwitch(collectionViewKey,"Collection",collectionHead.closest(".library-section"));
- collectionHead.append(collectionView,addFolder,clearCollectionButton,forgetFolder,rescan);
+ collectionHead.prepend(titleCount);
+ const collectionActions=create("div","dk-library-title-actions");collectionActions.append(collectionView,addFolder,clearCollectionButton,forgetFolder,rescan);collectionHead.append(collectionActions);
  const discoverSection=create("section","library-section dk-discover-section");discoverSection.id="dkDiscoverSection";
  const discoverHeading=create("div","section-heading dk-discover-heading");
  const discoverH2=create("h2"),discoverToggle=cinemaButton("Discover","Discover",()=>{

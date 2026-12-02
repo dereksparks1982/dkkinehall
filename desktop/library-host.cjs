@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.59.0";
+const VERSION="1.60.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -1753,7 +1753,7 @@ function saveDVR(){tvWrite("dvr.json",getDVR());}
 function cleanTVTitle(v){return String(v||"TV").replace(/[\\/:*?"<>|\x00-\x1f]/g," ").trim().slice(0,60)||"TV";}
 function tvCodecEnv(){const base=app.getAppPath();return {...process.env,LD_LIBRARY_PATH:path.join(base,"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")};}
 function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
-function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
+function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
 function dropTVGrant(token){
  endAtscRecording(token,"Channel changed or stopped");clearTVSegments(token);
  const e=networkGrants.get(token);networkGrants.delete(token);

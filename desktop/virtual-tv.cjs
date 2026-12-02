@@ -515,7 +515,7 @@ class VirtualTV{
   this.pathChecks={rootKey,entries};this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
  }
  async catalogAsync(){
-  let rows=[],catalogKey="";try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=await fs.promises.stat(file);if(st.size>64*1024*1024)return [];const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<15000)return this.catalogCache.rows;rows=JSON.parse(await fs.promises.readFile(file,"utf8"));catalogKey=key;}catch(_){return [];}
+  let rows=[],catalogKey="";try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=await fs.promises.stat(file);if(st.size>64*1024*1024)throw Error("Local media catalogue exceeds the current size limit");const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<15000)return this.catalogCache.rows;rows=JSON.parse(await fs.promises.readFile(file,"utf8"));catalogKey=key;}catch(error){if(error.code==="ENOENT")return [];throw Error("Local media catalogue unavailable: "+String(error.message||error).slice(0,160));}
   if(!Array.isArray(rows))return [];
   const roots=this.getSources().map(r=>r.path),seen=new Set(),result=[];
   // Reuse verified paths briefly across catalogue publications, including metadata-only updates.
@@ -832,7 +832,14 @@ class VirtualTV{
    m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
    note:"Commercial-free My TV. Original recordings are preserved."};
  }
+ async tvLineup(){
+  // Channel identity comes from the saved lineup, never from the media index.
+  const port=await this.ensureServer(),channels=this.channels.filter(c=>c.kind!=="radio");
+  const rows=channels.map(c=>({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,guideId:"dk-virtual-"+c.id,categories:[c.preset==="all"?"movies":c.preset||(c.kind==="movie"?"movies":"entertainment")],era:c.era,count:null,guidePending:true,offAir:false,radio:false,network:c.network||""}));
+  return {rows,programs:[],channels:channels.map(c=>({...c})),scope:"tv",guidePending:true};
+ }
  async handle(action,value){
+  if(action==="tv-lineup")return this.tvLineup();
   if(action==="status")return this.status(value);
   if(action==="radio-folder-revision")return this.radioRevision;
   if(action==="restore-radio-presets"){this.restoreRadioPresets();return this.status("radio");}

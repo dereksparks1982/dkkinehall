@@ -1,3 +1,7 @@
+# 1.60.0 My TV lineup and IPTV input compatibility (2026-12-02)
+
+My TV reads the saved channel definitions first, independently of media enumeration, displays checking placeholders, and then obtains verified programme schedules. Reopening Live TV remembers My TV; public TV guide work is invalidated on entering My TV. Oversized/unreadable local media catalogues report errors rather than falsely reporting empty channels. Native HTTP player probing/decoding and DVR/time-shift whitelist WebVTT and E-AC-3 without relaxing protocol restrictions. Linux updater allows 180 seconds for graceful private Jellyfin exit; no forced kill. Radio scheduling and tuning unchanged. Syntax and targeted source checks performed; installed IPTV, tuner, catalogue and shutdown acceptance pending.
+
 # 1.59.0 Live TV startup hardening (2026-12-02)
 
 Defer TV background startup until the page is visible; restore bounded, validated programme cache entries, load public directories sequentially, and prevent automatic guide requests without channel names. Catalog resources are fetched sequentially, and stale TV guide responses do not update My Radio. Preserve all station recordings, library assignments and AM/FM hardware integration. These changes address source-level startup memory pressure; the original installed crash has not been reproduced or certified fixed. Installed acceptance and tagging pending.

@@ -1,3 +1,9 @@
+# DK Kinehall 1.60.0 development build
+
+Restores immediate My TV station visibility before programme scheduling, remembers My TV, isolates stale online guide work, allows WebVTT and E-AC-3 for IPTV playback and DVR, and extends graceful Jellyfin shutdown. Saved stations and rotations are preserved. Installed verification pending.
+
+---
+
 # DK Kinehall 1.59.0 development build
 
 Live TV startup hardening: deferred startup, sequential public channel/catalog loads, validated programme cache restoration and no unfiltered automatic XMLTV fetch. Radio remains independent and existing recordings are untouched. Installed crash resolution and hardware reception remain unverified.

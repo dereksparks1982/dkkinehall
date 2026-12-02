@@ -51,7 +51,8 @@ def processes():
             continue
     return found
 for group in ("player", "broadcast", "server"):
-    deadline = time.monotonic() + 30
+    # Jellyfin may need extra time to flush a large media database.
+    deadline = time.monotonic() + (180 if group == "server" else 30)
     sent = set()
     while True:
         active = {pid: identity for pid, identity in processes().items() if identity[1] == group}

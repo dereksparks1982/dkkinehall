@@ -39,10 +39,10 @@
    details.replaceChildren();
    const description=element("div","dk-classic-copy"),controls=element("div","dk-classic-actions");
    description.append(element("small","dk-classic-channel-label",[row.number,row.name].filter(Boolean).join(" · ")),
-    element("strong","dk-classic-programme-title",row.offAir?"Off Air":event?.title||row.name),
+    element("strong","dk-classic-programme-title",row.guidePending?"Checking local media…":row.offAir?"Off Air":event?.title||row.name),
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
    if(event?.desc)description.append(element("p","dk-classic-description",event.desc));
-   const watch=btn(row.offAir?"Off Air":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!row.offAir;controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));
+   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
@@ -60,7 +60,7 @@
    station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>play(row));
    const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
    for(const part of segments(events,from,to)){
-    const event=part.event,cell=btn(row.offAir?"Off Air":event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
+    const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
     cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";
     cell.title=row.offAir?"Off Air — no matching media":event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
     cell.addEventListener("dblclick",()=>play(row));

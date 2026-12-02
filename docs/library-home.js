@@ -112,11 +112,91 @@ const nativeJSON=nativeBridge?.metadataRequest?async(url,opts)=>{
   const result=await nativeBridge.metadataRequest(String(url),"json");
   return {ok:result.ok,status:result.status,text:async()=>result.text,json:async()=>JSON.parse(result.text)};
 }:null;
-const artworkFinder=window.DKMediaMetadata?.create({
+// Match providers, parse JSON and hold provider caches off the UI thread.
+// Network access remains behind the existing native URL allowlist, response
+// limits and rate controls. No worker receives arbitrary Electron privileges.
+function providerWorkerMain(){
+ const allowed=new Set(["find","series","searchSeries","episodeTitle","classifyMedia","clear"]);
+ const pending=new Map();let seq=0;
+ const fetchJSON=(url,opts)=>new Promise((resolve,reject)=>{
+  const id=++seq;pending.set(id,{resolve,reject});
+  try{postMessage({type:"fetch",id,url:String(url)});}catch(error){pending.delete(id);reject(error);}
+ });
+ const api=globalThis.__dkProviderFactory().create({fetchJSON,appleSearch:null,enabled:()=>true,token:()=>"",selectImage:globalThis.__dkSelectImage});
+ globalThis.onmessage=async ({data:m})=>{
+  if(m.type==="fetch-result"){
+   const request=pending.get(m.id);if(!request)return;pending.delete(m.id);
+   if(m.error){request.reject(Error(m.error));return;}
+   const result=m.result||{};
+   request.resolve({ok:result.ok,status:result.status,text:async()=>result.text,json:async()=>JSON.parse(result.text)});
+   return;
+  }
+  if(m.type!=="call"||!allowed.has(m.method)||!Array.isArray(m.args))return;
+  try{const value=await api[m.method](...m.args);postMessage({type:"result",id:m.id,value});}
+  catch(error){postMessage({type:"result",id:m.id,error:String(error?.message||error)});}
+ };
+ postMessage({type:"ready"});
+}
+function createProviderFinder(){
+ const local=()=>window.DKMediaMetadata?.create({
   ...(nativeJSON?{fetchJSON:nativeJSON,appleSearch:null}:{}),
-  enabled:()=>true,token:()=>"",selectImage:(item,opts)=>
-    window.DKJellyfinArtwork?.choose(item,opts)||null
-});
+  enabled:()=>true,token:()=>"",selectImage:(item,opts)=>window.DKJellyfinArtwork?.choose(item,opts)||null
+ });
+ if(!nativeJSON||typeof Worker!=="function"||!window.DKMediaMetadataWorkerSource||!window.DKJellyfinArtwork?.choose)return local();
+ let fallback=null,worker=null,starting=null,seq=0;
+ const pending=new Map(),names=["find","series","searchSeries","episodeTitle","classifyMedia","clear"];
+ const localFinder=()=>fallback||(fallback=local());
+ function launch(){
+  if(starting)return starting;
+  starting=(async()=>{
+   let url=null,w=null;
+   try{
+    const code="globalThis.__dkProviderFactory=("+window.DKMediaMetadataWorkerSource+");globalThis.__dkSelectImage=("+window.DKJellyfinArtwork.choose.toString()+");("+providerWorkerMain.toString()+")();";
+    url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+    w=new Worker(url,{name:"DK Kinehall online metadata"});
+    const candidate=w;
+    const ok=await new Promise(resolve=>{
+     const timer=setTimeout(()=>resolve(false),4000);
+     const finish=value=>{clearTimeout(timer);resolve(value);};
+     candidate.onmessage=({data:m})=>{if(m.type==="ready")finish(true);};
+     candidate.onerror=()=>finish(false);candidate.onmessageerror=()=>finish(false);
+    });
+    if(!ok){w.terminate();console.warn("DK Kinehall: metadata worker startup failed; using local provider matching.");return null;}
+    worker=w;
+    const failed=()=>{
+     if(worker!==candidate)return;worker=null;candidate.terminate();starting=Promise.resolve(null);
+     for(const request of pending.values())request.reject(Error("Online metadata worker stopped"));pending.clear();
+    };
+    candidate.onerror=failed;candidate.onmessageerror=failed;
+    candidate.onmessage=async ({data:m})=>{
+     if(worker!==candidate)return;
+     if(m.type==="fetch"){
+      // The main process validates every URL and limits response size;
+      // do not bypass that gate or expose local paths to online providers.
+      let reply;
+      try{if(typeof m.url!=="string"||!m.url.startsWith("https://"))throw Error("Invalid provider URL");reply={result:await nativeBridge.metadataRequest(m.url,"json")};}
+      catch(error){reply={error:String(error?.message||error)};}
+      if(worker===candidate)try{candidate.postMessage({type:"fetch-result",id:m.id,...reply});}catch(_){failed();}
+      return;
+     }
+     if(m.type!=="result")return;const request=pending.get(m.id);if(!request)return;pending.delete(m.id);
+     if(m.error)request.reject(Error(m.error));else request.resolve(m.value);
+    };
+    return candidate;
+   }catch(error){w?.terminate();console.warn("DK Kinehall: metadata worker unavailable",error);return null;}
+   finally{if(url)URL.revokeObjectURL(url);}
+  })();
+  return starting;
+ }
+ async function call(method,args){
+  const w=await launch();
+  if(!w)return localFinder()?.[method](...args);
+  if(worker!==w)throw Error("Online metadata worker unavailable");
+  return new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});try{w.postMessage({type:"call",id,method,args});}catch(error){pending.delete(id);reject(error);}});
+ }
+ return Object.fromEntries(names.map(method=>[method,method==="clear"?()=>{void call(method,[]).catch(()=>{});}: (...args)=>call(method,args)]));
+}
+const artworkFinder=createProviderFinder();
 const lang=()=>document.documentElement.lang==="ru"?"ru":"en";
 const say=(english,russian)=>window.DKLocale?.pair(english,russian)??(lang()==="ru"?russian:english);
 // Localized display text is never used as a filename, provider match or
@@ -2097,6 +2177,9 @@ async function libraryMaintenance(action,selection=null){
       artworkFinder?.clear();artAttempted.clear();titleAttempted.clear();
       const entries=(await store.entries()).filter(row=>!row.userHidden&&!store.excludedDiscovery?.(row));
       const rows=selection?entries.filter(row=>selection.series?row.kind==="tv"&&seriesKey(row.series)===seriesKey(selection.row.series):row.id===selection.row.id):entries.filter(row=>!row.missing);
+      // Keep each show's episodes together so the provider's bounded cache
+      // can serve the whole series without downloading the episode list again.
+      rows.sort((a,b)=>nameSort(a.kind,b.kind)||nameSort(a.kind==="tv"?a.series:a.title,b.kind==="tv"?b.series:b.title)||(Number(a.season)||0)-(Number(b.season)||0)||(Number(a.episode)||0)-(Number(b.episode)||0));
       const tasks=rows.map(row=>({row,series:false,id:artId(row)}));
       const seen=new Set();
       for(const row of rows){
@@ -4055,6 +4138,9 @@ function connect(){
   store.onChange(event=>{
     if(event.entries||event.folders){if(scanning||maintaining)maintenanceCatalogueDirty=true;else invalidateCatalogue();}
     if(event.artwork&&event.id){forgetMemoryArtwork(event.id);return;}
+    // Bulk refreshes publish one coherent catalogue instead of repeatedly
+    // reading and repainting individual metadata rows during the operation.
+    if(maintaining&&(event.metadata||event.hierarchy)){maintenanceCatalogueDirty=true;return;}
     if(event.hierarchy&&event.key){if(event.key.startsWith("tv-series:"))void store.hierarchyMetadata(event.key).then(v=>{const key=seriesKey(event.key.slice(10));if(v?.record)seriesMetadata.set(key,v.record);else seriesMetadata.delete(key);publishViewerCatalog();}).catch(()=>{});return;}
     if(event.metadata&&event.id&&!event.entries){
       // A verified episode name must update only its visible text, not

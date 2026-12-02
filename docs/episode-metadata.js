@@ -239,8 +239,15 @@
                   selectImage=null,token=()=>"",enabled=()=>true,
                   appleSearch=typeof document!=="undefined"?appleJSONP:null,
                   sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
-   const searchTV=new Map(),episodesTV=new Map();
-   const searchTM=new Map(),searchApple=new Map(),searchCinema=new Map(),movieDetailCache=new Map();
+   // Keep recent provider promises, including in-flight lookups. The caps
+   // limit memory, not library size or the number of titles users can refresh.
+   class RecentCache extends Map{
+     constructor(limit){super();this.limit=limit;}
+     get(key){if(!super.has(key))return undefined;const value=super.get(key);super.delete(key);super.set(key,value);return value;}
+     set(key,value){super.delete(key);super.set(key,value);while(this.size>this.limit)super.delete(this.keys().next().value);return this;}
+   }
+   const searchTV=new RecentCache(256),episodesTV=new RecentCache(48);
+   const searchTM=new RecentCache(256),searchApple=new RecentCache(256),searchCinema=new RecentCache(512),movieDetailCache=new RecentCache(256);
    let appleGate=Promise.resolve(),lastAppleRequest=0;
    const queuedApple = url => {
      const task=appleGate.catch(()=>{}).then(async()=>{
@@ -295,7 +302,7 @@
      gate=task.then(()=>undefined,()=>undefined);
      return task;
    }
-   const seriesCache=new Map();
+   const seriesCache=new RecentCache(256);
    function seriesRecord(show){if(!show||!Number.isSafeInteger(show.id))return null;const art=allowedImage(show.image?.original||show.image?.medium,"TVmaze"),year=Number(String(show.premiered||"").slice(0,4))||null;return {title:show.name,year,provider:"TVmaze",providerIds:{Tvmaze:String(show.id)},seriesUrl:art,url:art,details:{description:String(show.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim(),genres:show.genres||[],rating:show.rating?.average||null},credit:allowedCredit(show.url,"TVmaze")||"https://www.tvmaze.com"};}
    async function searchSeries(title,year){if(!enabled()||!String(title||"").trim())return [];const list=await request(TV+"/search/shows?q="+encodeURIComponent(title));return (Array.isArray(list)?list:[]).map(x=>seriesRecord(x.show)).filter(x=>x&&(!year||x.year===Number(year))).slice(0,20);}
    async function series(title,{id,year}={}){if(!enabled()||!title)return null;const key=normalize(title)+":"+(id||year||"");if(seriesCache.has(key))return seriesCache.get(key);const task=(async()=>{const list=await request(TV+"/search/shows?q="+encodeURIComponent(title));let show=id?(Array.isArray(list)?list:[]).find(x=>String(x.show?.id)===String(id))?.show:findShow({series:title,year},list);if(!show&&!id&&normalize(title)==="alf"&&!year)show=findShow({series:title,year:1986},list);if(!show&&id&&/^\d+$/.test(String(id)))show=await request(TV+"/shows/"+id);return seriesRecord(show);})();seriesCache.set(key,task);const result=await task;if(!result)seriesCache.delete(key);return result;}

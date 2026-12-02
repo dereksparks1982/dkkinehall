@@ -1,3 +1,9 @@
+# 1.72.0 public-provider isolation (2026-12-02)
+
+- Run public-provider JSON parsing, movie and episode matching, classification and artwork selection in a dedicated worker. Preserve the native metadata bridge, URL allowlist, response limits and provider rate controls; direct Jellyfin/native image requests continue through the established bridge. Fall back to local matching only when the worker cannot start or for later requests after a worker failure.
+- Bound provider caches without limiting catalogue size, group full-refresh episodes by series to reuse provider results, and defer individual metadata repaint events during bulk maintenance until the final catalogue refresh.
+- Source syntax, provider worker message routing, cache eviction and synthetic catalogue grouping fixtures checked. Installed Electron worker startup, real-provider integration, playback under concurrent load and measured large-library responsiveness remain unverified. The full maintenance orchestration is still asynchronous in the renderer; the new worker isolates public-provider matching and decoding, not every operation. No library reset, media-file changes, new dependency or branch.
+
 # 1.71.0 catalogue maintenance worker (2026-12-02)
 
 - Route native scope updates, scan ingestion, reconciliation, initial title repair, library reset/trash, verified metadata, artwork and selected catalogue writes through a dedicated browser worker using the existing IndexedDB transactions and exact filename parser. Verify shared storage before dispatch; local fallback only if worker startup fails. Playback history writes remain independent. Never silently replay an interrupted mutation.

@@ -1,3 +1,9 @@
+# DK Kinehall 1.68.0 development repair
+
+Fix portrait-card CSS ratios that caused the 1.67.0 local updater to roll back. Preserve the full-width guide and all earlier changes. Portrait invariant source check passed; local packaging and acceptance pending.
+
+---
+
 # DK Kinehall 1.67.0 development build
 
 Home Stop Scan, title totals, scroll reset, inline toolbar counts, independent metadata refresh and TVmaze series-first match. Manual metadata locks retained during scan writes. Installed acceptance pending.

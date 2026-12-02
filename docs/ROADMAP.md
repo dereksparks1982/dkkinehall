@@ -1,3 +1,7 @@
+# 1.68.0 updater-blocking portrait invariant repair (2026-12-02)
+
+Restore 3:4 Channel Cards and 2:3 channel artwork while retaining explicit width, grid stretch and full-workspace scrolling. The packaging validator is unchanged. A source-level equivalent of LibraryBundle.assert_portrait_cards was run against all three complete stylesheets; all ratios passed. The actual local Python packaging run and installed visuals are not verified in this environment. All 1.67.0 changes retained.
+
 # 1.67.0 Home controls and series metadata (2026-12-02)
 
 Home resets scroll on navigation, displays movie/series totals, and offers Stop Scan in the active Home status notice. Collection headers align count and actions in a two-column grid; TV/Radio guide totals no longer force a separate row. Individual refresh and Fix Match, manual editing and art selection enabled during scanning; selected refresh is independent of full-library maintenance. Scan batch transaction preserves current manually locked metadata. TVmaze series-first search, direct TV manual match, saved provider ID and series artwork/metadata, retryable failed TV lookup; ALF 1986 preferred when otherwise ambiguous. Existing movie providers and Jellyfin movie Fix Match retained (no new independent movie matching backend). No external repository code imported. Source checks only; installed concurrency, artwork recovery and all toolbar layouts pending verification.

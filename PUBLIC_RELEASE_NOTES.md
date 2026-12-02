@@ -1,3 +1,9 @@
+# DK Kinehall 1.69.0 development performance build
+
+Cached library navigation, series indexes, batched hierarchy reads, targeted history refresh, bounded artwork memory, cooperative maintenance, viewer catalogue worker and reduced Jellyfin rebuilds. Installed performance acceptance pending.
+
+---
+
 # DK Kinehall 1.68.0 development repair
 
 Fix portrait-card CSS ratios that caused the 1.67.0 local updater to roll back. Preserve the full-width guide and all earlier changes. Portrait invariant source check passed; local packaging and acceptance pending.

@@ -485,7 +485,7 @@ async function ingestNative(scan){
   const rejected=new Set(Array.isArray(scan.rejected)?scan.rejected.filter(id=>/^native:[a-f0-9]{64}$/.test(id)):[]);
   const seen=new Set(),changes=[];
   let added=0,updated=0,missing=0;
-  for(const file of scan.items){
+  let visited=0;for(const file of scan.items){if(++visited%512===0)await new Promise(resolve=>setTimeout(resolve,0));
     if(!file||typeof file.id!=="string"||
        !/^native:[a-f0-9]{64}$/.test(file.id)||
        typeof file.nativePath!=="string"||
@@ -550,20 +550,20 @@ async function ingestNative(scan){
 // Consolidate obsolete catalog records, not physical media. Keep two
 // independently available native paths even if their fingerprints match.
 async function reconcileNative(){
-  const rows=await entries(),live=new Map(),legacyFolders=new Map((await folders()).map(f=>[f.id,f]));
+  const rows=await entries(),live=new Map(),bySize=new Map(),legacyFolders=new Map((await folders()).map(f=>[f.id,f]));
   const fingerprint=row=>JSON.stringify([row.filename,row.size,Math.trunc(row.modified)]);
   for(const row of rows){
     if(row.source!=="native"||row.missing||row.unavailable||excludedDiscovery(row))continue;
     const key=fingerprint(row);
     if(!live.has(key))live.set(key,[]);
-    live.get(key).push(row);
+    live.get(key).push(row);if(!bySize.has(row.size))bySize.set(row.size,[]);bySize.get(row.size).push(row);
   }
-  let merged=0;
-  for(const old of rows){
+  let merged=0,visited=0;
+  for(const old of rows){if(++visited%256===0)await new Promise(resolve=>setTimeout(resolve,0));
     if(excludedDiscovery({...old,scopeExcluded:false,resetArchived:false}))continue;
     if(old.source==="native"&&!old.missing&&!old.unavailable&&!old.scopeExcluded&&!old.resetArchived)continue;
     if(!Number.isFinite(old.modified)||!Number.isFinite(old.size))continue;
-    const candidates=old.source==="native"?rows.filter(row=>relocationMatches(old,row)):live.get(fingerprint(old))||[];
+    const candidates=old.source==="native"?(bySize.get(old.size)||[]).filter(row=>relocationMatches(old,row)):live.get(fingerprint(old))||[];
     if(candidates.length!==1)continue;
     const target=candidates[0];
     if(target.id===old.id)continue;
@@ -784,7 +784,7 @@ async function setWatched(ids,watched){
     }
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not save watched status"));
   });
-  if(saved)changed({progress:true,watched:true});
+  if(saved)changed({progress:true,watched:true,ids:unique});
   return saved;
 }
 async function updateProgress(id,position,duration,completed=false,playedDelta=0,observedAt=Date.now()){
@@ -972,6 +972,7 @@ async function editLocalMetadata(id,fields,unlock=false){
 // Hierarchy records are kept apart from episode/history records. Use the
 // existing cache store and distinct keys, avoiding a database migration.
 async function hierarchyMetadata(key){return get("art","meta:"+key);}
+async function hierarchyMetadataBatch(keys){if(!keys.length)return [];const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction("art","readonly"),a=tx.objectStore("art"),records=new Array(keys.length);for(let i=0;i<keys.length;i++){const req=a.get("meta:"+keys[i]);req.onsuccess=()=>{records[i]=req.result;};}tx.oncomplete=()=>resolve(records);tx.onabort=()=>reject(tx.error||Error("Hierarchy metadata read failed"));});}
 async function saveHierarchyMetadata(key,record,manual=false,unlock=false){
   if(typeof key!=="string"||!/^tv-(series|season):/.test(key)||key.length>1024)return false;
   const db=await open();let saved=false;
@@ -993,7 +994,7 @@ async function saveHierarchyMetadata(key,record,manual=false,unlock=false){
     };
     tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Hierarchy metadata save failed"));
   });
-  return saved;
+  if(saved)changed({hierarchy:true,key});return saved;
 }
 
 // Independent bounded person cache in the existing art store. Never evict
@@ -1031,7 +1032,7 @@ async function savePersonCache(id,kind,name,value){
  return true;
 }
 async function artwork(id){return get("art",id);}
-async function removeArtwork(id){await erase("art",id);}
+async function removeArtwork(id){await erase("art",id);changed({artwork:true,id});}
 async function saveArtwork(id,blob,credit="",manual=false){
   if(!(blob instanceof Blob)||blob.size<=0||blob.size>MAX_IMAGE_BYTES||
      !/^image\/(jpeg|png|webp)$/i.test(blob.type))return false;
@@ -1054,7 +1055,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,saveHierarchyMetadata,personCache,savePersonCache,artwork,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,artwork,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

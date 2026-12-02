@@ -1,3 +1,7 @@
+# 1.69.0 library responsiveness (2026-12-02)
+
+Cache catalogue snapshots by structural revision, share in-flight reads, index series and IDs, batch hierarchy metadata reads, process history events by record ID, use a bounded artwork memory cache and lookup pool, avoid sorting all TV episodes twice, yield during ingestion and indexed reconciliation, and throttle viewer publication with worker-thread serialization/hash/write. Forced Jellyfin index refresh now reuses a 60-second snapshot; explicit match application still invalidates it. No library size cap added. Full worker migration of scanning and UI virtualization remain future work. Syntax, synthetic index and portrait-rule checks only; no installed timing or playback test.
+
 # 1.68.0 updater-blocking portrait invariant repair (2026-12-02)
 
 Restore 3:4 Channel Cards and 2:3 channel artwork while retaining explicit width, grid stretch and full-workspace scrolling. The packaging validator is unchanged. A source-level equivalent of LibraryBundle.assert_portrait_cards was run against all three complete stylesheets; all ratios passed. The actual local Python packaging run and installed visuals are not verified in this environment. All 1.67.0 changes retained.

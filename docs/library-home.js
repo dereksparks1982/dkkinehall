@@ -53,6 +53,12 @@ function applyHomeShelfFolds(){
 let homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};
 let collectionFilter={kind:"",value:"",query:"",saved:false},collectionTools=null;
 let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
+let catalogueRevision=0,catalogueLoaded=-1,catalogueLoad=null,indexSource=null,rowById=new Map(),seriesIndex=new Map();
+function invalidateCatalogue(){catalogueRevision++;}
+function ensureCatalogueIndex(){if(indexSource===all)return;const ids=new Map(),groups=new Map();for(let i=0;i<all.length;i++){const row=all[i];ids.set(row.id,i);if(row.kind==='tv'){const key=seriesKey(row.series);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}}rowById=ids;seriesIndex=groups;indexSource=all;}
+function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||old.series!==row.series){all[i]=row;indexSource=null;}else Object.assign(old,row);return true;}
+const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
+async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=rows;ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
 // Only filter the visible catalog. Preserve records, art and resume data.
 let sourceConnectivity=new Map();
 async function refreshSourceConnectivity(){
@@ -61,7 +67,7 @@ async function refreshSourceConnectivity(){
  if(!Array.isArray(statuses))return false;
  const next=new Map(statuses.filter(s=>typeof s?.id==="string"&&typeof s.connected==="boolean").map(s=>[s.id,s.connected]));
  const changed=next.size!==sourceConnectivity.size||[...next].some(([id,value])=>sourceConnectivity.get(id)!==value);
- sourceConnectivity=next;return changed;
+ sourceConnectivity=next;if(changed)invalidateCatalogue();return changed;
 }
 function connectedLibraryItem(row){
  if(!nativeBridge||row.source!=="native")return true;
@@ -89,7 +95,9 @@ const applyLibraryZoom=(value,persist=true)=>{
 let deferredProgress=false,historyTimer=null,historyRevision=0;
 const artAttempted=new Set(),titleAttempted=new Set(),jfChecked=new Map();
 const imageUrls=new Set();
-const imageQueue=[],activeArtwork=new Map();
+const imageQueue=[],activeArtwork=new Map(),memoryArtwork=new Map();let memoryArtworkBytes=0;
+function forgetMemoryArtwork(id){const old=memoryArtwork.get(id);if(old){memoryArtworkBytes-=old.size;memoryArtwork.delete(id);}}
+function rememberArtwork(id,blob){if(!blob)return;forgetMemoryArtwork(id);memoryArtwork.set(id,blob);memoryArtworkBytes+=blob.size;while(memoryArtwork.size>160||memoryArtworkBytes>32*1024*1024)forgetMemoryArtwork(memoryArtwork.keys().next().value);}
 let artworkBusy=0;
 const MAX_LOOKUPS=2,ARTWORK_LIMIT=1200;
 let networkArtworkCount=0,artworkBudgetAt=Date.now();
@@ -243,7 +251,7 @@ function coverShell(){
   shell.append(fallback);
   return shell;
 }
-function seriesRows(row){return all.filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesKey(row.series));}
+function seriesRows(row){ensureCatalogueIndex();return seriesIndex.get(seriesKey(row.series))||[];}
 function historyBucket(row){return row.completed?"watched":currentProgress(row)>2?"progress":"unwatched";}
 function paintWatchedCard(card,row,series=false){
   const box=card.querySelector(".library-poster");
@@ -349,9 +357,9 @@ function refreshSeasonWatched(){
   count.textContent=say(rows.filter(x=>x.completed).length+" of "+rows.length+" watched","Просмотрено "+rows.filter(x=>x.completed).length+" из "+rows.length);
 }
 function refreshWatchedCards(){
-  const map=new Map(all.map(row=>[row.id,row]));
+  ensureCatalogueIndex();
   for(const card of document.querySelectorAll("#libraryCollection .library-card,#continueWatching .library-card,#libraryUpNext .library-card,#dkCinemaShelves .library-card")){
-    const row=map.get(card.dataset.libraryId);
+    const row=all[rowById.get(card.dataset.libraryId)];
     if(row)paintWatchedCard(card,row,card.dataset.displayRole==="series");
   }
   refreshSeasonWatched();
@@ -759,18 +767,18 @@ async function pumpArtwork(){
     artworkBusy++;
     (async()=>{
       try{
-        const blob=task.scene?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series);
+        const blob=memoryArtwork.get(task.id)||(task.scene?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series));
         if(!blob)return;
-        request.blob=blob;
+        rememberArtwork(task.id,blob);request.blob=blob;
         for(const view of request.views)displayArtwork(view,blob);
         request.views.length=0;
-        // Descriptive lookups must not occupy the artwork worker pool.
-        void fillCachedDetails(task.row,task.series);
+        // Keep metadata lookups inside the bounded worker pool, not an unbounded queue.
+        await fillCachedDetails(task.row,task.series);
       }catch(_){}
       finally{
         activeArtwork.delete(task.id);
         artworkBusy--;
-        pumpArtwork();
+        setTimeout(pumpArtwork,0);
       }
     })();
   }
@@ -1121,7 +1129,7 @@ const manualRefreshes=new Set();
 async function refreshSingleMetadata(row,series=false){
  const id=artId(row,series);if(manualRefreshes.has(id))return;manualRefreshes.add(id);
  try{artworkFinder?.clear();artAttempted.delete(id);titleAttempted.delete(row.id);while(activeArtwork.has(id))await new Promise(r=>setTimeout(r,80));const current=await store.item(row.id);if(!current||current.userHidden)return;
- const result=await findArtwork(current,id,series,true);await render();if(!scanning&&!maintaining)status(result?"Metadata refreshed.":"Metadata search completed; no new artwork available.");
+ forgetMemoryArtwork(id);const result=await findArtwork(current,id,series,true);if(result)rememberArtwork(id,result);await render();if(!scanning&&!maintaining)status(result?"Metadata refreshed.":"Metadata search completed; no new artwork available.");
  }catch(e){if(!scanning&&!maintaining)status("Metadata refresh failed: "+String(e.message||e).slice(0,150),null,true);}finally{manualRefreshes.delete(id);}
 }
 async function refreshSelection(){
@@ -1448,25 +1456,21 @@ function paintContinueWatching(){
   revealNewestContinue(list,previousFirst);
   paintLibraryUpNext();pumpArtwork();
 }
-function scheduleHistoryRefresh(){
-  // Electron's hidden WebContentsView can report focus/visibility incorrectly.
-  // Only reconcile this small section, irrespective of focus.
-  clearTimeout(historyTimer);
-  historyTimer=setTimeout(async()=>{
-    const revision=++historyRevision;
-    try{
-      const rows=(await store.entries()).filter(row=>!nativeBridge||!store.excludedDiscovery?.(row));
-      if(revision!==historyRevision)return;
-      // Do not add/remove collection entries here; structural events own that.
-      const latest=new Map(rows.map(row=>[row.id,row]));
-      all=all.map(row=>latest.get(row.id)||row);
-      const known=new Set(all.map(row=>row.id));
-      for(const row of rows)if(!known.has(row.id)&&needsContinue(row))all.push(row);
-      try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}catch(_){legacyResume={};}
-      if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);
-      paintContinueWatching();refreshWatchedCards();
-    }catch(_){}
-  },180);
+const historyDirtyIds=new Set();let historyFull=false,lastHistoryFull=0;
+function scheduleHistoryRefresh(id=null,ids=null,force=false){
+ if(id)historyDirtyIds.add(id);if(Array.isArray(ids))for(const key of ids)historyDirtyIds.add(key);
+ if(!id&&!ids&&(force||Date.now()-lastHistoryFull>60000))historyFull=true;
+ if(!historyFull&&!historyDirtyIds.size)return;
+ if(historyTimer)return;
+ historyTimer=setTimeout(async()=>{
+  historyTimer=null;const revision=++historyRevision,full=historyFull,keys=[...historyDirtyIds];historyFull=false;historyDirtyIds.clear();
+  try{
+   if(full){lastHistoryFull=Date.now();const rows=(await store.entries()).filter(row=>!nativeBridge||!store.excludedDiscovery?.(row));if(revision!==historyRevision){historyFull=true;return;}const latest=new Map(rows.map(row=>[row.id,row]));all=all.map(row=>latest.get(row.id)||row);const known=new Set(all.map(row=>row.id));for(const row of rows)if(!known.has(row.id)&&needsContinue(row))all.push(row);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);}
+   else{for(let i=0;i<keys.length;i+=64){const rows=await Promise.all(keys.slice(i,i+64).map(key=>store.item(key)));for(const row of rows)if(row)updateCatalogueRow(row);if(i)await uiYield();}}
+   try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}catch(_){legacyResume={};}
+   if(!document.hidden&&!cinema?.main.classList.contains("dk-live-active")&&!cinema?.main.classList.contains("dk-dvr-active")){paintContinueWatching();refreshWatchedCards();}
+  }catch(_){}finally{if(historyFull||historyDirtyIds.size)scheduleHistoryRefresh();}
+ },250);
 }
 const editionNames={director:["Director's cut","Режиссёрская версия"],extended:["Extended edition","Расширенная версия"],theatrical:["Theatrical cut","Прокатная версия"],unrated:["Unrated cut","Версия без рейтинга"],special:["Special edition","Специальная версия"],standard:["Standard edition","Обычная версия"]};
 function editionName(value){return editionNames[value]?say(...editionNames[value]):"";}
@@ -1537,13 +1541,14 @@ function syncCollectionTools(rows,tv){
  check.checked=collectionFilter.saved;checkText.textContent=say("Favorites","Список просмотра");
  clear.textContent=say("Clear Filters","Сбросить фильтры");
 }
-let viewerPublishTimer=null;
+let viewerPublishTimer=null,viewerPublishing=false,viewerPublishDirty=false;
 function publishViewerCatalog(){
- if(!nativeBridge?.publishViewerCatalog)return;
- clearTimeout(viewerPublishTimer);viewerPublishTimer=setTimeout(()=>{
-  const rows=all.filter(r=>r.source==="native"&&!r.missing&&!r.unavailable&&!store.excludedDiscovery?.(r)).map(r=>({id:r.id,nativePath:r.nativePath,kind:r.kind,title:r.title,series:r.series,episodeTitle:r.episodeTitle,year:r.year,season:r.season,episode:r.episode,genres:cinemaGenres(r),description:r.movieDetails?.description||r.episodeDescription||r.episodeDetails?.description||"",keywords:r.movieDetails?.keywords||r.episodeDetails?.keywords||[]}));
-  void nativeBridge.publishViewerCatalog(rows).catch(()=>{});
- },350);
+ if(!nativeBridge?.publishViewerCatalog)return;viewerPublishDirty=true;
+ if(viewerPublishTimer||viewerPublishing)return;
+ viewerPublishTimer=setTimeout(async()=>{
+  viewerPublishTimer=null;viewerPublishing=true;viewerPublishDirty=false;
+  try{const snapshot=all,rows=[];for(let i=0;i<snapshot.length;i++){const r=snapshot[i];if(r.source==="native"&&!r.missing&&!r.unavailable&&!store.excludedDiscovery?.(r))rows.push({id:r.id,nativePath:r.nativePath,kind:r.kind,title:r.title,series:r.series,episodeTitle:r.episodeTitle,year:r.year,season:r.season,episode:r.episode,genres:cinemaGenres(r),description:r.movieDetails?.description||r.episodeDescription||r.episodeDetails?.description||"",keywords:r.movieDetails?.keywords||r.episodeDetails?.keywords||[]});if(i&&i%1024===0)await uiYield();}await nativeBridge.publishViewerCatalog(rows);}catch(_){}finally{viewerPublishing=false;if(viewerPublishDirty)publishViewerCatalog();}
+ },10000);
 }
 async function render(){
   const epoch=++renderEpoch;
@@ -1552,16 +1557,10 @@ async function render(){
   cardArtworkObserver?.disconnect();cardArtworkObserver=null;
   imageQueue.length=0;cleanImageUrls();
   historyRevision++;
-  folders=await store.folders();
-  all=(await store.entries()).filter(row=>(!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row));
+  await loadCatalogue();
   if(epoch!==renderEpoch)return;
-  window.DKCollections?.rebuildLocal(all);
-  publishViewerCatalog();
-  try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}
-  catch(_){legacyResume={};}
-  if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);
   const tv=mode==="tv";
-  if(cinema){await readSeriesMetadata(epoch);if(epoch!==renderEpoch)return;syncCinema();if(homePage){if(homePage==="collections")renderCollections();else renderHome();pumpArtwork();return;}}
+  if(cinema){syncCinema();if(cinema.main.classList.contains("dk-live-active")||cinema.main.classList.contains("dk-dvr-active"))return;if(homePage){if(homePage==="collections")renderCollections();else renderHome();pumpArtwork();return;}}
   $("tabMovies").setAttribute("aria-selected",String(!tv));
   $("tabTV").setAttribute("aria-selected",String(tv));
   window.DKLiveTV?.syncTabs();
@@ -1569,7 +1568,7 @@ async function render(){
   syncCollectionTools(unfiltered,tv);
   const baseActive=window.DKCollections?window.DKCollections.filter(unfiltered,collectionFilter.kind,collectionFilter.value,collectionFilter.query,collectionFilter.saved):unfiltered;
   const activeBase=nativeBridge&&watchedFilter?baseActive.filter(row=>historyBucket(row)===watchedFilter):baseActive;
-  const active=cinema?sortCinema(activeBase.filter(matchesCinema)):activeBase;
+  const active=cinema?(tv&&!selectedSeries?activeBase.filter(matchesCinema):sortCinema(activeBase.filter(matchesCinema))):activeBase;
   $("watchedFilter").hidden=!nativeBridge;
   $("watchedFilter").value=watchedFilter;
   const visibleIds=new Set(unfiltered.map(row=>row.id));
@@ -1671,7 +1670,7 @@ async function render(){
         folders.map(folder=>folder.name).join(" · "):
       say("No media folders selected. Local video files are never copied into the library.",
         "Папки не выбраны. Видеофайлы не копируются в медиатеку.");
-  if(!scanning)status(
+  if(!scanning&&!maintaining)status(
     nativeBridge?"Library loaded from local cache.":
       folders.length?"Library loaded from local cache.":"Add a local folder to begin.",
     nativeBridge||folders.length?
@@ -2072,7 +2071,7 @@ async function libraryMaintenance(action,selection=null){
         const id=artId(row,true);
         if(!seen.has(id)){seen.add(id);tasks.push({row,series:true,id});}
       }
-      let done=0;
+      let done=0,lastProgressAt=0;
       await send({busy:true,done,total:tasks.length});
       if(!tasks.length){status("No matching library records to refresh.","Нет записей для обновления.",true);return;}
       for(const task of tasks){
@@ -2086,9 +2085,7 @@ async function libraryMaintenance(action,selection=null){
           if(!task.series||classified.kind==="tv")await findArtwork(classified,artId(classified,task.series),task.series,true);
         }catch(_){}
         done++;
-        status("Refreshing metadata: "+done+" / "+tasks.length,
-          "Обновление данных: "+done+" / "+tasks.length);
-        await send({busy:true,done,total:tasks.length});
+        if(done===tasks.length||Date.now()-lastProgressAt>=500){lastProgressAt=Date.now();status("Refreshing metadata: "+done+" / "+tasks.length,"Обновление данных: "+done+" / "+tasks.length);await send({busy:true,done,total:tasks.length});}await uiYield();
       }
       result={busy:false,done,total:tasks.length,cancelled:refreshCancelled};
       await render();
@@ -2473,13 +2470,11 @@ const cinemaEligible=r=>!/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(r.filename||"");
 function uniqueSeries(rows){
  const result=new Map();for(const row of rows){const k=seriesKey(row.series||row.title);if(!result.has(k)||result.get(k).missing&&!row.missing)result.set(k,row);}return [...result.values()];
 }
-async function readSeriesMetadata(epoch){
- const next=new Map(),rows=uniqueSeries(all.filter(r=>r.kind==="tv"));
- for(let i=0;i<rows.length;i+=32){
-  if(epoch!==renderEpoch)return;
-  await Promise.all(rows.slice(i,i+32).map(async r=>{try{const v=(await store.hierarchyMetadata(hierarchyKey(r,"series")))?.record;if(v)next.set(seriesKey(r.series),v);}catch(_){}}));
- }
- if(epoch===renderEpoch)seriesMetadata=next;
+async function readSeriesMetadata(){
+ const rows=uniqueSeries(all.filter(r=>r.kind==="tv")),next=new Map();
+ const records=await store.hierarchyMetadataBatch(rows.map(r=>hierarchyKey(r,"series")));
+ for(let i=0;i<rows.length;i++){const v=records[i]?.record;if(v)next.set(seriesKey(rows[i].series),v);}
+ seriesMetadata=next;
 }
 function matchesCinema(r){
  const f=homeFilters,q=seriesKey(f.query),d=cinemaDetails(r);
@@ -2488,7 +2483,7 @@ function matchesCinema(r){
 }
 function sortCinema(rows){
  const s=homeFilters.sort;
- return [...rows].sort((a,b)=>(s==="year"?cinemaYear(b)-cinemaYear(a):s==="rating"?cinemaRating(b)-cinemaRating(a):s==="played"?(b.lastPlayed||0)-(a.lastPlayed||0):s==="reverse"?-nameSort(cinemaTitle(a),cinemaTitle(b)):0)||nameSort(cinemaTitle(a),cinemaTitle(b)));
+ const keys=rows.map(row=>({row,title:cinemaTitle(row),value:s==="year"?cinemaYear(row):s==="rating"?cinemaRating(row):s==="played"?Number(row.lastPlayed)||0:0}));return keys.sort((a,b)=>(s==="reverse"?-nameSort(a.title,b.title):b.value-a.value)||nameSort(a.title,b.title)).map(x=>x.row);
 }
 function cinemaButton(en,ru,action,cls="btn"){
  const b=create("button",cls,say(en,ru));b.type="button";b.addEventListener("click",action);return b;
@@ -3569,7 +3564,7 @@ function renderHome(){
  else $("continueWatching").replaceChildren();
  if(home){const next=$("libraryUpNext"),first=next.firstElementChild?.dataset.libraryId,scroll=next.scrollLeft;next.replaceChildren();paintLibraryUpNext();if(first&&next.firstElementChild?.dataset.libraryId===first)next.scrollLeft=scroll;}
  if(home)applyHomeShelfFolds();
- if(!scanning)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");
+ if(!scanning&&!maintaining)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");
  $("folderSummary").textContent=say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка");
 }
 
@@ -4034,12 +4029,15 @@ function connect(){
     selectedSeason=Number(event.target.value);visibleCount=72;void render().then(recordNavigation);
   });
   store.onChange(event=>{
-    if(event.metadata&&event.id){
+    if(event.entries||event.folders)invalidateCatalogue();
+    if(event.artwork&&event.id){forgetMemoryArtwork(event.id);return;}
+    if(event.hierarchy&&event.key){if(event.key.startsWith("tv-series:"))void store.hierarchyMetadata(event.key).then(v=>{const key=seriesKey(event.key.slice(10));if(v?.record)seriesMetadata.set(key,v.record);else seriesMetadata.delete(key);publishViewerCatalog();}).catch(()=>{});return;}
+    if(event.metadata&&event.id&&!event.entries){
       // A verified episode name must update only its visible text, not
       // discard/rebuild the artwork for the entire library.
       void store.item(event.id).then(row=>{
         if(!row)return;
-        const index=all.findIndex(item=>item.id===row.id);if(index>=0)all[index]=row;publishViewerCatalog();
+        updateCatalogueRow(row);publishViewerCatalog();
         if(detailMovieId===row.id&&$("movieDetailsDialog").open)displayMovieDetails(row);
         for(const card of document.querySelectorAll(".library-card")){
           if(card.dataset.libraryId!==row.id ||
@@ -4051,7 +4049,7 @@ function connect(){
       }).catch(()=>{});
       return;
     }
-    if(nativeBridge&&event.progress){scheduleHistoryRefresh();return;}
+    if(nativeBridge&&event.progress){scheduleHistoryRefresh(event.id,event.ids);return;}
     if(scanning||maintaining||(!event.progress&&!event.folders&&!event.entries))return;
     // Keep the video smooth on low-memory Surface Pro hardware. Playback
     // history still commits to IndexedDB; repaint only when Home is active.
@@ -4077,7 +4075,7 @@ function connect(){
   document.addEventListener("visibilitychange",refreshOnReturn);
   if(nativeBridge)window.addEventListener("storage",event=>{
     if(event.key!=="dkmedia.web.resume.v1")return;
-    scheduleHistoryRefresh();
+    scheduleHistoryRefresh(null,null,true);
   });
   if(nativeBridge&&!cinema){
     const collection=$("libraryCollection"),shelves=[$("continueWatching"),$("libraryUpNext")].filter(Boolean);

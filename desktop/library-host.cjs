@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.68.0";
+const VERSION="1.69.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -2982,10 +2982,10 @@ async function viewerPreview(action){
  if(action==="open"&&status.url)await shell.openExternal(status.url+"/");
  return status;
 }
-function viewerPublish(rows){
+async function viewerPublish(rows){
  if(!Array.isArray(rows))return false;
- const roots=getLibrarySources(),result=[];
- for(const row of rows){
+ const roots=getLibrarySources(),result=[];let visited=0;
+ for(const row of rows){if(++visited%1024===0)await new Promise(resolve=>setImmediate(resolve));
   if(!row||typeof row.nativePath!=="string"||!path.isAbsolute(row.nativePath)||row.id!==native.fileIdentity(row.nativePath)||!["movie","tv"].includes(row.kind)||!roots.some(root=>inSource(root.path,row.nativePath)))continue;
   const clip=(v,n)=>typeof v==="string"?v.slice(0,n):"";
   const genres=[...new Set([
@@ -2995,10 +2995,10 @@ function viewerPublish(rows){
    ].filter(x=>typeof x==="string").map(x=>clip(x,60)))].slice(0,12);
   result.push({id:row.id,nativePath:row.nativePath,kind:row.kind,title:clip(row.title,360)||path.basename(row.nativePath),series:clip(row.series,180),episodeTitle:clip(row.episodeTitle,180),year:Number(row.year)||null,season:Number(row.season)||0,episode:Number(row.episode)||0,genres,description:clip(row.description,1800),keywords:Array.isArray(row.keywords)?row.keywords.filter(x=>typeof x==="string").slice(0,20).map(x=>clip(x,80)):[]});
  }
- const body=JSON.stringify(result);if(Buffer.byteLength(body)>64*1024*1024)throw Error("Viewer catalog too large");
- const digest=require("node:crypto").createHash("sha256").update(body).digest("hex"),file=path.join(app.getPath("userData"),"viewer-catalog.json");
- if(viewerLastDigest!==digest||!fs.existsSync(file)){jfWrite(file,body);viewerLastDigest=digest;}
- return true;
+ const file=path.join(app.getPath("userData"),"viewer-catalog.json");
+ // Fixed worker program: serialize, hash and atomically write off Electron's main thread.
+ const workerCode=()=>{const {parentPort,workerData}=require("node:worker_threads"),fs=require("node:fs"),crypto=require("node:crypto");const {rows,file,prior}=workerData;try{const body=JSON.stringify(rows);if(Buffer.byteLength(body)>64*1024*1024)throw Error("Viewer catalog too large");const digest=crypto.createHash("sha256").update(body).digest("hex");if(digest!==prior||!fs.existsSync(file)){const tmp=file+"."+crypto.randomBytes(8).toString("hex");try{fs.writeFileSync(tmp,body,{mode:0o600,flag:"wx"});fs.renameSync(tmp,file);}finally{try{fs.unlinkSync(tmp);}catch(_){}}}parentPort.postMessage({digest});}catch(e){parentPort.postMessage({error:String(e.message||e)});}};
+ const digest=await new Promise((resolve,reject)=>{const {Worker}=require("node:worker_threads");const worker=new Worker("("+workerCode.toString()+")()",{eval:true,workerData:{rows:result,file,prior:viewerLastDigest}});worker.once("message",m=>m.error?reject(Error(m.error)):resolve(m.digest));worker.once("error",reject);worker.once("exit",code=>{if(code)reject(Error("Viewer catalog worker exited: "+code));});});viewerLastDigest=digest;return true;
 }
 function jfDirectory(dir){
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
@@ -3234,7 +3234,7 @@ async function jellyfinGet(cfg,route,query={},image=false,timeout=8000){
 async function jellyfinIndex(cfg,force=false){
   const now=Date.now();
   const key=cfg.port+":"+cfg.token+":"+cfg.userId;
-  if(jellyfinCatalog?.key===key&&(jellyfinCatalog.pending||now-jellyfinCatalog.at<(force?2000:120000)))return jellyfinCatalog.work;
+  if(jellyfinCatalog?.key===key&&(jellyfinCatalog.pending||now-jellyfinCatalog.at<(force?60000:120000)))return jellyfinCatalog.work;
   const entry={key,at:now,pending:true,work:null};
   entry.work=(async()=>{
     const result=new Map();

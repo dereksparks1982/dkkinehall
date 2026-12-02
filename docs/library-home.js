@@ -1550,8 +1550,56 @@ function publishViewerCatalog(){
   try{const snapshot=all,rows=[];for(let i=0;i<snapshot.length;i++){const r=snapshot[i];if(r.source==="native"&&!r.missing&&!r.unavailable&&!store.excludedDiscovery?.(r))rows.push({id:r.id,nativePath:r.nativePath,kind:r.kind,title:r.title,series:r.series,episodeTitle:r.episodeTitle,year:r.year,season:r.season,episode:r.episode,genres:cinemaGenres(r),description:r.movieDetails?.description||r.episodeDescription||r.episodeDetails?.description||"",keywords:r.movieDetails?.keywords||r.episodeDetails?.keywords||[]});if(i&&i%1024===0)await uiYield();}await nativeBridge.publishViewerCatalog(rows);}catch(_){}finally{viewerPublishing=false;if(viewerPublishDirty)publishViewerCatalog();}
  },10000);
 }
+
+/* Virtual vertical grids: mount only viewport rows plus overscan. The
+ * spacer rows preserve scroll extent without retaining offscreen cards. */
+const virtualGridDisposers=new Set();
+function virtualRowWindow(total,columns,pitch,offset,height,overscan=3){
+ const rows=Math.ceil(total/columns),first=Math.max(0,Math.min(rows-1,Math.floor(offset/pitch)-overscan)),last=Math.max(first,Math.min(rows,Math.ceil((offset+height)/pitch)+overscan));
+ return {start:first*columns,end:Math.min(total,last*columns),before:first,after:rows-last};
+}
+function discardVirtualCard(card){
+ for(const box of card.querySelectorAll(".library-poster")){cardArtworkObserver?.unobserve(box);delete box.dkPendingArtwork;}
+ for(const image of card.querySelectorAll("img"))if(imageUrls.delete(image.src))URL.revokeObjectURL(image.src);
+}
+function virtualGrid(list,items,makeCard){
+ if(!items.length){list.replaceChildren();return;}
+ const epoch=renderEpoch,mounted=new Map();let frame=0,disposed=false,columns=1,pitch=0,width=0,first=-1,last=-1,resize=null;
+ const spacer=()=>{const el=create("div","dk-virtual-grid-spacer");el.style.gridColumn="1 / -1";el.style.pointerEvents="none";el.setAttribute("aria-hidden","true");return el;};
+ const top=spacer(),bottom=spacer();
+ const gap=()=>parseFloat(getComputedStyle(list).rowGap)||0;
+ function mount(start,end,before,after){
+  const old=mounted;for(const [i,card] of old)if(i<start||i>=end){discardVirtualCard(card);old.delete(i);}
+  const nodes=[];if(before>0){top.style.height=Math.max(0,before*pitch-gap())+"px";nodes.push(top);}
+  for(let i=start;i<end;i++){let card=old.get(i);if(!card){card=makeCard(items[i]);old.set(i,card);}nodes.push(card);}
+  if(after>0){bottom.style.height=Math.max(0,after*pitch-gap())+"px";nodes.push(bottom);}
+  list.replaceChildren(...nodes);first=start;last=end;
+ }
+ function refresh(){
+  frame=0;if(disposed||epoch!==renderEpoch||!list.isConnected||!list.getClientRects().length||!list.clientWidth)return;
+  if(width!==list.clientWidth||!pitch){
+   width=list.clientWidth;mount(0,Math.min(items.length,24),0,0);
+   const tracks=getComputedStyle(list).gridTemplateColumns.trim().split(/\s+/).filter(v=>/^\d+(?:\.\d+)?px$/.test(v));
+   columns=Math.max(1,tracks.length);pitch=Math.max(1,...Array.from(mounted.values(),c=>c.offsetHeight))+gap();
+   first=last=-1;
+  }
+  const rect=list.getBoundingClientRect(),scale=rect.width/Math.max(1,list.offsetWidth)||1;
+  const offset=Math.max(0,-rect.top/scale),height=Math.max(1,Math.min(window.innerHeight,window.innerHeight-rect.top)/scale);
+  const w=virtualRowWindow(items.length,columns,pitch,offset,height);
+  if(w.start!==first||w.end!==last)mount(w.start,w.end,w.before,w.after);
+  const actual=Math.max(1,...Array.from(mounted.values(),c=>c.offsetHeight))+gap();
+  if(actual>pitch+1){pitch=actual;if(w.before)top.style.height=Math.max(0,w.before*pitch-gap())+"px";if(w.after)bottom.style.height=Math.max(0,w.after*pitch-gap())+"px";}
+ }
+ function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(refresh);}
+ function dispose(){disposed=true;if(frame)cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);resize?.disconnect();for(const card of mounted.values())discardVirtualCard(card);mounted.clear();virtualGridDisposers.delete(dispose);}
+ virtualGridDisposers.add(dispose);window.addEventListener("scroll",schedule,true);window.addEventListener("resize",schedule);
+ if(typeof ResizeObserver==="function"){resize=new ResizeObserver(schedule);resize.observe(list);}
+ refresh();schedule();
+}
+
 async function render(){
   const epoch=++renderEpoch;
+  for(const dispose of [...virtualGridDisposers])dispose();
   recordNavigation();
   if(bottomObserver)bottomObserver.disconnect();
   cardArtworkObserver?.disconnect();cardArtworkObserver=null;
@@ -1641,28 +1689,8 @@ async function render(){
       "Assign Movies and TV Shows folders, then select Scan Library. Only those folders will be searched.",
       "Выберите папки фильмов и сериалов, затем запустите проверку. Поиск выполняется только в выбранных папках.");
   }
-  visibleCount=Math.min(Math.max(72,visibleCount),cards.length);
-  list.replaceChildren(...cards.slice(0,visibleCount)
-    .map(row=>createCard(row,{series:tv&&!selectedSeries})));
-  const more=$("loadMoreLibrary");
-  more.hidden=cards.length<=visibleCount;
-  const appendMore=()=>{
-    if(epoch!==renderEpoch||visibleCount>=cards.length)return;
-    const start=visibleCount;
-    visibleCount=Math.min(visibleCount+72,cards.length);
-    list.append(...cards.slice(start,visibleCount)
-      .map(row=>createCard(row,{series:tv&&!selectedSeries})));
-    more.hidden=visibleCount>=cards.length;
-    pumpArtwork();
-  };
-  more.onclick=appendMore;
-  if(typeof IntersectionObserver==="function"){
-    bottomObserver=new IntersectionObserver(entries=>{
-      if(entries.some(entry=>entry.isIntersecting)&&
-         !more.hidden&&epoch===renderEpoch)appendMore();
-    },{rootMargin:"350px"});
-    bottomObserver.observe(more);
-  }
+  virtualGrid(list,cards,row=>createCard(row,{series:tv&&!selectedSeries}));
+  const more=$("loadMoreLibrary");more.hidden=true;more.onclick=null;
   $("folderSummary").textContent=nativeBridge?
     say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка"):
     folders.length?
@@ -3522,27 +3550,20 @@ function renderCollections(){
   if(chosen.description)toolbar.append(create("p","helper",chosen.description));
   $("collectionTitle").textContent=api.displayName(chosen.name);
   $("collectionCount").textContent=say(chosen.rows.length+" movies",chosen.rows.length+" фильмов");
-  let count=72;list.replaceChildren(...chosen.rows.slice(0,count).map(row=>createCard(row)));
-  if(chosen.rows.length>count){const more=cinemaButton("Show more","Показать ещё",()=>{for(const row of chosen.rows.slice(count,count+72))list.insertBefore(createCard(row),more);count+=72;if(count>=chosen.rows.length)more.remove();pumpArtwork();});list.append(more);}
+  virtualGrid(list,chosen.rows,row=>createCard(row));
  }else{
   collectionBrowseId=null;$("collectionTitle").textContent=say("Your Collections","Ваши коллекции");$("collectionCount").textContent=say(groups.length+" collections",groups.length+" коллекций");
-  const epoch=renderEpoch;let shown=0;
-  const appendGroups=()=>{
-  if(epoch!==renderEpoch)return;
-  more.remove();const end=Math.min(shown+72,groups.length);
-  for(const group of groups.slice(shown,end)){
+  const epoch=renderEpoch;
+  virtualGrid(list,groups,group=>{
    const card=create("button","library-card dk-boxset-card");card.type="button";
    const box=collectionCover(group);card.append(box,create("span","library-card-title",api.displayName(group.name)),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
    card.addEventListener("click",()=>{collectionBrowseId=seriesKey(group.name);void render();});
    card.addEventListener("contextmenu",event=>{event.preventDefault();void collectionArtworkDialog(group);});
    card.addEventListener("keydown",event=>{if(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10"){event.preventDefault();void collectionArtworkDialog(group);}});
    card.title=say("Open collection · Right-click for artwork","Открыть коллекцию · Правая кнопка для выбора обложки");
-   list.append(card);
    void paintCollectionArt(box,group,epoch);
-  }
-  shown=end;if(shown<groups.length){more.textContent="Show more ("+shown+" of "+groups.length+")";list.append(more);}
-  };
-  const more=cinemaButton("Show more","Show more",appendGroups);appendGroups();
+   return card;
+  });
   if(!groups.length)list.append(create("p","helper",say("No collections yet. Add films from the same series or refresh their metadata.","Коллекций пока нет. Добавьте фильмы одной серии или обновите их метаданные.")));
  }
  if(collectionFetchError)toolbar.append(create("p","helper",say("Server collections unavailable. Local and saved collections remain accessible.","Коллекции сервера недоступны. Локальные и сохранённые коллекции доступны.")));
@@ -3554,10 +3575,8 @@ function renderHome(){
  const movies=sortCinema(rows.filter(r=>r.kind==="movie"&&(home||window.DKCollections?.has(r)))),tv=sortCinema(uniqueSeries(rows.filter(r=>r.kind==="tv"&&(home||window.DKCollections?.has(r,"series"))))),episodes=home?[]:sortCinema(rows.filter(r=>r.kind==="tv"&&window.DKCollections?.has(r,"episode")));
  for(const [s,items,series] of [[n.movies,movies,false],[n.tv,tv,true],[n.episodes,episodes,false]]){
   if(s.list.hidden||s.list.parentElement.hidden){s.list.replaceChildren();continue;}
-  let count=home?72:72;
-  s.list.replaceChildren(...items.slice(0,count).map(r=>createCard(r,{series})));
+  virtualGrid(s.list,items,r=>createCard(r,{series}));
   if(!items.length)s.list.append(create("p","helper",say("No matching titles.","Нет подходящих наименований.")));
-  if(items.length>count){const more=cinemaButton("Show more","Показать ещё",()=>{for(const r of items.slice(count,count+24))s.list.insertBefore(createCard(r,{series}),more);count+=24;if(count>=items.length)more.remove();pumpArtwork();});s.list.append(more);}
  }
  $("libraryCollection").replaceChildren();
  if(home){const resume=$("continueWatching"),scroll=resume.scrollLeft,previousFirst=resume.firstElementChild?.dataset.libraryId;resume.replaceChildren(...orderedContinueRows().filter(cinemaEligible).map(r=>createCard(r,{resume:true})));resume.scrollLeft=scroll;revealNewestContinue(resume,previousFirst);if(!featureTimer&&!externalBusy)nextLocal();}

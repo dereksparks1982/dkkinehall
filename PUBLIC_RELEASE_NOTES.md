@@ -1,3 +1,9 @@
+# DK Kinehall 1.70.0 development performance build
+
+- Move native filesystem discovery and FFprobe validation into a persistent worker thread, retaining cancellation, partial results and the warm verification cache.
+- Window vertical movie, TV, episode, Home, Favorites and Collections grids to viewport rows with overscan; discard offscreen cards and release their artwork URLs. Full catalog remains accessible by scrolling.
+- Source syntax and virtual-row range fixtures checked. Installed Electron worker launch, actual scroll geometry, keyboard navigation, simultaneous playback and scan/metadata latency require real-device validation. Renderer-side IndexedDB ingestion and metadata enrichment remain cooperative rather than fully worker-isolated. No library size cap or media-file changes.
+
 # DK Kinehall 1.69.0 development performance build
 
 Cached library navigation, series indexes, batched hierarchy reads, targeted history refresh, bounded artwork memory, cooperative maintenance, viewer catalogue worker and reduced Jellyfin rebuilds. Installed performance acceptance pending.

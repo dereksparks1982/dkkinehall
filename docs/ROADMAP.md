@@ -1,3 +1,7 @@
+# 1.70.0 native scan isolation and windowed grids (2026-12-02)
+
+Native filesystem discovery runs in a persistent worker with cooperative cancellation and retained partial results. Vertical catalogue grids mount viewport rows plus overscan and discard offscreen artwork URLs. Existing catalogue records, filters, card actions and ordering are retained. No library cap. Source syntax and range fixtures only; installed Electron worker/FFprobe, card geometry, keyboard accessibility, concurrent playback, memory/CPU and real-world benchmarks still require validation. Renderer IndexedDB ingestion and online metadata updates remain cooperative; full renderer isolation is outstanding.
+
 # 1.69.0 library responsiveness (2026-12-02)
 
 Cache catalogue snapshots by structural revision, share in-flight reads, index series and IDs, batch hierarchy metadata reads, process history events by record ID, use a bounded artwork memory cache and lookup pool, avoid sorting all TV episodes twice, yield during ingestion and indexed reconciliation, and throttle viewer publication with worker-thread serialization/hash/write. Forced Jellyfin index refresh now reuses a 60-second snapshot; explicit match application still invalidates it. No library size cap added. Full worker migration of scanning and UI virtualization remain future work. Syntax, synthetic index and portrait-rule checks only; no installed timing or playback test.

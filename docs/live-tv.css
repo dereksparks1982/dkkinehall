@@ -189,3 +189,5 @@ html.dk-standalone body .dk-live-guidebar .dk-live-small{padding:6px 9px}
 }
 
 .dk-radio-manager-art{width:112px;height:84px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:6px;background:#17243b}.dk-radio-manager-art img,.dk-radio-manager-art svg{width:100%;height:100%;object-fit:contain}.dk-radio-editor{width:min(500px,90vw);max-height:90vh;overflow:auto}.dk-radio-editor .dk-live-input{display:block;width:100%;box-sizing:border-box;margin:6px 0 14px}.dk-radio-editor .dk-rotation-nav{margin-top:12px}
+
+.dk-live-panel.dk-radio-page .dk-live-toolbar{display:none}.dk-live-panel.dk-radio-page .dk-live-guidebar .dk-live-small:not(.dk-guide-view-mode){display:none}

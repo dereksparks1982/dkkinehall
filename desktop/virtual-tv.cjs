@@ -326,6 +326,7 @@ function guide(items,anchor,start,end){
 // separate seed. A common clock no longer means identical playlists.
 const norm=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 function programmeKey(item){
+ if(item.kind==="radio")return "radio:"+item.path;
  if(item.kind==="tv")return "tv:"+norm(item.series)+":"+(norm(item.title)||String(item.season)+":"+item.episode);
  return "movie:"+norm(item.title);
 }
@@ -360,19 +361,20 @@ function planSchedules(channels,pools,previous,start,end){
   const state={channel,order,orderIndex,rows,next:rows.length?rows[rows.length-1].end:start,seed:seedHash(channel.id)};
   states.push(state);for(const entry of rows)indexEntry(state,entry);
  }
- for(let guard=0;guard<300000;guard++){
+ for(let guard=0;guard<60000;guard++){
   states.sort((a,b)=>a.next-b.next||a.seed-b.seed);
   const state=states[0];if(!state||state.next>=end)break;
+  if(state.rows.length>=4096){states.shift();continue;}
   const {channel,order,rows,next}=state;
   const last=rows[rows.length-1],previousIndex=last?(state.orderIndex.get(last.path)??-1):-1;
   const offset=previousIndex>=0?(previousIndex+1)%order.length:seedHash(channel.id+":"+next)%order.length;
   let chosen=null,fallback=null;
-  for(let i=0;i<order.length;i++){
+  for(let i=0;i<Math.min(order.length,256);i++){
    const item=order[(offset+i)%order.length],key=programmeKey(item);
    if(!fallback)fallback=item;
    if(order.length>1&&last?.key===key&&i<order.length-1)continue;
    const finish=next+Math.ceil(item.seconds);
-   const overlaps=(byProgramme.get(key)||[]).some(({state:other,entry})=>other!==state&&entry.start<finish&&entry.end>next);
+   const overlaps=channel.kind!=="radio"&&(byProgramme.get(key)||[]).some(({state:other,entry})=>other!==state&&entry.start<finish&&entry.end>next);
    if(!overlaps){chosen=item;break;}
   }
   chosen=chosen||fallback;
@@ -405,7 +407,7 @@ class VirtualTV{
   this.lineupMarker=path.join(this.base,"default-channels-v2.json");
   this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
   this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
-  this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
+  this.statusPending=new Map();this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
   this.radioReceiptFile=path.join(this.base,"radio-parent-imports-v1.json");this.radioReceipts=new Map();
   try{const st=fs.statSync(this.radioReceiptFile);if(st.size<16*1024*1024){const rows=JSON.parse(fs.readFileSync(this.radioReceiptFile,"utf8"));if(Array.isArray(rows))this.radioReceipts=new Map(rows.filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string").slice(0,20000));}}catch(_){}
   this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;this.durationDirty=false;this.durationSaveTimer=null;
@@ -511,6 +513,36 @@ class VirtualTV{
 
   }
   this.pathChecks={rootKey,entries};this.catalogCache={key:this.catalogKey,at:Date.now(),rows:result};return result;
+ }
+ async catalogAsync(){
+  let rows=[],catalogKey="";try{const file=path.join(this.app.getPath("userData"),"viewer-catalog.json"),st=await fs.promises.stat(file);if(st.size>64*1024*1024)return [];const key=st.mtimeMs+":"+st.size+":"+JSON.stringify(this.getSources().map(r=>r.path));if(this.catalogCache?.key===key&&Date.now()-this.catalogCache.at<15000)return this.catalogCache.rows;rows=JSON.parse(await fs.promises.readFile(file,"utf8"));catalogKey=key;}catch(_){return [];}
+  if(!Array.isArray(rows))return [];
+  const roots=this.getSources().map(r=>r.path),seen=new Set(),result=[];
+  // Reuse verified paths briefly across catalogue publications, including metadata-only updates.
+  const rootKey=JSON.stringify(roots),now=Date.now();
+  const previous=this.pathChecks?.rootKey===rootKey?this.pathChecks.entries:new Map(),entries=new Map();
+  for(const r of rows){
+   if(!r||!["movie","tv"].includes(r.kind)||typeof r.nativePath!=="string"||seen.has(r.nativePath))continue;
+   try{
+    let check=previous.get(r.nativePath);
+    if(!check||now-check.at>=60000){
+     const actual=await fs.promises.realpath(r.nativePath),st=await fs.promises.stat(actual);
+     if(!st.isFile()||!roots.some(root=>this.inSource(root,actual)))continue;
+     check={actual,mtime:Math.floor(st.mtimeMs),at:now};
+    }
+    entries.set(r.nativePath,check);const actual=check.actual;
+    // Archive year folders are usable when historical-shorts metadata
+    // has not yet provided a release year.
+    const folderYear=Number(path.basename(path.dirname(actual)));
+    const year=Number(r.year)||(Number.isInteger(folderYear)&&folderYear>=1900&&folderYear<=2099?folderYear:0);
+    seen.add(r.nativePath);result.push({id:typeof r.id==="string"?r.id:"",path:actual,mtime:check.mtime,kind:r.kind,
+     title:safeText(r.episodeTitle||r.title||path.basename(actual),200),
+     series:safeText(r.series,160),season:Number(r.season)||0,episode:Number(r.episode)||0,year,
+     genres:Array.isArray(r.genres)?r.genres.filter(x=>typeof x==="string").slice(0,12):[],description:safeText(r.description,1800),keywords:Array.isArray(r.keywords)?r.keywords.filter(x=>typeof x==="string").slice(0,20):[]});
+   }catch(_){}
+
+  }
+  this.pathChecks={rootKey,entries};this.catalogCache={key:catalogKey,at:Date.now(),rows:result};return result;
  }
  radioArtwork(channel){
   if(!channel||channel.kind!=="radio"||!/^[a-f0-9]{16}$/.test(channel.id))return "";
@@ -700,15 +732,18 @@ class VirtualTV{
  items(channel,catalog){
   return this.chosen(channel,catalog).map(item=>({...item,...this.duration(item)}));
  }
- schedule(catalog,now){
+ schedule(catalog,now,scope="all"){
   const nowMs=Date.now();
   if(this.failedMedia){for(const [file,until] of this.failedMedia)if(until<=nowMs)this.failedMedia.delete(file);catalog=catalog.filter(item=>!this.failedMedia.has(item.path));}
-  const pools=new Map(this.channels.map(c=>[c.id,this.items(c,catalog)]));
+  const channels=this.channels.filter(c=>scope==="all"||(scope==="radio")===(c.kind==="radio"));
+  const pools=new Map();for(const c of channels){try{pools.set(c.id,this.items(c,catalog));}catch(error){console.error("[DK Live TV] Station unavailable:",c.id,error?.message);pools.set(c.id,[]);}}
   // Keep enough history for the guide, plus a stable future schedule.
   const start=Math.floor(now/3600)*3600-2*3600,end=Math.floor(now/3600)*3600+26*3600;
-  const plans=planSchedules(this.channels,pools,this.schedules,start,end);
-  const before=JSON.stringify(this.schedules),after=JSON.stringify(plans);
-  this.schedules=plans;
+  const plans=planSchedules(channels.filter(c=>c.kind!=="radio"),pools,this.schedules,start,end);
+  for(const c of channels.filter(c=>c.kind==="radio"))Object.assign(plans,planSchedules([c],pools,this.schedules,start,end));
+  const next=Object.fromEntries(this.channels.map(c=>[c.id,plans[c.id]??this.schedules[c.id]??[]]));
+  const before=JSON.stringify(this.schedules),after=JSON.stringify(next);
+  this.schedules=next;
   if(before!==after){
    try{fs.mkdirSync(this.base,{recursive:true,mode:0o700});const temp=this.scheduleFile+"."+process.pid+".tmp";fs.writeFileSync(temp,after,{mode:0o600});fs.renameSync(temp,this.scheduleFile);}catch(_){}
   }
@@ -718,7 +753,7 @@ class VirtualTV{
   if(this.server?.listening)return this.server.address().port;
   if(this.listening)return this.listening;
   this.listening=new Promise((resolve,reject)=>{
-   const server=http.createServer((req,res)=>this.serve(req,res));
+   const server=http.createServer((req,res)=>{void this.serve(req,res).catch(error=>{console.error("[DK Live TV] Request failed:",error?.message);if(!res.headersSent)res.writeHead(503);if(!res.writableEnded)res.end();});});
    server.once("error",reject);
    server.listen(0,"127.0.0.1",()=>{this.server=server;server.unref();resolve(server.address().port);});
   }).finally(()=>{this.listening=null;});
@@ -726,11 +761,17 @@ class VirtualTV{
  }
  programme(channel,point){return point?{channel:channel.name,network:channel.network||"",number:String(channel.number),audioOnly:!!point.audioOnly,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
  currentProgramme(token){const clients=[...this.clients].filter(c=>c.token===token&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,completed:c.completed||null}:null;}
- async status(){
-  const port=await this.ensureServer(),now=Math.floor(Date.now()/1000),catalog=this.catalog();
+ async status(scope="all"){
+  scope=["radio","tv"].includes(scope)?scope:"all";if(!this.statusPending)this.statusPending=new Map();
+  if(this.statusPending.has(scope))return this.statusPending.get(scope);
+  const pending=this.buildStatus(scope).finally(()=>this.statusPending.delete(scope));this.statusPending.set(scope,pending);return pending;
+ }
+ async buildStatus(scope){
+  const port=await this.ensureServer(),catalog=scope==="radio"?[]:await this.catalogAsync(),now=Math.floor(Date.now()/1000);
 
-  const rows=[],programs=[],{pools,plans}=this.schedule(catalog,now);
-  for(const c of this.channels){
+  const channels=this.channels.filter(c=>scope==="all"||(scope==="radio")===(c.kind==="radio"));
+  const rows=[],programs=[],{pools,plans}=this.schedule(catalog,now,scope);
+  for(const c of channels){
    const items=pools.get(c.id)||[],current=scheduledPoint(plans[c.id],items,now);
    rows.push({kind:"virtual",id:c.id,name:c.name,number:String(c.number),url:"http://127.0.0.1:"+port+"/channel/"+c.id,
      guideId:"dk-virtual-"+c.id,categories:[c.kind==="radio"?"radio":c.preset==="all"?"movies":c.preset|| (c.kind==="movie"?"movies":"entertainment")],era:c.era,count:items.length,offAir:!items.length,network:c.network||"",radio:c.kind==="radio",artworkRevision:c.artworkRevision||"",
@@ -738,15 +779,15 @@ class VirtualTV{
    programs.push(["dk-virtual-"+c.id,scheduledGuide(plans[c.id],items,now-3600,now+24*3600)]);
   }
 
-  return {rows,programs,channels:this.channels.map(c=>({...c})),catalogCount:catalog.length,port,radioRevision:this.radioRevision,
+  return {rows,programs,channels:channels.map(c=>({...c})),scope,catalogCount:catalog.length,port,radioRevision:this.radioRevision,
    m3u:"http://127.0.0.1:"+port+"/channels.m3u",xmltv:"http://127.0.0.1:"+port+"/guide.xml",
    note:"Commercial-free My TV. Original recordings are preserved."};
  }
  async handle(action,value){
-  if(action==="status")return this.status();
+  if(action==="status")return this.status(value);
   if(action==="radio-folder-revision")return this.radioRevision;
-  if(action==="restore-radio-presets"){this.restoreRadioPresets();return this.status();}
-  if(action==="restore-tv-presets"){this.restorePresets();return this.status();}
+  if(action==="restore-radio-presets"){this.restoreRadioPresets();return this.status("radio");}
+  if(action==="restore-tv-presets"){this.restorePresets();return this.status("tv");}
   if(action==="restore-presets"){this.restorePresets();this.restoreRadioPresets();return this.status();}
   if(action==="rotation-search"){
    const channel=this.channels.find(c=>c.id===String(value?.id)&&c.kind!=="radio");if(!channel)throw Error("Unknown TV channel");
@@ -774,7 +815,7 @@ class VirtualTV{
    for(const id of [...(c.rotation?.ids||[]),...(c.rotation?.excluded||[])])valid.add(id);
    const clean=values=>[...new Set((Array.isArray(values)?values:[]).filter(id=>typeof id==="string"&&valid.has(id)))];
    const excluded=clean(value.excluded),blocked=new Set(excluded),ids=clean(value.ids).filter(id=>!blocked.has(id));
-   c.rotation={mode,order,ids,excluded};this.persist();return this.status();
+   c.rotation={mode,order,ids,excluded};this.persist();return this.status("tv");
   }
   if(action==="radio-artwork"){const c=this.channels.find(c=>c.id===String(value)&&c.kind==="radio");return this.radioArtwork(c);}
   if(action==="radio-edit"){
@@ -783,7 +824,7 @@ class VirtualTV{
    if(!/^[1-9][0-9]{0,5}$/.test(number)||this.channels.some(x=>x.id!==c.id&&String(x.number)===number))throw Error("Choose an unused positive station number");
    if(this.channels.some(x=>x.id!==c.id&&x.kind==="radio"&&x.network===c.network&&x.name.toLowerCase()===name.toLowerCase()))throw Error("Station name already exists in this network");
    // Keep the original physical folder and ID; imports still match its old name.
-   c.name=name;c.number=number;this.persist();this.radioRevision++;return this.status();
+   c.name=name;c.number=number;this.persist();this.radioRevision++;return this.status("radio");
   }
   if(action==="create-radio"){
    if(this.channels.length>=CHANNEL_LIMIT)throw Error("Station limit reached");
@@ -791,7 +832,7 @@ class VirtualTV{
    if(this.channels.some(c=>c.kind==="radio"&&c.network===network&&c.folderName===name))throw Error("Station already exists");
    const used=new Set(this.channels.map(c=>String(c.number)));let number=100;while(used.has(String(number)))number++;
    const c={id:randomBytes(8).toString("hex"),name,network,folderName:name,number:String(number),kind:"radio",era:"modern",filter:"",anchor:Math.floor(Date.now()/1000)};
-   this.stationFolder(c,true);this.channels.push(c);this.persist();return this.status();
+   this.stationFolder(c,true);this.channels.push(c);this.persist();return this.status("radio");
   }
   if(action==="station-folder"){const c=this.channels.find(c=>c.id===String(value)&&c.kind==="radio");if(!c)throw Error("Unknown radio station");return this.stationFolder(c,true);}
   if(action==="create"){
@@ -802,10 +843,10 @@ class VirtualTV{
    const number=String(Array.from({length:CHANNEL_LIMIT},(_,i)=>901+i).find(i=>!used.has(String(i))));
    const c={id:randomBytes(8).toString("hex"),name,number,kind,era,filter,anchor:Math.floor(Date.now()/1000)};
    // Empty stations remain visible as Off Air until matching media is available.
-   this.channels.push(c);this.persist();return this.status();
+   this.channels.push(c);this.persist();return this.status("tv");
   }
   if(action==="remove"){
-   const id=String(value||"");this.channels=this.channels.filter(c=>c.id!==id);this.persist();return this.status();
+   const id=String(value||""),removed=this.channels.find(c=>c.id===id);this.channels=this.channels.filter(c=>c.id!==id);this.persist();return this.status(removed?.kind==="radio"?"radio":"tv");
   }
   if(action==="refresh"){this.durations={};this.catalogCache=null;this.pathChecks=null;this.failedMedia?.clear();this.persist();return this.status();}
   throw Error("Unknown virtual TV action");
@@ -833,7 +874,8 @@ class VirtualTV{
   if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"});return res.end();}
   if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
-  const initial=this.schedule(this.catalog(),Math.floor(Date.now()/1000));
+  const scope=channel.kind==="radio"?"radio":"tv";
+  const initial=this.schedule(scope==="radio"?[]:await this.catalogAsync(),Math.floor(Date.now()/1000),scope);
   if(!initial.pools.get(channel.id)?.length)return res.writeHead(503).end("Channel has no media");
   const client={res,child:null,stopped:false,token:/^[a-f0-9]{48}$/.test(String(req.headers["x-dk-virtual-token"]||""))?req.headers["x-dk-virtual-token"]:"",programme:null};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
@@ -853,10 +895,10 @@ class VirtualTV{
   };
   const playNext=async()=>{
    if(client.stopped||res.destroyed)return;
-   const now=Date.now()/1000,{pools,plans}=this.schedule(this.catalog(),Math.floor(now));
+   const catalog=scope==="radio"?[]:await this.catalogAsync(),now=Date.now()/1000,{pools,plans}=this.schedule(catalog,Math.floor(now),scope);
    let point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
    if(!point)return fail("No available programmes remain in this station");
-   if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};this.queueDurationSave();const revised=this.schedule(this.catalog(),Math.floor(Date.now()/1000));point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
+   if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};this.queueDurationSave();const revised=this.schedule(scope==="radio"?[]:await this.catalogAsync(),Math.floor(Date.now()/1000),scope);point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
    try{const actual=fs.realpathSync(point.path);if(actual!==point.path||!(channel.kind==="radio"?path.dirname(actual)===this.stationFolder(channel):this.getSources().some(root=>this.inSource(root.path,actual)))||!fs.statSync(actual).isFile())throw Error("missing");}catch(_){return recover(point,"media drive or file missing");}
    if(point.start===previousStart){
     // Avoid starting the next programme before its advertised airtime.

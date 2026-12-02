@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.56.0";
+const VERSION="1.57.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -2746,7 +2746,7 @@ let libraryView={mode:"movie",series:null,season:null,homePage:"home",collection
 let navHistory=[],navIndex=-1,lastNavigationInput=null;
 function recordNavigation(page){
   const entry={page,view:{...libraryView}};
-  const previous=navHistory[navIndex],route=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live,v.dvr]);
+  const previous=navHistory[navIndex],route=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live,v.radio,v.dvr]);
   if(previous?.page===page&&route(previous.view)===route(entry.view)){navHistory[navIndex]=entry;return;}
   navHistory=navHistory.slice(0,navIndex+1);
   navHistory.push(entry);
@@ -2759,7 +2759,7 @@ function recordLibraryView(value){
     season:Number.isInteger(value.season)&&value.season>=0?value.season:null,
     homePage:["home","watch","collections"].includes(value.homePage)?value.homePage:null,
     collectionBrowseId:typeof value.collectionBrowseId==="string"?value.collectionBrowseId.slice(0,180):null,
-    live:value.live===true,dvr:value.dvr===true,
+    live:value.live===true,radio:value.radio===true,dvr:value.dvr===true,
     homeFilters:Object.fromEntries(["query","genre","year","rating","watched","sort"].map(k=>[k,String(value.homeFilters?.[k]||"").slice(0,180)])),
     collectionFilter:{kind:String(value.collectionFilter?.kind||"").slice(0,40),value:String(value.collectionFilter?.value||"").slice(0,180),query:String(value.collectionFilter?.query||"").slice(0,180),saved:value.collectionFilter?.saved===true},
     watchedFilter:String(value.watchedFilter||"").slice(0,40),visibleCount:Math.max(72,Math.min(10000,Number(value.visibleCount)||72)),scroll:Math.max(0,Math.min(1000000,Number(value.scroll)||0))};
@@ -5960,6 +5960,7 @@ function install(originalWindow,originalPlayer){
   if(!originalWindow?.webContents||typeof originalPlayer!=="string")
     throw new Error("Existing DK Kinehall window was not provided");
   installed=true;home=originalWindow;playerFile=originalPlayer;
+  home.webContents.on("render-process-gone",(_event,details)=>{console.error("[DK Kinehall] Library renderer exited:",details);try{fs.appendFileSync(path.join(app.getPath("userData"),"live-tv-crash.log"),new Date().toISOString()+" Library renderer "+JSON.stringify(details)+"\n");}catch(_){}});
   dvrDownloads=new (require("./dvr-center.cjs").DVRCenter)({
     app,dialog,home,getTVFolder:()=>getDVR().folder,
     setTVFolder:folder=>{getDVR().folder=folder;saveDVR();}
@@ -6171,31 +6172,31 @@ function install(originalWindow,originalPlayer){
       const selected=action==="bulk-radio-drop"?{canceled:false,filePaths:Array.isArray(value?.paths)?value.paths.filter(x=>typeof x==="string"&&path.isAbsolute(x)).slice(0,100):[]}:await dialog.showOpenDialog({title:"Choose radio recordings folder",properties:["openDirectory"]});
       if(selected.canceled)return {canceled:true};
       const result=await virtualTV.bulkImportRadio(network,selected.filePaths);
-      return {result,state:await virtualTV.status()};
+      return {result,state:await virtualTV.status("radio")};
     })();
     if(action==="radio-artwork-pick"||action==="radio-artwork-reset")return (async()=>{
       const id=String(value||""),c=virtualTV.channels.find(c=>c.id===id&&c.kind==="radio");if(!c)throw Error("Unknown radio station");
-      if(action==="radio-artwork-reset"){virtualTV.saveRadioArtwork(id,null);return virtualTV.status();}
+      if(action==="radio-artwork-reset"){virtualTV.saveRadioArtwork(id,null);return virtualTV.status("radio");}
       const picked=await dialog.showOpenDialog(home,{title:"Choose radio station artwork",properties:["openFile"],filters:[{name:"Image",extensions:["png","jpg","jpeg","webp"]}]});
-      if(picked.canceled||!picked.filePaths[0])return virtualTV.status();
+      if(picked.canceled||!picked.filePaths[0])return virtualTV.status("radio");
       const file=picked.filePaths[0],st=await fs.promises.lstat(file);
       if(!st.isFile()||st.isSymbolicLink()||st.size>12*1024*1024)throw Error("Choose an image smaller than 12 MB");
       const bytes=await fs.promises.readFile(file);if(bytes.length>12*1024*1024)throw Error("Image too large");
       const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())throw Error("Image could not be decoded");
       const size=image.getSize();if(!size.width||!size.height)throw Error("Invalid image dimensions");
       const ratio=Math.min(1,256/Math.max(size.width,size.height)),png=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:"best"}).toPNG();
-      virtualTV.saveRadioArtwork(id,png);return virtualTV.status();
+      virtualTV.saveRadioArtwork(id,png);return virtualTV.status("radio");
     })();
     if(action==="open-station-folder")return virtualTV.handle("station-folder",value).then(folder=>shell.openPath(folder)).then(error=>{if(error)throw Error(error);return true;});
     if(action==="import-station-media"||action==="drop-station-media")return (async()=>{
       const folder=await virtualTV.handle("station-folder",value?.id);
       const selected=action==="drop-station-media"?{canceled:false,filePaths:Array.isArray(value?.paths)?value.paths.filter(x=>typeof x==="string"&&path.isAbsolute(x)).slice(0,100):[]}:await dialog.showOpenDialog({title:"Add station media",properties:["openFile","multiSelections"],filters:[{name:"Audio and video",extensions:["mp3","flac","m4a","aac","ogg","opus","wav","wma","aiff","aif","alac","mp4","mkv","webm","avi","mov","mpeg","mpg","m4v"]}]});
-      if(selected.canceled)return virtualTV.status();
+      if(selected.canceled)return virtualTV.status("radio");
       for(const file of selected.filePaths){
         if(!/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i.test(file))continue;
         const st=await fs.promises.lstat(file);if(!st.isFile()||st.isSymbolicLink())continue;
         await fs.promises.copyFile(file,path.join(folder,path.basename(file)),fs.constants.COPYFILE_EXCL).catch(e=>{if(e.code!=="EEXIST")throw e;});
-      }return virtualTV.status();
+      }return virtualTV.status("radio");
     })();
     return virtualTV.handle(String(action),value);
   });
@@ -6263,8 +6264,21 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:channel-step",async(event,token,direction)=>{
     if(!onlyPlayer(event)||typeof token!=="string"||!/^[a-f0-9]{48}$/.test(token)||![1,-1].includes(direction))
       throw Error("Antenna navigation rejected");
-    const current=networkGrants.get(token)?.atsc;
-    if(!current)throw Error("No active antenna channel");
+    const entry=networkGrants.get(token),radioChannel=entry?.virtualId&&virtualTV.channels.find(c=>c.id===entry.virtualId&&c.kind==="radio");
+    if(radioChannel){
+      const state=await virtualTV.status("radio"),rows=state.rows.filter(r=>r.radio&&!r.offAir).sort((a,b)=>Number(a.number)-Number(b.number));
+      if(!rows.length)throw Error("No radio stations are on air");
+      const index=rows.findIndex(r=>r.id===radioChannel.id),row=rows[(index+direction+rows.length)%rows.length];
+      if(row.id===radioChannel.id)return {number:row.number,name:row.name};
+      if(networkGrants.size>=256)throw Error("Network media queue is full");
+      const port=await startNetworkProxy(),nextToken=randomBytes(24).toString("hex");
+      networkGrants.set(nextToken,{virtual:row.url,virtualId:row.id,clients:new Set()});
+      const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",programme:row.programme,radio:true,radioArtwork:virtualTV.radioArtwork(virtualTV.channels.find(c=>c.id===row.id))};
+      try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}
+      return {number:row.number,name:row.name};
+    }
+    const current=entry?.atsc;
+    if(!current)throw Error("No active antenna or radio channel");
     const device=current.device,stored=await runAtsc("cached",device,event.sender);
     const channels=stored.channels.filter(r=>r&&/^[0-9]{1,4}[.][0-9]{1,4}$/.test(r.number||"")&&
       r.program>0&&/^[0-9]{7,10}$/.test(r.frequency||""));
@@ -6303,7 +6317,8 @@ function install(originalWindow,originalPlayer){
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
           const detected=kind==="url"?await preflightLiveStream(candidates[i],httpHeaders):null;
           grant=kind==="virtual"?await (async()=>{
-            const status=await virtualTV.status(),row=status.rows.find(r=>r.id===candidates[i]);
+            const channel=virtualTV.channels.find(c=>c.id===candidates[i]);if(!channel)throw Error("Unknown local channel");
+            const status=await virtualTV.status(channel.kind==="radio"?"radio":"tv"),row=status.rows.find(r=>r.id===candidates[i]);
             if(!row||!row.count)throw Error("My TV channel has no indexed media");
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");

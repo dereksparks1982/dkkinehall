@@ -676,10 +676,11 @@
     codecPlayback.position(current()) : media.currentTime;
   const playbackDuration = () => codecPlayback ?
     codecPlayback.duration(current()) : media.duration;
+  const isLiveRadio=item=>item?.networkTransport==="virtual"&&(item.radio===true||item.programme?.kind==="radio");
   const setPlaybackPosition = seconds => {
     cancelNextCountdown();
     const item=current();
-    if (!item) return;
+    if (!item||isLiveRadio(item)) return;
     const value=Math.max(0,Number(seconds)||0);
     item.historyResumeTarget=0;
     if (codecPlayback?.isActive(item))void codecPlayback.seek(item,value);
@@ -1299,7 +1300,9 @@
     byId("playPause").setAttribute("aria-label", isPlaying ? "Pause" : "Play");
     byId("playPause").title = isPlaying ? "Pause" : "Play";
     ["playPause", "stop"].forEach(id => { byId(id).disabled = !item; });
-    const antennaNavigation=item?.kind==="network"&&item.networkTransport==="atsc";
+    const radio=isLiveRadio(item),antennaNavigation=item?.kind==="network"&&(item.networkTransport==="atsc"||radio);
+    byId("rate").disabled=radio;if(radio&&media.playbackRate!==1){media.playbackRate=1;byId("rate").value="1";}
+    if(radio){byId("playPause").title=state.stopped?"Tune in":"Turn radio off";byId("playPause").setAttribute("aria-label",byId("playPause").title);}
     byId("previous").disabled = !antennaNavigation&&(state.current < 0 ||
       (state.current === 0 && !(playbackOrder.loop === "all" && state.queue.length > 1)));
     byId("next").disabled = !antennaNavigation&&(state.current < 0 ||
@@ -3129,6 +3132,7 @@
   });
   const togglePlayback = () => {
     const item=current();if(!item)return;
+    if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else stopCurrent();return;}
     if(isStream(item)&&!state.stopped){
       if(bufferGate||networkRetryTimer!==null||(!media.paused&&!media.ended)||item.networkStarting){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();status("");return;}
       item.autoplayRequested=true;item.streamPrimed=false;
@@ -4537,12 +4541,12 @@
       if(!grant?.token||!grant?.src)return;
       deferStartup=false;settingsDetails.open=false;
       const item=makeNetworkItem(grant,payload.name||"Live TV",false);
-      item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;if(grant.transport==="virtual")item.programme=grant.programme||null;
+      item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
       // Channel surfing replaces the last antenna programme in Up Next.
       // Let load() clean up the old stream first, then remove its queue entry.
-      if(payload.surf&&index>0&&state.queue[index-1]?.networkTransport==="atsc"){
+      if(payload.surf&&index>0&&(state.queue[index-1]?.networkTransport==="atsc"||isLiveRadio(state.queue[index-1]))){
         state.queue.splice(index-1,1);state.current--;renderQueue();updateButtons();
       }
     });
@@ -5472,7 +5476,7 @@
   let antennaStepBusy=false;
   const surfAntenna=direction=>{
     const item=current();
-    if(item?.networkTransport!=="atsc")return false;
+    if(item?.networkTransport!=="atsc"&&!isLiveRadio(item))return false;
     if(antennaStepBusy)return true;
     if(!window.DKLibraryBridge?.liveTvChannelStep){status("Antenna channel controls unavailable. Update Kinehall.");return true;}
     antennaStepBusy=true;
@@ -5497,13 +5501,14 @@
   });
   const skipTen = delta => {
     const length=playbackDuration();
-    if(!current()||state.stopped||!Number.isFinite(length)||length<=0)return;
+    if(!current()||isLiveRadio(current())||state.stopped||!Number.isFinite(length)||length<=0)return;
     setPlaybackPosition(Math.max(0,Math.min(length,playbackSeconds()+delta)));
     updateTime();
   };
   byId("rewind10").addEventListener("click", () => skipTen(-10));
   byId("forward10").addEventListener("click", () => skipTen(10));
   byId("seek").addEventListener("input", event => {
+    if(isLiveRadio(current()))return;
     const length=playbackDuration();
     if(!Number.isFinite(length)||length<=0)return;
     if(!codecPlayback?.isActive(current()))
@@ -5514,6 +5519,7 @@
   // Restart a native-transcoded stream only after the user releases the
   // seek bar, not continuously for each thumb movement.
   byId("seek").addEventListener("change",event=>{
+    if(isLiveRadio(current()))return;
     if(codecPlayback?.isActive(current())){
       const length=playbackDuration();
       if(Number.isFinite(length)&&length>0)
@@ -6792,7 +6798,7 @@
     applyVolume();
     showVolumeOverlay();
   });
-  byId("rate").addEventListener("change", event => { media.playbackRate = Number(event.target.value); });
+  byId("rate").addEventListener("change", event => { if(isLiveRadio(current())){event.target.value="1";media.playbackRate=1;return;}media.playbackRate = Number(event.target.value); });
 
   // Opt-in session sleep timer, grouped in the existing Player settings.
   // Stop goes through the original Stop button to preserve resume/history.

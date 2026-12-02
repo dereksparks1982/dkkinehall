@@ -1,3 +1,9 @@
+# DK Kinehall 1.57.0 development build
+
+Independent Radio sidebar, on-demand television/radio schedule scopes, async catalogue checks, bounded scheduling, deduplicated requests and live-only radio controls. Native renderer-exit diagnostics. AM/FM source audit completed; hardware receiver integration pending. Installed verification pending.
+
+---
+
 # DK Kinehall 1.56.0 development build
 
 My Radio station-specific original artwork, user-selected local artwork, display-name and number editing with preserved folder identities, and dedicated vintage radio face for audio-only broadcasts. Reuses the existing optional spectrum/waveform visualization and Player transport. Corrects stale native displayed version and README version. Installed verification and tagging remain pending.

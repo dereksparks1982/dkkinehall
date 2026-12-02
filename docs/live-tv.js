@@ -191,12 +191,19 @@ function render(){
  mode==="world"?all.filter(x=>x.kind==="url"&&(!country||x.country===country)):all;
  if(mode==="radio")paintRadioTabs();
  rows=[...new Map(rows.map(x=>[entryKey(x),x])).values()];
+ // Count the loaded source/network before search, category, availability or rendering caps.
+ const total=rows.length;
  syncFilters(rows);
  if(categoryFilter)rows=rows.filter(x=>x.categories?.includes(categoryFilter)||x.group===categoryFilter);
  if(languageFilter)rows=rows.filter(x=>x.languages?.includes(languageFilter));
  if(query)rows=rows.filter(x=>normalize((x.number||"")+" "+x.name+" "+(x.country||"")+" "+(x.country?countryLabel(x.country):"")+" "+(x.group||"")+" "+(x.region||"")+" "+(x.network||"")+" "+(x.categories||[]).join(" ")).includes(query));
  for(const tile of panel.querySelectorAll(".dk-live-tile")){tile.setAttribute("aria-pressed",String(tile.classList.contains("dk-live-"+(mode==="antenna"?"scan":mode))));}
  heading.textContent=mode==="recent"?tr("Recently opened channels","Недавно открытые каналы"):mode==="saved"?tr("Saved Channels","Избранные каналы"):mode==="us"?tr("U.S. Digital TV","Цифровое ТВ США"):mode==="free"?tr("Free TV","Бесплатное ТВ"):mode==="antenna"?tr("Antenna TV","Эфирное ТВ"):mode==="virtual"?"My TV":mode==="radio"?"My Radio":mode==="mine"?tr("Imported Channels","Мои каналы"):mode==="world"?tr("World TV","Мировое телевидение"):tr("Channel Guide","Телепрограмма");
+ if(mode==="radio")heading.textContent="Radio Stations ("+total.toLocaleString("en-US")+")";
+ else if(mode==="virtual")heading.textContent="My TV Channels ("+total.toLocaleString("en-US")+")";
+ else if(["us","free","world","mine"].includes(mode))heading.textContent="IPTV Channels ("+total.toLocaleString("en-US")+")";
+ else if(mode==="antenna")heading.textContent="Antenna TV ("+total.toLocaleString("en-US")+")";
+ else heading.textContent+=" ("+total.toLocaleString("en-US")+")";
  const candidates=rows;logoObserver?.disconnect();checkObserver?.disconnect();logoGeneration++;logoQueue=[];checkQueue=[];
  if(availableOnly){rows=rows.filter(x=>x.kind==="atsc"||x.kind==="tuner"||x.kind==="virtual"||["working","reachable"].includes(checks.get(x.url)?.state));for(const row of candidates.slice(0,60))if(row.kind==="url"&&!checks.has(row.url))enqueueCheck(row.url,null); }
  grid.replaceChildren();

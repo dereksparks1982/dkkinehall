@@ -1903,3 +1903,6 @@ html.dk-standalone .library-shell.dk-cinema:has(>main.dk-live-active){box-sizing
 html.dk-standalone .library-shell.dk-cinema>main.dk-live-active{box-sizing:border-box;display:flex;flex-direction:column;grid-column:2;grid-row:1!important;min-width:0;min-height:0;width:100%;max-width:none;overflow:hidden;margin:0!important;padding:0!important;}
 html.dk-standalone .library-shell.dk-cinema>main.dk-live-active>:not(#liveTvPanel){display:none!important;}
 html.dk-standalone body:has(main.dk-live-active){overflow:hidden;}
+
+/* Persistent library total directly below the scan notice, not the hidden top bar. */
+html.dk-standalone .dk-cinema #dkLibraryTitleTotal:not([hidden]){display:block;min-width:0;margin:5px 0 9px;padding:0;border:0;border-radius:0;background:transparent;text-align:left;color:#f5f7fb;font-size:1.1rem;font-weight:750;line-height:1.4;font-variant-numeric:tabular-nums;}

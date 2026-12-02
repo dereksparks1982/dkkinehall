@@ -200,3 +200,6 @@ html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-notice{flex:none;ma
 html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-grid{flex:1 1 0;min-height:0;min-width:0;overflow:auto;margin:0;padding:0;}
 html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-grid.dk-classic-active{display:flex;flex-direction:column;overflow:hidden;}
 html.dk-standalone body #liveTvPanel .dk-radio-network-tabs button[aria-pressed=true]{background:#fff!important;color:#132b48!important;}
+
+/* Keep the source total on the left, beneath status and above guide content. */
+html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:1 0 100%;margin:0;text-align:left;font-variant-numeric:tabular-nums;font-weight:750;}

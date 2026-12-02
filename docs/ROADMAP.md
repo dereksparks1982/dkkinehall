@@ -1,3 +1,7 @@
+# 1.64.0 Library and channel totals (2026-12-02)
+
+Move the existing Movies and TV Shows count out of the hidden top bar to a plain left-aligned heading beneath scan status. Count eligible movie IDs and distinct TV series, not episodes. The existing Live TV/Radio guide heading displays source/network totals before text, category, availability and rendering filters: Radio Stations, My TV Channels, IPTV Channels and Antenna TV. No extra episode or on/off-air counters. Library totals update when the scan publishes indexed entries, not while unindexed files are merely discovered. No other feature changes. Prior rejected repairs still require installed acceptance; no release certification.
+
 # 1.63.0 rejected-build repair (2026-12-02)
 
 Live TV and Radio TV inherit Studio/DVR flush workspace with internal guide scrolling. My TV batches asynchronous catalogue path checks and reuses verified paths for five minutes; tune-time verification remains. Guide requests cover 250 sorted channels with increased alias budget and additional published FAST/US XMLTV endpoints. Radio artwork uses 24 explicit source mappings to nyxn3t/GTA-Car-Radio at b68de110598ffbeedc2906393aa3844d2719e54b; downloads are queued and cached locally. Original artwork belongs to Rockstar, not DK, and is not redistributed in this repository. Unmapped stations retain Wiki/custom artwork options. Installed artwork, full guide coverage, real tuner, schedule and layout acceptance remain pending. No station recordings or rotations modified.

@@ -3239,7 +3239,8 @@ function setupCinema(){
   }
  }
  titleCount.hidden=true;titleCount.setAttribute("aria-label","Library title count");
- titleLine.append(heading,titleCount);top.prepend(titleLine);
+ titleLine.append(heading);top.prepend(titleLine);
+ titleCount.id="dkLibraryTitleTotal";titleCount.setAttribute("role","heading");titleCount.setAttribute("aria-level","2");$("libraryStatus").after(titleCount);
  const addFolder=cinemaButton("+ Add Folder","+ Add Folder",()=>void chooseFolder(mode),"btn dk-cinema-add-folder");
  addFolder.id="dkCinemaAddFolder";addFolder.hidden=true;addFolder.setAttribute("aria-label","Add media folder");
  // Both actions appear beside each other, only on Movies and TV pages.
@@ -3358,8 +3359,9 @@ function syncCinema(){
  // source records and use the existing series grouping; never mutate data.
  n.titleCount.hidden=home||watch||collections||live||studioOpen;
  if(!n.titleCount.hidden){
-  const titles=all.filter(row=>row.kind===mode&&cinemaEligible(row));
-  n.titleCount.textContent=String(mode==="tv"?uniqueSeries(titles).length:titles.length);
+  const titles=all.filter(row=>row.kind===mode&&cinemaEligible(row)&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived);
+  const total=mode==="tv"?uniqueSeries(titles).length:new Set(titles.map(row=>row.id)).size;
+  n.titleCount.textContent=(mode==="tv"?"TV Shows":"Movies")+" ("+total.toLocaleString("en-US")+")";
  }
  const settingsOpen=Boolean(document.getElementById("dkInlineLibrarySettings")?.open);
  const skinsOpen=Boolean(document.getElementById("dkStudioSkins")?.open);

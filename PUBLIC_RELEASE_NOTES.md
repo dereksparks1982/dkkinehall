@@ -1,3 +1,9 @@
+# DK Kinehall 1.64.0 development build
+
+Persistent left-aligned movie, TV series, radio station, My TV and IPTV counts. No episode or on/off-air totals. Existing playback and guide code retained. Prior acceptance remains pending.
+
+---
+
 # DK Kinehall 1.63.0 development repair
 
 Flush Live TV and Radio TV layout, batched local catalogue checks, broader guide sources, and direct artwork sources for 24 GTA stations. Installed results not verified.

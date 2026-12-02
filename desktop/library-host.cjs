@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.66.0";
+const VERSION="1.67.0";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
 const sourceFile=()=>path.join(app.getPath("userData"),"library-sources-v1.json");
@@ -3720,7 +3720,7 @@ async function metadataRequest(raw,kind){
     approvedCinemetaCatalog(url)||
     (h==="v3-cinemeta.strem.io"&&/^\/meta\/(?:movie|series)\/tt\d{6,11}\.json$/.test(url.pathname)&&!url.search)||
     (h==="itunes.apple.com"&&url.pathname==="/search")||
-    (h==="api.tvmaze.com"&&(/^\/search\/shows$/.test(url.pathname)||/^\/shows\/\d+\/episodes$/.test(url.pathname))));
+    (h==="api.tvmaze.com"&&(/^\/search\/shows$/.test(url.pathname)||/^\/shows\/\d+(?:\/episodes)?$/.test(url.pathname))));
   const image=kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(h)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(h));
   if(url.protocol!=="https:"||url.username||url.password||url.port||(!json&&!image))throw Error("Metadata provider rejected");
   if((metadataBackoff.get(h)||0)>Date.now())return {ok:false,status:503};

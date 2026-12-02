@@ -1,3 +1,9 @@
+# DK Kinehall 1.67.0 development build
+
+Home Stop Scan, title totals, scroll reset, inline toolbar counts, independent metadata refresh and TVmaze series-first match. Manual metadata locks retained during scan writes. Installed acceptance pending.
+
+---
+
 # DK Kinehall 1.66.0 development repair
 
 Radio and Live TV Grid Guide, Channel Cards and Channel List sizing repaired; stale network filters cleared. Existing radio playback unchanged. Chromium layout fixture and syntax checks passed; installed visual acceptance pending.

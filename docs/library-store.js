@@ -94,7 +94,8 @@ async function putBatch(table,rows){
       request.onsuccess=()=>{
         const live=request.result;
         if(live?.userHidden) return;
-        s.put(live?{...row,position:live.position||0,duration:live.duration||0,
+        const protectedMeta={};if(live&&live.kind===row.kind){for(const key of ["manualMatch","manualFields","localizations","jellyfinIdentity"])if(live[key]!==undefined)protectedMeta[key]=live[key];if(live.manualMatch||live.manualFields){for(const key of ["title","year","episodeTitle","episodeDetails","episodeDescription","metadataVerified","movieDetails","movieProvider","movieMetadataVerified"])if(live[key]!==undefined)protectedMeta[key]=live[key];}}
+        s.put(live?{...row,...protectedMeta,position:live.position||0,duration:live.duration||0,
           lastPlayed:live.lastPlayed||0,completed:!!live.completed,continueHidden:!!live.continueHidden,watchedSeconds:live.watchedSeconds,sequenceStartedAt:live.sequenceStartedAt,continueSelectedAt:live.continueSelectedAt,watchResetAt:live.watchResetAt,watchedChangedAt:live.watchedChangedAt}:row);
       };
     }

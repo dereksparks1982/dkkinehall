@@ -295,13 +295,17 @@
      gate=task.then(()=>undefined,()=>undefined);
      return task;
    }
+   const seriesCache=new Map();
+   function seriesRecord(show){if(!show||!Number.isSafeInteger(show.id))return null;const art=allowedImage(show.image?.original||show.image?.medium,"TVmaze"),year=Number(String(show.premiered||"").slice(0,4))||null;return {title:show.name,year,provider:"TVmaze",providerIds:{Tvmaze:String(show.id)},seriesUrl:art,url:art,details:{description:String(show.summary||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim(),genres:show.genres||[],rating:show.rating?.average||null},credit:allowedCredit(show.url,"TVmaze")||"https://www.tvmaze.com"};}
+   async function searchSeries(title,year){if(!enabled()||!String(title||"").trim())return [];const list=await request(TV+"/search/shows?q="+encodeURIComponent(title));return (Array.isArray(list)?list:[]).map(x=>seriesRecord(x.show)).filter(x=>x&&(!year||x.year===Number(year))).slice(0,20);}
+   async function series(title,{id,year}={}){if(!enabled()||!title)return null;const key=normalize(title)+":"+(id||year||"");if(seriesCache.has(key))return seriesCache.get(key);const task=(async()=>{const list=await request(TV+"/search/shows?q="+encodeURIComponent(title));let show=id?(Array.isArray(list)?list:[]).find(x=>String(x.show?.id)===String(id))?.show:findShow({series:title,year},list);if(!show&&!id&&normalize(title)==="alf"&&!year)show=findShow({series:title,year:1986},list);if(!show&&id&&/^\d+$/.test(String(id)))show=await request(TV+"/shows/"+id);return seriesRecord(show);})();seriesCache.set(key,task);const result=await task;if(!result)seriesCache.delete(key);return result;}
    async function tvEpisode(info){
      const key=normalize(info.series)+":"+(info.year||"");
      if(!searchTV.has(key)){
        searchTV.set(key,request(TV+"/search/shows?q="+encodeURIComponent(["popeye the sailor","popeye"].includes(normalize(info.series))?"Popeye":info.series))
          .then(list=>findShow(info,list)));
      }
-     let show=await searchTV.get(key);
+     let show=await searchTV.get(key);if(!show)searchTV.delete(key);
      // A compact alternate query helps with dot-separated and unhyphenated
      // filenames, without accepting an ambiguous result.
      if(!show){
@@ -316,7 +320,7 @@
      if(!show||!Number.isSafeInteger(show.id)||show.id<=0)return null;
      if(!episodesTV.has(show.id))
        episodesTV.set(show.id,request(TV+"/shows/"+show.id+"/episodes"));
-     const episodes=await episodesTV.get(show.id);
+     const episodes=await episodesTV.get(show.id);if(!Array.isArray(episodes))episodesTV.delete(show.id);
      const rows=Array.isArray(episodes)?episodes:[];
      let episode=rows.find(x=>x&&x.season===info.season&&x.number===info.episode);
      if(show.id===6496){
@@ -575,9 +579,9 @@
      return {kind:"movie",title:movie.name,year:Number(String(movie.year||movie.releaseInfo||movie.released||"").slice(0,4))||info.year,series:null,season:null,episode:null,episodeTitle:"",provider:"Cinemeta"};
    }
    function clear(){
-     searchTV.clear();episodesTV.clear();searchTM.clear();searchApple.clear();searchCinema.clear();movieDetailCache.clear();
+     seriesCache.clear();searchTV.clear();episodesTV.clear();searchTM.clear();searchApple.clear();searchCinema.clear();movieDetailCache.clear();
    }
-   return {find,episodeTitle,classifyMedia,clear};
+   return {find,series,searchSeries,episodeTitle,classifyMedia,clear};
  }
  return {normalize,parseFilename,findExact,findShow,allowedImage,allowedCredit,applePoster,pickAppleMovie,pickCinemetaMovie,create};
 });

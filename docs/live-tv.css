@@ -202,7 +202,7 @@ html.dk-standalone main.dk-live-active #liveTvPanel>.dk-live-grid.dk-classic-act
 html.dk-standalone body #liveTvPanel .dk-radio-network-tabs button[aria-pressed=true]{background:#fff!important;color:#132b48!important;}
 
 /* Keep the source total on the left, beneath status and above guide content. */
-html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:1 0 100%;margin:0;text-align:left;font-variant-numeric:tabular-nums;font-weight:750;}
+html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:0 0 auto;margin:0 auto 0 0;text-align:left;font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap;}
 
 /* Full-workspace guide: give all three modes definite cross-axis sizes. */
 #liveTvPanel>.dk-live-grid{width:100%;box-sizing:border-box;align-self:stretch;}

@@ -1913,3 +1913,12 @@ html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.sect
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions button.dk-cinema-rescan.dk-scan-running{background:#8b2332!important;border-color:#c75a68!important;}
 html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions button.dk-library-view-choice{width:48px!important;min-width:48px!important;height:46px!important;min-height:46px!important;font-size:25px!important;}
 @media(max-width:900px){html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions{gap:5px;}html.dk-standalone body:has(.library-shell) .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions button:is(.dk-cinema-add-folder,.dk-cinema-rescan,.dk-cinema-clear-folder,.dk-cinema-forget-folder){width:132px!important;min-width:132px!important;font-size:16px!important;}}
+
+/* One collection header row: count left, all actions right. */
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center!important;gap:8px;}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading>#dkLibraryTitleTotal{grid-column:1;grid-row:1;align-self:center;white-space:nowrap;font-size:clamp(15px,1.5vw,20px);}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions{grid-column:2;grid-row:1;flex-wrap:nowrap;min-width:0;max-width:none;}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions button:is(.dk-cinema-add-folder,.dk-cinema-rescan,.dk-cinema-clear-folder,.dk-cinema-forget-folder){width:clamp(85px,10vw,154px)!important;min-width:0!important;font-size:clamp(12px,1.15vw,17px)!important;}
+html.dk-standalone body .dk-cinema #dkCinemaCollection>.section-heading>.dk-library-title-actions button.dk-library-view-choice{width:40px!important;min-width:40px!important;}
+html.dk-standalone body #libraryStatus.dk-home-scan-stop{display:flex!important;align-items:center;justify-content:space-between;gap:12px;}
+html.dk-standalone body:has(.library-shell) #libraryStatus #dkHomeScanStop{flex:0 0 auto;background:#8b2332!important;color:#fff!important;border:1px solid #d46b78!important;font-size:17px!important;font-weight:750!important;min-height:40px;padding:6px 16px;}

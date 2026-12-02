@@ -92,7 +92,7 @@ const imageUrls=new Set();
 const imageQueue=[],activeArtwork=new Map();
 let artworkBusy=0;
 const MAX_LOOKUPS=2,ARTWORK_LIMIT=1200;
-let networkArtworkCount=0;
+let networkArtworkCount=0,artworkBudgetAt=Date.now();
 let networkTitleCount=0;
 const TITLE_LOOKUP_LIMIT=400;
 let legacyResume={},legacyProgressById=new Map();
@@ -134,6 +134,7 @@ const status=(en,ru=null,error=false)=>{
   node.classList.toggle("dk-status-determinate",!!known);
   node.style.setProperty("--dk-status-progress",known?(100*current/total)+"%":"32%");
   node.setAttribute("role",error?"alert":"status");
+  syncHomeScanStop();
   if(error&&!operation){
     // The previous 12px red status was illegible over movie artwork.
     // Keep playback errors visible long enough to read, then fade them.
@@ -598,12 +599,13 @@ async function findArtwork(row,id,series=false,force=false){
   if(jfRevision)jfChecked.set(id,jfRevision);
   if(!navigator.onLine&&!force)return cache?.blob||null;
   if(nativeBridge&&!force&&artAttempted.has(id))return cache?.blob||null;
-  if(nativeBridge&&!force)artAttempted.add(id);
+  if(nativeBridge&&!force){artAttempted.add(id);setTimeout(()=>artAttempted.delete(id),120000);}
+  if(networkArtworkCount>=ARTWORK_LIMIT&&Date.now()-artworkBudgetAt>600000){networkArtworkCount=0;networkTitleCount=0;artworkBudgetAt=Date.now();}
   // Local Jellyfin catalog is preferred when explicitly configured. Failure
   // leaves the existing provider pipeline and cached art intact.
   const jellyfin=await jellyfinArtwork(row,id,series,force);
   if(jellyfin)return jellyfin;
-  if((await store.item(row.id))?.manualMatch)return cache?.blob||null;
+  const latest=await store.item(row.id);if(latest?.manualMatch&&!(series&&row.kind==="tv"&&latest.manualMatch.providerIds?.Tvmaze))return cache?.blob||null;
   let movieResult=null;
   // Native movie metadata is fetched independently of local and cached art.
   if(nativeBridge&&row.kind==="movie"&&(force||!row.movieDetails)&&
@@ -636,7 +638,8 @@ async function findArtwork(row,id,series=false,force=false){
   try{
     const excluded=[];
     for(let attempt=0;attempt<(row.kind==="movie"&&nativeBridge?3:1);attempt++){
-    const result=attempt===0&&movieResult?movieResult:await artworkFinder.find(metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
+    const result=series&&row.kind==="tv"?await artworkFinder.series(row.series||row.title,{id:latest?.manualMatch?.providerIds?.Tvmaze}):attempt===0&&movieResult?movieResult:await artworkFinder.find(metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
+    if(series&&row.kind==="tv"&&result?.title)await store.saveHierarchyMetadata(id,{title:result.title,year:result.year,details:result.details,provider:result.provider,providerIds:result.providerIds});
     if(result?.provider)excluded.push(result.provider);
     else if(!result)break;
     // Episode cards use episode stills; the series grid uses series art.
@@ -796,12 +799,12 @@ function configureContextActions(row,fromContinue=false,seriesOnly=false,fromNex
   $("movieDetailsAction").hidden=false;
   $("movieDetailsAction").textContent=row.kind==="movie"?say("Movie Details","О фильме"):seriesOnly?say("Series Details","О сериале"):say("Episode Details","О серии");
   $("refreshMovieMetadata").hidden=!["movie","tv"].includes(row.kind);
-  $("refreshMovieMetadata").disabled=scanning||maintaining;
+  $("refreshMovieMetadata").disabled=false;
   $("fixMatch").hidden=!["movie","tv"].includes(row.kind);
-  $("fixMatch").disabled=scanning||maintaining;
-  $("editLocalMetadata").hidden=false; $("editLocalMetadata").disabled=scanning||maintaining;
-  $("chooseArtwork").hidden=false; $("chooseArtwork").disabled=scanning||maintaining;
-  $("chooseBackground").hidden=row.kind!=="movie"&&!seriesOnly; $("chooseBackground").disabled=scanning||maintaining; $("chooseBackground").textContent=say("Choose Background","Выбрать фон");
+  $("fixMatch").disabled=false;
+  $("editLocalMetadata").hidden=false; $("editLocalMetadata").disabled=false;
+  $("chooseArtwork").hidden=false; $("chooseArtwork").disabled=false;
+  $("chooseBackground").hidden=row.kind!=="movie"&&!seriesOnly; $("chooseBackground").disabled=false; $("chooseBackground").textContent=say("Choose Background","Выбрать фон");
   $("reclassifyMedia").hidden=seriesOnly; $("reclassifyMedia").disabled=scanning||maintaining;
   $("reclassifyMedia").textContent=row.kind==="tv"?say("Move to Movies","Перенести в фильмы"):say("Move to TV Shows","Перенести в сериалы");
   $("removeContinueWatching").hidden=seriesOnly||!fromContinue;
@@ -1114,12 +1117,18 @@ async function showMovieDetails(row=contextRow,series=contextSeries){
     if(revision===fileInfoRevision&&detailMovieId===latest.id&&$("movieDetailsDialog").open)showFileFields(latest);
   }
 }
+const manualRefreshes=new Set();
+async function refreshSingleMetadata(row,series=false){
+ const id=artId(row,series);if(manualRefreshes.has(id))return;manualRefreshes.add(id);
+ try{artworkFinder?.clear();artAttempted.delete(id);titleAttempted.delete(row.id);while(activeArtwork.has(id))await new Promise(r=>setTimeout(r,80));const current=await store.item(row.id);if(!current||current.userHidden)return;
+ const result=await findArtwork(current,id,series,true);await render();if(!scanning&&!maintaining)status(result?"Metadata refreshed.":"Metadata search completed; no new artwork available.");
+ }catch(e){if(!scanning&&!maintaining)status("Metadata refresh failed: "+String(e.message||e).slice(0,150),null,true);}finally{manualRefreshes.delete(id);}
+}
 async function refreshSelection(){
   const row=contextRow,series=contextSeries;hideContextMenu();
   if(!row||!["movie","tv"].includes(row.kind))return;
-  if(scanning||maintaining)return status("Stop the current library operation first.","Сначала остановите текущую операцию.",true);
   if(!navigator.onLine)return status("Metadata refresh requires an internet connection.","Для обновления данных требуется интернет.",true);
-  await libraryMaintenance("refresh",{row,series});
+  await refreshSingleMetadata(row,series);
 }
 async function markHistory(rows,watched){
   if(!rows.length)return;
@@ -1764,7 +1773,15 @@ function showScanIssues(errors){
     list.append(fragment);
   };
 }
+function syncHomeScanStop(){
+ const node=$("libraryStatus");if(!node)return;
+ let button=$("dkHomeScanStop");const show=scanning&&homePage==="home"&&!cinema?.main.classList.contains("dk-live-active")&&!cinema?.main.classList.contains("dk-dvr-active")&&!$("dkStudio")?.open;
+ if(!show){button?.remove();node.classList.remove("dk-home-scan-stop");return;}
+ if(!button){button=create("button","btn","Stop Scan");button.id="dkHomeScanStop";button.type="button";button.onclick=()=>{if(scanning)void scan(true);};node.append(button);}
+ node.classList.add("dk-home-scan-stop");button.disabled=!!controller?.signal.aborted;
+}
 function syncScanButton(){
+ syncHomeScanStop();
  const button=cinema?.rescan;
  if(!button)return;
  const label=scanning?"Stop Scan":mode==="tv"?"Scan TV":"Scan Movies";
@@ -2137,6 +2154,7 @@ async function showFixMatch(){
   const message=create("p","helper",say("Search the metadata engine and choose the correct title. For TV, this changes the entire series.","Найдите правильное название. Для телесериала изменяется весь сериал."));
   message.setAttribute("role","status");
   const results=create("div","dk-fix-match-results");let busy=false;
+  async function directSeriesChoices(){if(row.kind!=="tv"||!artworkFinder?.searchSeries)return;const choices=await artworkFinder.searchSeries(name.value.trim(),year.value);for(const choice of choices){const b=create("button","btn",choice.title+(choice.year?" ("+choice.year+")":"")+" · TVmaze");b.type="button";b.onclick=async()=>{if(busy)return;setBusy(true);try{const entries=(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesKey(row.series)&&x.nativeRoot===row.nativeRoot);for(const entry of entries)await store.updateMetadata(entry.id,{manualMatch:{providerIds:choice.providerIds,title:choice.title,year:choice.year}});await store.saveHierarchyMetadata(artId(row,true),choice,true);dialog.close();await refreshSingleMetadata(row,true);}catch(e){message.textContent="Could not save match: "+String(e.message||e);setBusy(false);}};results.append(b);}}
   const params={id:row.id,path:row.nativePath,type:row.kind==="movie"?"Movie":"Series"};
   const setBusy=value=>{busy=value;search.disabled=value;close.disabled=value;name.disabled=value;year.disabled=value;for(const button of results.querySelectorAll("button"))button.disabled=value;};
   close.addEventListener("click",()=>{if(!busy)dialog.close();});
@@ -2146,7 +2164,8 @@ async function showFixMatch(){
   form.addEventListener("submit",async event=>{
     event.preventDefault();if(busy)return;results.replaceChildren();setBusy(true);message.textContent=say("Searching…","Поиск…");
     try{
-      const data=await jfCall("search",{...params,name:name.value.trim(),year:year.value});
+      if(row.kind==="tv"){await directSeriesChoices();}
+      let data={choices:[]};try{data=await jfCall("search",{...params,name:name.value.trim(),year:year.value});}catch(e){if(!results.children.length)throw e;}
       for(const choice of data.choices||[]){
         const button=create("button","btn",choice.name+(choice.year?" ("+choice.year+")":""));button.type="button";
         button.addEventListener("click",async()=>{
@@ -2160,7 +2179,7 @@ async function showFixMatch(){
               artAttempted.delete(artId(entry));titleAttempted.delete(entry.id);
             }
             artAttempted.delete(artId(row,true));jfRevision++;
-            setBusy(false);dialog.close();await libraryMaintenance("refresh",{row,series:row.kind==="tv"});
+            setBusy(false);dialog.close();await refreshSingleMetadata(row,row.kind==="tv");
           }catch(_){message.textContent=say("Could not apply match. Search again or wait for the metadata scan.","Не удалось применить совпадение. Повторите поиск или дождитесь завершения сканирования.");setBusy(false);}
         });
         results.append(button);
@@ -2824,7 +2843,8 @@ async function discover(ticket,kind="movie"){
 }
 function navigateCinema(page){
  $("dkStudio")?.close();
- window.DKLiveTV?.close();window.DKDVR?.close();clearFeature();homeSearchOpen=false;homePage=page;collectionBrowseId=null;selectedSeries=null;selectedSeason=null;visibleCount=72;collectionFilter={kind:"",value:"",query:"",saved:false};void render();
+ window.DKLiveTV?.close();window.DKDVR?.close();clearFeature();homeSearchOpen=false;homePage=page;collectionBrowseId=null;selectedSeries=null;selectedSeason=null;visibleCount=72;collectionFilter={kind:"",value:"",query:"",saved:false};
+ const scrollHome=()=>{if(page!=="home"||homePage!=="home")return;window.scrollTo(0,0);if(document.scrollingElement)document.scrollingElement.scrollTop=0;if(cinema?.main)cinema.main.scrollTop=0;};scrollHome();void render().then(()=>requestAnimationFrame(scrollHome));
 }
 
 const studioKey="dk-kinehall.studio.projects.v1";
@@ -3379,7 +3399,7 @@ function syncCinema(){
  setOptions("rating",say("Rating","Рейтинг"),[["",say("Any rating","Любой рейтинг")],["6","6+"],["7","7+"],["8","8+"],["9","9+"]]);
  setOptions("watched",say("Viewing status","Статус просмотра"),[["",say("All statuses","Все статусы")],["watched",say("Watched","Просмотрено")],["unwatched",say("Unwatched","Не просмотрено")],["progress",say("In progress","В процессе")]]);
  setOptions("sort",say("Sort","Сортировка"),[["title",say("Title A–Z","Название А–Я")],["reverse",say("Title Z–A","Название Я–А")],["year",say("Year","Год")],["rating",say("Rating","Рейтинг")],["played",say("Last watched","Последний просмотр")]]);
- n.reset.textContent=say("Clear Filters","Сбросить фильтры");n.movies.title.textContent=watch?"Favorite Movies":say("Your Movies","Ваши фильмы");n.tv.title.textContent=watch?"Favorite TV Shows":say("Your TV Shows","Ваши сериалы");n.episodes.list.parentElement.hidden=!watch;
+ n.reset.textContent=say("Clear Filters","Сбросить фильтры");const eligible=all.filter(r=>cinemaEligible(r)&&!r.missing&&!r.unavailable&&!r.userHidden&&!r.scopeExcluded&&!r.resetArchived);n.movies.title.textContent=watch?"Favorite Movies":"Movies ("+new Set(eligible.filter(r=>r.kind==="movie").map(r=>r.id)).size.toLocaleString("en-US")+")";n.tv.title.textContent=watch?"Favorite TV Shows":"TV Shows ("+uniqueSeries(eligible.filter(r=>r.kind==="tv")).length.toLocaleString("en-US")+")";n.episodes.list.parentElement.hidden=!watch;
  for(const x of [n.movies,n.tv,n.episodes])x.apply();
 }
 let collectionBrowseId=null,collectionFetchAt=0,collectionFetchBusy=false,collectionFetchError=false;

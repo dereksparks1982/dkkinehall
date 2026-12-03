@@ -1,6 +1,6 @@
 {
-  "name": "DK Kinehall",
-  "short_name": "DK Kinehall",
+  "name": "DK Media Window",
+  "short_name": "DK Media Window",
   "description": "Free browser video and audio player from DK Softworks",
   "start_url": "./library.html",
   "scope": "./",

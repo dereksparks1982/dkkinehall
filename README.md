@@ -1,4 +1,4 @@
-# DK Kinehall
+# DK Media Window
 
 **Every era. Every format. One player.**
 
@@ -9,6 +9,8 @@
 ![DK Kinehall player interface](assets/images/Screenshot%20From%202026-11-30%2002-41-33.png)
 
 ## Features
+
+- **1.132.0:** Public application name is now DK Media Window, formerly DK Kinehall; the approved gold icon, Windows workspace, existing installation/executable, repository, application IDs and data remain compatible. Each rotating tile owns an independent timer: most 24–48 seconds, Discover 35–60 seconds, Continue Watching 10 seconds in shelf order, live television 90 seconds of playback, Player snapshots 4 seconds. Small previous/next controls appear on hover or keyboard focus, with bounded history and no layout changes. Live TV can revisit recent channels; Player remains a live snapshot rather than a slideshow. Native visual/playback acceptance pending.
 
 - **Metro 1.131.0:** Library live tile cycles through the complete eligible movie and TV episode catalogue; left-click opens Library and right-click opens the shown title. Player live tile uses the current decoded picture, station art or cached library artwork, updating every four seconds while Windows is visible; click returns to Player and its menu includes Stop playback. Radio TV and Live TV preview clicks tune in the existing player without leaving the guide, select the exact channel and scroll to it. Existing dashboard geometry and preferences remain unchanged. Native visual/playback acceptance pending.
 

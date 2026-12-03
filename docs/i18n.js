@@ -998,16 +998,16 @@
     // desktop application "Web". Only the hosted website uses that title.
     const standalone = typeof window.DKStandalone?.setFullscreen === "function";
     document.title = document.querySelector(".library-shell") ?
-      (language === "ru" ? "ДК Кинехолл | Медиатека" : "DK Kinehall | Library") :
+      (language === "ru" ? "ДК Кинехолл | Медиатека" : "DK Media Window | Library") :
       standalone ?
-        (language === "ru" ? "ДК Кинехолл" : "DK Kinehall") :
-        (language === "ru" ? "ДК Кинехолл | Веб" : "DK Kinehall | Web");
+        (language === "ru" ? "ДК Кинехолл" : "DK Media Window") :
+        (language === "ru" ? "ДК Кинехолл | Веб" : "DK Media Window | Web");
     const manifest = document.querySelector('link[rel="manifest"]');
     if (manifest) manifest.href =
       language === "ru" ? "./manifest-ru.webmanifest?v=20261117-3" :
       "./manifest.webmanifest?v=20261117-3";
     const appTitle = document.querySelector('meta[name="application-name"]');
-    if (appTitle) appTitle.content = language === "ru" ? "ДК Кинехолл" : "DK Kinehall";
+    if (appTitle) appTitle.content = language === "ru" ? "ДК Кинехолл" : "DK Media Window";
     const selector = document.getElementById("languageSelect");
     if (selector) {
       selector.value = language;

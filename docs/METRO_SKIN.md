@@ -1,6 +1,6 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.131.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.132.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
@@ -60,3 +60,8 @@ Live preview uses one scoped proxy grant, muted 480×270 maximum 15fps WebM, sou
 ## 1.131.0
 Library live tile cycles through the complete eligible movie and TV episode catalogue; left-click opens Library and right-click opens the shown title. Player live tile uses the current decoded picture, station art or cached library artwork, updating every four seconds while Windows is visible; click returns to Player and its menu includes Stop playback. Radio TV and Live TV preview clicks tune in the existing player without leaving the guide, select the exact channel and scroll to it. Existing dashboard geometry and preferences remain unchanged.
 Player images are requested on demand, limited to 480×270, and not stored permanently. No new tiles or dimension changes. Native acceptance pending.
+
+
+## 1.132.0
+Public application name is now DK Media Window, formerly DK Kinehall; the approved gold icon, Windows workspace, existing installation/executable, repository, application IDs and data remain compatible. Each rotating tile owns an independent timer: most 24–48 seconds, Discover 35–60 seconds, Continue Watching 10 seconds in shelf order, live television 90 seconds of playback, Player snapshots 4 seconds. Small previous/next controls appear on hover or keyboard focus, with bounded history and no layout changes. Live TV can revisit recent channels; Player remains a live snapshot rather than a slideshow.
+Rotation pauses while hovering or manipulating the dashboard, but focus alone does not stop automatic cycling. Up to five artwork entries per tile and twelve TV channel identities retained in memory. Native acceptance pending.

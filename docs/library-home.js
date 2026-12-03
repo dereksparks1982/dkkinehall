@@ -462,7 +462,7 @@ function coverShell(){
   const shell=create("span","library-poster");
   const fallback=create("span","library-poster-placeholder");
   const mark=create("span",null,"▣");
-  const label=create("small",null,say("DK KINEHALL","ДК КИНЕХОЛЛ"));
+  const label=create("small",null,say("DK MEDIA WINDOW","ДК КИНЕХОЛЛ"));
   fallback.append(mark,label);
   shell.append(fallback);
   return shell;
@@ -4104,7 +4104,7 @@ nativeBridge.onOpenStudio?.(workspace=>openStudio(workspace));
 window.addEventListener("dk-dvr-studio",e=>openStudio(e.detail));
 function openStudioSkins(){
  const dlg=studioDialog("dkStudioSkins","Skins","Оформление");if(!dlg)return;
- dlg.append(create("h3",null,say("DK Kinehall default","Стандартное оформление ДК Кинехолл")),create("p",null,say("Active: red, white and blue. Native skin import and adaptive Kodi layouts are planned. Imported skins will preserve access to DK-only controls.","Активно: красный, белый и синий. Импорт собственных тем и адаптивных тем Коди запланирован. Темы сохранят доступ ко всем функциям ДК.")));
+ dlg.append(create("h3",null,say("DK Media Window default","Стандартное оформление ДК Кинехолл")),create("p",null,say("Active: red, white and blue. Native skin import and adaptive Kodi layouts are planned. Imported skins will preserve access to DK-only controls.","Активно: красный, белый и синий. Импорт собственных тем и адаптивных тем Коди запланирован. Темы сохранят доступ ко всем функциям ДК.")));
 }
 
 function setupCinema(){
@@ -4326,7 +4326,7 @@ async function metroMedia(id,exclude=[],previous){
  const key=r=>id==="resume"||id==="next"||id==="dkNavLibrary"&&r.kind==="tv"?"episode-item:"+r.id:r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
  const pool=id==="resume"?orderedContinueRows().filter(r=>!r.missing&&!r.unavailable):metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
  const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r))).length?pool.filter(r=>!exclude.includes(key(r))):["tabMovies","dkNavLibrary"].includes(id)?pool.filter(r=>key(r)!==previous):[];if(!candidates.length&&["tabMovies","dkNavLibrary"].includes(id)&&pool.length)candidates.push(pool[0]);if(!candidates.length)return null;
- const start=id==="resume"||id==="next"?0:Math.floor(Math.random()*candidates.length);
+ const previousIndex=pool.findIndex(r=>key(r)===previous);const ordered=id==="resume"||id==="next";if(ordered&&previousIndex>=0){const sequence=[...pool.slice(previousIndex+1),...pool.slice(0,previousIndex+1)],order=new Map(sequence.map((r,i)=>[r.id,i]));candidates.sort((a,b)=>order.get(a.id)-order.get(b.id));}const start=ordered?0:Math.floor(Math.random()*candidates.length);
  let movieFallback=null;
  for(let i=0;i<Math.min(12,candidates.length);i++){
   const r=candidates[(start+i)%candidates.length],isTV=r.kind==="tv",d=cinemaDetails(r);
@@ -4335,7 +4335,7 @@ async function metroMedia(id,exclude=[],previous){
    const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
    if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}
   }catch(_){}}
-  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume")return result;if(["tabMovies","dkNavLibrary"].includes(id)&&!movieFallback)movieFallback=result;
+  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume"||id==="next")return result;if(["tabMovies","dkNavLibrary"].includes(id)&&!movieFallback)movieFallback=result;
  }
  return movieFallback;
 }
@@ -4682,7 +4682,7 @@ function connect(){
     },true);
     if(nativeBridge.openACP){
       const footer=create("footer","footer dk-branded-footer");
-      const brand=create("a","dk-repo-link","DK Kinehall");brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRepo().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
+      const brand=create("a","dk-repo-link","DK Media Window");brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRepo().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
       const link=create("a",null,"ACP");link.href="https://acp.us/";
       link.addEventListener("click",event=>{
         event.preventDefault();
@@ -4846,7 +4846,7 @@ function connect(){
     }
     function textReport(d){
      if(!d)return "";
-     return [say("DK Kinehall Server Diagnostic Report","Отчёт диагностики сервера ДК Кинехолл"),d.generatedAt,say("Application version: ","Версия приложения: ")+d.facts.version,say("Server state: ","Состояние сервера: ")+say(...(stateWords[d.facts.state]||stateWords.unknown)),...d.checks.map(x=>say(...(words[x.status]||words.notTested))+" | "+say(...(labels[x.id]||[x.id,x.id]))+" | "+valueText(x)),say("Private data omitted. Untested checks are not passes.","Личные данные исключены. Невыполненные проверки не считаются пройденными.")].join("\n");
+     return [say("DK Media Window Server Diagnostic Report","Отчёт диагностики сервера ДК Кинехолл"),d.generatedAt,say("Application version: ","Версия приложения: ")+d.facts.version,say("Server state: ","Состояние сервера: ")+say(...(stateWords[d.facts.state]||stateWords.unknown)),...d.checks.map(x=>say(...(words[x.status]||words.notTested))+" | "+say(...(labels[x.id]||[x.id,x.id]))+" | "+valueText(x)),say("Private data omitted. Untested checks are not passes.","Личные данные исключены. Невыполненные проверки не считаются пройденными.")].join("\n");
     }
     function drawReport(d){
      report=d;totals.replaceChildren();checks.replaceChildren();

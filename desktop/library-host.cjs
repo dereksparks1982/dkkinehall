@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.131.0";
+const VERSION="1.132.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6262,8 +6262,8 @@ function install(originalWindow,originalPlayer){
   };
   snapshotDownloads.on("will-download",onSnapshotDownload);
   home.once("closed",()=>snapshotDownloads.removeListener("will-download",onSnapshotDownload));
-  home.setTitle("DK Kinehall v"+VERSION);
-  home.on("page-title-updated",event=>{event.preventDefault();home?.setTitle("DK Kinehall v"+VERSION);});
+  home.setTitle("DK Media Window v"+VERSION);
+  home.on("page-title-updated",event=>{event.preventDefault();home?.setTitle("DK Media Window v"+VERSION);});
   home.on("resize",resizePlayer);
   home.on("app-command",(event,command)=>{
     if(command!=="browser-backward"&&command!=="browser-forward")return;

@@ -29,9 +29,8 @@ def launcher_entry(binary, icon, app_dir):
         "[Desktop Entry]",
         "Type=Application",
         "Version=1.0",
-        "Name=DK Kinehall",
-        "Name[ru]=ДК Кинехолл",
-        "Comment=Play local movies, episodes and music",
+        "Name=DK Media Window",
+                "Comment=Your window into everything media",
         "Comment[ru]=Проигрыватель фильмов, сериалов и музыки",
         "Exec=" + quoted(binary) + " --class=dk-kinehall %F",
         "Path=" + str(app_dir),
@@ -78,11 +77,11 @@ def pin_to_dock():
     if DESKTOP_ID not in revised:
         revised.append(DESKTOP_ID)
     if revised == favorites:
-        print("DK Kinehall already pinned using the gold Metro icon.")
+        print("DK Media Window already pinned using the gold Metro icon.")
         return
     updated = optional("gsettings", "set", "org.gnome.shell", "favorite-apps", repr(revised))
     if updated and updated.returncode == 0:
-        print("DK Kinehall pinned to GNOME dock.")
+        print("DK Media Window pinned to GNOME dock.")
     else:
         print("Launcher registered; GNOME dock does not allow automatic pinning.")
 

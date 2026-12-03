@@ -217,7 +217,7 @@ fi
 echo "Registering the approved gold Metro icon for the desktop and dock..."
 python3 "$WORK/repo/maintenance/install_linux_icon.py" "$APP"
 
-echo "SUCCESS: Existing DK Kinehall updated with approved gold Metro artwork."
+echo "SUCCESS: DK Media Window updated with approved gold Metro artwork."
 echo "Backup: $BACKUP"
 
 # Open the original desktop player once the update and icon registration
@@ -225,7 +225,7 @@ echo "Backup: $BACKUP"
 # so a terminal updater invoked from Python can exit normally.
 if [[ "${DK_KINEHALL_NO_LAUNCH:-0}" != "1" ]]; then
   if [[ -x "$APP/DK Kinehall" ]]; then
-    echo "Opening the installed standalone Chromium DK Kinehall (not the website)..."
+    echo "Opening the installed standalone Chromium DK Media Window (not the website)..."
     (
       cd -- "$APP"
       # Launch the installed binary and its bundled local resources directly.

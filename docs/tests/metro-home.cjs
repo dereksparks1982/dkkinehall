@@ -25,3 +25,6 @@ assert.equal(sectionColumns({},2,3,2),6);assert.equal(sectionColumns({columns:12
 const sixTools=Array.from({length:6},(_,i)=>({id:"tool"+i,x:(i%3)*2,y:Math.floor(i/3)*2,w:2,h:2}));assert.deepEqual([...pack(sixTools,sectionColumns({},2,3,2))],[...pack(sixTools,6)]);
 const rowTools=sixTools.map((t,i)=>({...t,x:2*i,y:0}));for(const [i,t] of [...pack(rowTools,12).values()].entries()){assert.equal(t.x,i*2);assert.equal(t.y,0);assert.equal(t.w,2);assert.equal(t.h,2);}
 assert.equal(normalize({groups:[{id:"tools",columns:12,tiles:[]}]}).groups[0].columns,12);assert.equal(normalize({groups:[{id:"tools",tiles:[]}]}).groups[0].columns,undefined);console.log("Opt-in Home row extension and baseline geometry PASS");
+
+const {intervalFor}=require("../experimental.js");
+assert.equal(intervalFor("resume",()=>0),10000);assert.equal(intervalFor("resume",()=>0.99),10000);assert.equal(intervalFor("discover",()=>0),35000);assert.equal(intervalFor("discover",()=>1),60000);assert.equal(intervalFor("tabMovies",()=>0),24000);assert.equal(intervalFor("tabTV",()=>1),48000);assert.notEqual(intervalFor("tabMovies",()=>0.2),intervalFor("tabTV",()=>0.8));console.log("Independent tile intervals PASS");

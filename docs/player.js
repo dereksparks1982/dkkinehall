@@ -3019,7 +3019,7 @@
       footer.classList.add("dk-branded-footer");
       const brand=document.createElement("a"),link=document.createElement("a");
       brand.className="dk-repo-link";brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openRepo().catch(()=>status("Could not open external website."));});
-      brand.textContent="DK Kinehall";
+      brand.textContent="DK Media Window";
       const left=document.createElement("span"),company=document.createElement("a"),leftSymbol=document.createElement("span");
       left.className="dk-footer-left";company.className="dk-repo-link";company.href="https://github.com/dereksparks1982";company.textContent="DK Softworks";
       company.addEventListener("click",event=>{event.preventDefault();void window.DKLibraryBridge.openSoftworks().catch(()=>status("Could not open external website."));});

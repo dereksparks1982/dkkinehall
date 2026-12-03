@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Release-only codec payload retrieval for the original DK Kinehall player.
 
-Not called for development builds. The release gate MUST be fully accepted,
-and the codec bundle must be published as a checksum-pinned GitHub release
+Called only for a separately approved codec payload. Application testing
+is not a prerequisite; the bundle must be a checksum-pinned GitHub release
 asset in the same repository. Uses Python's standard library, never curl.
 No installation files are modified while this script is running.
 """
@@ -25,10 +25,9 @@ BUFFER=1024*1024
 
 def verify_release_gate(path):
     manifest=json.loads(path.read_text(encoding="utf-8"))
-    checks=manifest.get("acceptance",{})
-    if manifest.get("release_ready") is not True or not checks or \
-       not all(value is True for value in checks.values()):
-        raise RuntimeError("Standalone release gate is closed")
+    if manifest.get("release_ready") is not True or manifest.get("owner_accepted") is not True or \
+       manifest.get("codec_payload_ready") is not True:
+        raise RuntimeError("No owner-approved replacement codec payload")
     asset=manifest.get("codec_bundle_asset_url")
     digest=manifest.get("codec_bundle_asset_sha256")
     if not isinstance(asset,str) or not isinstance(digest,str) or \

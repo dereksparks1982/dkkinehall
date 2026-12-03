@@ -102,14 +102,17 @@ git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
 git -C "$WORK/repo" sparse-checkout set docs maintenance desktop assets/images assets/sound
 
 # A normal installed-player update always synchronizes all application code.
-# A fully approved codec release may replace the installed codec payload;
-# otherwise retain the existing codec executables and shared libraries.
+# Owner acceptance does not depend on test completion. Replace codecs only
+# when a separately approved, checksum-pinned payload is actually available;
+# otherwise retain existing codec executables and shared libraries.
 if python3 - "$WORK/repo/maintenance/release-gate.json" <<'PYTHON'
 import json,sys
 from pathlib import Path
 data=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-checks=data.get("acceptance",{})
-sys.exit(0 if data.get("release_ready") is True and checks and all(v is True for v in checks.values()) else 1)
+import re
+asset=data.get("codec_bundle_asset_url")
+digest=data.get("codec_bundle_asset_sha256")
+sys.exit(0 if data.get("release_ready") is True and data.get("owner_accepted") is True and data.get("codec_payload_ready") is True and isinstance(asset,str) and asset and isinstance(digest,str) and re.fullmatch(r"[0-9a-f]{64}",digest) else 1)
 PYTHON
 then
   python3 "$WORK/repo/maintenance/fetch_release_codecs.py" "$WORK/repo"

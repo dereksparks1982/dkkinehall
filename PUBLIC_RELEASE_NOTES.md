@@ -1,3 +1,7 @@
+# DK Kinehall 1.87.0 owner-controlled release acceptance
+
+Owner approval controls application build acceptance, versioning, release and local update eligibility. Test results remain informational; unperformed tests are not marked as passed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement payload is available; archive integrity, installation preflight and rollback safeguards remain. The application release is authorized. No runtime tests or local update performed for this policy change.
+
 # DK Kinehall 1.86.0 automatic incremental library detection
 
 Enable automatic scans by default for assigned folders with a one-time v2 preference migration; explicit opt-outs made in this version persist. Schedule a startup check and checks every 15 minutes while the library is visible and idle; request a check on detected reconnection or adding a folder through management. A disconnected source no longer blocks discovery on connected sources; mount guards and conservative incomplete-scan reconciliation protect disconnected records. Check missing metadata even for unchanged media while skipping complete existing metadata in automatic mode. Keep manual paused metadata checkpoints separate from automatic file discovery. Clear catalogue can repopulate with automatic detection on. Source regression checks and syntax checks only; installed Electron, native filesystem suite, UI performance, release tagging and acceptance remain outstanding. Release gate stays closed.

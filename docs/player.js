@@ -5504,12 +5504,23 @@
       ? 0 : state.current+1;
     load(next);
   });
+  const jumpStepKey="dk-kinehall.jump-steps.v1";
+  const jumpDefaults={short:3,medium:30,long:300};
+  const jumpChoices={short:[1,2,3,5],medium:[15,20,30,45,60],long:[90,120,180,300,600]};
+  const jumpControls={short:byId("dkJumpShort"),medium:byId("dkJumpMedium"),long:byId("dkJumpLong")};
+  const jumpSteps=()=>{const saved=read(jumpStepKey,{});return Object.fromEntries(Object.keys(jumpDefaults).map(k=>[k,jumpChoices[k].includes(Number(saved?.[k]))?Number(saved[k]):jumpDefaults[k]]));};
+  const syncJumpSteps=()=>{const pref=jumpSteps();for(const [k,control] of Object.entries(jumpControls))if(control)control.value=String(pref[k]);};
+  syncJumpSteps();
+  for(const [k,control] of Object.entries(jumpControls))control?.addEventListener("change",()=>{const n=Number(control.value);if(jumpChoices[k].includes(n))write(jumpStepKey,{...jumpSteps(),[k]:n});syncJumpSteps();});
+  window.addEventListener("storage",e=>{if(e.key===jumpStepKey)syncJumpSteps();});
   const skipTen = delta => {
     const length=playbackDuration();
     if(!current()||isLiveRadio(current())||state.stopped||!Number.isFinite(length)||length<=0)return;
     setPlaybackPosition(Math.max(0,Math.min(length,playbackSeconds()+delta)));
     updateTime();
   };
+  const seekTierAvailable=()=>Boolean(current()&&!isLiveRadio(current())&&!current()?.liveChannel&&!state.stopped&&Number.isFinite(playbackDuration())&&playbackDuration()>0);
+  const seekTier=(tier,direction)=>{if(!seekTierAvailable())return;const seconds=jumpSteps()[tier];if(!Number.isFinite(seconds))return;skipTen(seconds*direction);revealControls();};
   byId("rewind10").addEventListener("click", () => skipTen(-10));
   byId("forward10").addEventListener("click", () => skipTen(10));
   byId("seek").addEventListener("input", event => {
@@ -6803,7 +6814,13 @@
     applyVolume();
     showVolumeOverlay();
   });
-  byId("rate").addEventListener("change", event => { if(isLiveRadio(current())){event.target.value="1";media.playbackRate=1;return;}media.playbackRate = Number(event.target.value); });
+  byId("rate").addEventListener("change", event => {
+    const control=event.target,requested=Number(control.value);
+    if(isLiveRadio(current())){control.value="1";media.playbackRate=1;return;}
+    if(!Number.isFinite(requested)||requested<.25||requested>3)return;
+    try{media.playbackRate=requested;if(Math.abs(media.playbackRate-requested)>.001)throw Error("Rate unavailable");}
+    catch(_){const actual=String(media.playbackRate);control.value=Array.from(control.options).some(o=>o.value===actual)?actual:"1";status("This playback engine does not support the requested speed.");}
+  });
 
   // Opt-in session sleep timer, grouped in the existing Player settings.
   // Stop goes through the original Stop button to preserve resume/history.
@@ -7911,7 +7928,7 @@
     addMenuItem("↷  Forward 10 seconds", () => skipTen(10),
       {disabled: !current() || !Number.isFinite(media.duration) || state.stopped});
 
-    if(window.DKLibraryBridge?.internalPages){addMenuItem("Jump to Time",openJumpToTime,{disabled:!canJumpToTime()});addMenuItem("Scene bookmarks",openBookmarks,{disabled:!canBookmark()});
+    if(window.DKLibraryBridge?.internalPages){for(const tier of ["short","medium","long"]){const seconds=jumpSteps()[tier];addMenuItem("Back "+seconds+" seconds",()=>seekTier(tier,-1),{disabled:!seekTierAvailable()});addMenuItem("Forward "+seconds+" seconds",()=>seekTier(tier,1),{disabled:!seekTierAvailable()});}addMenuItem("Jump to Time",openJumpToTime,{disabled:!canJumpToTime()});addMenuItem("Scene bookmarks",openBookmarks,{disabled:!canBookmark()});
       addMenuItem("Set loop start (A)",setABStart,{disabled:!canSetAB()});
       addMenuItem("Set loop end (B)",setABEnd,{disabled:!canSetAB()||!validAB(current(),abLoop)});
       addMenuItem("Clear A–B loop",()=>clearAB(true),{disabled:!validAB(current(),abLoop)});
@@ -8436,7 +8453,7 @@
   });
   // Player-only keyboard preferences. Keep the original handler as the
   // default behavior, replacing only bindings explicitly edited by the owner.
-  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:"",subtitleEarlier:"",subtitleLater:"",subtitleReset:"",audioEarlier:"",audioLater:"",audioReset:"",loopA:"",loopB:"",loopClear:"",speedUp:"",speedDown:"",speedReset:""});
+  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:"",subtitleEarlier:"",subtitleLater:"",subtitleReset:"",audioEarlier:"",audioLater:"",audioReset:"",loopA:"",loopB:"",loopClear:"",speedUp:"",speedDown:"",speedReset:"",jumpShortBack:"",jumpShortForward:"",jumpMediumBack:"",jumpMediumForward:"",jumpLongBack:"",jumpLongForward:""});
   const hotkeyKey="dk-kinehall.hotkeys.player.v1";
   const allowedHotkey=value=>typeof value==="string"&&(value===""||/^(?:(?:Ctrl\+Shift|Ctrl|Shift)\+)?(?:[A-Z0-9]|Space|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F[2-9]|F10|F12)$/.test(value)&&!["Ctrl+A","Ctrl+C","Ctrl+V","Ctrl+X","Ctrl+Z","Ctrl+Y","Ctrl+R","Ctrl+W","Ctrl+Q","Ctrl+N","Ctrl+P","Ctrl+F","Ctrl+L","Ctrl+S","Ctrl+O","Ctrl+Shift+I","Ctrl+Shift+J","Ctrl+Shift+R"].includes(value));
   function keyCombination(event){
@@ -8465,7 +8482,7 @@
     volumeUp:["Increase volume","Увеличить громкость"],volumeDown:["Decrease volume","Уменьшить громкость"],fullscreen:["Fullscreen","Полноэкранный режим"],
     theater:["Theater Mode","Режим кинотеатра"],snapshot:["Take video snapshot","Снимок видео"],jump:["Jump to Time","Переход ко времени"],
     frameBack:["Previous frame","Предыдущий кадр"],frameForward:["Next frame","Следующий кадр"],stop:["Stop","Остановить"],previous:["Previous","Предыдущий"],next:["Next","Следующий"],
-    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"],subtitleEarlier:["Subtitles earlier"],subtitleLater:["Subtitles later"],subtitleReset:["Reset subtitle delay"],audioEarlier:["Audio earlier"],audioLater:["Audio later"],audioReset:["Reset audio delay"],loopA:["Set loop start (A)"],loopB:["Set loop end (B)"],loopClear:["Clear A–B loop"],speedUp:["Increase playback speed"],speedDown:["Decrease playback speed"],speedReset:["Reset playback speed"]
+    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"],subtitleEarlier:["Subtitles earlier"],subtitleLater:["Subtitles later"],subtitleReset:["Reset subtitle delay"],audioEarlier:["Audio earlier"],audioLater:["Audio later"],audioReset:["Reset audio delay"],loopA:["Set loop start (A)"],loopB:["Set loop end (B)"],loopClear:["Clear A–B loop"],speedUp:["Increase playback speed"],speedDown:["Decrease playback speed"],speedReset:["Reset playback speed"],jumpShortBack:["Short jump backward"],jumpShortForward:["Short jump forward"],jumpMediumBack:["Medium jump backward"],jumpMediumForward:["Medium jump forward"],jumpLongBack:["Long jump backward"],jumpLongForward:["Long jump forward"]
   };
   const shortcutLabel=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
   function applyHotkey(event){
@@ -8480,7 +8497,7 @@
     if(!id&&!original)return false;
     if(target?.tagName==="BUTTON"&&combo==="Space")return false;
     event.preventDefault();event.stopImmediatePropagation();
-    if(!id||event.repeat&&!["back","forward","volumeUp","volumeDown","frameBack","frameForward"].includes(id))return true;
+    if(!id||event.repeat&&!["back","forward","volumeUp","volumeDown","frameBack","frameForward","jumpShortBack","jumpShortForward","jumpMediumBack","jumpMediumForward","jumpLongBack","jumpLongForward"].includes(id))return true;
     const click=key=>{const b=byId(key);if(b&&!b.disabled&&!b.hidden)b.click();};
     switch(id){
       case "fullscreen":void toggleFullscreen();break;
@@ -8495,6 +8512,9 @@
           case "play":case "playAlternate":click("playPause");break;
           case "mute":click("mute");break;
           case "back":case "forward":if(Number.isFinite(playbackDuration())&&playbackDuration()>0)skipTen(id==="back"?-10:10);break;
+          case "jumpShortBack":case "jumpShortForward":seekTier("short",id.endsWith("Back")?-1:1);break;
+          case "jumpMediumBack":case "jumpMediumForward":seekTier("medium",id.endsWith("Back")?-1:1);break;
+          case "jumpLongBack":case "jumpLongForward":seekTier("long",id.endsWith("Back")?-1:1);break;
           case "snapshot":if(canTakeSnapshot())void takeVideoSnapshot();break;
           case "jump":if(canJumpToTime())openJumpToTime();break;
           case "frameBack":case "frameForward":void stepFrame?.(id==="frameBack"?-1:1);break;
@@ -9982,6 +10002,7 @@
         ["Next",()=>click("next"),()=>enabled("next")],
         ["Back 10 seconds",()=>skipTen(-10),hasMedia],
         ["Forward 10 seconds",()=>skipTen(10),hasMedia],
+        ...["short","medium","long"].flatMap(tier=>[["Back "+jumpSteps()[tier]+" seconds",()=>seekTier(tier,-1),seekTierAvailable],["Forward "+jumpSteps()[tier]+" seconds",()=>seekTier(tier,1),seekTierAvailable]]),
         ["Jump to Time",openJumpToTime,canJumpToTime],
         ["Scene bookmarks",openBookmarks,canBookmark],
         ["Media information",openMediaInfo,hasMedia],

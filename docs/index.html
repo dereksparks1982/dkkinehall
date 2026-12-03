@@ -60,7 +60,7 @@
 <script src="./audio-replaygain.js?v=20261201-replaygain1" defer></script>
 <script src="./network-sources.js?v=20261201-network-bundle1" defer></script>
 <script src="./network-playlist.js?v=20261201-network-bundle1" defer></script>
-<script src="./player.js?v=20261203-subtitles190" defer></script>
+<script src="./player.js?v=20261203-jumps194" defer></script>
 <script src="./sleep-timer.js?v=20261130-a" defer></script>
 <script defer src="./ui-dismiss.js?v=20261201-dialog147"></script>
 <script src="./playback-settings-layer.js?v=20261129-transport-dropdown" defer></script>
@@ -109,7 +109,12 @@
 </div><label for="dkSubtitleRate">Subtitle timing speed</label><select id="dkSubtitleRate"><option value="0.5">0.5×</option><option value="0.8">0.8×</option><option value="0.95904">25 → 23.976 fps</option><option value="0.96">25 → 24 fps</option><option value="1" selected>Normal (1×)</option><option value="1.0416666666666667">24 → 25 fps</option><option value="1.0427093760427093">23.976 → 25 fps</option><option value="1.25">1.25×</option><option value="2">2×</option></select><p class="helper">For text and decoded bitmap subtitles; does not retime burned-in captions.</p></div>
 <div class="player-settings-section"><strong>Playback</strong>
 <label for="rate">Playback speed</label>
-<select id="rate" class="select" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+<select id="rate" class="select" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option><option value="2.5">2.5×</option><option value="3">3×</option></select>
+<p class="helper">Audio at extreme speeds depends on the playback engine.</p>
+<label for="dkJumpShort">Short seek interval</label><select id="dkJumpShort"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3" selected>3 seconds</option><option value="5">5 seconds</option></select>
+<label for="dkJumpMedium">Medium seek interval</label><select id="dkJumpMedium"><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30" selected>30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option></select>
+<label for="dkJumpLong">Long seek interval</label><select id="dkJumpLong"><option value="90">90 seconds</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option></select>
+<p class="helper">Additional jumps are in the Playback and right-click menus. Assign their shortcuts in General → Player hotkeys. The normal 10-second buttons and arrow keys are unchanged.</p>
 <label class="dk-preserve-pitch"><input type="checkbox" id="dkPreservePitch" checked> Preserve voice pitch when changing speed</label>
 <p class="helper" id="dkPreservePitchNote">Keeps voices natural at different speeds when supported by the playback engine.</p>
 <label for="playbackFormat">Playback format</label>

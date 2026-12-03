@@ -2303,3 +2303,7 @@ html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expan
 html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[aria-expanded="true"],html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"][aria-expanded="true"],html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger.dk-settings-selected{background:#f5f7fb!important;color:#17243b!important;border-color:#fff!important;border-image:none!important;box-shadow:none!important;}
 
 .dk-ab-dialog{max-width:min(520px,92vw)}.dk-ab-dialog .dk-ab-field{display:flex;align-items:center;gap:8px;min-width:0}.dk-ab-dialog .dk-ab-field input{min-width:0;flex:1}.dk-ab-dialog .dk-ab-field button{flex:none}.dk-ab-dialog label{font-weight:700}
+
+/* Volume feedback is centred in the shared video/radio surface, above status and radio artwork. */
+.screen>.volume-overlay{z-index:80!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;padding:15px 24px;min-width:150px;max-width:90%;box-sizing:border-box;background:#0b1420ed;border:2px solid #f5f7fb;border-radius:12px;color:#fff;font-size:clamp(23px,3.6vw,42px);font-weight:850;text-shadow:0 2px 4px #000;box-shadow:0 8px 28px #000b;pointer-events:none}
+.screen>.volume-overlay.visible{opacity:1;transform:translate(-50%,-50%)!important}

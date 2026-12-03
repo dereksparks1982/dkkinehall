@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Disc Studio ISO tools:** create ISO9660 data images from a folder, browse contents, extract into a newly created directory, verify readable payload and calculate/compare SHA-256. Uses Ubuntu's optional BSD-licensed libarchive-tools (`bsdtar`); no source files or existing images overwritten. Radio spectrum is red/white/blue, volume feedback centered, local seek requests coalesced with bounded MP4 recovery.
+
 - **Precise A–B repeat:** Edit original-source start/end times to millisecond precision, capture the current playback position, choose infinite or up to 999 additional repeats, and continue normal playback after the final pass. Available from Playback and right-click menus for supported local video.
 
 - **Movie versions and collections:** one card for compatible movie identities, preferred resolution by native probe or labelled filename estimate, selectable alternate cuts/encodes, expanded offline franchise matching, Favorites and automatic/custom collection sections. Maintenance includes a missing metadata/artwork audit and targeted repair.
@@ -59,7 +61,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.104.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.105.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

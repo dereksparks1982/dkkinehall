@@ -170,6 +170,16 @@ python3 "$WORK/repo/maintenance/sync_original_runtime.py" "$APP" "$WORK/repo"
 python3 "$WORK/repo/maintenance/install_dvr_tools_linux.py" "$WORK/repo" "$APP" ||
   echo "WARNING: Optional DVR engines were not provisioned; TV recording and playback are preserved."
 
+# Optional BSD-licensed ISO engine from Ubuntu package repositories. Never prompt or block the player update on failure.
+if ! command -v bsdtar >/dev/null 2>&1; then
+  echo "Preparing Disc Studio ISO tools (libarchive-tools)..."
+  if command -v sudo >/dev/null && command -v timeout >/dev/null; then
+    timeout 180 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libarchive-tools || echo "WARNING: ISO tools unavailable; playback and other Studio tools are preserved."
+  else
+    echo "WARNING: ISO engine unavailable; install libarchive-tools when convenient."
+  fi
+fi
+
 # Import the pinned separately licensed runtime only once. Failure leaves the player usable.
 JELLYFIN="$HOME/.local/share/dk-kinehall/jellyfin"
 if [[ ! -e "$JELLYFIN" ]]; then

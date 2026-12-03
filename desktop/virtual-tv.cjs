@@ -8,7 +8,7 @@ const http=require("node:http");
 const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
 const CHANNEL_LIMIT=1024,CLIENT_LIMIT=4;
-const RADIO_GROUPS=[["GTA Vice City",150,["Wildstyle","Flash FM","Fever 105","V-Rock","Radio Espantoso","Emotion 98.3","Wave 103","K-Chat","VCPR","Custom Radio"]],["GTA V",400,["Los Santos Rock Radio","Non-Stop-Pop FM","Radio Los Santos","Channel X","Rebel Radio","Soulwax FM","East Los FM","West Coast Classics","Blue Ark","Worldwide FM","FlyLo FM","The Lowdown 91.1","Radio Mirror Park","Space 103.2","Vinewood Boulevard Radio","WCTR","Blaine County Radio","The Lab","blonded Los Santos 97.8 FM","Los Santos Underground Radio","iFruit Radio","Still Slipping Los Santos","Kult FM","The Music Locker Radio","MOTOMAMI Los Santos","Media Player","Self Radio"]],["Mafia Definitive Edition",600,["WLH 570","WBDS"]],["Mafia",602,["Original Soundtrack"]]];
+const RADIO_GROUPS=[["GTA Vice City",150,["Wildstyle","Flash FM","Fever 105","V-Rock","Radio Espantoso","Emotion 98.3","Wave 103","K-Chat","VCPR","Custom Radio"]],["GTA V",400,["Los Santos Rock Radio","Non-Stop-Pop FM","Radio Los Santos","Channel X","Rebel Radio","Soulwax FM","East Los FM","West Coast Classics","Blue Ark","Worldwide FM","FlyLo FM","The Lowdown 91.1","Radio Mirror Park","Space 103.2","Vinewood Boulevard Radio","WCTR","Blaine County Radio","The Lab","blonded Los Santos 97.8 FM","Los Santos Underground Radio","iFruit Radio","Still Slipping Los Santos","Kult FM","The Music Locker Radio","MOTOMAMI Los Santos","Media Player","Self Radio"]]];
 const STATION_AUDIO=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac)$/i;
 const STATION_MEDIA=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i;
 // Keep partial downloader/encoder outputs out of radio rotations.
@@ -428,6 +428,9 @@ class VirtualTV{
   }
   const specialtyMarker=path.join(this.base,"specialty-lineup-v1.json");
   if(!fs.existsSync(specialtyMarker)){try{this.restorePresets(21);fs.mkdirSync(this.base,{recursive:true,mode:0o700});fs.writeFileSync(specialtyMarker,"{}",{mode:0o600,flag:"wx"});}catch(_){}}
+  // One-time owner-directed retirement of the old Mafia presets; keep media folders and all other stations.
+  const retiredMarker=path.join(this.base,"radio-mafia-retired-v1.json");
+  if(!fs.existsSync(retiredMarker)){try{const retired=this.channels.filter(c=>c.kind==="radio"&&(c.network==="Mafia Definitive Edition"||c.network==="Mafia")&&["WLH 570","WBDS","Original Soundtrack"].includes(c.folderName||c.name));if(retired.length){fs.mkdirSync(this.base,{recursive:true,mode:0o700});const archive=path.join(this.base,"retired-mafia-stations.json");if(!fs.existsSync(archive))fs.writeFileSync(archive,JSON.stringify(retired,null,2),{mode:0o600,flag:"wx"});const ids=new Set(retired.map(c=>c.id));this.channels=this.channels.filter(c=>!ids.has(c.id));this.persist();}fs.mkdirSync(this.base,{recursive:true,mode:0o700});fs.writeFileSync(retiredMarker,"{}",{mode:0o600,flag:"wx"});}catch(_){}}
   const radioMarker=path.join(this.base,"radio-lineup-v1.json");
   if(!fs.existsSync(radioMarker)){try{this.restorePresets();this.restoreRadioPresets();fs.writeFileSync(radioMarker,"{}",{mode:0o600,flag:"wx"});}catch(_){}}
  }

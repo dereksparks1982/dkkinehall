@@ -6,7 +6,84 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.104.0";
+const VERSION="1.105.0";
+
+// Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
+// Native pickers exclusively authorize paths; no arbitrary renderer paths.
+let isoJob=null;
+const isoTool="/usr/bin/bsdtar";
+function isoCancel(){if(!isoJob)return false;isoJob.controller.abort();return true;}
+function isoStatus(){return {available:executableExists(isoTool),busy:!!isoJob,phase:isoJob?.phase||"Ready"};}
+function isoAssert(job){if(job.controller.signal.aborted)throw Error("ISO operation cancelled");}
+async function isoHeader(file){
+ const st=await fs.promises.stat(file);if(!st.isFile()||st.size<18*2048)throw Error("Not a supported ISO9660 image");
+ const fd=await fs.promises.open(file,"r");let pvd=null;
+ try{const sector=Buffer.alloc(2048);for(let i=16;i<80;i++){const r=await fd.read(sector,0,2048,i*2048);if(r.bytesRead!==2048||sector.toString("ascii",1,6)!=="CD001"||sector[6]!==1)break;
+ if(sector[0]===1){const blocks=sector.readUInt32LE(80),blockSize=sector.readUInt16LE(128);if(blocks!==sector.readUInt32BE(84)||blockSize!==sector.readUInt16BE(130)||blockSize!==2048||blocks<18||blocks*blockSize>st.size)throw Error("ISO volume is truncated or invalid");pvd={volume:sector.toString("ascii",40,72).trim(),bytes:st.size,volumeBytes:blocks*blockSize};}
+ if(sector[0]===255)break;}}finally{await fd.close();}
+ if(!pvd)throw Error("ISO9660 primary volume descriptor not found (UDF-only images are not supported)");return pvd;
+}
+function isoRun(job,args,{discard=false}={}){
+ isoAssert(job);
+ return new Promise((resolve,reject)=>{
+  const {spawn}=require("node:child_process"),child=spawn(isoTool,args,{shell:false,stdio:["ignore",discard?"ignore":"pipe","pipe"],signal:job.controller.signal});
+  let out=[],size=0,err="",settled=false;
+  const finish=(e,value)=>{if(settled)return;settled=true;clearTimeout(timer);e?reject(e):resolve(value);};
+  const timer=setTimeout(()=>{child.kill("SIGKILL");finish(Error("ISO operation timed out"));},2*60*60*1000);timer.unref?.();
+  child.stdout?.on("data",b=>{size+=b.length;if(size>16*1024*1024){child.kill("SIGKILL");finish(Error("ISO listing exceeds safe display limit"));}else out.push(b);});
+  child.stderr.on("data",b=>{if(err.length<8192)err+=b.toString().slice(0,8192-err.length);});
+  child.on("error",e=>finish(e));child.on("close",code=>finish(code===0&&!job.controller.signal.aborted?null:Error(job.controller.signal.aborted?"ISO operation cancelled":err.trim().slice(0,300)||"ISO tool failed"),Buffer.concat(out).toString("utf8")));
+ });
+}
+async function isoTree(root,job){
+ let entries=0,bytes=0;const stack=[root];
+ while(stack.length){isoAssert(job);const dir=stack.pop(),handle=await fs.promises.opendir(dir);
+  for await(const entry of handle){isoAssert(job);if(++entries>200000)throw Error("Image exceeds 200,000 entry safety limit");const target=path.join(dir,entry.name),st=await fs.promises.lstat(target);if(st.isSymbolicLink()||!st.isFile()&&!st.isDirectory())throw Error("Symbolic links and special files are not supported in this data image");if(st.isDirectory())stack.push(target);else bytes+=st.size;}
+ }
+ return {entries,bytes};
+}
+async function isoListing(file,job){
+ const header=await isoHeader(file);const listing=await isoRun(job,["-tvf",file]);
+ // Permit ordinary files/directories only. No symlinks, devices or hardlinks.
+ const lines=listing.split("\n").filter(Boolean);if(lines.some(x=>!/^[-d]/.test(x)||/ link to /.test(x)))throw Error("Image contains unsupported link or special entries");
+ return {...header,entries:lines.length,listing:lines.slice(0,1500).join("\n"),listingTruncated:lines.length>1500};
+}
+async function isoDigest(file,job){
+ const hash=require("node:crypto").createHash("sha256"),stream=fs.createReadStream(file,{highWaterMark:1024*1024,signal:job.controller.signal});
+ for await(const chunk of stream){isoAssert(job);hash.update(chunk);}return hash.digest("hex");
+}
+async function isoAction(event,action,options){
+ if(!["create","inspect","extract","verify"].includes(action))throw Error("Unknown ISO operation");
+ if(isoJob)throw Error("Another ISO operation is running");
+ if(!executableExists(isoTool))throw Error("ISO engine unavailable: install Ubuntu libarchive-tools");
+ const expected=String(options?.expected||"").trim().toLowerCase();if(expected&&!/^[a-f0-9]{64}$/.test(expected))throw Error("Expected checksum must be 64 hexadecimal characters");
+ const label=String(options?.label||"DK_KINEHALL").trim().toUpperCase().replace(/[^A-Z0-9_]/g,"_").slice(0,32)||"DK_KINEHALL";
+ const job={owner:event.sender.id,controller:new AbortController(),phase:"Choosing files"};isoJob=job;let staging=null;
+ try{
+  if(action==="create"){
+   const pick=await dialog.showOpenDialog(home,{title:"Choose source folder for ISO",properties:["openDirectory"]});if(pick.canceled)return {cancelled:true};
+   const source=await fs.promises.realpath(pick.filePaths[0]);const choice=await dialog.showSaveDialog(home,{title:"Save new ISO image",defaultPath:path.join(app.getPath("documents"),path.basename(source)+".iso"),filters:[{name:"ISO disc image",extensions:["iso"]}]});if(choice.canceled)return {cancelled:true};
+   isoAssert(job);const dest=path.resolve(choice.filePath);if(!/\.iso$/i.test(dest))throw Error("Choose an .iso filename");const parent=await fs.promises.realpath(path.dirname(dest)),output=path.join(parent,path.basename(dest));if(inSource(source,output))throw Error("Save the ISO outside the source folder");
+   try{await fs.promises.lstat(output);throw Error("Choose a new filename; existing images are never overwritten");}catch(e){if(e.code!=="ENOENT")throw e;}
+   job.phase="Checking source files";const sourceInfo=await isoTree(source,job);if(!sourceInfo.entries)throw Error("Choose a nonempty source folder");
+   staging=await fs.promises.mkdtemp(path.join(parent,".dk-iso-"));const image=path.join(staging,"image.iso");job.phase="Building ISO";
+   await isoRun(job,["-c","--format","iso9660","--options","iso9660:volume-id="+label+",iso9660:iso-level=3","-f",image,"-C",source,"."]);
+   job.phase="Checking image";const info=await isoListing(image,job);const sha256=await isoDigest(image,job);isoAssert(job);await fs.promises.link(image,output);return {...info,sha256,path:output,sourceEntries:sourceInfo.entries};
+  }
+  const selected=await dialog.showOpenDialog(home,{title:"Choose an ISO image",properties:["openFile"],filters:[{name:"ISO disc image",extensions:["iso"]}]});if(selected.canceled)return {cancelled:true};isoAssert(job);
+  const file=await fs.promises.realpath(selected.filePaths[0]);job.phase="Reading image directory";const info=await isoListing(file,job);
+  if(action==="extract"){
+   const pick=await dialog.showOpenDialog(home,{title:"Choose parent folder for extracted files",properties:["openDirectory"]});if(pick.canceled)return {cancelled:true};isoAssert(job);
+   const parent=await fs.promises.realpath(pick.filePaths[0]);const prefix=path.basename(file,".iso").replace(/[^a-zA-Z0-9_. -]/g,"_").slice(0,100)||"image";
+   staging=await fs.promises.mkdtemp(path.join(parent,prefix+"-extracted-"));job.phase="Extracting image";
+   await isoRun(job,["-xf",file,"-C",staging,"--no-same-owner","--no-same-permissions","--no-acls","--no-xattrs","--no-fflags"],{discard:true});
+   const files=await isoTree(staging,job);isoAssert(job);const result={...info,path:staging,extractedEntries:files.entries,extractedBytes:files.bytes};staging=null;return result;
+  }
+  if(action==="verify"){job.phase="Reading image payload";await isoRun(job,["-xOf",file],{discard:true});job.phase="Calculating SHA-256";const sha256=await isoDigest(file,job);return {...info,path:file,sha256,verified:true,checksumMatch:expected?sha256===expected:null};}
+  return {...info,path:file};
+ }finally{if(staging)await fs.promises.rm(staging,{recursive:true,force:true}).catch(()=>{});if(isoJob===job)isoJob=null;}
+}
+
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -6291,7 +6368,7 @@ function install(originalWindow,originalPlayer){
   });
   const radioWikiInfo=c=>{if(!c||c.kind!=="radio")return null;const name=c.folderName||c.name;
     if(["GTA V","GTA Vice City"].includes(c.network)){const overrides={"VCPR":"Vice_City_Public_Radio","Custom Radio":"Custom_Radio_Stations","Self Radio":"Self_Radio"};const title=overrides[name]||name.replace(/ /g,"_");return {host:"gta.fandom.com",title,art:name!=="Custom Radio"&&name!=="Self Radio"};}
-    if(c.network==="Mafia Definitive Edition"&&["WLH 570","WBDS"].includes(name))return {host:"mafiagame.fandom.com",title:name==="WLH 570"?"WLH":"WBDS",art:true};return null;};
+    return null;};
   const radioWikiCache=new Map(),radioWikiPending=new Map();let radioWikiActive=0;
   const gtaAssetBase="https://raw.githubusercontent.com/nyxn3t/GTA-Car-Radio/b68de110598ffbeedc2906393aa3844d2719e54b/logos/";
   const gtaVArt={"Channel X":"channel_x","East Los FM":"east_los_fm","FlyLo FM":"flylo_fm","Los Santos Rock Radio":"los_santos_rock_radio","Non-Stop-Pop FM":"non_stop_pop_fm","Radio Los Santos":"radio_los_santos","Radio Mirror Park":"radio_mirror_park","Rebel Radio":"rebel_radio","Soulwax FM":"soulwax_fm","Space 103.2":"space_103_2","Blue Ark":"the_blue_ark","Worldwide FM":"worldwide_fm","The Lowdown 91.1":"the_lowdown_91_1","Vinewood Boulevard Radio":"vinewood_boulevard_radio","West Coast Classics":"west_coast_classics"};
@@ -6806,6 +6883,10 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:screen-record-sources",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Capture request rejected");return screenRecordSources();});
   ipcMain.handle("dk-library:screen-record-begin",(event,id,format,videoCodec,audioCodec,encoding)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Capture request rejected");return screenRecordBegin(event,id,format,videoCodec,audioCodec,encoding);});
   ipcMain.handle("dk-library:screen-record-action",(event,action,token,chunk)=>{if(!onlyPlayer(event))throw Error("Capture request rejected");return screenRecordAction(event,action,token,chunk);});
+  app.once("before-quit",isoCancel);
+  ipcMain.handle("dk-studio:iso-status",event=>{if(!allowed(event))throw Error("ISO request rejected");return isoStatus();});
+  ipcMain.handle("dk-studio:iso-cancel",event=>{if(!allowed(event)||isoJob?.owner!==event.sender.id)return false;return isoCancel();});
+  ipcMain.handle("dk-studio:iso-action",(event,action,opts)=>{if(!allowed(event)||activePage!=="library")throw Error("ISO request rejected");return isoAction(event,action,opts);});
   ipcMain.handle("dk-studio:pick",(event,multiple)=>{if(!allowed(event)||activePage!=="library")throw Error("Studio request rejected");return studioPick(event,multiple===true);});
   ipcMain.handle("dk-studio:render",(event,clips,settings,id)=>{if(!allowed(event)||activePage!=="library")throw Error("Studio request rejected");return studioRender(event,clips,settings,id);});
   ipcMain.handle("dk-studio:status",(event,id)=>allowed(event)?conversionStatus(event,id):null);

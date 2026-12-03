@@ -3595,7 +3595,7 @@ const studioKey="dk-kinehall.studio.projects.v1";
 const studioTypes=[
  ["video","Video Studio","Видеостудия","Timeline planning, editing and export","Планирование монтажа и экспорт"],
  ["audio","Audio Studio","Аудиостудия","Soundtrack projects and audio tools","Звуковые проекты и инструменты"],
- ["disc","Disc Studio","Студия дисков","Disc projects and capacity planning","Проекты дисков и расчёт ёмкости"],
+ ["disc","Disc Studio","Студия дисков","Build, browse, extract and verify ISO images","Build, browse, extract and verify ISO images"],
  ["cover","Cover Designer","Дизайн обложек","Printable front covers","Печатные обложки"],
  ["restore","Restoration Studio","Студия восстановления","Restoration projects and playback adjustments","Проекты восстановления и настройки воспроизведения"]
 ];
@@ -3706,6 +3706,30 @@ function openStudio(workspace="video"){
   b(container,"Export cover SVG","Экспорт обложки SVG",()=>studioDownload("DK-cover.svg",new XMLSerializer().serializeToString(draw()),"image/svg+xml"));
   container.append(create("p","helper",say("Front cover, 129 × 183 mm. Print at actual size.","Лицевая обложка, 129 × 183 мм. Печатайте в исходном масштабе.")));
  }
+
+ let isoBusy=false,isoResult=null,isoFeedback="Checking ISO engine…",isoLabel="DK_KINEHALL",isoExpected="",isoPoll=null;
+ function discImagePanel(container){
+  const panel=create("section","dk-iso-panel");panel.append(create("h3",null,"ISO Disc Image Tools"));
+  if(!nativeBridge.studioISOAction){panel.append(create("p","helper","Update the standalone runtime to enable ISO tools."));container.append(panel);return;}
+  const controls=create("div","dk-studio-actions"),label=create("label","dk-studio-field","Volume label"),input=create("input","field");input.maxLength=32;input.value=isoLabel;input.oninput=()=>isoLabel=input.value;label.append(input);
+  const checksumLabel=create("label","dk-studio-field","Expected SHA-256 (optional)"),checksum=create("input","field");checksum.maxLength=64;checksum.value=isoExpected;checksum.placeholder="64 hexadecimal characters";checksum.oninput=()=>isoExpected=checksum.value;checksumLabel.append(checksum);
+  const feedback=create("p","helper dk-iso-feedback",isoFeedback);feedback.setAttribute("role","status");
+  const output=create("pre","dk-iso-output");output.tabIndex=0;
+  const showResult=()=>{const r=isoResult;output.hidden=!r;if(!r)return;output.textContent=[r.path,"Volume: "+r.volume,"Image size: "+r.bytes.toLocaleString("en-US")+" bytes","Entries: "+r.entries,(r.extractedEntries!=null?"Extracted entries: "+r.extractedEntries:""),r.sha256?"SHA-256: "+r.sha256:"",r.verified?"Payload read completed.":"",r.checksumMatch===true?"Expected checksum matches.":r.checksumMatch===false?"WARNING: Expected checksum DOES NOT match.":"",r.listingTruncated?"Listing limited to first 1,500 entries.":"",r.listing||""].filter(Boolean).join("\n");};
+  const buttons=[];
+  const sync=async()=>{try{const s=await nativeBridge.studioISOStatus();if(!panel.isConnected)return;for(const x of buttons)x.disabled=isoBusy||s.busy||!s.available;stop.disabled=!s.busy;feedback.textContent=isoBusy?s.phase:!s.available?"ISO engine unavailable. Run the standard Kinehall updater to provision libarchive-tools.":isoFeedback==="Checking ISO engine…"? "Ready. Choose a data-image operation.":isoFeedback;}catch(_){feedback.textContent="ISO engine status unavailable.";}}; 
+  for(const [action,title] of [["create","Build ISO from Folder"],["inspect","Open / Browse ISO"],["extract","Extract ISO"],["verify","Verify / SHA-256"]]){
+   const button=b(controls,title,title,async()=>{if(isoBusy)return;isoBusy=true;isoResult=null;showResult();isoFeedback="Starting "+title+"…";feedback.textContent=isoFeedback;for(const x of buttons)x.disabled=true;stop.disabled=false;
+    try{const r=await nativeBridge.studioISOAction(action,{label:isoLabel,expected:action==="verify"?isoExpected:""});isoResult=r?.cancelled?null:r;isoFeedback=r?.cancelled?"Cancelled.":r?.checksumMatch===false?"Checksum mismatch.":"Operation completed.";showResult();}
+    catch(e){isoFeedback=String(e.message||e);}finally{isoBusy=false;feedback.textContent=isoFeedback;void sync();}
+   });buttons.push(button);
+  }
+  const stop=b(controls,"Cancel Operation","Cancel Operation",()=>void nativeBridge.studioISOCancel());stop.disabled=true;
+  const copy=b(controls,"Copy Result","Copy Result",()=>{if(isoResult)void navigator.clipboard.writeText(output.textContent).catch(()=>{});});
+  panel.append(label,checksumLabel,controls,feedback,output,create("p","helper","ISO9660 data images with Joliet / Rock Ridge. Existing files are never overwritten. Extraction creates a new folder. Bootable disc authoring, UDF-only images and physical burning are not included yet."));container.append(panel);showResult();clearInterval(isoPoll);isoPoll=setInterval(()=>{if(!panel.isConnected){clearInterval(isoPoll);return;}void sync();},600);void sync();
+ }
+ dlg.addEventListener("close",()=>{clearInterval(isoPoll);if(isoBusy)void nativeBridge.studioISOCancel?.();});
+
  function render(){
   tabs.replaceChildren();for(const t of studioTypes){const tab=b(tabs,t[1],t[2],()=>{kind=t[0];selected=null;selectedClip=-1;render();});tab.setAttribute("aria-pressed",String(kind===t[0]));}
   pages.replaceChildren();
@@ -3746,6 +3770,7 @@ function openStudio(workspace="video"){
   if(kind==="restore")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
   if(kind==="audio")b(quick,"Audio settings","Настройки звука",()=>{dlg.close();void openCinemaSettings?.("audio");});
   body.append(quick);
+  if(kind==="disc")discImagePanel(body);
   const p=active();
   if(!p){
    body.append(create("div","dk-studio-viewer-empty","Create or select a project to see the viewer and timeline."));

@@ -678,14 +678,28 @@
   const playbackDuration = () => codecPlayback ?
     codecPlayback.duration(current()) : media.duration;
   const isLiveRadio=item=>item?.networkTransport==="virtual"&&(item.radio===true||item.programme?.kind==="radio");
+  let pendingSeek=null,seekTimer=null,seekWatchdog=null,seekRunning=false,scrubTarget=null;
+  const cancelUserSeek=()=>{clearTimeout(seekTimer);clearTimeout(seekWatchdog);seekTimer=seekWatchdog=null;pendingSeek=null;scrubTarget=null;};
+  const validSeek=q=>q&&current()===q.item&&q.epoch===q.item.playbackEpoch&&!state.stopped;
+  const seekBase=()=>validSeek(pendingSeek)?pendingSeek.at:playbackSeconds();
+  const flushUserSeek=async()=>{
+    seekTimer=null;if(seekRunning||!validSeek(pendingSeek))return;
+    const q=pendingSeek;seekRunning=true;clearTimeout(seekWatchdog);
+    try{q.item.historyResumeTarget=0;watchSample=null;
+      if(codecPlayback?.isActive(q.item)){const ok=await codecPlayback.seek(q.item,q.at);if(!ok&&validSeek(q)&&pendingSeek===q)status("Seek failed. Try again.");}
+      else{const before=Number(media.currentTime);media.currentTime=q.at;
+        if(q.item.kind==="file"&&/\.(?:mp4|m4v|mov)$/i.test(q.item.file?.name||q.item.name||"")&&q.item.requestedFormat==="auto"&&Math.abs(before-q.at)>.5){
+          seekWatchdog=setTimeout(()=>{if(!validSeek(q)||pendingSeek&&pendingSeek!==q||codecPlayback?.isActive(q.item)||q.item.codecAttempted||q.item.mp4SeekRecovered)return;if(!media.seeking&&Math.abs(Number(media.currentTime)-q.at)<1&&media.readyState>=2)return;q.item.mp4SeekRecovered=true;q.item.autoplayRequested=!media.paused;status("Recovering MP4 seek with included codecs…");void tryNativeCodec(q.item,q.at);},4000);
+        }
+      }
+    }catch(_){if(validSeek(q))status("Unable to seek to this position.");}
+    finally{seekRunning=false;if(pendingSeek===q)pendingSeek=null;else if(validSeek(pendingSeek)){clearTimeout(seekTimer);seekTimer=setTimeout(()=>void flushUserSeek(),100);}updateTime();}
+  };
   const setPlaybackPosition = seconds => {
-    cancelNextCountdown();
-    const item=current();
-    if (!item||isLiveRadio(item)) return;
-    const value=Math.max(0,Number(seconds)||0);
-    item.historyResumeTarget=0;
-    if (codecPlayback?.isActive(item))void codecPlayback.seek(item,value);
-    else media.currentTime=value;
+    cancelNextCountdown();const item=current();if(!item||isLiveRadio(item)||state.stopped)return;
+    const length=playbackDuration(),value=Math.max(0,Math.min(Number.isFinite(length)?Math.max(0,length-.05):Infinity,Number(seconds)||0));
+    if(!window.DKLibraryBridge?.internalPages||item.kind!=="file"){item.historyResumeTarget=0;if(codecPlayback?.isActive(item))void codecPlayback.seek(item,value);else media.currentTime=value;return;}
+    clearTimeout(seekWatchdog);pendingSeek={item,epoch:item.playbackEpoch,at:value};clearTimeout(seekTimer);seekTimer=setTimeout(()=>void flushUserSeek(),100);updateTime();
   };
   // Session-only A–B repeat uses the original media clock, not the
   // decoder's temporary segment clock. Never change whole-file repeat.
@@ -1321,7 +1335,7 @@
   const updateTime = () => {
     const live=current()?.networkTransport==="virtual";if(live){const p=current().programme,at=Date.now()/1000,length=p?Math.max(0,p.end-p.start):0,position=p?Math.max(0,Math.min(length,at-p.start)):0;byId("currentTime").textContent=p?time(position):"LIVE";byId("duration").textContent=p?(p.estimated?"~":"")+time(length):"LIVE";byId("seek").disabled=true;byId("rewind10").disabled=true;byId("forward10").disabled=true;byId("seek").value=length?String(Math.round(1000*position/length)):"0";chapterMarkers.replaceChildren();return;}
     const length = playbackDuration();
-    const position = playbackSeconds();
+    const position = scrubTarget?.item===current()&&scrubTarget.epoch===current()?.playbackEpoch?scrubTarget.at:validSeek(pendingSeek)?pendingSeek.at:playbackSeconds();
     const seekable = Number.isFinite(length) && length > 0;
     byId("currentTime").textContent = time(position);
     byId("duration").textContent = seekable ? time(length) : "0:00";
@@ -2043,6 +2057,7 @@
     livePanel.addEventListener("pointerdown",e=>e.stopPropagation());livePanel.addEventListener("dblclick",e=>e.stopPropagation());
   }
   const load = (index, autoplay = true) => {
+    cancelUserSeek();
     if (index < 0 || index >= state.queue.length) return;
     clearWatchCheckin();
     if(seamlessHandoff?.next!==state.queue[index])resetSeamlessAudio();
@@ -5473,7 +5488,7 @@
     }
     try { media.currentTime = 0; } catch (_) {}
     screen.classList.add("empty", "stopped");
-    radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");
+    cancelUserSeek();radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");
     if(isLiveRadio(item)){item.autoplayRequested=false;item.streamBuffering=false;media.removeAttribute("src");media.load();stopViz();}
     syncPgsOverlay();
     screen.classList.remove("audio", "ui-hidden", "cursor-hidden");
@@ -5523,7 +5538,7 @@
   const skipTen = delta => {
     const length=playbackDuration();
     if(!current()||isLiveRadio(current())||state.stopped||!Number.isFinite(length)||length<=0)return;
-    setPlaybackPosition(Math.max(0,Math.min(length,playbackSeconds()+delta)));
+    setPlaybackPosition(Math.max(0,Math.min(length,seekBase()+delta)));
     updateTime();
   };
   const seekTierAvailable=()=>Boolean(current()&&!isLiveRadio(current())&&!current()?.liveChannel&&!state.stopped&&Number.isFinite(playbackDuration())&&playbackDuration()>0);
@@ -5534,21 +5549,19 @@
     if(isLiveRadio(current()))return;
     const length=playbackDuration();
     if(!Number.isFinite(length)||length<=0)return;
-    if(!codecPlayback?.isActive(current()))
-      setPlaybackPosition(length*Number(event.target.value)/1000);
-    else byId("currentTime").textContent=
-      time(length*Number(event.target.value)/1000);
+    const item=current();if(!item)return;
+    scrubTarget={item,epoch:item.playbackEpoch,at:length*Number(event.target.value)/1000};
+    byId("currentTime").textContent=time(scrubTarget.at);
   });
   // Restart a native-transcoded stream only after the user releases the
   // seek bar, not continuously for each thumb movement.
   byId("seek").addEventListener("change",event=>{
     if(isLiveRadio(current()))return;
-    if(codecPlayback?.isActive(current())){
-      const length=playbackDuration();
-      if(Number.isFinite(length)&&length>0)
-        setPlaybackPosition(length*Number(event.target.value)/1000);
-    }
+    const length=playbackDuration(),target=scrubTarget;scrubTarget=null;
+    if(Number.isFinite(length)&&length>0)setPlaybackPosition(target?.item===current()?target.at:length*Number(event.target.value)/1000);
   });
+  byId("seek").addEventListener("pointercancel",()=>{scrubTarget=null;updateTime();});
+  media.addEventListener("seeked",()=>{if(!media.seeking&&media.readyState>=2){clearTimeout(seekWatchdog);seekWatchdog=null;}});
   media.addEventListener("loadedmetadata", () => {
     const item = current();
     if (!item) return;
@@ -6182,7 +6195,7 @@
       for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
     }else{
       analyser.getByteFrequencyData(data);const bars=48,step=w/bars;
-      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=radioVizActive()?(k<32?"#58a6ff":"#ff696f"):(k<32?"#0039A6":"#D52B1E");ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
+      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=k<16?"#D52B1E":k<32?"#FFFFFF":"#3890FF";ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
     }
     vizFrame=requestAnimationFrame(drawViz);
   };
@@ -6299,7 +6312,7 @@
     overlay.textContent = "Volume " + (userMuted ? 0 : volumePercent) + "%";
     overlay.classList.add("visible");
     clearTimeout(volumeOverlayTimer);
-    volumeOverlayTimer = setTimeout(() => overlay.classList.remove("visible"), 950);
+    volumeOverlayTimer = setTimeout(() => overlay.classList.remove("visible"), 1250);
   };
   const setVolume = percent => {
     const next=Math.max(0,Math.min(volumeLimit,Math.round(Number(percent))));

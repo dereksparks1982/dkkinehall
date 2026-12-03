@@ -74,7 +74,7 @@ const isSaved=row=>row.radio?!!window.DKCollections?.radioHas(row.id):saved.some
 let radioNetworkFilter=read("dk-kinehall.radio.network.v1",""),radioTabs=null,radioHardware=null;
 const radioMatches=row=>radioNetworkFilter==="@favorites"?isSaved({...row,radio:true}):radioNetworkFilter==="@amfm"?false:!radioNetworkFilter||row.network===radioNetworkFilter;
 const radioSort=(a,b)=>Number(!!a.offAir)-Number(!!b.offAir)||Number(a.number)-Number(b.number);
-const radioWiki=row=>/^GTA (?:V|Vice City)$/.test(row.network||"")||row.network==="Mafia Definitive Edition";
+const radioWiki=row=>/^GTA (?:V|Vice City)$/.test(row.network||"");
 const openRadioWiki=row=>void bridge.virtualTV("radio-wiki",row.id).catch(e=>report(String(e.message||e),"Wiki unavailable"));
 function paintSavedStar(star,row){
  const selected=isSaved(row),label=selected?tr("Remove from saved channels","Убрать из избранных каналов"):tr("Save channel","Сохранить канал");

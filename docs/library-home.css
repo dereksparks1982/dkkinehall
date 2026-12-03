@@ -1935,3 +1935,5 @@ html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.dk-hom
 #dkCinemaFilters [hidden],#dkCinemaFilters[hidden]{display:none!important;}
 
 .dk-version-picker{display:grid;gap:5px;width:100%;min-width:0;font-weight:700}.dk-version-picker select{max-width:100%;min-width:0}.dk-collection-category{grid-column:1/-1;min-width:0;border-bottom:1px solid #647fa9;padding:8px 0}.dk-collection-category>summary{font-size:1.1rem;font-weight:750;cursor:pointer;margin-bottom:12px}.dk-collection-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.dk-metadata-audit-list{max-height:50vh;overflow:auto}.dk-metadata-audit-list>div{padding:8px;border-bottom:1px solid #647fa9;overflow-wrap:anywhere}
+
+.dk-iso-panel{display:grid;gap:10px;padding:15px;border:1px solid #597391;border-radius:8px;margin:10px 0;min-width:0}.dk-iso-panel h3{margin:0}.dk-iso-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;background:#0b1420;padding:12px;color:#fff;user-select:text}.dk-iso-panel .dk-studio-actions{flex-wrap:wrap}

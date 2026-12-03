@@ -643,10 +643,18 @@ function pumpCachedDetails(){
   return;
  }
 }
+function joinPosterRead(ticket,task){
+ if(!ticket||ticket.invalidated||!Array.isArray(ticket.views))return false;
+ if(!ticket.views.includes(task))ticket.views.push(task);
+ return true;
+}
 function enqueueCachedArtwork(task){
  if(task.box.querySelector("img")||cachedArtworkQueue.includes(task)||imageQueue.includes(task)||cachedArtworkReading.get(task.id)?.views?.includes(task))return;
  const blob=recentArtwork(task.id);
  if(blob){displayArtwork(task,blob,true);queueMicrotask(()=>{if(validArtworkTask(task))queueCachedDetails(task);});return;}
+ // A scroll into an in-flight disk-only prefetch should promote that
+ // existing read to a visible request, not enqueue a second transaction.
+ if(joinPosterRead(cachedArtworkReading.get(task.id),task))return;
  if(posterDiskMisses.has(task.id)){if(validArtworkTask(task)&&!task.box.querySelector("img")){imageQueue.push(task);void pumpArtwork();}return;}
  cachedArtworkQueue.push(task);scheduleCacheRead();
 }
@@ -679,7 +687,7 @@ async function pumpCachedArtwork(){
    catch(_){readFailed=true;blobs=ids.map(()=>null);}
    for(let i=0;i<ids.length;i++){
     const id=ids[i],ticket=tickets[i];cachedArtworkReading.delete(id);
-    const views=groups.get(id).filter(validArtworkTask);
+    const views=ticket.views.filter(validArtworkTask);
     if(ticket.invalidated){for(const view of views)cachedArtworkQueue.push(view);continue;}
     const blob=blobs[i];
     if(blob){posterDiskMisses.delete(id);if(views.length||epoch===renderEpoch)rememberArtwork(id,blob);for(const view of views){displayArtwork(view,blob);queueCachedDetails(view);}}
@@ -689,6 +697,22 @@ async function pumpCachedArtwork(){
    if(cachedArtworkQueue.length||posterPrefetch.size)await uiYield();
   }
  }finally{cacheReadBusy=false;pumpCachedDetails();}
+}
+const changedPosterIds=new Set();
+let changedPosterFrame=0;
+function scheduleChangedPoster(id){
+ changedPosterIds.add(id);
+ if(changedPosterFrame)return;
+ changedPosterFrame=requestAnimationFrame(()=>{
+  changedPosterFrame=0;
+  const ids=new Set(changedPosterIds);changedPosterIds.clear();
+  for(const box of document.querySelectorAll(".library-poster[data-dk-art-id]")){
+   const task=box.dkArtworkTask;
+   if(task&&ids.has(task.id)&&validArtworkTask(task)&&!box.querySelector("img")){
+    task.decodeRetried=false;enqueueCachedArtwork(task);
+   }
+  }
+ });
 }
 function queueVisibleArtwork(task){
  task.box.dkArtworkTask=task;task.box.dataset.dkArtId=task.id;
@@ -889,8 +913,8 @@ async function findArtwork(row,id,series=false,force=false){
       if(picture?.bytes&&picture.mime){
         const blob=new Blob([picture.bytes],{type:picture.mime});
         if(blob.size<=3*1024*1024){
-          await store.saveArtwork(id,blob,"Local artwork");
-          return blob;
+          if(await store.saveArtwork(id,blob,"Local artwork"))return blob;
+          return (await store.artwork(id))?.blob||null;
         }
       }
     }catch(_){}
@@ -900,8 +924,8 @@ async function findArtwork(row,id,series=false,force=false){
     try{
       const local=await findLocalArtworkFolder(folder,row.relative,series)();
       if(local){
-        await store.saveArtwork(id,local,"Local folder");
-        return local;
+        if(await store.saveArtwork(id,local,"Local folder"))return local;
+        return (await store.artwork(id))?.blob||null;
       }
     }catch(_){}
   }
@@ -974,17 +998,33 @@ async function findArtwork(row,id,series=false,force=false){
     }
     if(!/^image\/(jpeg|png|webp)$/.test(blob.type)||
        blob.size>3*1024*1024)continue;
-    await store.saveArtwork(id,blob,result.provider||"");
-    return blob;
+    if(await store.saveArtwork(id,blob,result.provider||""))return blob;
+    return (await store.artwork(id))?.blob||null;
     }
     return cache?.blob||null;
   }catch(_){return cache?.blob||null;}
 }
 // Fetch missing descriptive data independently of cached image display.
 // Do not repeatedly request a failed match during the same Home session.
+const posterDecodeStats={loaded:0,failed:0,retries:0,totalMs:0,maxMs:0};
+async function recoverPosterDecode(view,image,blob){
+ posterUrls.release(image);image.remove();
+ if(!validArtworkTask(view)||view.box.dkArtworkTask!==view)return;
+ if(memoryArtwork.get(view.id)===blob)forgetMemoryArtwork(view.id);
+ if(view.decodeRetried)return;
+ view.decodeRetried=true;posterDecodeStats.retries++;
+ try{
+  const original=(await store.artwork(view.id))?.blob;
+  if(original&&validArtworkTask(view)&&view.box.dkArtworkTask===view&&!view.box.querySelector("img"))displayArtwork(view,original);
+ }catch(_){}
+}
 function displayArtwork(view,blob,allowDetached=false){
   if(view.epoch!==renderEpoch||(!allowDetached&&!view.box.isConnected)||view.box.querySelector("img"))return;
-  const image=create("img");image.alt="";image.loading="eager";image.decoding="async";
+  const image=create("img"),start=performance.now();image.alt="";image.loading="eager";image.decoding="async";
+  image.addEventListener("load",()=>{
+   const ms=performance.now()-start;posterDecodeStats.loaded++;posterDecodeStats.totalMs+=ms;posterDecodeStats.maxMs=Math.max(posterDecodeStats.maxMs,ms);
+  },{once:true});
+  image.addEventListener("error",()=>{posterDecodeStats.failed++;void recoverPosterDecode(view,image,blob);},{once:true});
   image.src=posterUrls.attach(image,blob);
   view.box.prepend(image);
 }
@@ -1880,6 +1920,15 @@ function reconcilePosterNodes(list,nodes){
   else list.insertBefore(node,cursor||null);
  }
 }
+function primeMountedPosters(nodes,nearViewport){
+ if(!nearViewport)return;
+ for(const node of nodes){
+  const box=node.querySelector?.(".library-poster"),task=box?.dkPendingArtwork;
+  if(!task||!validArtworkTask(task))continue;
+  cardArtworkObserver?.unobserve(box);delete box.dkPendingArtwork;
+  enqueueCachedArtwork(task);
+ }
+}
 function virtualGrid(list,items,makeCard,artworkKey=null){
  if(!items.length){list.replaceChildren();return;}
  const epoch=renderEpoch,mounted=new Map();let frame=0,disposed=false,columns=1,pitch=0,width=0,first=-1,last=-1,resize=null,previousOffset=null,prefetchSignature="",direction=1;
@@ -1893,6 +1942,8 @@ function virtualGrid(list,items,makeCard,artworkKey=null){
   for(let i=start;i<end;i++){let card=old.get(i);if(!card){card=makeCard(items[i]);old.set(i,card);}nodes.push(card);}
   if(after>0){bottom.style.height=Math.max(0,after*pitch-gap())+"px";nodes.push(bottom);}
   reconcilePosterNodes(list,nodes);first=start;last=end;cleanImageUrls();
+  const rect=list.getBoundingClientRect();
+  primeMountedPosters(nodes,rect.top<window.innerHeight+2800&&rect.bottom>-2800);
  }
  function refresh(){
   frame=0;if(disposed||epoch!==renderEpoch||!list.isConnected||!list.getClientRects().length||!list.clientWidth)return;
@@ -1937,7 +1988,7 @@ function performanceChecks(){
   workerCheck("catalogueWorker",db),workerCheck("providerWorker",provider),
   {id:"uiLongTasks",status:longTaskObserver?"information":"notTested",value:longTaskObserver?"Observed "+round((performance.now()-performanceStarted)/1000)+" s · "+p.longTasks+" tasks ≥50 ms · worst "+round(p.worstTaskMs)+" ms · "+p.maintenanceTasks+" during scan/maintenance":null},
   {id:"libraryRenderTime",status:p.renders?"information":"notTested",value:p.renders?p.renders+" renders · last "+round(p.lastRenderMs)+" ms · max "+round(p.maxRenderMs)+" ms (wall time, includes async reads)":null},
-  {id:"libraryWorkingSet",status:"information",value:all.length.toLocaleString("en-US")+" records · "+document.querySelectorAll(".library-card").length+" mounted cards · "+(memoryArtworkBytes/1048576).toFixed(1)+" MiB cached artwork · "+artworkBusy+" network lookups · "+cachedArtworkQueue.length+" queued cached posters · "+posterUrls.count()+" poster image references · "+posterPrefetch.size+" prefetch windows · "+thumbnailCount+" compact posters · thumbnail worker "+thumbnailState},
+  {id:"libraryWorkingSet",status:"information",value:all.length.toLocaleString("en-US")+" records · "+document.querySelectorAll(".library-card").length+" mounted cards · "+(memoryArtworkBytes/1048576).toFixed(1)+" MiB cached artwork · "+artworkBusy+" network lookups · "+cachedArtworkQueue.length+" queued cached posters · "+posterUrls.count()+" poster image references · "+posterPrefetch.size+" prefetch windows · "+thumbnailCount+" compact posters · thumbnail worker "+thumbnailState+" · "+posterDecodeStats.loaded+" image loads · "+posterDecodeStats.failed+" decode errors · "+posterDecodeStats.retries+" retries"},
   {id:"libraryActivity",status:"information",value:scanning?"Scanning":maintaining?"Maintenance":"Idle"}
  ];
 }
@@ -4458,11 +4509,7 @@ function connect(){
     if(event.artwork&&event.id){
      thumbnailQueue.delete(event.id);forgetMemoryArtwork(event.id);posterDiskMisses.delete(event.id);
      const ticket=cachedArtworkReading.get(event.id);if(ticket)ticket.invalidated=true;
-     const selector='.library-poster[data-dk-art-id="'+CSS.escape(String(event.id))+'"]';
-     for(const box of document.querySelectorAll(selector)){
-      const task=box.dkArtworkTask;
-      if(task&&validArtworkTask(task)&&!box.querySelector("img"))enqueueCachedArtwork(task);
-     }
+     scheduleChangedPoster(event.id);
      return;
     }
     // Bulk refreshes publish one coherent catalogue instead of repeatedly

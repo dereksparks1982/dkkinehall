@@ -1,3 +1,9 @@
+# 1.79.0 poster read continuity and recovery (2026-12-02)
+
+- Promote a mounted poster into an already-running disk prefetch instead of re-reading its artwork. Start nearby grid cache reads immediately after mounting cards rather than waiting for observer callbacks. Coalesce artwork-save notifications into a single frame scan of mounted posters, keeping cache invalidation immediate.
+- Recover failed display images with one retry of original stored artwork without deleting or overwriting the saved image. Count image loads, failures and recovery attempts in library diagnostics. Respect artwork-store write rejection (including manual artwork) in local and online provider return paths.
+- Source syntax and mocked prefetch promotion, mounting, coalesced notification, and decode retry fixtures checked. Installed Chromium image decoding, IndexedDB timing, visual continuity and performance still need acceptance. Invalid or missing stored artwork may still show a placeholder. No library limits, dependencies, schema change or local update.
+
 # 1.78.0 compact poster cache and request deduplication (2026-12-02)
 
 - Create optional smaller in-memory display copies of large artwork in an isolated browser worker using OffscreenCanvas and WebP. Original saved artwork remains unchanged and first display never waits for conversion. Limit the longest display-copy edge to 1152 pixels, preserve aspect ratio subject to integer pixel rounding, keep a copy only when smaller than the original, and skip obsolete or evicted blobs. One active conversion and at most 12 queued entries; pause new conversions during scanning, maintenance and pending visible cache reads. Unsupported, failed or timed-out worker paths retain original art.

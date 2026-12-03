@@ -160,7 +160,7 @@ async function discover({manual=false,full=false,known=[],signal,onProgress=()=>
   // directory depth, file count or visited-entry limit. Cancel explicitly.
   const start=Date.now(),roots=Array.isArray(testRoots)?testRoots:rootPath(),
     items=[],rejected=[],errors=[];
-  let visits=0,folders=0,lastProgress=0,reused=0,inspected=0;
+  let visits=0,folders=0,lastProgress=0,reused=0,inspected=0;const preview=[];
   let mounts;try{mounts=await mountedPaths();}catch(_){mounts=[];}
   const visitedDirs=new Set(),visitedPaths=new Set(),seenFiles=new Set();
   const record=(file,operation,error)=>errors.push({path:file,operation,
@@ -168,7 +168,7 @@ async function discover({manual=false,full=false,known=[],signal,onProgress=()=>
   const progress=async(folder,force=false)=>{
     if(!force&&Date.now()-lastProgress<450)return;
     lastProgress=Date.now();
-    onProgress({folder,visits,found:items.length,folders,skipped:errors.length,reused,inspected});
+    onProgress({folder,visits,found:items.length,folders,skipped:errors.length,reused,inspected,preview:preview.splice(0)});
     await new Promise(resolve=>setImmediate(resolve));
   };
   // Iterative depth-first traversal, without following directory symlinks.
@@ -216,7 +216,9 @@ async function discover({manual=false,full=false,known=[],signal,onProgress=()=>
             seenFiles.add(id);
             if(valid===false){rejected.push(id);continue;}
             if(valid===null){record(filePath,"inspect-video",{code:"UNVERIFIED_VIDEO"});continue;}
-            items.push({...file,filename:entry.name,relative:path.relative(root,filePath).split(path.sep).join("/"),reusedVerification:unchanged});
+            const discovered={...file,filename:entry.name,relative:path.relative(root,filePath).split(path.sep).join("/"),reusedVerification:unchanged};
+            items.push(discovered);
+            if(!unchanged){preview.push(discovered);if(preview.length>=128)await progress(dir,true);}
           }catch(error){if(!signal?.aborted)record(filePath,"inspect-video",error);}
         }
       }catch(error){if(!signal?.aborted)record(dir,"read-directory",error);}

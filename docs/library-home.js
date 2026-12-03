@@ -2266,6 +2266,39 @@ async function enrichScanMetadata(tasks,isCancelled,onProgress){
  return done;
 }
 
+// Serialize preview writes. Coalesce small progress packets and publish
+// at most once per interval, avoiding a renderer rebuild per video.
+function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}){
+ const pending=new Map(),committed=new Set();
+ const totals={added:0,updated:0};let timer=null,running=null,closed=false,failed=false,lastPublish=0;
+ function schedule(){if(closed||failed||timer!==null||running||!pending.size)return;timer=setTimeout(()=>{timer=null;void drain(false);},interval);}
+ async function drain(final){
+  if(running)await running;
+  if(failed||(!final&&closed)||!pending.size)return;
+  running=(async()=>{
+   let dirty=false;
+   do{
+    const items=[...pending.values()].slice(0,batchSize);
+    for(const file of items)pending.delete(file.id);
+    try{
+     const result=await save({items,scopeRoots,preview:true,complete:false});
+     for(const file of items)committed.add(file.id);
+     totals.added+=result.added||0;totals.updated+=result.updated||0;
+     dirty=dirty||!!(result.added||result.updated);
+    }catch(_){failed=true;pending.clear();break;}
+   }while(final&&pending.size);
+   if(dirty&&(!closed||final)&&Date.now()-lastPublish>=interval){
+    lastPublish=Date.now();try{await publish();}catch(_){}
+   }
+  })();
+  try{await running;}finally{running=null;schedule();}
+ }
+ return {
+  add(items){if(closed||failed||!Array.isArray(items))return;for(const file of items)if(file?.id&&!committed.has(file.id))pending.set(file.id,file);schedule();},
+  async finish(){closed=true;if(timer!==null){clearTimeout(timer);timer=null;}await drain(true);return {...totals,committed,failed};},
+ };
+}
+
 async function scan(manual=false,scopeKind=null,full=false){
   if(scopeKind!==null&&!["movie","tv"].includes(scopeKind))return;
   if(maintaining)return;
@@ -2282,7 +2315,7 @@ async function scan(manual=false,scopeKind=null,full=false){
   if(nativeBridge?.internalPages)void nativeBridge.setScanState(true).catch(()=>{});
   $("scanLibrary").textContent=say("Stop Scan","Остановить");
   $("scanLibrary").setAttribute("aria-pressed","true");
-  let stopListening=null;
+  let stopListening=null,preview=null;
   try{
     if(nativeBridge){
       assignedSources=await nativeBridge.librarySources();
@@ -2294,7 +2327,9 @@ async function scan(manual=false,scopeKind=null,full=false){
         return;
       }
       if(controller.signal.aborted){status("Scan stopped.");return;}
+      preview=createScanPreview({save:batch=>store.ingestNative(batch),scopeRoots:selectedSources.map(source=>source.path),publish:async()=>{flushMaintenanceCatalogue();await render();}});
       stopListening=nativeBridge.onScanProgress(progress=>{
+        preview.add(progress.preview);
         if(controller.signal.aborted)return;
         status("Scanning assigned folders: "+Number(progress.found||0).toLocaleString("en-US")+" videos found · "+Number(progress.reused||0).toLocaleString("en-US")+" unchanged…",
           "Проверка выбранных папок: найдено видео "+progress.found+"…");
@@ -2304,6 +2339,11 @@ async function scan(manual=false,scopeKind=null,full=false){
       const prior=new Map(priorRows.map(row=>[row.id,row]));
       const known=full?[]:priorRows.filter(row=>!row.missing&&!row.unavailable&&!row.libraryExcluded&&!row.resetArchived&&!row.scopeExcluded&&!row.userHidden).map(scanFingerprint);
       const discovered=await nativeBridge.discover(manual,scopeKind,full,known);
+      stopListening?.();stopListening=null;
+      const streamed=await preview.finish();preview=null;
+      // The final complete result is still authoritative, including any
+      // dropped or failed preview packets and missing-file reconciliation.
+      for(const file of discovered.items)if(streamed.committed.has(file.id))file.reusedVerification=true;
       // Disconnected sources are not empty folders: never mark their records missing.
       if(nativeBridge.sourceStatuses){
        try{await refreshSourceConnectivity();if([...sourceConnectivity.values()].some(connected=>!connected))discovered.complete=false;}
@@ -2314,6 +2354,7 @@ async function scan(manual=false,scopeKind=null,full=false){
       let cancelled=!!discovered.cancelled||controller.signal.aborted;
       if(!cancelled)status("Saving library catalogue…","Сохранение медиатеки…");
       const counts=await store.ingestNative(cancelled?{...discovered,complete:false}:discovered);
+      counts.added+=streamed.added;counts.updated+=streamed.updated;
       if(!cancelled)status("Reconciling library records…","Сверка записей медиатеки…");
       const merged=cancelled||!(full||counts.added||counts.updated||counts.missing)?0:await store.reconcileNative();
       // Publish the filesystem catalog before optional online enrichment.
@@ -2396,6 +2437,7 @@ async function scan(manual=false,scopeKind=null,full=false){
       controller.signal.aborted?"Проверка остановлена.":"Ошибка проверки.",true);
   }finally{
     stopListening?.();
+    if(preview)await preview.finish();
     scanning=false;controller=null;
     if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}
     $("libraryStatus")?.classList.remove("dk-status-active","dk-status-determinate");

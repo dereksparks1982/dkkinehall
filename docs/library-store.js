@@ -571,7 +571,10 @@ async function ingestNative(scan){
   // A scoped scan must never mark the other category's unseen files missing.
   // Match the assigned source root, not the guessed movie/TV classification.
   const scopeRoots=Array.isArray(scan.scopeRoots)?scan.scopeRoots.filter(root=>typeof root==="string"&&root.startsWith("/")):null;
-  const existing=(await entries()).filter(row=>row.source==="native"&&
+  // Preview batches read only their IDs, never the full catalogue. A
+  // preview is additive: no absence/rejection reconciliation until final.
+  const preview=scan.preview===true;
+  const existing=(preview?await Promise.all(scan.items.map(file=>file?.id?item(file.id):null)):await entries()).filter(row=>row&&row.source==="native"&&
     (!scopeRoots||scopeRoots.some(root=>row.nativeRoot===root||
       typeof row.nativePath==="string"&&row.nativePath.startsWith(root+"/"))));
   const old=new Map(existing.map(row=>[row.id,row]));
@@ -625,10 +628,10 @@ async function ingestNative(scan){
       updatedAt:Date.now()});
     if(previous)updated++;else added++;
   }
-  for(const row of existing){
+  if(!preview)for(const row of existing){
     if(!seen.has(row.id)&&(rejected.has(row.id)||excludedDiscovery(row))&&!row.libraryExcluded){changes.push({...row,libraryExcluded:true});}
   }
-  if(scan.complete===true){
+  if(!preview&&scan.complete===true){
     for(const row of existing){
       if(!seen.has(row.id)&&!row.missing&&!rejected.has(row.id)&&!excludedDiscovery(row)){
         changes.push({...row,missing:true});
@@ -639,7 +642,7 @@ async function ingestNative(scan){
   for(let i=0;i<changes.length;i+=80)
     await putBatch("entries",changes.slice(i,i+80));
   if(changes.length)changed({entries:true,native:true});
-  return {added,updated,missing,found:seen.size,complete:scan.complete===true};
+  return {added,updated,missing,found:seen.size,complete:!preview&&scan.complete===true};
 }
 // Consolidate obsolete catalog records, not physical media. Keep two
 // independently available native paths even if their fingerprints match.

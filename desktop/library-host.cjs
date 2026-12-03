@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.80.0";
+const VERSION="1.81.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -6832,11 +6832,12 @@ function install(originalWindow,originalPlayer){
       // Fingerprints are optimisation hints only. The worker still walks
       // assigned roots, checks regular files and compares current stat data.
       const hints=full||!Array.isArray(known)?[]:known.filter(r=>r&&rootSet.has(r.root)&&typeof r.nativePath==="string"&&r.nativePath.length<=4096&&typeof r.id==="string"&&Number.isFinite(r.size)&&Number.isFinite(r.modified));
-      const result=await backgroundDiscover(roots,Boolean(manual),scanController.signal,p=>{
-        if(home&&!home.isDestroyed())home.webContents.send("dk-library:scan-progress",p);
-      },full===true,hints);
       const byRoot=new Map(selected.map(source=>[source.path,source]));
-      result.items=result.items.filter(file=>byRoot.has(file.root)).map(file=>({...file,category:byRoot.get(file.root).kind,sourceId:byRoot.get(file.root).id}));
+      const assign=items=>items.filter(file=>byRoot.has(file.root)).map(file=>({...file,category:byRoot.get(file.root).kind,sourceId:byRoot.get(file.root).id}));
+      const result=await backgroundDiscover(roots,Boolean(manual),scanController.signal,p=>{
+        if(home&&!home.isDestroyed())home.webContents.send("dk-library:scan-progress",{...p,preview:assign(p.preview||[])});
+      },full===true,hints);
+      result.items=assign(result.items);
       // Persist the complete folder registry; reconcile missing files only
       // within this collection's scanned roots, never across collections.
       return {...result,sources,scopeRoots:kind?selected.map(source=>source.path):null,

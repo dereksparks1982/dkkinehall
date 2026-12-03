@@ -1,6 +1,6 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.124.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.125.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
@@ -25,3 +25,8 @@ Sidebar reuses Start pack(); independent local storage, original navigation node
 ## 1.124.0
 Mixed default Metro sidebar sizes and filled Home-style glyphs with bottom-left captions; migrated untouched legacy tile dimensions while preserving custom arrangements. Full-width expandable Home sections with horizontal and vertical scrolling; six medium tiles can occupy one row. Metro appearance expanded across DVR Centre, Studio, TV/radio guides, settings, add-ons and collection dialogs.
 Home sections stack vertically with independent expandable horizontal tracks and fixed 90px base tile units. Sidebar uses a four-unit minimum with filled Start glyphs, large primary destinations, paired medium tiles and small icon-only utilities. Existing custom sizes and positions remain available. DVR transfer meters use gold. Secondary screens preserve their underlying workflows and media artwork. Native visual verification pending.
+
+
+## 1.125.0
+Restore the 1.123.0 Home screen layout and tile sizing exactly; retain editable sections, live Radio, yellow icon, mixed sidebar tiles and secondary workspace styling.
+The full-width stacked section experiment from 1.124.0 is no longer active. Home uses the prior responsive group geometry. Native visual acceptance pending.

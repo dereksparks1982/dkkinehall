@@ -1,3 +1,8 @@
+## 1.125.0: Home layout rollback
+
+- Restore the 1.123.0 Home screen layout and tile sizing exactly; retain editable sections, live Radio, yellow icon, mixed sidebar tiles and secondary workspace styling.
+- No reset of saved media or layout preferences. Native visual acceptance pending.
+
 ## 1.124.0: Metro layout freedom and workspace consistency
 
 - Mixed default Metro sidebar sizes and filled Home-style glyphs with bottom-left captions; migrated untouched legacy tile dimensions while preserving custom arrangements. Full-width expandable Home sections with horizontal and vertical scrolling; six medium tiles can occupy one row. Metro appearance expanded across DVR Centre, Studio, TV/radio guides, settings, add-ons and collection dialogs.

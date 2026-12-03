@@ -10,7 +10,9 @@
 
 ## Features
 
-- **Metro 1.124.0:** Mixed default Metro sidebar sizes and filled Home-style glyphs with bottom-left captions; migrated untouched legacy tile dimensions while preserving custom arrangements. Full-width expandable Home sections with horizontal and vertical scrolling; six medium tiles can occupy one row. Metro appearance expanded across DVR Centre, Studio, TV/radio guides, settings, add-ons and collection dialogs. Native visual acceptance pending.
+- **Metro 1.125.0:** Restore the 1.123.0 Home screen layout and tile sizing exactly; retain editable sections, live Radio, yellow icon, mixed sidebar tiles and secondary workspace styling. Native visual acceptance pending.
+
+- **Metro 1.124.0:** Mixed default Metro sidebar sizes and filled Home-style glyphs with bottom-left captions; migrated untouched legacy tile dimensions while preserving custom arrangements. Full-width Home layout experiment (reverted in 1.125.0). Metro appearance expanded across DVR Centre, Studio, TV/radio guides, settings, add-ons and collection dialogs. Native visual acceptance pending.
 
 - **Metro 1.123.0:** Customisable Metro sidebar tiles with shared collision packing, saved sizes/positions/colours, width resizing, locks and reset; editable Home section headings, no Clock tile or header clock; live Radio station artwork and exact-station tuning; horizontal player labels and redundant Metro Record hidden; approved yellow application icon. See [Metro skin design record](docs/METRO_SKIN.md). Native visual and playback acceptance pending.
 

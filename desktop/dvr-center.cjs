@@ -96,6 +96,7 @@ class DVRCenter{
   for(const name of fs.readdirSync(this.streamRoot))
    if(/^[a-f0-9]{24}$/.test(name))this.clearStreamCache(name);
   this.processes=new Map();this.peers=new Map();this.bandwidthApplied=new Map();this.speedHistory=new Map();
+  this.network=this.validNetwork(null);
   this.schedule={enabled:false,start:"00:00",end:"06:00",down:0,up:0,days:[0,1,2,3,4,5,6]};
   this.rssFeeds=[];this.rssRefreshing=new Set();
   this.stopping=false;this.dirty=false;
@@ -104,6 +105,7 @@ class DVRCenter{
    const saved=JSON.parse(fs.readFileSync(this.file,"utf8"));
    this.folder=typeof saved.folder==="string"&&path.isAbsolute(saved.folder)?saved.folder:"";
    try{this.schedule=this.validSchedule(saved.schedule);}catch(_){}
+   try{this.network=this.validNetwork(saved.network);}catch(_){}
    for(const feed of (Array.isArray(saved.rssFeeds)?saved.rssFeeds:[]).slice(0,20)){
     try{
      const url=rss.validateFeedURL(feed.url);
@@ -149,6 +151,14 @@ class DVRCenter{
   if(path.dirname(dir)!==this.streamRoot)return false;
   try{fs.rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:120});return true;}
   catch(_){return false;} // Retry on next startup if a helper is still exiting.
+ }
+ validNetwork(row){
+  if(!row)return {p2pSlots:2,videoSlots:2,connections:500,port:0,dht:true,lsd:true,proxyHost:"",proxyPort:0};
+  const integer=(v,min,max)=>{if(!Number.isInteger(v)||v<min||v>max)throw Error("Invalid DVR connection setting");return v;};
+  const host=String(row.proxyHost||"").trim(),port=integer(row.port,0,65531);
+  if(port>0&&port<1024)throw Error("Use automatic port 0 or a port between 1024 and 65531");
+  if(host&&(!/^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(host)||host.includes("..")))throw Error("Enter a SOCKS5 hostname or IPv4 address without credentials");
+  return {p2pSlots:integer(row.p2pSlots,1,4),videoSlots:integer(row.videoSlots,1,4),connections:integer(row.connections,10,500),port,dht:row.dht===true,lsd:row.lsd===true,proxyHost:host,proxyPort:host?integer(row.proxyPort,1,65535):0};
  }
  validSchedule(row){
   if(!row||typeof row!=="object")return {enabled:false,start:"00:00",end:"06:00",down:0,up:0,days:[0,1,2,3,4,5,6]};
@@ -230,7 +240,7 @@ class DVRCenter{
  save(){
   fs.mkdirSync(this.base,{recursive:true,mode:0o700});
   const tmp=this.file+"."+process.pid+".tmp";
-  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,schedule:this.schedule,rssFeeds:this.rssFeeds,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
+  fs.writeFileSync(tmp,JSON.stringify({folder:this.folder,network:this.network,schedule:this.schedule,rssFeeds:this.rssFeeds,jobs:this.jobs.filter(job=>!job.streamOnly)},null,2),{mode:0o600});
   fs.renameSync(tmp,this.file);
  }
  changed(){this.save();if(!this.home?.isDestroyed())this.home.webContents.send("dk-dvr:changed");}
@@ -243,7 +253,7 @@ class DVRCenter{
   return {folder:this.folder||this.getTVFolder?.()||path.join(this.app.getPath("videos"),"DK Kinehall DVR"),
    jobs:this.jobs.slice().reverse().map(j=>({...j,files:Array.isArray(j.files)?j.files.slice(0,300):[],speedHistory:j.kind==="p2p"?this.speedHistory.get(j.id)||[]:[]})),
    engines:{youtube:this.tools().youtube,p2p:this.tools().p2p},
-   schedule:this.schedule,scheduleActive:this.scheduledNow(),rssFeeds:this.rssFeeds.map(f=>({...f,items:f.items.slice(0,30),seen:undefined})),
+   network:this.network,schedule:this.schedule,scheduleActive:this.scheduledNow(),rssFeeds:this.rssFeeds.map(f=>({...f,items:f.items.slice(0,30),seen:undefined})),
    active:this.processes.size+this.peers.size};
  }
  add(url,options={}){
@@ -283,8 +293,8 @@ class DVRCenter{
    if(job.kind==="p2p"&&this.peers.has(job.id))this.applyBandwidth(job);
    if(job.state!=="queued")continue;
    const failLaunch=error=>{job.state="failed";job.error=cleanError(error?.message||error);job.speed=0;this.changed();};
-   if(job.kind==="youtube"&&tools.youtubePath&&y<2){y++;try{this.launchYoutube(job,tools.youtubePath);}catch(error){failLaunch(error);}}
-   if(job.kind==="p2p"&&tools.p2pPath&&p<2){p++;void this.launchP2P(job,tools.p2pPath).catch(failLaunch);}
+   if(job.kind==="youtube"&&tools.youtubePath&&y<this.network.videoSlots){y++;try{this.launchYoutube(job,tools.youtubePath);}catch(error){failLaunch(error);}}
+   if(job.kind==="p2p"&&tools.p2pPath&&p<this.network.p2pSlots){p++;void this.launchP2P(job,tools.p2pPath).catch(failLaunch);}
   }
  }
  launchYoutube(job,bin){
@@ -331,6 +341,7 @@ class DVRCenter{
  }
  async launchP2P(job,bin){
   const folder=job.streamOnly?this.streamDestination(job):this.destination();
+  const network={...this.network};const used=new Set([...this.peers.values()].map(p=>p.networkSlot));let slot=0;while(used.has(slot))slot++;
   const peer=new PeerProcess(bin,job,this.base,()=>{
    if(job.streamOnly&&(!this.peers.has(job.id)||this.peers.get(job.id)===peer))this.clearStreamCache(job.id);
    this.bandwidthApplied.delete(job.id);
@@ -340,9 +351,11 @@ class DVRCenter{
     job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();
    }
   });
-  this.peers.set(job.id,peer);
+  peer.networkSlot=slot;this.peers.set(job.id,peer);
   job.state="getting-metadata";job.error="";this.changed();
   try{
+   const custom=network.connections!==500||network.port!==0||!network.dht||!network.lsd||!!network.proxyHost;
+   if(custom)await peer.request("network",network.connections,network.port?network.port+slot:0,network.dht?1:0,network.lsd?1:0,network.proxyHost,network.proxyPort);
    const restored=!job.streamOnly&&fs.existsSync(peer.resumeFile);
    let result;
    if(restored){try{result=await peer.request("restore");}catch(_){result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);}}
@@ -399,6 +412,7 @@ class DVRCenter{
    return this.list();
   }
   if(action==="torrent-file")return this.pickTorrent(value||{});
+  if(action==="network-settings"){if(this.peers.size)throw Error("Pause all active torrents before changing connection settings.");this.network=this.validNetwork(value);this.changed();this.pump();return this.list();}
   if(action==="schedule"){
    this.schedule=this.validSchedule(value||{});
    this.bandwidthApplied.clear();this.changed();this.pump();return this.list();

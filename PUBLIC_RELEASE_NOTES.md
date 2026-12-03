@@ -1,3 +1,7 @@
+# DK Kinehall 1.91.0 DVR connection settings
+
+Add a global Connections inspector tab with persistent concurrent job counts, native libtorrent connection limits, listening port allocation, DHT/local discovery toggles and optional unauthenticated SOCKS5 host/port. Custom native settings must be acknowledged before starting or restoring the torrent; old helper rejection is visible. Disable DHT/LSD and port mapping when proxy configured; proxy is not an anonymity guarantee. Changes require paused torrents. Fingerprint native helper sources during the local updater to rebuild changed helpers when compiler and libtorrent dependencies exist; retain the previous binary on compilation failure. No new dependencies or installed runtime/compilation verification performed. Owner-authorized; no local update.
+
 # DK Kinehall 1.90.0 multiple local subtitle discovery
 
 Expand the existing native sidecar reader to return up to eight matching text subtitles from the video folder and conventional Subs/Subtitles child directories, within a bounded IPC payload. Prefer remembered label/language, retain automatic CC-off behavior, allow explicit local subtitle selection and on-demand rediscovery inside the existing subtitle settings. Reuse the existing text conversion and subtitle sync engine. No online provider downloads or bitmap-sidecar support added. Owner-authorized; installed testing left to owner, no local update.

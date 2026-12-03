@@ -40,8 +40,18 @@ def provision_yt_dlp(target):
         print("WARNING: yt-dlp provisioning unavailable:",str(error)[:180])
 
 def provision_p2p(source,target):
-    if target.is_file() and os.access(target,os.X_OK):
-        print("DK Media Plus P2P helper already installed.")
+    root=source/"desktop"/"dvr"
+    inputs=["p2p-helper.cpp","p2p_engine.cpp","p2p_engine.hpp","p2p_stream_server.cpp","p2p_stream_server.hpp"]
+    if any(not (root/file).is_file() for file in inputs):
+        print("WARNING: DK Media Plus P2P source incomplete; retaining installed helper.")
+        return
+    digest=hashlib.sha256()
+    for file in inputs:
+        digest.update(file.encode());digest.update((root/file).read_bytes())
+    fingerprint=digest.hexdigest()
+    stamp=target.with_name(target.name+".source-sha256")
+    if target.is_file() and os.access(target,os.X_OK) and stamp.is_file() and stamp.read_text().strip()==fingerprint:
+        print("DK Media Plus P2P helper already current.")
         return
     compiler=shutil.which("g++")
     pkg=shutil.which("pkg-config")
@@ -65,6 +75,7 @@ def provision_p2p(source,target):
             executable.chmod(0o755)
             subprocess.run([str(executable),"--version"],check=True,timeout=3,stdout=subprocess.DEVNULL)
             os.replace(executable,target)
+            stamp.write_text(fingerprint+"\n")
             print("DK Media Plus real libtorrent P2P engine installed.")
         except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError) as error:
             print("WARNING: P2P engine build unavailable:",str(error)[-220:])

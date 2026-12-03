@@ -88,6 +88,7 @@ int main(int argc,char**argv){
    else if(act=="tracker-remove")ok=e.remove_tracker(arg(2),error);
    else if(act=="select"){stream.stop();ok=e.select_file(check(arg(2),0,100000),error);}
    else if(act=="priority")ok=e.set_file_priority(check(arg(2),0,100000),check(arg(3),0,7),error);
+   else if(act=="network")ok=e.configure_network(check(arg(2),10,500),check(arg(3),0,65535),check(arg(4),0,1)!=0,check(arg(5),0,1)!=0,arg(6),check(arg(7),0,65535),error);
    else if(act=="limits")ok=e.set_speed_limits(check(arg(2)),check(arg(3)),error);
    else if(act=="seed-rules")ok=e.set_seed_rules(dec(arg(2)),check(arg(3)),error);
    else if(act=="queue-up")ok=e.queue_up(error);

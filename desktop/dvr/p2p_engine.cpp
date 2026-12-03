@@ -79,6 +79,7 @@ bool P2PEngine::pause_transfer(std::string& error) { std::lock_guard<std::mutex>
 bool P2PEngine::resume_transfer(std::string& error) { std::lock_guard<std::mutex> lock(impl_->mutex); if (!impl_->paused) { error="P2P download is already running."; return false; } impl_->paused=false; return true; }
 bool P2PEngine::remove_transfer(std::string& error) { std::lock_guard<std::mutex> lock(impl_->mutex); if (impl_->selected < 0 && !impl_->paused) { error="No active P2P transfer."; return false; } impl_->selected=-1; impl_->paused=false; return true; }
 bool P2PEngine::is_paused() const { std::lock_guard<std::mutex> lock(impl_->mutex); return impl_->paused; }
+bool P2PEngine::configure_network(int, int, bool, bool, const std::string&, int, std::string& error) { error="P2P stub has no network settings."; return false; }
 bool P2PEngine::set_speed_limits(int download_kib, int upload_kib, std::string&) { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->plus.download_limit_kib=std::max(0,download_kib); impl_->plus.upload_limit_kib=std::max(0,upload_kib); return true; }
 bool P2PEngine::set_seed_rules(double ratio_limit, int time_limit_minutes, std::string&) { std::lock_guard<std::mutex> lock(impl_->mutex); impl_->plus.seed_ratio_limit=std::max(0.0,ratio_limit); impl_->plus.seed_time_limit_minutes=std::max(0,time_limit_minutes); return true; }
 P2PPlusSettings P2PEngine::plus_settings() const { std::lock_guard<std::mutex> lock(impl_->mutex); return impl_->plus; }
@@ -314,6 +315,34 @@ bool P2PEngine::is_paused() const {
     try { return bool(impl_->handle.flags() & lt::torrent_flags::paused); } catch (const std::exception&) { return false; }
 }
 
+bool P2PEngine::configure_network(int connections, int listen_port, bool dht, bool lsd, const std::string& proxy_host, int proxy_port, std::string& error) {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    if (impl_->valid()) { error="Network settings must be applied before starting a transfer."; return false; }
+    if (connections<10 || connections>500 || listen_port<0 || listen_port>65535 ||
+        (listen_port>0 && listen_port<1024) || proxy_host.size()>253 ||
+        (!proxy_host.empty() && (proxy_port<1 || proxy_port>65535))) {
+        error="Invalid P2P network configuration."; return false;
+    }
+    try {
+        lt::settings_pack settings;
+        settings.set_int(lt::settings_pack::connections_limit, connections);
+        settings.set_str(lt::settings_pack::listen_interfaces, "0.0.0.0:"+std::to_string(listen_port)+",[::]:"+std::to_string(listen_port));
+        settings.set_bool(lt::settings_pack::enable_dht, dht && proxy_host.empty());
+        settings.set_bool(lt::settings_pack::enable_lsd, lsd && proxy_host.empty());
+        if (!proxy_host.empty()) {
+            settings.set_int(lt::settings_pack::proxy_type, lt::settings_pack::socks5);
+            settings.set_str(lt::settings_pack::proxy_hostname, proxy_host);
+            settings.set_int(lt::settings_pack::proxy_port, proxy_port);
+            settings.set_bool(lt::settings_pack::proxy_peer_connections, true);
+            settings.set_bool(lt::settings_pack::proxy_tracker_connections, true);
+            settings.set_bool(lt::settings_pack::proxy_hostnames, true);
+            settings.set_bool(lt::settings_pack::enable_upnp, false);
+            settings.set_bool(lt::settings_pack::enable_natpmp, false);
+        }
+        impl_->session.apply_settings(settings);
+        return true;
+    } catch (const std::exception& e) { error=e.what(); return false; }
+}
 bool P2PEngine::set_speed_limits(int download_kib, int upload_kib, std::string& error) {
     std::lock_guard<std::mutex> lock(impl_->mutex);
     impl_->plus.download_limit_kib = std::max(0, download_kib);

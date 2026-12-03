@@ -17,7 +17,7 @@
  const types={youtube:"yt-dlp",p2p:"P2P",tv:"Live TV"};
  const columns=[["name","Name"],["label","Label"],["kind","Type"],["state","Status"],["progress","Progress"],["total","Size"],["speed","Down"],["uploadSpeed","Up"],["eta","ETA"],["peers","Peers"],["added","Added"]];
  const categories=[["all","All Jobs"],["active","Active"],["scheduled","Scheduled"],["complete","Completed"],["paused","Paused / Errors"],["p2p","Torrents / Magnets"],["labeled","Labeled Torrents"],["unlabeled","Unlabeled Torrents"],["youtube","Online Videos"],["tv","TV Recordings"]];
- const tabs=[["general","General"],["files","Files"],["peers","Peers"],["trackers","Trackers"],["recording","Recording"],["activity","Activity"],["feeds","RSS Feeds"]];
+ const tabs=[["general","General"],["files","Files"],["peers","Peers"],["trackers","Trackers"],["recording","Recording"],["activity","Activity"],["feeds","RSS Feeds"],["network","Connections"]];
  const statesActive=new Set(["queued","downloading","recording","getting-metadata","seeding"]);
  const statesError=new Set(["failed","interrupted","missed","cancelled"]);
  let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
@@ -477,6 +477,18 @@
   }
   target.append(wrap);
  }
+ function renderNetworkSettings(target){
+  const plan=downloads?.network||{p2pSlots:2,videoSlots:2,connections:500,port:0,dht:true,lsd:true,proxyHost:"",proxyPort:0};
+  const box=el("div","dk-dvr-settings");
+  const number=(label,key,min,max)=>{const wrap=el("label","dk-dvr-schedule-time",label),input=el("input");input.type="number";input.min=String(min);input.max=String(max);input.step="1";input.value=String(plan[key]);wrap.append(input);box.append(wrap);return input;};
+  const toggle=(label,key)=>{const wrap=el("label","dk-dvr-schedule-enabled"),input=el("input");input.type="checkbox";input.checked=plan[key]===true;wrap.append(input,el("span","",label));box.append(wrap);return input;};
+  const p2p=number("Concurrent torrents","p2pSlots",1,4),video=number("Concurrent video downloads","videoSlots",1,4),connections=number("Connections per torrent","connections",10,500),port=number("First listening port (0 = automatic)","port",0,65531);
+  const dht=toggle("Distributed hash table (DHT)","dht"),lsd=toggle("Local peer discovery","lsd");
+  const hostLabel=el("label","dk-dvr-schedule-time","SOCKS5 proxy host (optional)"),host=el("input");host.type="text";host.maxLength=253;host.value=plan.proxyHost;hostLabel.append(host);box.append(hostLabel);
+  const proxy=number("Proxy port","proxyPort",0,65535);
+  box.append(button("Save connection settings",()=>void command("network-settings",{p2pSlots:Number(p2p.value),videoSlots:Number(video.value),connections:Number(connections.value),port:Number(port.value),dht:dht.checked,lsd:lsd.checked,proxyHost:host.value,proxyPort:Number(proxy.value)})));
+  target.append(el("h4","","Transfer connection settings"),box,el("p","dk-dvr-muted","Pause all torrents before saving. Settings apply to subsequently started transfers; fixed ports are assigned consecutively to active torrent slots. SOCKS5 is unauthenticated and applies only to P2P, not yt-dlp or RSS. It is not an anonymity guarantee."));
+ }
  function paintInspector(){
   if(!inspector)return;
   // Keep user-entered speed/seed settings intact while background status polls.
@@ -488,6 +500,7 @@
   for(const [id,label] of tabs){const b=button(label,()=>{tab=id;paintInspector();});b.dataset.tab=id;b.setAttribute("aria-selected",String(id===tab));nav.append(b);}
   inspector.append(head,nav);const content=el("div","dk-dvr-inspector-body");inspector.append(content);
   if(tab==="feeds"){renderRSSFeeds(content);return;}
+  if(tab==="network"){renderNetworkSettings(content);return;}
   if(!selected){
    content.append(el("p","dk-dvr-muted","Select a transfer or recording to inspect details and manage its options."));
    if(tab==="recording")renderSeries(content);

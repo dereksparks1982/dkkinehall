@@ -82,6 +82,7 @@ public:
 
     // P2P Plus management surface. Nougat owns this interface so libtorrent
     // remains a replaceable backend rather than leaking through the UI.
+    bool configure_network(int connections, int listen_port, bool dht, bool lsd, const std::string& proxy_host, int proxy_port, std::string& error);
     bool set_speed_limits(int download_kib, int upload_kib, std::string& error);
     bool set_seed_rules(double ratio_limit, int time_limit_minutes, std::string& error);
     P2PPlusSettings plus_settings() const;

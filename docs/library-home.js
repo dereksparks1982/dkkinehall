@@ -4274,9 +4274,10 @@ async function metroMedia(id,exclude=[],previous){
  if(!metroPools||metroPoolSource!==all||Date.now()-metroPoolTime>60000){
   const rows=all.filter(r=>cinemaEligible(r)&&!r.missing&&!r.unavailable&&!r.userHidden);
   const movies=rows.filter(r=>r.kind==="movie"),tv=uniqueSeries(rows.filter(r=>r.kind==="tv"));
+  const grouped=new Set((window.DKCollections?.groups()||[]).flatMap(g=>g.members||[]));
   metroPools={tabMovies:movies,tabTV:tv,dkNavLibrary:rows.slice().sort((a,b)=>(Number(b.added)||Number(b.modified)||0)-(Number(a.added)||Number(a.modified)||0)).slice(0,100),
    dkNavWatch:rows.filter(r=>window.DKCollections?.has(r,r.kind==="tv"?"episode":undefined)||r.kind==="tv"&&window.DKCollections?.has(r,"series")),
-   dkNavCollections:movies.filter(r=>r.movieDetails?.collection||r.movieDetails?.collectionName||r.movieDetails?.belongsToCollection),
+   dkNavCollections:movies.filter(r=>grouped.has(r.id)||r.movieDetails?.collection||r.movieDetails?.collectionName||r.movieDetails?.belongsToCollection),
    discover:[...movies,...tv],resume:orderedContinueRows().filter(r=>!r.missing&&!r.unavailable),
    next:nextRecommendations(all,window.DKCollections?.groups()||[],seriesKey,r=>window.DKCollections?.movieIdentity(r)||r.id,currentProgress).filter(x=>!dismissedNext[x.reason]).map(x=>x.row)};
   metroPoolSource=all;metroPoolTime=Date.now();
@@ -4292,7 +4293,7 @@ async function metroMedia(id,exclude=[],previous){
    }}
   }catch(_){}
  }
- const key=r=>r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+r.id;
+ const key=r=>r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
  const pool=metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
  const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r)));if(!candidates.length)return null;
  const start=id==="resume"||id==="next"?0:Math.floor(Math.random()*candidates.length);

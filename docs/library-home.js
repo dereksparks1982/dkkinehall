@@ -1072,7 +1072,7 @@ async function findArtwork(row,id,series=false,force=false){
   networkArtworkCount++;
   try{
     const excluded=[];
-    for(let attempt=0;attempt<(row.kind==="movie"&&nativeBridge?3:1);attempt++){
+    for(let attempt=0;attempt<(row.kind==="movie"?4:1);attempt++){
     const result=series&&row.kind==="tv"?await artworkFinder.series(seriesEdition(row).title,{id:latest?.manualMatch?.providerIds?.Tvmaze,year:seriesEdition(row).year||undefined}):attempt===0&&movieResult?movieResult:await artworkFinder.find(metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
     if(series&&row.kind==="tv"&&result?.title)await store.saveHierarchyMetadata(id,{title:result.title,year:result.year,details:result.details,provider:result.provider,providerIds:result.providerIds});
     if(result?.provider)excluded.push(result.provider);
@@ -1090,16 +1090,17 @@ async function findArtwork(row,id,series=false,force=false){
     if(!url||!/^https:\/\//.test(url)){if(result?.provider&&row.kind==="movie")continue;return cache?.blob||null;}
     let blob;
     if(nativeBridge?.metadataRequest){
-      const image=await nativeBridge.metadataRequest(url,"image");
+      try{const image=await nativeBridge.metadataRequest(url,"image");
       if(!image.ok)continue;
-      blob=new Blob([image.bytes],{type:image.mime});
+      blob=new Blob([image.bytes],{type:image.mime});}catch(_){continue;}
     }else{
-      const response=await fetch(url,{credentials:"omit",mode:"cors",cache:"force-cache"});
-      if(!response.ok)return null;
-      blob=await response.blob();
+      try{const response=await fetch(url,{credentials:"omit",mode:"cors",cache:"force-cache"});
+      if(!response.ok)continue;
+      blob=await response.blob();}catch(_){continue;}
     }
     if(!/^image\/(jpeg|png|webp)$/.test(blob.type)||
-       blob.size>3*1024*1024)continue;
+       !blob.size||blob.size>3*1024*1024)continue;
+    if(typeof createImageBitmap==="function"){try{const decoded=await createImageBitmap(blob);decoded.close();}catch(_){continue;}}
     if(await store.saveArtwork(id,blob,result.provider||""))return blob;
     return (await store.artwork(id))?.blob||null;
     }

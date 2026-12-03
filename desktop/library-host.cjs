@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.109.0";
+const VERSION="1.110.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -3846,7 +3846,8 @@ async function metadataRequest(raw,kind){
     (h==="v3-cinemeta.strem.io"&&/^\/meta\/(?:movie|series)\/tt\d{6,11}\.json$/.test(url.pathname)&&!url.search)||
     (h==="itunes.apple.com"&&url.pathname==="/search")||
     (h==="api.tvmaze.com"&&(/^\/search\/shows$/.test(url.pathname)||/^\/shows\/\d+(?:\/episodes)?$/.test(url.pathname))));
-  const image=kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(h)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(h));
+  const archiveImage=u=>["https://upload.wikimedia.org/wikipedia/commons/2/29/Burlesque_on_Carmen_poster.jpg","https://artworks.thetvdb.com/banners/movies/97060/posters/97060.jpg"].includes(u.href);
+  const image=kind==="image"&&(archiveImage(url)||["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(h)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(h));
   if(url.protocol!=="https:"||url.username||url.password||url.port||(!json&&!image))throw Error("Metadata provider rejected");
   if((metadataBackoff.get(h)||0)>Date.now())return {ok:false,status:503};
   if(metadataBusy>=4)return {ok:false,status:429};
@@ -3858,7 +3859,7 @@ async function metadataRequest(raw,kind){
       if(![301,302,303,307,308].includes(response.status))break;
       const next=new URL(response.headers.get("location")||"",target);
       await response.body?.cancel();
-      const permitted=(kind==="image"&&(["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(next.hostname)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(next.hostname)))||
+      const permitted=(kind==="image"&&(archiveImage(next)||["images.metahub.space","static.tvmaze.com","images.tvmaze.com","image.tmdb.org"].includes(next.hostname)||/^(?:is\d+-ssl|a\d+|is\d+)\.mzstatic\.com$/.test(next.hostname)))||
         (kind==="json"&&approvedCinemetaCatalog(target)&&approvedCinemetaCatalog(next)&&identicalCinemetaPath(target,next));
       if(!permitted||next.protocol!=="https:"||next.username||next.password||next.port)return {ok:false,status:502};
       target=next;

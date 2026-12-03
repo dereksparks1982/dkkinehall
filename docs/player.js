@@ -1223,7 +1223,7 @@
       rememberEmbeddedSubtitle(track);
       updateSubtitleStatus();
       syncPgsOverlay();
-      status("PGS subtitles loaded.",true);
+      status(result.damaged?"PGS subtitles loaded; "+result.damaged+" damaged packet(s) skipped.":"PGS subtitles loaded.",true);
     } catch (error) {
       if (controller.signal.aborted || epoch !== state.subtitleEpoch ||
           current() !== item) return;

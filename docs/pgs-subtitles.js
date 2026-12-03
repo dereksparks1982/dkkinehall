@@ -11,7 +11,8 @@
 })(typeof globalThis !== "undefined" ? globalThis : window, function () {
   "use strict";
   const PDS = 0x14, ODS = 0x15, PCS = 0x16, END = 0x80;
-  const TYPES = new Set([PDS, ODS, PCS, 0x17, END]);
+  const TYPES = new Set([PDS, ODS, PCS, 0x17, 0x18, 0x81, END]);
+  const MAX_PENDING_SEGMENT = 65535 + 13;
   const MAX_WIDTH = 3840, MAX_HEIGHT = 2160;
   const MAX_PIXELS = 4194304, MAX_COMPRESSED = 48 * 1024 * 1024;
   const MAX_EVENTS = 12000;
@@ -19,21 +20,22 @@
   const word = (b, i) => b[i] * 256 + b[i + 1];
   const triple = (b, i) => b[i] * 65536 + b[i + 1] * 256 + b[i + 2];
   const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
-  function unpackSegments(data, emit) {
+  function unpackSegments(data, emit, partial = false) {
     let at = 0, found = 0;
     while (at < data.length) {
       // Some SUP-compatible muxers retain the full 13-byte "PG" header.
-      const sup = data.length - at >= 13 && data[at] === 0x50 && data[at+1] === 0x47;
+      const sup = data[at] === 0x50 && data[at+1] === 0x47;
+      if (partial && data.length-at===1 && data[at]===0x50) return {found,rest:data.slice(at)};
       const head = sup ? 13 : 3, typeAt = at + (sup ? 10 : 0);
-      if (at + head > data.length) throw new Error("Truncated PGS segment header");
+      if (at + head > data.length) {if(partial)return {found,rest:data.slice(at)};throw new Error("Truncated PGS segment header");}
       const type = data[typeAt], length = word(data, typeAt + 1);
-      if (!TYPES.has(type) || at + head + length > data.length)
-        throw new Error("Invalid embedded PGS segment");
+      if (!TYPES.has(type)) throw new Error("Invalid embedded PGS segment type 0x"+type.toString(16));
+      if(at+head+length>data.length){if(partial)return {found,rest:data.slice(at)};throw new Error("Invalid embedded PGS segment length");}
       emit(type, data.subarray(at + head, at + head + length));
       found++;
       at += head + length;
     }
-    return found;
+    return partial?{found,rest:null}:found;
   }
   function parseComposition(bytes) {
     if (bytes.length < 11) throw new Error("Invalid PGS composition");
@@ -110,7 +112,7 @@
   }
   function makeDecoder() {
     const palettes = new Map(), objects = new Map(), events = [];
-    let pending = null, compressed = 0, lastTime = 0;
+    let pending = null, compressed = 0, lastTime = 0, fragment=null, fragmentTime=0, fragmentDuration=null, damaged=0, recovering=false;
     const finish = () => {
       if (!pending) return;
       const composition = pending.composition;
@@ -131,13 +133,17 @@
     };
     const feed = (packet, time, duration = null) => {
       lastTime = time;
-      unpackSegments(packet, (type, bytes) => {
+      const inputTime=fragment?fragmentTime:time,inputDuration=fragment?fragmentDuration:duration;
+      if(fragment){if(fragment.length+packet.length>MAX_PENDING_SEGMENT+65536){fragment=null;damaged++;recovering=true;pending=null;objects.clear();palettes.clear();return;}const joined=new Uint8Array(fragment.length+packet.length);joined.set(fragment);joined.set(packet,fragment.length);packet=joined;fragment=null;}
+      try{const parsed=unpackSegments(packet, (type, bytes) => {
+        if(recovering&&type!==PCS)return;
+        if(type===PCS)recovering=false;
         if (type === PCS) {
           finish();
           const composition = parseComposition(bytes);
           if (composition.epoch) { objects.clear(); palettes.clear(); }
-          pending = {composition,time,
-            end:duration === null ? null : time + duration};
+          pending = {composition,time:inputTime,
+            end:inputDuration === null ? null : inputTime + inputDuration};
         } else if (type === PDS) {
           if (bytes.length < 2 || (bytes.length - 2) % 5)
             throw new Error("Invalid PGS palette");
@@ -180,10 +186,12 @@
         } else if (type === END) {
           finish();
         }
-      });
+      },true);
+      if(parsed.rest){fragment=parsed.rest;fragmentTime=inputTime;fragmentDuration=inputDuration;}
+      }catch(error){if(/memory safety cap|Too many PGS display events/.test(String(error?.message)))throw error;damaged++;fragment=null;pending=null;recovering=true;objects.clear();palettes.clear();if(damaged>256)throw Error("Too many damaged PGS packets");}
     };
     const complete = () => {
-      finish();
+      if(fragment){damaged++;fragment=null;pending=null;}else finish();
       events.sort((a,b) => a.start - b.start);
       for (let i = 0; i < events.length - 1; i++) {
         const next = events[i+1].start;
@@ -192,7 +200,7 @@
       }
       return events;
     };
-    return {feed,complete};
+    return {feed,complete,diagnostics:()=>({damaged})};
   }
   function frameAt(events, second) {
     if (!Array.isArray(events) || !events.length || !Number.isFinite(second)) return null;
@@ -241,7 +249,7 @@
       file,track,packet => decoder.feed(packet.data,packet.time,packet.duration),options);
     const events=decoder.complete();
     if (!events.length) throw new Error("No readable PGS display events found");
-    return {events,packets:count};
+    return {events,packets:count,...decoder.diagnostics()};
   }
   return {canRender,unpackSegments,parseComposition,decodeIndices,
     decodePalette,makeDecoder,frameAt,render,extract};

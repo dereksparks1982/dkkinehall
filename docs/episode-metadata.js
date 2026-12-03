@@ -16,6 +16,17 @@
  const CINEMETA="https://v3-cinemeta.strem.io";
  // Explicit title + year only; the expanded 1916 edition must not be folded into 1915.
  const archiveFilms={"a burlesque on carmen:1915":{title:"A Burlesque on Carmen",year:1915,imdbId:"tt0005077",details:{description:"A silent comedy parody of Carmen, made by Charlie Chaplin for Essanay.",genres:["Comedy","Short"],cast:["Charlie Chaplin","Edna Purviance"],directors:["Charlie Chaplin"]}},"burlesque on carmen:1915":{title:"A Burlesque on Carmen",year:1915,imdbId:"tt0005077",details:{description:"A silent comedy parody of Carmen, made by Charlie Chaplin for Essanay.",genres:["Comedy","Short"],cast:["Charlie Chaplin","Edna Purviance"],directors:["Charlie Chaplin"]}}};
+ const marpleArchive={title:"Miss Marple: A Caribbean Mystery",year:1989,imdbId:"tt0097015",details:{genres:["Mystery","Crime","TV Movie"],cast:["Joan Hickson","Donald Pleasence"],directors:["Chris Petit"],runtime:104}};
+ archiveFilms["a caribbean mystery:1989"]=marpleArchive;
+ archiveFilms["miss marple a caribbean mystery:1989"]=marpleArchive;
+ // Exact title/year artwork fallbacks. The historical Carmen poster advertises
+ // the four-reel reissue; use it as artwork only, never as a version identity.
+ const archivePosters={
+  "a burlesque on carmen:1915":{url:"https://upload.wikimedia.org/wikipedia/commons/2/29/Burlesque_on_Carmen_poster.jpg",credit:"https://commons.wikimedia.org/wiki/File:Burlesque_on_Carmen_poster.jpg"},
+  "burlesque on carmen:1915":{url:"https://upload.wikimedia.org/wikipedia/commons/2/29/Burlesque_on_Carmen_poster.jpg",credit:"https://commons.wikimedia.org/wiki/File:Burlesque_on_Carmen_poster.jpg"},
+  "a caribbean mystery:1989":{url:"https://artworks.thetvdb.com/banners/movies/97060/posters/97060.jpg",credit:"https://thetvdb.com/movies/miss-marple-a-caribbean-mystery"},
+  "miss marple a caribbean mystery:1989":{url:"https://artworks.thetvdb.com/banners/movies/97060/posters/97060.jpg",credit:"https://thetvdb.com/movies/miss-marple-a-caribbean-mystery"}
+ };
  const MAX_BODY=3*1024*1024;
  function normalize(value){
    return String(value||"").normalize("NFKD")
@@ -226,7 +237,7 @@
    const matches=(Array.isArray(metas)?metas:[]).filter(row=>
      row&&normalize(row.name||"")===title);
    const year=Number(info.year)||null;
-   const rowYear=row=>String(row.year||row.releaseInfo||row.released||"").match(/(?:19|20)\d{2}/)?.[0]||"";
+   const rowYear=row=>String(row.year||row.releaseInfo||row.released||"").match(/(?:18|19|20)\d{2}/)?.[0]||"";
    const sameYear=year?matches.filter(row=>rowYear(row)===String(year)):[];
    const chosen=year?(sameYear[0]||(
      matches.length===1&&!rowYear(matches[0])?matches[0]:null)):(matches.length===1?matches[0]:null);
@@ -517,14 +528,18 @@
          const tm=choose(await tmdbMovie(info));
          if(tm)return tm;
        }
+       let metadataOnly=null;
        if(!excluded.has("Cinemeta")){
          let data=await cinemetaMovie(info);
          if(options.details&&data)data=await enrichMovie(data);
          const cinema=choose(data);
          if(cinema)return cinema;
-         if(options.details&&data)return {title:data.title,year:data.year,provider:data.provider,credit:data.credit,details:data.details,url:null};
+         if(options.details&&data)metadataOnly={title:data.title,year:data.year,provider:data.provider,credit:data.credit,details:data.details,url:null};
        }
-       return excluded.has("Apple")?null:choose(await appleMovie(info));
+       if(!excluded.has("Apple")){const apple=choose(await appleMovie(info));if(apple)return apple;}
+       const key=normalize(info.title)+":"+info.year,poster=archivePosters[key],archive=archiveFilms[key];
+       if(!excluded.has("Archive artwork")&&poster&&archive)return {title:archive.title,year:archive.year,details:archive.details,provider:"Archive artwork",credit:poster.credit,url:poster.url};
+       return metadataOnly;
    }
    // Episode names can resolve even when artwork is unavailable.
    async function episodeTitle(filename){

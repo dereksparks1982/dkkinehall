@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.113.0";
+const VERSION="1.114.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.

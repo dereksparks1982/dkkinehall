@@ -1953,3 +1953,8 @@ html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.librar
 #dkStudio .dk-studio-preview-tracks>span.helper{width:100%;margin:0;}
 #dkStudio .dk-studio-preview-track button[aria-pressed="true"]{background:#f0cf66!important;color:#13243b!important;}
 @media(max-width:900px){#dkStudio .dk-studio-dual-monitors{grid-template-columns:minmax(0,1fr);}}
+
+html.dk-standalone .library-shell.dk-cinema.dk-start-shell{height:calc(100dvh / var(--dk-library-zoom,1));min-height:0;grid-template-rows:auto minmax(0,1fr);overflow:hidden;}
+html.dk-standalone .library-shell.dk-cinema>main.dk-start-active{display:flex;flex-direction:column;grid-column:2;grid-row:2;min-width:0;min-height:0;width:100%;max-width:none;overflow:hidden;margin:0;padding:0!important;}
+html.dk-standalone .library-shell.dk-cinema>main.dk-start-active>:not(#dkExperimental,#libraryStatus,#dkInlineLibrarySettings){display:none!important;}
+html.dk-standalone main.dk-start-active>#libraryStatus:not(.dk-cinema-idle):not(:empty){flex:0 0 auto;}

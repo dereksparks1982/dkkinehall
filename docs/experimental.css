@@ -38,3 +38,9 @@
 #dkExperimental [hidden]{display:none!important}
 #dkExperimental>.dk-ui-close{position:absolute!important;top:14px!important;right:14px!important;z-index:4!important;background:#ffffff18!important;color:white!important;border:1px solid #fff7!important;min-width:38px!important;min-height:38px!important;font-size:24px!important;}
 @media(max-height:720px){#dkExperimental[data-density="normal"]{--unit:43px}#dkExperimental[data-density="compact"]{--unit:33px}}
+
+#dkExperimental.dk-home-tiles{display:flex!important;position:relative!important;inset:auto!important;margin:0!important;width:100%!important;height:auto!important;flex:1 1 0;min-height:0;max-height:none!important;max-width:none!important;border:0!important;border-radius:0!important;flex-direction:column;gap:12px;padding:clamp(14px,2vw,28px)!important;--unit:clamp(42px,5vw,75px);}
+#dkExperimental.dk-home-tiles[data-theme="app"]{background:radial-gradient(ellipse at 75% 0%,var(--dk-bg-b,#233650),transparent 75%),linear-gradient(135deg,var(--dk-bg-a,#101722),var(--dk-bg-c,#0b111c))!important;}
+#dkExperimental.dk-home-tiles[data-density="compact"]{--unit:44px}#dkExperimental.dk-home-tiles[data-density="overview"]{--unit:27px}
+#dkExperimental.dk-home-tiles .dk-exp-header{padding-right:0}#dkExperimental.dk-home-tiles .dk-exp-strip{min-height:0;flex:1 1 0}#dkExperimental.dk-home-tiles .dk-exp-commands{background:#0005}
+@media(max-height:720px){#dkExperimental.dk-home-tiles[data-density="normal"]{--unit:43px}}

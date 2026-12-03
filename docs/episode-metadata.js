@@ -39,7 +39,16 @@
      .replace(/[\[\]()]/g," ").replace(/[._]+/g," ")
      .replace(/\s+/g," ").trim().slice(0,170);
  }
+ function knownSeriesEpisode(name,relative=""){
+   const text=cleanTitle(name),norm=normalize(text),path=normalize(relative);
+   const match=/^(?:episode |ep )?0*(\d{1,2}) farouk omar(?: |$)/.exec(norm)||/^farouk omar (?:episode |ep )?0*(\d{1,2})(?: |$)/.exec(norm);
+   if(match&&Number(match[1])>=1&&Number(match[1])<=31)return {type:"episode",series:"Farouk Omar",season:1,episode:Number(match[1]),year:2012};
+   const numbered=/^(?:episode |ep )?0*(\d{1,2})(?: |$)/.exec(norm);
+   if(numbered&&/\bfarouk omar\b/.test(path)&&Number(numbered[1])>=1&&Number(numbered[1])<=31)return {type:"episode",series:"Farouk Omar",season:1,episode:Number(numbered[1]),year:2012};
+   return null;
+ }
  function parseFilename(name,{keepSequence=false}={}){
+   const known=knownSeriesEpisode(name);if(known)return known;
    const text=cleanTitle(name);
    // A technical tag or release year before an apparent episode code is not a TV identifier.
    const technical=/(?:^|\s)(?:19\d{2}|20\d{2}|2160p|1080p|720p|480p|4k|uhd|bluray|web[ -]?dl|webrip|x26[45]|h26[45])(?=\s|$)/i;
@@ -49,7 +58,7 @@
    if(tv){
      let series=text.slice(0,tv.index).replace(/[\s:-]+$/,"").trim();
      const yearMatch=/\s+((?:19|20)\d{2})$/.exec(series);
-     const year=yearMatch?Number(yearMatch[1]):null;
+     const year=yearMatch?Number(yearMatch[1]):normalize(series)==="1962 the war in the hills"?2021:null;
      series=series.replace(/\s+(?:19|20)\d{2}$/,"").trim();
      if(normalize(series)==="south park")series="South Park";
      const season=Number(tv[1]||tv[3]),episode=Number(tv[2]||tv[4]);
@@ -609,5 +618,5 @@
    }
    return {find,series,searchSeries,episodeTitle,classifyMedia,clear};
  }
- return {normalize,parseFilename,findExact,findShow,allowedImage,allowedCredit,applePoster,pickAppleMovie,pickCinemetaMovie,create};
+ return {normalize,knownSeriesEpisode,parseFilename,findExact,findShow,allowedImage,allowedCredit,applePoster,pickAppleMovie,pickCinemetaMovie,create};
 });

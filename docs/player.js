@@ -6177,14 +6177,14 @@
   const canViz=()=>desktopVolume&&effectiveVizMode()!=="off"&&!document.hidden&&!media.paused&&!media.ended&&(current()?.audio||radioVizActive())&&!state.stopped;
   // Integer column boundaries cover the complete canvas, including quiet
   // high-frequency bands. A dim baseline denotes a band, not audio energy.
-  const spectrumColumn=(k,w,h,ratio,peak)=>{
+  const spectrumColumn=(k,w,h,ratio,peak,palette=["#b9d7ff","#699be8","#e1b65c"])=>{
     const left=Math.floor(k*w/48),right=Math.floor((k+1)*w/48);
     const gap=Math.min(Math.round(2*ratio),Math.max(0,right-left-1));
     const before=k===0?0:Math.floor(gap/2),after=k===47?0:gap-Math.floor(gap/2);
     const base=Math.min(h,Math.max(1,Math.round(3*ratio)));
     return {x:left+before,width:Math.max(0,right-left-before-after),base,
       height:Math.min(h,Math.max(0,peak/255*h*.92)),
-      color:k<16?"#FFFFFF":k<32?"#0039A6":"#D52B1E"};
+      color:palette[Math.floor(k/16)]};
   };
   const drawViz=()=>{
     vizFrame=0;if(!canViz()){stopViz();return;}
@@ -6207,11 +6207,11 @@
       for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
     }else{
       analyser.getByteFrequencyData(data);const bars=48,now=performance.now(),dt=vizLast?Math.min(.1,(now-vizLast)/1000):0;vizLast=now;
-      const segment=Math.max(3,Math.round(5*ratio)),seam=Math.max(1,Math.round(ratio));
+      const segment=Math.max(3,Math.round(5*ratio)),seam=Math.max(1,Math.round(ratio));const style=getComputedStyle(document.documentElement),palette=["--dk-spectrum-a","--dk-spectrum-b","--dk-spectrum-c"].map((v,i)=>style.getPropertyValue(v).trim()||["#b9d7ff","#699be8","#e1b65c"][i]);
       for(let k=0;k<bars;k++){
         const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.min(analyser.frequencyBinCount,Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars))));
         let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);
-        const col=spectrumColumn(k,w,h,ratio,peak);if(!col.width)continue;
+        const col=spectrumColumn(k,w,h,ratio,peak,palette);if(!col.width)continue;
         ctx.fillStyle=col.color;ctx.globalAlpha=.45;ctx.fillRect(col.x,h-col.base,col.width,col.base);
         ctx.globalAlpha=1;
         if(peak>=vizPeaks[k]){vizPeaks[k]=peak;vizHold[k]=now+550;}else if(now>vizHold[k])vizPeaks[k]=Math.max(peak,vizPeaks[k]-95*dt);

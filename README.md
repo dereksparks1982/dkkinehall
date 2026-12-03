@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.128.0:** Rename Home to Windows in sidebar, player and appearance settings. Use approved gold #ffc400 and original white four-pane/play glyph. Reset only the Windows button colour once, keeping existing sizes, layouts and internal routes. Restore Metro role colours on Up Next controls, including active-state outlines, without changing queue logic. Includes 1.127.0 headerless dashboard spacing. Native visual acceptance pending.
+
 - **Metro 1.127.0:** Remove the mounted Home heading and Add section button; keep Add section in the blank-space context menu. Recover vertical space from the header, outer padding, section margins and row gaps without changing tile geometry, saved positions, horizontal spacing, artwork or section names. Keep vertical scrolling only when content exceeds the viewport. Native visual acceptance pending.
 
 - **Metro 1.126.0:** Preserve the 1.125.0 Home layout, styles, tile dimensions and section placement by default. Allow deliberate drag or resize beyond six units into unoccupied adjacent screen space, preserving existing track sizes. Save explicit section extensions; on smaller windows, temporarily constrain them without discarding saved widths. Occupied neighboring sections are not moved or overlapped. Native visual acceptance pending.

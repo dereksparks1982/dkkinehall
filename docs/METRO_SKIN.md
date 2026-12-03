@@ -1,6 +1,6 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.127.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.128.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
@@ -40,3 +40,8 @@ The extension retains the original six-unit group's width and CSS, extending onl
 ## 1.127.0
 Remove the mounted Home heading and Add section button; keep Add section in the blank-space context menu. Recover vertical space from the header, outer padding, section margins and row gaps without changing tile geometry, saved positions, horizontal spacing, artwork or section names. Keep vertical scrolling only when content exceeds the viewport.
 Vertical row gap 8px, heading bottom margin 4px, mounted outer vertical padding 2px. Stable scrollbar gutter avoids horizontal track jumps. Single-screen fit depends on viewport and tile arrangement. Native visual acceptance pending.
+
+
+## 1.128.0
+Rename Home to Windows in sidebar, player and appearance settings. Use approved gold #ffc400 and original white four-pane/play glyph. Reset only the Windows button colour once, keeping existing sizes, layouts and internal routes. Restore Metro role colours on Up Next controls, including active-state outlines, without changing queue logic. Includes 1.127.0 headerless dashboard spacing.
+Windows is the workspace launcher. Keep the dashboard background charcoal and the existing tile palette. Queue roles: add/choose blue, clear/forget red, shuffle/loop teal, reopen purple, server orange. Native visual acceptance pending.

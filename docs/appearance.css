@@ -7,7 +7,7 @@ html.dk-standalone[data-dk-appearance] body{--dk-surface:var(--dk-theme-panel);-
 html.dk-standalone[data-dk-appearance] body :is(.topbar,.dk-cinema-sidebar,.panel,.queue-panel){background-color:var(--dk-theme-panel)!important;border-color:var(--dk-theme-line)!important;}
 html.dk-standalone[data-dk-appearance] body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:not(#showPlayer):not([aria-current="page"]){background:var(--dk-theme-button)!important;border-color:var(--dk-theme-line)!important;}
 html.dk-standalone[data-dk-appearance] body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]){background:var(--dk-theme-button)!important;border-color:var(--dk-theme-line)!important;}
-html.dk-standalone[data-dk-appearance] body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{background:var(--dk-home-custom,var(--dk-theme-button))!important;color:var(--dk-home-ink,#fff)!important;border-color:var(--dk-theme-line)!important;}
+html.dk-standalone[data-dk-appearance] body:has(.library-shell) #dkCinemaSidebar #dkNavHome.dk-cinema-nav-button{background:var(--dk-home-custom,var(--dk-theme-button))!important;color:var(--dk-home-ink,#101722)!important;border-color:var(--dk-theme-line)!important;}
 html.dk-standalone[data-dk-appearance] body:has(.library-shell) #dkCinemaSidebar #dkNavHome[aria-current="page"]{outline:2px solid var(--dk-theme-accent)!important;outline-offset:-3px;}
 html.dk-standalone[data-dk-home-size="small"] body:has(.library-shell) #dkCinemaSidebar #dkNavHome{min-height:40px!important;height:40px!important;max-height:none!important;flex-basis:40px!important;}
 html.dk-standalone[data-dk-home-size="large"] body:has(.library-shell) #dkCinemaSidebar #dkNavHome{min-height:85px!important;height:85px!important;max-height:none!important;flex-basis:85px!important;}
@@ -23,7 +23,7 @@ html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls :is(#p
 html.dk-standalone[data-dk-appearance] body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]){background:#393f48!important;border-color:#7c8796!important;}
 
 /* Metro desktop palette */
-html.dk-standalone[data-dk-appearance="metro"] #dkNavHome{--metro-role:#0078c6;}
+html.dk-standalone[data-dk-appearance="metro"] #dkNavHome{--metro-role:#ffc400;}
 html.dk-standalone[data-dk-appearance="metro"] #dkNavLibrary{--metro-role:#0078c6;}
 html.dk-standalone[data-dk-appearance="metro"] #tabMovies{--metro-role:#a20075;}
 html.dk-standalone[data-dk-appearance="metro"] #tabTV{--metro-role:#008577;}
@@ -51,7 +51,7 @@ html.dk-standalone[data-dk-appearance="metro"] body :is(.btn,.dk-live-small,.dk-
 html.dk-standalone[data-dk-appearance="metro"] body :is(.btn,.dk-live-small,.dk-dvr-button,.dk-classic-button,.dk-settings-category-nav button):not([aria-pressed="true"]):not([aria-current="page"]):not(:disabled){background:#424047!important;color:#fff!important;border-color:#69656e!important}
 html.dk-standalone[data-dk-appearance="metro"] body :is(.btn,.dk-live-small,.dk-dvr-button,.dk-classic-button,.dk-settings-category-nav button)[aria-pressed="true"]{background:#008577!important;color:white!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:is(#dkNavHome,#dkNavLibrary,#tabMovies,#tabTV,#libraryLiveTV,#libraryRadio,#dkNavWatch,#dkNavCollections,#dkNavRecordings,#showPlayer,#dkNavStudio,#dkNavAddons,#dkNavSkins,#librarySettings,#dkSidebarServer){background:var(--metro-role,#565656)!important;color:white!important;border:2px solid transparent!important;box-shadow:none!important;text-shadow:none!important}
-html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button{background:var(--dk-home-custom,var(--metro-role))!important;color:var(--dk-home-ink,#fff)!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar button#dkNavHome.dk-cinema-nav-button{background:var(--dk-home-custom,var(--metro-role))!important;color:var(--dk-home-ink,#101722)!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar button.dk-cinema-nav-button:is([aria-current="page"],:focus-visible,:hover){outline:2px solid white!important;outline-offset:-4px!important}
 html.dk-standalone[data-dk-appearance="metro"] body :is(.dk-cinema-hero,.library-card,.dk-live-card,.dk-virtual-network-row,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-header,.dk-dvr-workspace,.dk-studio-header,.dk-radio-face){border-radius:0!important;box-shadow:none!important}
 html.dk-standalone[data-dk-appearance="metro"] body :is(.library-card,.dk-live-card,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-header,.dk-radio-face){background-color:#302d35!important;border-color:#55515a!important}
@@ -112,7 +112,7 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .volume-
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-group-name{font-size:24px!important;font-weight:300!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-tile .dk-exp-label{font-weight:400!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button.dk-cinema-nav-button{background:var(--metro-role,#565656)!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important}
- html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button#dkNavHome{background:var(--dk-home-custom,var(--metro-role,#0078c6))!important;color:var(--dk-home-ink,#fff)!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button#dkNavHome{background:var(--dk-home-custom,var(--metro-role,#ffc400))!important;color:var(--dk-home-ink,#101722)!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button.dk-cinema-nav-button:is([aria-current="page"],:hover,:focus-visible){border-color:#fff!important;outline:0!important}
  html.dk-standalone[data-dk-appearance="metro"] #liveTvPanel .dk-live-tile{background:var(--metro-tv,#398500)!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;border-image:none!important;box-shadow:none!important}
  html.dk-standalone[data-dk-appearance="metro"] #liveTvPanel .dk-live-tile[aria-pressed=true]{border-color:#fff!important}
@@ -169,8 +169,8 @@ html.dk-standalone[data-dk-appearance="metro"] body.dk-metro-queue-open:has(#pag
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroOpen{--metro-top-role:#0078c6}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroQueue{--metro-top-role:#008577}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#565656}
- html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{--metro-top-role:var(--dk-home-custom,#6a00ad)}
- html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>#returnToLibrary{color:var(--dk-home-ink,#fff)!important}
+ html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{--metro-top-role:var(--dk-home-custom,#ffc400)}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>#returnToLibrary{color:var(--dk-home-ink,#101722)!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(:hover,:focus-visible,[aria-expanded="true"]){border-color:white!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .screen>#volumeOverlay{position:absolute!important;z-index:120!important;top:20px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;background:#202024f2!important;border:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;font-size:clamp(15px,1.4vw,21px)!important;font-weight:700!important;line-height:1.25!important;padding:8px 15px!important;pointer-events:none!important}
  html.dk-standalone[data-dk-appearance="metro"] #page-player aside button:is(#addQueueFiles,#clearQueue,#shuffleQueue,#loopQueue,#selectFolder,#reopenFolder,#forgetFolder,#playerServer){background:var(--metro-queue-role)!important;background-image:none!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;font-weight:400!important}
@@ -257,4 +257,18 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body :is(.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog,.dk-movie-details) :is(.dk-settings-category-nav,.dk-library-settings-content,.dk-settings-extra,.dk-virtual-editor,.dk-virtual-network-row,.dk-collection-dialog-body,.dk-rotation-row,.dk-person-card){background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:#fff!important}
  html.dk-standalone[data-dk-appearance="metro"] body .dk-settings-category-nav button{background:#565656!important;color:white!important;border:2px solid transparent!important}
  html.dk-standalone[data-dk-appearance="metro"] body .dk-settings-category-nav button:is([aria-current="page"],[aria-pressed="true"],[aria-selected="true"],.dk-settings-selected){background:#008577!important;border-color:#fff!important}
+}
+
+/* Windows navigation: approved white four-pane/play glyph on gold. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar #dkNavHome :is(.dk-cinema-nav-icon,.dk-sidebar-metro-glyph),html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary svg{color:#fff!important;fill:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{background:var(--dk-home-custom,#ffc400)!important;color:var(--dk-home-ink,#101722)!important}
+}
+
+/* Up Next controls outrank the generic Metro button rule, including active states. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body #page-player .main-grid>aside.panel button:is(#addQueueFiles,#clearQueue,#shuffleQueue,#loopQueue,#selectFolder,#reopenFolder,#forgetFolder,#playerServer,#addQueuePlaylist){background:var(--metro-queue-role,#0078c6)!important;background-image:none!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #page-player .main-grid>aside.panel button:is(#addQueueFiles,#clearQueue,#shuffleQueue,#loopQueue,#selectFolder,#reopenFolder,#forgetFolder,#playerServer,#addQueuePlaylist):is(:hover,:focus-visible,[aria-pressed="true"]):not(:disabled){border-color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #page-player .main-grid>aside.panel #addQueuePlaylist{--metro-queue-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] body #page-player .main-grid>aside.panel :is(.remove,.dk-queue-favorite){background:transparent!important;color:inherit!important;border-radius:0!important;box-shadow:none!important}
 }

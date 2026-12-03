@@ -1,3 +1,9 @@
+# 1.78.0 compact poster cache and request deduplication (2026-12-02)
+
+- Create optional smaller in-memory display copies of large artwork in an isolated browser worker using OffscreenCanvas and WebP. Original saved artwork remains unchanged and first display never waits for conversion. Limit the longest display-copy edge to 1152 pixels, preserve aspect ratio subject to integer pixel rounding, keep a copy only when smaller than the original, and skip obsolete or evicted blobs. One active conversion and at most 12 queued entries; pause new conversions during scanning, maintenance and pending visible cache reads. Unsupported, failed or timed-out worker paths retain original art.
+- Deduplicate queued and in-flight requests for the same card; skip network requests when its poster is already present. Invalidate queued conversions when original artwork changes. Report compact copy count and worker state in library diagnostics.
+- Syntax, aspect-ratio sizing, mock canvas conversion, no-upscale and original-preservation checks passed at source level. Actual Electron worker launch, encoding cost, visual quality at high zoom and installed scrolling/memory performance remain unverified. Compact copies are session-only and may soften large posters at high zoom. No saved artwork modifications, schema changes, dependencies or local update.
+
 # 1.77.0 directional poster lookahead (2026-12-02)
 
 - Prefetch stored artwork beyond mounted cards in the current scroll direction (up to eight further rows, three behind, maximum 48 IDs per nearby grid window). Read low-priority batches of eight only when mounted reads are not queued; no speculative network retrieval for unmounted cards.

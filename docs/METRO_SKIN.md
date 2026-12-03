@@ -1,6 +1,6 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.123.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.124.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
@@ -20,3 +20,8 @@ Extract scoped style tokens, original SVG glyphs, layout defaults, chime prefere
 ## 1.123.0
 Customisable Metro sidebar tiles with shared collision packing, saved sizes/positions/colours, width resizing, locks and reset; editable Home section headings, no Clock tile or header clock; live Radio station artwork and exact-station tuning; horizontal player labels and redundant Metro Record hidden; approved yellow application icon.
 Sidebar reuses Start pack(); independent local storage, original navigation nodes and server light, compact single-column collapse retained. Group removal preserves shortcuts. Radio uses existing station IDs, excludes off-air/empty stations and does not autoplay during artwork rotation. Yellow watched corners and progress bars unchanged. Native verification pending.
+
+
+## 1.124.0
+Mixed default Metro sidebar sizes and filled Home-style glyphs with bottom-left captions; migrated untouched legacy tile dimensions while preserving custom arrangements. Full-width expandable Home sections with horizontal and vertical scrolling; six medium tiles can occupy one row. Metro appearance expanded across DVR Centre, Studio, TV/radio guides, settings, add-ons and collection dialogs.
+Home sections stack vertically with independent expandable horizontal tracks and fixed 90px base tile units. Sidebar uses a four-unit minimum with filled Start glyphs, large primary destinations, paired medium tiles and small icon-only utilities. Existing custom sizes and positions remain available. DVR transfer meters use gold. Secondary screens preserve their underlying workflows and media artwork. Native visual verification pending.

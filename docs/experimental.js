@@ -85,10 +85,11 @@
   const dimensions=t=>{const a=sizes[t.size]||sizes.medium;return {...t,w:t.w||a[0],h:t.h||a[1]};};
   const clearArt=id=>{if(urls.has(id))URL.revokeObjectURL(urls.get(id));urls.delete(id);};
   const groupFor=id=>layout.groups.find(g=>g.tiles.some(t=>t.id===id));
-  function seedMissing(){for(const g of layout.groups){const packed=pack(g.tiles.map(dimensions),6,priority);for(const tile of g.tiles){const r=packed.get(tile.id);if(!Number.isFinite(tile.x)||!Number.isFinite(tile.y)){tile.x=r.x;tile.y=r.y;}}}}
-  function metrics(){if(drag?.moved)return;const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-12),count=width>=1650?3:width>=820?2:1;cols=6;columnStep=((width-(count-1)*38)/count+gap)/cols;cell=Math.max(54,Math.min(110,Math.floor(columnStep-gap)));grid.style.setProperty("--groups",String(count));grid.style.setProperty("--cols","6");grid.style.setProperty("--unit",cell+"px");}
-  function current(active=priority){const out=new Map();for(const g of layout.groups)for(const [id,r] of pack(g.tiles.map(dimensions),cols,active))out.set(id,r);return out;}
-  function reflow(active=priority){metrics();const p=current(active);for(const [id,r] of p){const n=nodes.get(id);if(!n)continue;n.style.gridColumn=(r.x+1)+" / span "+r.w;n.style.gridRow=(r.y+1)+" / span "+r.h;n.dataset.compact=String(r.w===1||r.h===1);}return p;}
+  function seedMissing(){for(const g of layout.groups){const packed=pack(g.tiles.map(dimensions),Math.max(6,...g.tiles.map(t=>(t.x||0)+dimensions(t).w)),priority);for(const tile of g.tiles){const r=packed.get(tile.id);if(!Number.isFinite(tile.x)||!Number.isFinite(tile.y)){tile.x=r.x;tile.y=r.y;}}}}
+  function metrics(){if(drag?.moved)return;const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-12);cell=90;columnStep=cell+gap;cols=Math.max(6,Math.floor((width+gap)/columnStep));grid.style.setProperty("--cols",String(cols));grid.style.setProperty("--unit",cell+"px");}
+  function groupCols(g){return Math.min(212,Math.max(cols,...g.tiles.map(t=>(Number.isFinite(t.x)?t.x:0)+dimensions(t).w)));}
+  function current(active=priority){const out=new Map();for(const g of layout.groups)for(const [id,r] of pack(g.tiles.map(dimensions),groupCols(g),active))out.set(id,r);return out;}
+  function reflow(active=priority){metrics();const p=current(active);for(const g of layout.groups){const sub=groupNodes.get(g.id);if(sub)sub.style.setProperty("--group-cols",String(groupCols(g)));}for(const [id,r] of p){const n=nodes.get(id);if(!n)continue;n.style.gridColumn=(r.x+1)+" / span "+r.w;n.style.gridRow=(r.y+1)+" / span "+r.h;n.dataset.compact=String(r.w===1||r.h===1);}return p;}
   function closeMenu(){menuCleanup?.();menuCleanup=null;menu?.remove();menu=null;}
   function sectionName(title,value,apply){
    const editor=el("dialog","dk-metro-section-editor"),form=el("form"),heading=el("h2","",title),input=el("input");
@@ -147,19 +148,19 @@
   function startPointer(e,tile,node){
    if(e.button!==0||tile.locked||drag||e.target.closest(".dk-metro-menu"))return;
    const resize=e.target.closest(".dk-metro-grip");const r=current().get(tile.id);if(!r)return;
-   drag={id:tile.id,tile,node,pointer:e.pointerId,resize:!!resize,rect:r,group:groupFor(tile.id),startX:e.clientX,startY:e.clientY,old:{...tile},oldPriority:priority,moved:false};node.setPointerCapture(e.pointerId);
+   drag={id:tile.id,tile,node,pointer:e.pointerId,resize:!!resize,rect:r,group:groupFor(tile.id),startX:e.clientX,startY:e.clientY,scrollX:grid.scrollLeft,scrollY:grid.scrollTop,old:{...tile},oldPriority:priority,moved:false};node.setPointerCapture(e.pointerId);
   }
   function movePointer(e){
    if(!drag||e.pointerId!==drag.pointer)return;
-   const d=drag,scale=grid.getBoundingClientRect().width/(grid.offsetWidth||1)||1,dx=(e.clientX-d.startX)/scale,dy=(e.clientY-d.startY)/scale;
+   const d=drag,scale=grid.getBoundingClientRect().width/(grid.offsetWidth||1)||1,dx=(e.clientX-d.startX)/scale+grid.scrollLeft-d.scrollX,dy=(e.clientY-d.startY)/scale+grid.scrollTop-d.scrollY;
    if(!d.moved&&Math.hypot(dx,dy)<6)return;
    if(!d.moved){d.moved=true;snapshot();d.node.classList.add("dk-metro-dragging");}
    e.preventDefault();const deltaX=Math.round(dx/columnStep),deltaY=Math.round(dy/(cell+gap));priority=d.id;
-   if(d.resize){d.tile.x=d.rect.x;d.tile.y=d.rect.y;d.tile.w=Math.max(1,Math.min(cols-d.rect.x,d.rect.w+deltaX));d.tile.h=Math.max(1,Math.min(12,d.rect.h+deltaY));}
-   else{d.tile.x=Math.max(0,Math.min(cols-d.rect.w,d.rect.x+deltaX));d.tile.y=Math.max(0,Math.min(200,d.rect.y+deltaY));}
-   reflow(d.id);
+   if(d.resize){d.tile.x=d.rect.x;d.tile.y=d.rect.y;d.tile.w=Math.max(1,Math.min(12,d.rect.w+deltaX));d.tile.h=Math.max(1,Math.min(12,d.rect.h+deltaY));}
+   else{d.tile.x=Math.max(0,Math.min(200,d.rect.x+deltaX));d.tile.y=Math.max(0,Math.min(200,d.rect.y+deltaY));}
+   reflow(d.id);const edge=grid.getBoundingClientRect();if(e.clientX>edge.right-24)grid.scrollLeft+=18;else if(e.clientX<edge.left+24)grid.scrollLeft-=18;if(e.clientY>edge.bottom-24)grid.scrollTop+=18;else if(e.clientY<edge.top+24)grid.scrollTop-=18;
   }
-  function endPointer(e,cancel=false){if(!drag||e&&e.pointerId!==drag.pointer)return;const d=drag;drag=null;d.node.classList.remove("dk-metro-dragging");if(d.node.hasPointerCapture(d.pointer))d.node.releasePointerCapture(d.pointer);if(d.resize)suppress=Date.now()+350;if(d.moved){suppress=Date.now()+350;if(cancel){Object.assign(d.tile,d.old);for(const k of ["x","y","w","h"])if(!(k in d.old))delete d.tile[k];priority=d.oldPriority;undo.pop();}else{const dest=!d.resize&&e&&document.elementFromPoint(e.clientX,e.clientY)?.closest(".dk-metro-group");if(dest&&dest.dataset.group!==d.group.id){const target=groupNodes.get(dest.dataset.group),bounds=target.getBoundingClientRect(),scale=bounds.width/(target.offsetWidth||1)||1;moveTiles(layout,[d.id],dest.dataset.group);d.tile.x=Math.max(0,Math.min(cols-d.rect.w,Math.floor((e.clientX-bounds.left)/scale/columnStep)));d.tile.y=Math.max(0,Math.min(200,Math.floor((e.clientY-bounds.top)/scale/(cell+gap))));save();paint();return;}save();}reflow();}}
+  function endPointer(e,cancel=false){if(!drag||e&&e.pointerId!==drag.pointer)return;const d=drag;drag=null;d.node.classList.remove("dk-metro-dragging");if(d.node.hasPointerCapture(d.pointer))d.node.releasePointerCapture(d.pointer);if(d.resize)suppress=Date.now()+350;if(d.moved){suppress=Date.now()+350;if(cancel){Object.assign(d.tile,d.old);for(const k of ["x","y","w","h"])if(!(k in d.old))delete d.tile[k];priority=d.oldPriority;undo.pop();}else{const dest=!d.resize&&e&&document.elementFromPoint(e.clientX,e.clientY)?.closest(".dk-metro-group");if(dest&&dest.dataset.group!==d.group.id){const target=groupNodes.get(dest.dataset.group),bounds=target.getBoundingClientRect(),scale=bounds.width/(target.offsetWidth||1)||1;moveTiles(layout,[d.id],dest.dataset.group);d.tile.x=Math.max(0,Math.min(200,Math.floor((e.clientX-bounds.left)/scale/columnStep)));d.tile.y=Math.max(0,Math.min(200,Math.floor((e.clientY-bounds.top)/scale/(cell+gap))));save();paint();return;}save();}reflow();}}
   function paint(){
    closeMenu();dlg.dataset.theme=layout.theme;grid.replaceChildren();nodes.clear();groupNodes.clear();
    const ids=new Set(tiles().map(t=>t.id));for(const id of media.keys())if(!ids.has(id)||!tiles().find(t=>t.id===id)?.live){media.delete(id);clearArt(id);tokens.set(id,(tokens.get(id)||0)+1);}

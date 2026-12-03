@@ -28,3 +28,16 @@ html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-na
 .dk-sidebar-width-grip:is(:hover,:focus-visible){background:#ffc107}
 .dk-sidebar-tile-menu{position:fixed;z-index:10000;display:grid;gap:3px;min-width:180px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;background:#252329;color:white;border:1px solid #777;padding:5px;box-shadow:0 4px 18px #0009}
 .dk-sidebar-tile-menu button,.dk-sidebar-tile-menu label{display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:14px!important;min-height:32px;padding:5px 8px;gap:8px}
+
+/* Same filled pictograms and bottom-left captions as Home. */
+.dk-sidebar-metro-glyph{display:none}
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button:is(.dk-cinema-nav-button,#dkSidebarServer){display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:5px 5px 19px!important;text-align:left!important;cursor:grab;user-select:none}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button:is(.dk-cinema-nav-button,#dkSidebarServer) .dk-cinema-nav-icon{display:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button .dk-sidebar-metro-glyph{display:block!important;width:clamp(22px,var(--sidebar-cell),48px)!important;height:clamp(22px,var(--sidebar-cell),48px)!important;flex:0 1 auto;min-height:0;max-height:100%;color:inherit}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button .dk-cinema-nav-label{position:absolute;left:6px;bottom:4px;right:5px;width:auto;max-width:none;font-size:clamp(9px,calc(12px / var(--dk-nav-zoom,1)),13px)!important;font-weight:400!important;line-height:1.1!important;text-align:left!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-compact="true"]{padding:3px!important;justify-content:center!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-compact="true"] .dk-sidebar-metro-glyph{width:60%!important;height:60%!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-compact="true"] .dk-cinema-nav-label{display:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active #dkSidebarServerLight{position:absolute;left:4px;top:4px;width:8px;height:8px;margin:0!important;z-index:1}
+}

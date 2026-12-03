@@ -201,3 +201,60 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .screen .controls .buttons-row>#recordVideo{display:none!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-tile.dk-metro-radio-art{background-image:linear-gradient(0deg,#000c,transparent 45%),var(--art,none)!important;background-size:100% 100%,contain!important;background-position:center!important;background-repeat:no-repeat!important}
 }
+
+/* Metro secondary workspaces: preserve each functional layout and media artwork. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body :is(#dkDvrCenter,#dkStudio,.dk-live-panel,.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog,.dk-movie-details) {
+  --dk-work-base:#1d1b20;--dk-work-panel:#252329;--dk-work-raised:#343139;--dk-work-line:#55515a;--dk-work-text:#fff;--dk-work-muted:#cbc8ce;
+  color:var(--dk-work-text)!important;background:var(--dk-work-base)!important;border-color:var(--dk-work-line)!important;border-radius:0!important;box-shadow:none!important;
+ }
+ html.dk-standalone[data-dk-appearance="metro"] body :is(#dkDvrCenter,#dkStudio,.dk-live-panel,.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog,.dk-movie-details) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea){
+  background:#1d1b20!important;color:#fff!important;border:1px solid #77717b!important;border-radius:0!important;box-shadow:none!important;
+ }
+ html.dk-standalone[data-dk-appearance="metro"] body :is(#dkDvrCenter,#dkStudio,.dk-live-panel,.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog) :is(input[type="checkbox"],input[type="radio"],input[type="range"]){accent-color:#ffc400}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-header,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-workspace,.dk-dvr-groups,.dk-dvr-main,.dk-dvr-inspector,.dk-dvr-inspector-head,.dk-dvr-inspector-tabs,.dk-dvr-footer,.dk-dvr-studio-tabs,.dk-dvr-schedule-day,.dk-dvr-preview-link){
+  background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;
+ }
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-heading span,.dk-dvr-summary,.dk-dvr-muted,.dk-dvr-empty,.dk-dvr-field dt,.dk-dvr-groups h3,.dk-dvr-group small){color:#d5d2d8!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-heading h2{font-weight:300!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-button,.dk-dvr-studio-tabs button){background:var(--dvr-role,#434047)!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;font-weight:500!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-studio-tabs button{--dvr-role:#6a00ad;min-height:44px}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-studio-tabs button:first-child{--dvr-role:#b91d1d}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-action="start"]{--dvr-role:#398500}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-action="pause"]{--dvr-role:#9b7100}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-action="stop"],html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-action="remove"]{--dvr-role:#b91d1d}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is([data-dvr-action="queue-up"],[data-dvr-action="queue-down"]){--dvr-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-toolbar .dk-dvr-button{--dvr-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-toolbar .dk-dvr-button:first-of-type{--dvr-role:#398500}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="all"]{--dvr-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="active"]{--dvr-role:#398500}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="scheduled"]{--dvr-role:#6a00ad}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="complete"]{--dvr-role:#008577}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="paused"]{--dvr-role:#b91d1d}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is([data-dvr-filter="p2p"],[data-dvr-filter="labeled"],[data-dvr-filter="unlabeled"]){--dvr-role:#7953a4}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="youtube"]{--dvr-role:#c94b16}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter [data-dvr-filter="tv"]{--dvr-role:#008577}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-inspector-tabs button[aria-selected="true"]{--dvr-role:#008577}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-button,.dk-dvr-studio-tabs button):is([aria-current="page"],[aria-selected="true"],[aria-pressed="true"],:hover,:focus-visible):not(:disabled){border-color:#fff!important;outline:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-table th{background:#343139!important;border-color:#55515a!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-table th .dk-dvr-sort{background:#343139!important;color:white!important;border:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row:nth-child(odd){background:#252329!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row:nth-child(even){background:#302d35!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row:hover{background:#454149!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row[aria-selected="true"]{background:#3d3a43!important;outline:2px solid #ffc400!important;outline-offset:-2px}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-cell,.dk-dvr-file,.dk-dvr-settings,.dk-dvr-series){border-color:#55515a!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-meter{background:#17161a!important;border-color:#777!important;border-radius:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-meter-fill{background:#ffc400!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-splitter{background:#56525c!important;border-color:#777!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkStudio :is(.dk-studio-header,.dk-studio-work,.dk-studio-projects,.dk-studio-tabs,.dk-studio-actions,.dk-studio-fields,.dk-studio-assets,.dk-studio-inspector,.dk-studio-timeline,.dk-studio-timeline-track,.dk-studio-time-canvas,.dk-studio-ruler,.dk-studio-time-lane,.dk-studio-time-label,.dk-studio-program,.dk-studio-delivery,.dk-iso-panel,.dk-iso-output){background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkStudio :is(.dk-studio-tabs,.dk-studio-pages,.dk-studio-actions) button{background:#6a00ad!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkStudio :is(.dk-studio-tabs,.dk-studio-pages,.dk-studio-actions) button:is([aria-pressed="true"],[aria-current="page"],[aria-selected="true"],:hover,:focus-visible){border-color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-live-panel :is(.dk-live-toolbar,.dk-live-workspace,.dk-live-guidebar,.dk-live-devices,.dk-live-details,.dk-live-program,.dk-virtual-network-row,.dk-classic-guide,.dk-classic-top,.dk-classic-details,.dk-classic-times,.dk-classic-row,.dk-classic-station,.dk-classic-cell){background-color:#252329!important;background-image:none!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:white!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-live-panel .dk-classic-cell:is(.dk-classic-now,[aria-selected="true"],.dk-classic-focused){background:#008577!important;color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-live-panel .dk-classic-cell.dk-classic-off-air{background:#343139!important;color:#bcb8c1!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-live-panel :is(.dk-radio-network-tabs,.dk-classic-actions,.dk-live-card-actions) button:not(.dk-live-save){background:#008577!important;color:#fff!important;border:2px solid transparent!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-live-panel :is(.dk-radio-network-tabs,.dk-classic-actions,.dk-live-card-actions) button:is([aria-pressed="true"],:hover,:focus-visible){border-color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body :is(.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog,.dk-movie-details) :is(.dk-settings-category-nav,.dk-library-settings-content,.dk-settings-extra,.dk-virtual-editor,.dk-virtual-network-row,.dk-collection-dialog-body,.dk-rotation-row,.dk-person-card){background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-settings-category-nav button{background:#565656!important;color:white!important;border:2px solid transparent!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-settings-category-nav button:is([aria-current="page"],[aria-pressed="true"],[aria-selected="true"],.dk-settings-selected){background:#008577!important;border-color:#fff!important}
+}

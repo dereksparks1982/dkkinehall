@@ -112,3 +112,9 @@
 }
 
 .dk-metro-section-editor{width:min(380px,90vw);padding:20px;color:#fff;background:#252329;border:1px solid #777}.dk-metro-section-editor form{display:grid;gap:14px}.dk-metro-section-editor h2{margin:0;font-size:22px}.dk-metro-section-editor input{box-sizing:border-box;width:100%;min-height:38px;padding:7px;font-size:16px}.dk-metro-section-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* A section owns a full-width, independently expandable tile grid. */
+#dkExperimental.dk-metro .dk-metro-grid{display:flex;flex-direction:column;align-items:stretch;gap:24px;overflow:auto;overscroll-behavior:contain}
+#dkExperimental.dk-metro .dk-metro-group{width:max-content;min-width:100%;flex:none;align-self:flex-start}
+#dkExperimental.dk-metro .dk-metro-group-grid{grid-template-columns:repeat(var(--group-cols,12),var(--unit,90px));grid-auto-rows:var(--unit,90px);width:max-content;min-width:100%;min-height:var(--unit,90px)}
+#dkExperimental.dk-metro .dk-metro-group-name{position:sticky;left:0;width:max-content}

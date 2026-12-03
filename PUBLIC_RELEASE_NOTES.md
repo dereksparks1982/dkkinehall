@@ -1,3 +1,8 @@
+## 1.124.0: Metro layout freedom and workspace consistency
+
+- Mixed default Metro sidebar sizes and filled Home-style glyphs with bottom-left captions; migrated untouched legacy tile dimensions while preserving custom arrangements. Full-width expandable Home sections with horizontal and vertical scrolling; six medium tiles can occupy one row. Metro appearance expanded across DVR Centre, Studio, TV/radio guides, settings, add-ons and collection dialogs.
+- Existing navigation, recording, download, guide and editing logic retained. Native visual acceptance pending.
+
 ## 1.123.0: Gold Metro and custom layouts
 
 - Customisable Metro sidebar tiles with shared collision packing, saved sizes/positions/colours, width resizing, locks and reset; editable Home section headings, no Clock tile or header clock; live Radio station artwork and exact-station tuning; horizontal player labels and redundant Metro Record hidden; approved yellow application icon.

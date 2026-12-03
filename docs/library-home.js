@@ -81,7 +81,7 @@ function connectedLibraryItem(row){
  return !source||sourceConnectivity.get(source.id)!==false;
 }
 let scanning=false,controller=null,repaintTimer=null;
-let maintaining=false,refreshCancelled=false,maintenanceCatalogueDirty=false;
+let maintaining=false,refreshCancelled=false,maintenanceCatalogueDirty=false,metadataRepairActive=false;
 function flushMaintenanceCatalogue(){if(maintenanceCatalogueDirty){maintenanceCatalogueDirty=false;invalidateCatalogue();}}
 let bottomObserver=null;
 let contextRow=null,contextSeries=false,watchedFilter="";
@@ -1936,7 +1936,7 @@ function collectionDialog(row,mode){
   body.replaceChildren();
   if(mode==="collection"){
    const groups=api.groups().sort((a,b)=>nameSort(a.name,b.name));
-   for(const g of groups){const label=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=g.members.includes(row.id);label.append(check,create("span",null,api.displayName(g.name)));check.addEventListener("change",()=>{if(api.setMembership(row,g.name,check.checked)){update();draw();}else{fail();check.checked=!check.checked;}});body.append(label);}
+   for(const g of groups){const label=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=g.members.some(id=>preferredId(id)===preferredId(row.id));label.append(check,create("span",null,api.displayName(g.name)));check.addEventListener("change",()=>{if(api.setMembership(row,g.name,check.checked)){update();draw();}else{fail();check.checked=!check.checked;}});body.append(label);}
    const entry=create("input","select");entry.type="text";entry.maxLength=100;entry.placeholder=say("New collection name","Название новой коллекции");
    const add=()=>{if(api.setMembership(row,entry.value,true)){update();draw();}else fail();};
    const line=create("div","dk-collection-membership");line.append(entry,button(say("Create and Add","Создать и добавить"),add));body.append(line);
@@ -1944,7 +1944,7 @@ function collectionDialog(row,mode){
    const select=create("select","select"),current=api.edition(row);
    for(const key of ["",...Object.keys(editionNames)]){const opt=create("option",null,key?editionName(key):say("Detect from filename","Определять по имени файла"));opt.value=key;select.append(opt);}
    select.value=current||"";body.append(select,button(say("Save Edition","Сохранить версию"),()=>{if(api.setEdition(row,select.value))update();else fail();}));
-   const matches=api.relatedEditions(row,all);
+   const matches=versionsFor(row);
    body.append(create("p","helper",say("Possible versions with the same title and release year. Files are not merged or renamed.","Возможные версии с одинаковым названием и годом выпуска. Файлы не объединяются и не переименовываются.")));
    for(const match of matches){const line=create("div","dk-collection-membership");line.append(create("span",null,(editionName(api.edition(match))||say("Unspecified edition","Версия не указана"))+" · "+match.filename),button(say("Play","Воспроизвести"),()=>{dlg.close();void openVideo(match);}));body.append(line);}
   }
@@ -2308,10 +2308,10 @@ function showScanIssues(errors){
 }
 function syncHomeScanStop(){
  const node=$("libraryStatus");if(!node)return;
- let button=$("dkHomeScanStop");const show=scanning&&homePage==="home"&&!cinema?.main.classList.contains("dk-live-active")&&!cinema?.main.classList.contains("dk-dvr-active")&&!$("dkStudio")?.open;
+ let button=$("dkHomeScanStop");const show=(scanning||metadataRepairActive)&&!$("dkStudio")?.open;
  if(!show){button?.remove();node.classList.remove("dk-home-scan-stop");return;}
- if(!button){button=create("button","btn","Stop Scan");button.id="dkHomeScanStop";button.type="button";button.onclick=()=>{if(scanning)void scan(true);};node.append(button);}
- node.classList.add("dk-home-scan-stop");button.disabled=!!controller?.signal.aborted;
+ if(!button){button=create("button","btn","Stop Scan");button.id="dkHomeScanStop";button.type="button";button.onclick=()=>{if(scanning)void scan(true);else if(metadataRepairActive){refreshCancelled=true;button.disabled=true;}};node.append(button);}
+ node.classList.add("dk-home-scan-stop");button.textContent=metadataRepairActive?"Stop Repair":"Stop Scan";button.disabled=metadataRepairActive?refreshCancelled:!!controller?.signal.aborted;
 }
 function syncScanButton(){
  syncHomeScanStop();
@@ -2349,7 +2349,7 @@ async function planScanMetadata(rows,prior,{full=false,missingOnly=false,now=Dat
  const due=[];
  for(let i=0;i<tasks.length&&!isCancelled();i+=128){
   const batch=tasks.slice(i,i+128),present=await store.artworkPresenceBatch(batch.map(t=>t.id));
-  for(let j=0;j<batch.length;j++){const t=batch[j];if(scanMetadataDue({changed:t.changed,complete:t.verified&&present[j],at:t.row[t.field],now,full,missingOnly}))due.push(t);}
+  for(let j=0;j<batch.length;j++){const t=batch[j];if(scanMetadataDue({changed:t.changed,complete:t.verified&&auditFields(t.row,t.series?seriesMetadata.get(seriesIdentity(t.row))?.details:t.row.kind==="movie"?t.row.movieDetails:t.row.episodeDetails,present[j],t.series).length===0,at:t.row[t.field],now,full,missingOnly}))due.push(t);}
   await uiYield();
  }
  return isCancelled()?[]:due;
@@ -2714,14 +2714,15 @@ async function chooseFolder(kind=mode){
         "Не удалось добавить папку.",true);
   }
 }
-function auditFields(row,details,hasArt,series=false){const missing=[];if(!hasArt)missing.push("Artwork");if(!(series?details?.description:details?.description||row.episodeDescription))missing.push("Description");if(row.kind==="movie"||series){if(!Array.isArray(details?.genres)||!details.genres.length)missing.push("Genres");if(!Array.isArray(details?.cast)||!details.cast.length&&!details?.people?.length)missing.push("Cast");if(!(series?cinemaYear(row):row.year))missing.push("Year");}if(!series&&row.classificationReview)missing.push("Classification");return missing;}
+function auditFields(row,details,hasArt,series=false){const missing=[];if(!hasArt)missing.push("Artwork");if(!(series?details?.description:details?.description||row.episodeDescription))missing.push("Description");if(row.kind==="movie"||series){if(!Array.isArray(details?.genres)||!details.genres.length)missing.push("Genres");if(!details?.cast?.length&&!details?.people?.length)missing.push("Cast");if(!(series?cinemaYear(row):row.year))missing.push("Year");}if(!series&&row.classificationReview)missing.push("Classification");return missing;}
 async function metadataAuditTasks(rows,cancel=()=>false){const tasks=[],seen=new Set();for(const row of rows){if(row.missing||row.unavailable||row.userHidden||!connectedLibraryItem(row)||store.excludedDiscovery(row)||!cinemaEligible(row))continue;tasks.push({row,series:false,id:artId(row),field:"metadataScanAt"});if(row.kind==="tv"){const id=artId(row,true);if(!seen.has(id)){seen.add(id);tasks.push({row,series:true,id,field:"seriesMetadataScanAt"});}}}const result=[];for(let i=0;i<tasks.length&&!cancel();i+=128){const batch=tasks.slice(i,i+128),present=await store.artworkPresenceBatch(batch.map(t=>t.id));for(let k=0;k<batch.length;k++){const t=batch[k],details=t.series?seriesMetadata.get(seriesIdentity(t.row))?.details:t.row.kind==="movie"?t.row.movieDetails:t.row.episodeDetails;const missing=auditFields(t.row,details,present[k],t.series);if(missing.length)result.push({...t,missing});}await uiYield();}return result;}
 async function showMetadataAudit(){if(scanning||maintaining){status("Stop the current maintenance operation first.");return;}const {dialog,message,close}=localEditDialog("Metadata completeness audit");const list=create("div","dk-metadata-audit-list"),repair=create("button","btn primary","Repair missing metadata and artwork");repair.type="button";repair.disabled=true;dialog.append(message,list,repair,close);dialog.showModal();try{await loadCatalogue();const rows=await store.entries();const tasks=await metadataAuditTasks(rows,()=>!dialog.open);if(!dialog.open)return;const counts={};for(const t of tasks)for(const field of t.missing)counts[field]=(counts[field]||0)+1;message.textContent=tasks.length+" incomplete media/series records · "+Object.entries(counts).map(([k,v])=>k+": "+v).join(" · ");for(const t of tasks.slice(0,200)){const entry=create("div");entry.append(create("strong",null,t.series?displaySeriesName(t.row):mediaName(t.row)),create("p","helper",t.missing.join(", ")));list.append(entry);}if(tasks.length>200)list.append(create("p","helper","Showing first 200 records. Repair covers the full audit."));repair.disabled=!tasks.length;repair.onclick=()=>{dialog.close();void libraryMaintenance("repair-missing");};}catch(e){if(dialog.open)message.textContent="Audit failed: "+String(e.message||e);}}
 async function libraryMaintenance(action,selection=null,full=false){
   if(maintaining){if((action==="refresh"||action==="repair-missing")&&!selection)refreshCancelled=true;return;}
   if(scanning)return;
   maintaining=true;refreshCancelled=false;
-  const send=value=>nativeBridge.setMaintenanceStatus({action,...value}).catch(()=>{});
+  metadataRepairActive=action==="repair-missing";syncScanButton();
+  const send=value=>nativeBridge.setMaintenanceStatus({action:metadataRepairActive||action==="repair-missing"?"refresh":action,...value}).catch(()=>{});
   let result={busy:false};
   try{
     if(action==="trash"){
@@ -2788,7 +2789,7 @@ async function libraryMaintenance(action,selection=null,full=false){
   }catch(_){
     result={busy:false,failed:true};
     status("Library maintenance failed.","Не удалось выполнить обслуживание медиатеки.",true);
-  }finally{maintaining=false;if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}await send(result);}
+  }finally{maintaining=false;metadataRepairActive=false;syncScanButton();if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}await send(result);}
 }
 let jfLast=null,jfPollBusy=false,jfPowerBusy=false,jfRevision=0;
 let openCinemaSettings=null;

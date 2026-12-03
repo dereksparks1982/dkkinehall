@@ -91,18 +91,18 @@ function groups(){
  for(const g of manualGroups()){const key=norm(g.name),prev=result.get(key);if(prev)prev.members=[...new Set([...prev.members,...g.members])];else result.set(key,g);}
  return [...result.values()].filter(g=>g.members.length);
 }
-const groupNames=row=>groups().filter(g=>g.members.includes(row.id)).map(g=>g.name);
+const groupNames=row=>groups().filter(g=>g.members.some(id=>(versionIds.get(row.id)||[row.id]).includes(id))).map(g=>g.name);
 function setMembership(row,name,enabled){
  const title=String(name||"").trim().slice(0,100);if(!title||row.kind!=="movie"||typeof row.id!=="string")return false;
- const key=norm(canonicalName(title)),auto=[...automatic,...localAutomatic].some(g=>norm(canonicalName(g.name))===key&&g.members.includes(row.id));
+ const ids=versionIds.get(row.id)||[row.id];const key=norm(canonicalName(title)),auto=[...automatic,...localAutomatic].some(g=>norm(canonicalName(g.name))===key&&g.members.some(id=>ids.includes(id)));
  const next=manualGroups(),existing=next.find(g=>norm(g.name)===key);
  if(auto){
   const previous=Array.isArray(excluded[key])?excluded[key]:[];
-  const blocked={...excluded,[key]:enabled?previous.filter(x=>x!==row.id):[...new Set([...previous,row.id])]};
+  const blocked={...excluded,[key]:enabled?previous.filter(x=>!ids.includes(x)):[...new Set([...previous,...ids])]};
   try{localStorage.setItem(excludedKey,JSON.stringify(blocked));excluded=blocked;}catch(_){return false;}
   if(!existing)return true;
  }
- if(existing){existing.members=enabled?[...new Set([...existing.members,row.id])]:existing.members.filter(x=>x!==row.id);}
+ if(existing){existing.members=enabled?[...new Set([...existing.members,row.id])]:existing.members.filter(x=>!ids.includes(x));}
  else if(enabled&&next.length<200)next.push({name:title,members:[row.id]});else return false;
  if(next.some(g=>g.members.length>10000))return false;
  return persist({...custom,groups:next.filter(g=>g.members.length)});

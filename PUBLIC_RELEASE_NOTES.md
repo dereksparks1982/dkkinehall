@@ -1,3 +1,7 @@
+# DK Kinehall 1.112.0 Russian tricolor spectrum order
+
+Owner-requested white, blue (#0039A6), red (#D52B1E) sequence from left to right in the shared music/radio spectrum. Retain the 1.111.0 full-width column geometry, quiet-band baseline and live resizing. No audio routing or waveform changes. Source syntax and color/geometry fixtures checked; installed visual acceptance and local update pending. Prior 1.111.0 changes are included in this cumulative update.
+
 # DK Kinehall 1.111.0 Full-width audio spectrum
 
 The shared radio and music spectrum allocates 48 integer-boundary columns across the complete canvas, with sixteen red, sixteen white and sixteen blue bands. Quiet frequency bands retain a dim three-CSS-pixel baseline rather than disappearing; active bar height continues to represent measured frequency amplitude. First and last columns reach the canvas edges, spacing scales with device pixel ratio, and existing live resizing, waveform, audio routing and visualisation height remain unchanged. Source syntax and geometry fixtures checked; installed visual/audio acceptance pending. No local installation or tag performed via connector.

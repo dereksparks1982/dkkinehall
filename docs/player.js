@@ -6183,7 +6183,7 @@
     const base=Math.min(h,Math.max(1,Math.round(3*ratio)));
     return {x:left+before,width:Math.max(0,right-left-before-after),base,
       height:Math.min(h,Math.max(0,peak/255*h*.92)),
-      color:k<16?"#D52B1E":k<32?"#FFFFFF":"#3890FF"};
+      color:k<16?"#FFFFFF":k<32?"#0039A6":"#D52B1E"};
   };
   const drawViz=()=>{
     vizFrame=0;if(!canViz()){stopViz();return;}

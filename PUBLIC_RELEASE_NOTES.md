@@ -1,3 +1,8 @@
+## 1.130.0: Windows live television and radio station wheel
+
+- Windows Movies tiles rotate independently of Discover, ignore stale focus and fall back to title when artwork is unavailable. Live TV tile previews one muted low-resolution stream from indexed My TV, saved antenna channels and known tuner/IPTV sources, advances after 90 seconds of decoded playback, skips failures and closes on navigation. Left-click the radio face for a radial selector of available My Radio stations, with network tabs, station artwork, paging, keyboard and mouse selection, and Radio Off. Existing dashboard geometry and preferences retained.
+- A busy antenna tuner is not retuned by the tile; unsupported or inaccessible streams are skipped. Native playback acceptance pending.
+
 ## 1.129.0: Purpose-coloured extended player controls
 
 - Apply purpose-based Metro colours to extended player menu categories and dropdown actions. Media blue, playback teal, audio orange, video magenta, subtitles gold, Studio purple, View green, settings blue; red for stop, reset, mute, record and other destructive/stop actions. More is purple. Preserve dimensions, controls, availability and keyboard navigation.

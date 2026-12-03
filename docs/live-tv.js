@@ -1009,5 +1009,27 @@ async function playMetroRadio(selection){
  catch(error){const status=document.getElementById("libraryStatus");if(status){status.classList.remove("dk-cinema-idle","dk-scan-quiet");status.classList.add("error");status.textContent="Radio station unavailable: "+String(error?.message||error).slice(0,150);}}
  finally{metroTuning=false;}
 }
-window.DKLiveTV={open,close,syncTabs,metroRadioTile,playMetroRadio,isRadio:()=>active&&mode==="radio"};
+let metroTVCache=[],metroTVAt=0,metroTVPending=null,metroTVIndex=0;const metroTVFailed=new Map();
+async function metroTVRows(){
+ if(metroTVCache.length&&Date.now()-metroTVAt<120000)return metroTVCache;
+ if(metroTVPending)return metroTVPending;
+ metroTVPending=(async()=>{
+  const rows=[];
+  try{const state=await bridge.virtualTV("status","tv");for(const c of state.rows||[])if(!c.radio&&!c.offAir&&c.count)rows.push({kind:"virtual",value:c.id,name:c.name});}catch(_){}
+  try{const devices=await bridge.liveTvLocalTuners();for(const d of devices.filter(x=>x.accessible).slice(0,4)){const device="adapter"+d.adapter+"/frontend"+d.frontend;try{const state=await bridge.liveTvAtscRun("cached",device);for(const c of state.channels||[])if(c.number&&c.name)rows.push({kind:"atsc",value:device+"|"+c.number,name:c.name});}catch(_){}}}catch(_){}
+  for(const c of [...recent,...saved,...imported,...tuner,...builtinRows.us,...builtinRows.state,...builtinRows.free,...directory]){
+   if(c.radio||c.offAir||c.kind==="virtual"||c.kind==="atsc")continue;
+   if(c.kind==="tuner"&&c.id)rows.push({kind:"tuner",value:c.id,name:c.name});
+   else if(validURL(c.url))rows.push({kind:"url",value:c.url,name:c.name||"Live TV",headers:c.httpHeaders||null});
+  }
+  const seen=new Set();metroTVCache=rows.filter(r=>r.value&&r.name&&!seen.has(r.kind+":"+r.value)&&seen.add(r.kind+":"+r.value));metroTVAt=Date.now();return metroTVCache;
+ })().finally(()=>{metroTVPending=null;});return metroTVPending;
+}
+async function nextMetroTV(previous){
+ const rows=await metroTVRows(),available=rows.filter(r=>Date.now()-(metroTVFailed.get(r.kind+":"+r.value)||0)>180000);
+ if(!available.length)return null;for(let i=0;i<available.length;i++){const row=available[metroTVIndex++%available.length];if(row.kind+":"+row.value!==previous||available.length===1)return row;}return available[0];
+}
+function metroTVFail(row){if(row)metroTVFailed.set(row.kind+":"+row.value,Date.now());while(metroTVFailed.size>2000)metroTVFailed.delete(metroTVFailed.keys().next().value);}
+async function playMetroTV(row){if(!row||metroTuning)return;metroTuning=true;try{await bridge.metroTVPreview?.("stop");await bridge.liveTvPlay(row.kind,row.value,row.name,"",[],row.headers||null);}catch(error){window.alert("Channel unavailable: "+String(error?.message||error));}finally{metroTuning=false;}}
+window.DKLiveTV={open,close,syncTabs,metroRadioTile,playMetroRadio,nextMetroTV,metroTVFail,playMetroTV,isRadio:()=>active&&mode==="radio"};
 })();

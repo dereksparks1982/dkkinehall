@@ -1581,12 +1581,42 @@
   const radioWikiButton=document.createElement("button");radioWikiButton.type="button";radioWikiButton.className="btn small";radioWikiButton.textContent="Station Wiki";radioWikiButton.hidden=true;
   const openStationWiki=()=>{const id=current()?.radioStationId;if(id)void window.DKLibraryBridge?.virtualTV?.("radio-wiki",id).catch(e=>status(String(e.message||e)));};
   radioWikiButton.addEventListener("click",event=>{event.stopPropagation();openStationWiki();});
-  radioDisplay.addEventListener("click",event=>{event.stopPropagation();cancelVideoClick();revealControls();});
+  radioDisplay.addEventListener("click",event=>{event.stopPropagation();cancelVideoClick();revealControls();if(!event.target.closest("button"))void openRadioWheel();});
+  radioDisplay.tabIndex=0;radioDisplay.setAttribute("aria-label","Radio display. Select to change station.");
+  radioDisplay.addEventListener("keydown",event=>{if(event.target===radioDisplay&&["Enter"," "].includes(event.key)){event.preventDefault();void openRadioWheel();}});
+  let wheelDialog=null,wheelBusy=false;
+  async function openRadioWheel(){
+   const bridge=window.DKLibraryBridge,item=current();if(wheelBusy||wheelDialog?.open||!item?.radioStationId||!bridge?.radioWheel)return;
+   wheelBusy=true;let rows;try{rows=await bridge.radioWheel("list");}catch(e){status(String(e.message||e));return;}finally{wheelBusy=false;}
+   if(current()!==item||state.stopped||!Array.isArray(rows)||!rows.length)return;
+   const dlg=document.createElement("dialog");wheelDialog=dlg;dlg.className="dk-radio-wheel";dlg.setAttribute("aria-label","Radio station selector");
+   const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
+   const button=(text,fn,cls="")=>{const b=el("button",cls,text);b.type="button";b.onclick=fn;return b;};
+   const head=el("header","dk-wheel-head"),heading=el("h2","","Radio stations"),close=button("×",()=>dlg.close(),"dk-wheel-close");close.setAttribute("aria-label","Close station selector");
+   head.append(heading,close);const bar=el("div","dk-wheel-networks"),ring=el("div","dk-wheel-ring"),centre=el("div","dk-wheel-centre"),art=el("img","dk-wheel-centre-art"),title=el("strong"),subtitle=el("small"),foot=el("div","dk-wheel-footer"),hint=el("span","","Choose a station · Scroll or use arrow keys");
+   art.alt="";centre.append(art,title,subtitle);let network=rows.find(r=>r.id===item.radioStationId)?.network||"",page=0,selected=0,visible=[],stationButtons=[],tuning=false;
+   const groups=[...new Set(rows.map(r=>r.network||"Other"))],pageSize=12;
+   if(!groups.includes(network))network=groups[0];
+   const list=()=>rows.filter(r=>(r.network||"Other")===network);
+   const pageCount=()=>Math.max(1,Math.ceil(list().length/pageSize));
+   const tune=async row=>{if(tuning||!row||current()!==item)return;tuning=true;try{await bridge.radioWheel("tune",{id:row.id,token:item.networkToken});dlg.close();}catch(e){subtitle.textContent=String(e.message||e);tuning=false;}};
+   const update=()=>{const row=visible[selected];for(const [i,b] of stationButtons.entries())b.setAttribute("aria-pressed",String(i===selected));if(!row)return;title.textContent=row.name;subtitle.textContent=row.id===item.radioStationId?"ON AIR":row.network||"My Radio";if(radioArtAllowed(row.artwork)){art.src=row.artwork;art.hidden=false;}else{art.removeAttribute("src");art.hidden=true;}};
+   const select=i=>{if(!visible.length)return;selected=(i+visible.length)%visible.length;update();};
+   const prev=button("‹",()=>{page=(page+pageCount()-1)%pageCount();paint();},"dk-wheel-page"),next=button("›",()=>{page=(page+1)%pageCount();paint();},"dk-wheel-page"),count=el("span"),off=button("Radio Off",()=>{dlg.close();byId("stop")?.click();},"dk-wheel-off");
+   prev.setAttribute("aria-label","Previous station page");next.setAttribute("aria-label","Next station page");
+   function paint(){bar.replaceChildren(...groups.map(g=>{const b=button(g,()=>{network=g;page=0;paint();},"dk-wheel-network");b.setAttribute("aria-pressed",String(g===network));return b;}));visible=list().slice(page*pageSize,(page+1)*pageSize);ring.replaceChildren(centre);stationButtons=[];selected=Math.max(0,visible.findIndex(r=>r.id===item.radioStationId));visible.forEach((row,i)=>{const b=button("",()=>void tune(row),"dk-wheel-station"),angle=i*2*Math.PI/visible.length-Math.PI/2;b.style.left=(50+39*Math.cos(angle))+"%";b.style.top=(50+39*Math.sin(angle))+"%";b.title=row.name;b.setAttribute("aria-label",row.name);if(radioArtAllowed(row.artwork)){const img=el("img");img.src=row.artwork;img.alt="";b.append(img);}else b.append(el("span","",row.name));b.addEventListener("pointerenter",()=>select(i));b.addEventListener("focus",()=>select(i));stationButtons.push(b);ring.append(b);});count.textContent=(page+1)+" / "+pageCount();prev.disabled=next.disabled=pageCount()===1;update();}
+   const currentIndex=list().findIndex(r=>r.id===item.radioStationId);if(currentIndex>=0)page=Math.floor(currentIndex/pageSize);
+   foot.append(off,prev,count,next);dlg.append(head,bar,ring,foot,hint);
+   dlg.addEventListener("wheel",e=>{if(e.target.closest(".dk-wheel-networks"))return;e.preventDefault();select(selected+(e.deltaY>0?1:-1));},{passive:false});
+   dlg.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();select(selected+(["ArrowRight","ArrowDown"].includes(e.key)?1:-1));stationButtons[selected]?.focus();}else if(e.key==="Enter"&&(!e.target.closest("button")||e.target.closest(".dk-wheel-station"))){e.preventDefault();void tune(visible[selected]);}});
+   dlg.addEventListener("close",()=>{dlg.remove();if(wheelDialog===dlg)wheelDialog=null;radioDisplay.focus({preventScroll:true});},{once:true});
+   document.body.append(dlg);paint();dlg.showModal();stationButtons[selected]?.focus();
+  }
   radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(item?.networkTransport==="virtual"&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
-   radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);if(!on)return;radioWikiButton.hidden=!item.radioWiki;
+   radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);if(!on){if(wheelDialog?.open)wheelDialog.close();return;}radioWikiButton.hidden=!item.radioWiki;
    queueMicrotask(()=>{if(current()===item&&!state.stopped){syncViz();}});
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"","MY RADIO"].filter(Boolean).join(" · ");

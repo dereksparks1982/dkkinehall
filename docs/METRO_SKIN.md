@@ -1,6 +1,6 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.129.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.130.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
@@ -50,3 +50,8 @@ Windows is the workspace launcher. Keep the dashboard background charcoal and th
 ## 1.129.0
 Apply purpose-based Metro colours to extended player menu categories and dropdown actions. Media blue, playback teal, audio orange, video magenta, subtitles gold, Studio purple, View green, settings blue; red for stop, reset, mute, record and other destructive/stop actions. More is purple. Preserve dimensions, controls, availability and keyboard navigation.
 Native visual acceptance pending.
+
+
+## 1.130.0
+Windows Movies tiles rotate independently of Discover, ignore stale focus and fall back to title when artwork is unavailable. Live TV tile previews one muted low-resolution stream from indexed My TV, saved antenna channels and known tuner/IPTV sources, advances after 90 seconds of decoded playback, skips failures and closes on navigation. Left-click the radio face for a radial selector of available My Radio stations, with network tabs, station artwork, paging, keyboard and mouse selection, and Radio Off. Existing dashboard geometry and preferences retained.
+Live preview uses one scoped proxy grant, muted 480×270 maximum 15fps WebM, source safety checks, expiry and renderer/native cleanup. Radio wheel is a modal overlay with up to 12 stations per page. No new dashboard tiles or changed dimensions; existing Live TV and Radio TV tiles are used. Native playback acceptance pending.

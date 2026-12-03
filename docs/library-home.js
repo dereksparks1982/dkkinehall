@@ -4323,18 +4323,19 @@ async function metroMedia(id,exclude=[],previous){
  }
  const key=r=>id==="resume"||id==="next"?"episode-item:"+r.id:r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
  const pool=id==="resume"?orderedContinueRows().filter(r=>!r.missing&&!r.unavailable):metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
- const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r)));if(!candidates.length)return null;
+ const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r))).length?pool.filter(r=>!exclude.includes(key(r))):id==="tabMovies"?pool.filter(r=>key(r)!==previous):[];if(!candidates.length&&id==="tabMovies"&&pool.length)candidates.push(pool[0]);if(!candidates.length)return null;
  const start=id==="resume"||id==="next"?0:Math.floor(Math.random()*candidates.length);
- for(let i=0;i<Math.min(8,candidates.length);i++){
+ let movieFallback=null;
+ for(let i=0;i<Math.min(12,candidates.length);i++){
   const r=candidates[(start+i)%candidates.length],isTV=r.kind==="tv",d=cinemaDetails(r);
   let art=null;for(const artKey of [backdropKey(r,isTV?"series":"item"),artId(r,isTV),r.id]){try{art=await store.artwork(artKey);if(art?.blob)break;}catch(_){}}
   if(!art?.blob&&!scanning&&!maintaining&&nativeBridge?.metadataRequest&&i===0){try{
    const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
    if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}
   }catch(_){}}
-  if(art?.blob||id==="resume")return {key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};
+  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume")return result;if(id==="tabMovies"&&!movieFallback)movieFallback=result;
  }
- return null;
+ return movieFallback;
 }
 
 function syncCinema(){

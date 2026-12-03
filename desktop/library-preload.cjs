@@ -16,6 +16,8 @@ const nativeLibrary=Object.freeze({
   getInterfaceLanguage:fallback=>libIpc.invoke("dk-library:language-get",fallback==="ru"?"ru":"en"),
   setInterfaceLanguage:value=>libIpc.invoke("dk-library:language-set",value==="ru"?"ru":"en"),
   onInterfaceLanguage:callback=>subscribe("dk-library:language-changed",callback),
+  metroTVPreview:(action,row=null)=>libIpc.invoke("dk-live-tv:metro-preview",String(action),row),
+  radioWheel:(action,value=null)=>libIpc.invoke("dk-live-tv:radio-wheel",String(action),value),
   liveTvLocalTuners:()=>libIpc.invoke("dk-live-tv:local-tuners"),
   liveTvAtscStatus:()=>libIpc.invoke("dk-live-tv:atsc-status"),
   liveTvAtscRun:(action,device)=>libIpc.invoke("dk-live-tv:atsc-run",String(action),String(device)),

@@ -117,3 +117,9 @@
 #dkExperimental.dk-home-tiles.dk-metro{padding-block:2px 2px!important;gap:0!important}
 #dkExperimental.dk-home-tiles.dk-metro .dk-metro-grid{row-gap:8px;padding-block:0 2px;scrollbar-gutter:stable}
 #dkExperimental.dk-home-tiles.dk-metro .dk-metro-group-name{margin-bottom:4px}
+
+/* Live TV video fills only its existing tile, never its layout track. */
+#dkExperimental.dk-metro .dk-metro-tile .dk-metro-tv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;background:#101010;z-index:0}
+#dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-tv-video{opacity:1}
+#dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-exp-icon{visibility:hidden}
+#dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-copy{position:relative;z-index:1;align-self:flex-start;background:#398500e8;padding:6px 8px;margin:-6px;text-shadow:0 1px 2px #000}

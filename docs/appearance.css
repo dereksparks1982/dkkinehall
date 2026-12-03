@@ -292,3 +292,29 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-panel>button:disabled{opacity:.45!important;cursor:default!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#7953a4}
 }
+
+/* Station selection is a player overlay; it never resizes the radio face. */
+.dk-radio-display{cursor:pointer}
+.dk-radio-wheel{box-sizing:border-box;width:min(690px,94vw);max-width:94vw;max-height:94vh;overflow:auto;background:#202024;color:#fff;border:1px solid #74717a;border-radius:0;padding:14px 18px;text-align:center;box-shadow:0 12px 60px #000b}
+.dk-radio-wheel::backdrop{background:#101014ba}
+.dk-radio-wheel .dk-wheel-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dk-radio-wheel .dk-wheel-head h2{font-size:22px;font-weight:500;margin:0}
+.dk-radio-wheel .dk-wheel-networks{display:flex;gap:5px;overflow-x:auto;padding:7px 0;align-items:center}
+.dk-radio-wheel .dk-wheel-networks button{flex:0 0 auto}
+.dk-radio-wheel .dk-wheel-ring{position:relative;width:min(510px,79vw,57vh);aspect-ratio:1;margin:3px auto;background:radial-gradient(circle,#27252b 0 54%,#3c3942 55% 91%,transparent 92%);border-radius:50%}
+.dk-radio-wheel .dk-wheel-station{position:absolute;transform:translate(-50%,-50%);width:18%;aspect-ratio:1;min-height:0!important;padding:5px!important;display:grid;place-items:center;border-radius:50%!important;background:#514c56!important;border:2px solid #74717a!important;overflow:hidden;color:#fff!important;cursor:pointer}
+.dk-radio-wheel .dk-wheel-station img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.dk-radio-wheel .dk-wheel-station span{font-size:clamp(8px,1.1vw,13px);line-height:1.1;overflow-wrap:anywhere}
+.dk-radio-wheel .dk-wheel-centre{position:absolute;inset:28% 28%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none}
+.dk-radio-wheel .dk-wheel-centre-art{width:70%;max-height:54%;object-fit:contain}
+.dk-radio-wheel .dk-wheel-centre strong{font-size:clamp(14px,2vw,24px);line-height:1.1;overflow-wrap:anywhere}
+.dk-radio-wheel .dk-wheel-centre small{color:#ffc400;font-weight:bold}
+.dk-radio-wheel .dk-wheel-footer{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0}
+.dk-radio-wheel>span{display:block;font-size:12px;opacity:.8}
+@layer dk-metro-controls{
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-network,.dk-wheel-page){background:#008577!important;color:white!important;border:2px solid transparent!important;border-radius:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-off,.dk-wheel-close){background:#b91d1d!important;color:white!important;border:2px solid transparent!important;border-radius:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button.dk-wheel-station{background:#514c56!important;color:white!important;border:2px solid #74717a!important;border-radius:50%!important;padding:5px!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-station,.dk-wheel-network)[aria-pressed="true"]{border-color:#ffc400!important;background:#0078c6!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:focus-visible{outline:2px solid #ffc400!important;outline-offset:2px}
+}

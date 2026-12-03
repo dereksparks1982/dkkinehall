@@ -1,3 +1,7 @@
+# DK Kinehall 1.83.0 optional automatic media detection
+
+Settings → Maintenance adds a persistent opt-in automatic detection checkbox, disabled by default. While the library is visible and idle, run an incremental scan of assigned folders every 15 minutes (first check after a minute). Skip disconnected sources by postponing checks until all assigned sources are connected; never auto-resume manual checkpoints, launch duplicate dialogs, or initiate full scans. Auto metadata targets changed/new items and has its own resume journal. Turning off cancels an automatic scan without cancelling manual work. This is periodic discovery, not a filesystem watcher; no background service or system startup changes. Source checks and scheduler fixtures passed; device/runtime verification outstanding.
+
 # DK Kinehall 1.82.0 persistent metadata progress
 
 Persist metadata task manifests and cursor in the existing IndexedDB store (separate per Movies, TV, all, incremental refresh and full refresh). Resume with the same action; revalidate file fingerprints, pause on disconnected source or offline status, checkpoint after attempts, and retain saved metadata on failure. Restart Metadata Refresh clears checkpoints only. Filesystem traversal restarts incrementally; no exact traversal cursor. A crash may repeat the current task; new files not in a resumed manifest are picked up on a subsequent scan. No schema change. Mock checkpoint, resume and cancellation tests and syntax checks; installed IndexedDB/Electron acceptance outstanding.

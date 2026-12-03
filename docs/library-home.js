@@ -2311,16 +2311,42 @@ function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}
  };
 }
 
-async function scan(manual=false,scopeKind=null,full=false){
+const AUTO_SCAN_KEY="dk-kinehall.library.auto-scan.v1",AUTO_SCAN_INTERVAL=15*60*1000;
+let autoScanEnabled=false,autoScanNext=0,autoScanChecking=false,autoScanRunning=false;
+try{autoScanEnabled=localStorage.getItem(AUTO_SCAN_KEY)==="1";}catch(_){}
+function canAutoScan({enabled,visible,busy,sources,now,next}){
+ return enabled&&visible&&!busy&&sources>0&&now>=next;
+}
+function setAutoScan(value){
+ autoScanEnabled=!!value;autoScanNext=Date.now()+60000;
+ try{localStorage.setItem(AUTO_SCAN_KEY,autoScanEnabled?"1":"0");}catch(_){}
+ if(!autoScanEnabled&&autoScanRunning&&scanning)void scan(true);
+}
+async function automaticLibraryTick(){
+ if(!nativeBridge?.internalPages||!canAutoScan({enabled:autoScanEnabled,visible:!document.hidden,busy:scanning||maintaining||recoveringFile||autoScanChecking||!!document.querySelector("dialog[open]")||!!cinema?.main.classList.contains("dk-live-active")||!!cinema?.main.classList.contains("dk-dvr-active"),sources:assignedSources.length,now:Date.now(),next:autoScanNext}))return;
+ autoScanChecking=true;
+ try{
+  await refreshSourceConnectivity();
+  if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden||!assignedSources.length||assignedSources.some(s=>sourceConnectivity.get(s.id)!==true))return;
+  // Do not resume a manually paused metadata job without the owner's action.
+  for(const key of ["all","movie","tv","refresh","full-refresh"])if(await store.loadScanJournal(key)){autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;return;}
+  if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden)return;
+  autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;
+  await scan(true,null,false,true);
+ }catch(_){autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;}
+ finally{autoScanChecking=false;}
+}
+
+async function scan(manual=false,scopeKind=null,full=false,automatic=false){
   if(scopeKind!==null&&!["movie","tv"].includes(scopeKind))return;
-  if(maintaining)return;
+  if(maintaining||automatic&&scanning)return;
   if(scanning){
     controller?.abort();
     status("Stopping library scan…","Остановка проверки медиатеки…");
     if(nativeBridge)void nativeBridge.cancelScan().catch(()=>{});
     return;
   }
-  scanning=true;controller=new AbortController();
+  scanning=true;autoScanRunning=automatic;controller=new AbortController();
   status("Preparing library scan…","Подготовка проверки медиатеки…");
   syncScanButton();
   if(nativeBridge)showScanIssues([]);
@@ -2371,7 +2397,7 @@ async function scan(manual=false,scopeKind=null,full=false){
       const merged=cancelled||!(full||counts.added||counts.updated||counts.missing)?0:await store.reconcileNative();
       // Publish the filesystem catalog before optional online enrichment.
       if(!cancelled&&(full||counts.added||counts.updated||counts.missing||merged)){flushMaintenanceCatalogue();await render();}
-      if(!cancelled&&manual&&navigator.onLine){
+      if(!cancelled&&manual&&navigator.onLine&&(!automatic||counts.added||counts.updated||await store.loadScanJournal("automatic"))){
         const eligibleRows=()=>store.entries().then(rows=>rows.filter(row=>row.source==="native"&&selectedRoots.has(row.nativeRoot)&&!store.excludedDiscovery(row)&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived));
         const candidates=(await eligibleRows()).filter(row=>!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&
           (full||scanChanged(row,prior.get(row.id)))&&
@@ -2384,17 +2410,18 @@ async function scan(manual=false,scopeKind=null,full=false){
         }
         if(!controller.signal.aborted){
           status("Preparing library metadata…");
-          const tasks=await planScanMetadata(await eligibleRows(),prior,{isCancelled:()=>controller.signal.aborted});
+          const metadataRows=await eligibleRows();
+          const tasks=await planScanMetadata(automatic?metadataRows.filter(row=>scanChanged(row,prior.get(row.id))):metadataRows,prior,{isCancelled:()=>controller.signal.aborted});
           let lastMetadataProgress=0;
-          await runMetadataJournal(scopeKind||"all",tasks,()=>controller.signal.aborted,(done,total)=>{if(done===total||Date.now()-lastMetadataProgress>=500){lastMetadataProgress=Date.now();status("Refreshing metadata: "+done+" / "+total);}});
+          await runMetadataJournal(automatic?"automatic":scopeKind||"all",tasks,()=>controller.signal.aborted,(done,total)=>{if(done===total||Date.now()-lastMetadataProgress>=500){lastMetadataProgress=Date.now();status("Refreshing metadata: "+done+" / "+total);}});
         }
       }
       cancelled=cancelled||controller.signal.aborted;
       if(full||counts.added||counts.updated||counts.missing||merged||maintenanceCatalogueDirty){flushMaintenanceCatalogue();await render();}
       else scheduleHistoryRefresh();
-      if(!cancelled&&(full||counts.added||counts.updated))await showMediaDuplicates();
+      if(!cancelled&&!automatic&&(full||counts.added||counts.updated))await showMediaDuplicates();
       const errors=Array.isArray(discovered.errors)?discovered.errors:[];
-      saveScanReport({...counts,scope:scopeKind||"all",full,reused:discovered.reused||0,inspected:discovered.inspected||0,merged,cancelled,partial:!!discovered.partial,errors});
+      saveScanReport({...counts,scope:scopeKind||"all",full,automatic,reused:discovered.reused||0,inspected:discovered.inspected||0,merged,cancelled,partial:!!discovered.partial,errors});
       showScanIssues(errors);
       status((cancelled?"Scan stopped. ":discovered.partial?"Scan finished with errors. ":"Scan complete. ")+
         counts.found+" videos found. "+counts.added+" added, "+counts.updated+" updated, "+
@@ -2450,7 +2477,7 @@ async function scan(manual=false,scopeKind=null,full=false){
   }finally{
     stopListening?.();
     if(preview)await preview.finish();
-    scanning=false;controller=null;
+    scanning=false;autoScanRunning=false;controller=null;
     if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}
     $("libraryStatus")?.classList.remove("dk-status-active","dk-status-determinate");
     if(nativeBridge?.internalPages)void nativeBridge.setScanState(false).catch(()=>{});
@@ -4536,7 +4563,10 @@ function connect(){
         toolButton("Duplicate Manager",()=>{dlg.close();void showMediaDuplicates(true);});
         toolButton("Refresh Metadata",()=>{dlg.close();void libraryMaintenance("refresh");});
         toolButton("Full Metadata Refresh",()=>{dlg.close();void libraryMaintenance("refresh",null,true);});
-        toolButton("Restart Metadata Refresh",async()=>{if(scanning||maintaining)return;if(!confirm("Discard saved metadata refresh progress? Existing metadata will be kept."))return;for(const key of ["movie","tv","all","refresh","full-refresh"]){const job=await store.loadScanJournal(key);if(job)await store.advanceScanJournal(key,job.token,job.cursor,true);}status("Saved metadata refresh checkpoints cleared.");dlg.close();});
+        const autoLabel=create("label","helper"),autoToggle=create("input");autoToggle.type="checkbox";autoToggle.checked=autoScanEnabled;
+        autoToggle.onchange=()=>{setAutoScan(autoToggle.checked);status(autoScanEnabled?"Automatic media detection enabled (15-minute incremental checks).":"Automatic media detection disabled.");};
+        autoLabel.append(autoToggle,document.createTextNode(" Automatically detect new media (every 15 minutes)"));extra.append(autoLabel);extra.hidden=false;
+        toolButton("Restart Metadata Refresh",async()=>{if(scanning||maintaining)return;if(!confirm("Discard saved metadata refresh progress? Existing metadata will be kept."))return;for(const key of ["movie","tv","all","refresh","full-refresh","automatic"]){const job=await store.loadScanJournal(key);if(job)await store.advanceScanJournal(key,job.token,job.cursor,true);}status("Saved metadata refresh checkpoints cleared.");dlg.close();});
         if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
       }
       if(id==="general"){extra.append(create("p","helper","English is the active interface during development."));extra.hidden=false;}
@@ -4698,6 +4728,7 @@ function connect(){
   }
   void (async()=>{if(nativeBridge?.librarySources){assignedSources=await nativeBridge.librarySources();await store.applyNativeScope(assignedSources);if(nativeBridge.sourceStatuses)await refreshSourceConnectivity();}await render();})().then(()=>{
     recordNavigation();
+    if(nativeBridge?.internalPages){autoScanNext=Date.now()+60000;setInterval(()=>void automaticLibraryTick(),30000);}
     if(nativeBridge?.sourceStatuses){
      let checking=false;
      const poll=async()=>{

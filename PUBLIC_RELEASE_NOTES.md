@@ -1,3 +1,9 @@
+## 1.118.0 — Metro player ergonomics
+
+- Fixed Picture and Audio tiles opening and immediately closing due to a hidden Settings anchor; actual tile anchors and visible fallbacks.
+- Compact equal-width stacked header actions, overlay More, smaller action bar and docked video fitted to available window height.
+- Geometry and source validation passed. Full Electron installation and visual acceptance pending.
+
 ## 1.117.0 — Installation and catalogue repair
 
 - Fixed the exact Live TV CSS aspect-ratio violation that caused 1.116.0 to roll back; the portrait card invariant remains in force.

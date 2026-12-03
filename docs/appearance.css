@@ -129,3 +129,31 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .volume-
  html.dk-standalone[data-dk-appearance="metro"] :is(.library-card,.dk-live-card,.dk-radio-face,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-header){background-color:#302d35!important;border-color:#55515a!important}
 }
 html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-art .dk-metro-copy{background:color-mix(in srgb,var(--tile) 87%,transparent);margin:-9px;padding:8px 10px;box-sizing:border-box}
+
+/* Metro video workspace: viewport-fit docked player, compact stacked actions. */
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body:has(#page-player)>.shell{box-sizing:border-box;max-width:none!important;width:100%;height:100dvh;min-height:0;display:flex;flex-direction:column;gap:5px;padding:5px 8px 3px!important;margin:0!important;overflow:hidden}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar{display:flex!important;flex:0 0 auto;flex-wrap:nowrap!important;align-items:center;justify-content:space-between;gap:8px!important;padding:3px 8px!important;margin:0!important;min-height:0!important;position:relative;border:0!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.brand{flex:0 1 auto;min-width:0;gap:8px}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.brand .brandmark{width:32px;height:32px}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.brand .brandname{font-size:25px!important;white-space:nowrap;font-weight:300!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools{display:grid!important;grid-template-columns:minmax(0,110px)!important;grid-auto-rows:24px;gap:2px!important;width:110px!important;max-width:110px!important;margin:0 0 0 auto!important;flex:0 0 110px!important;align-content:center;justify-content:stretch}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button{box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:none!important;height:24px!important;min-height:24px!important;max-height:24px!important;padding:0 5px!important;margin:0!important;white-space:nowrap!important;font-size:12px!important;line-height:1!important;display:flex;align-items:center;justify-content:center;gap:3px}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player).dk-metro-more-open .shell>.topbar>#dkApplicationMenu:not([hidden]){position:absolute;left:0;right:0;top:100%;width:auto!important;z-index:90;background:#252329;padding:5px;flex-basis:auto!important;display:flex!important}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body:has(#page-player) .shell>main{flex:1 1 0;min-height:0;min-width:0;display:flex;overflow:hidden}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player{flex:1;min-height:0;min-width:0;display:flex}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player>.main-grid{flex:1;min-width:0;min-height:0;align-items:stretch;gap:6px}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player>.main-grid>div:first-child{min-height:0;min-width:0;display:flex;align-items:stretch}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player .main-grid>div:first-child>.panel:not(.dk-player-detached){display:flex;flex-direction:column;min-width:0;min-height:0;width:100%;max-width:100%;border:0!important;overflow:hidden}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player .main-grid>div:first-child>.panel>.screen:not(.dk-floating):not(.desktop-fullscreen):not(:fullscreen){flex:1 1 0;min-height:0!important;height:auto;aspect-ratio:auto!important;width:100%;overflow:hidden}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .screen:not(.dk-floating):not(.desktop-fullscreen):not(:fullscreen)>video#media{width:100%;height:100%;max-height:none!important;object-fit:contain}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .now-playing{flex:0 0 auto;min-height:0!important;padding:5px 65px 5px 10px!important;margin:0!important}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .now-playing .media-title{font-size:20px!important;line-height:1.2}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .now-playing .media-subtitle{font-size:12px;line-height:1.2}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions{flex:0 0 auto;margin:0!important;gap:3px}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions button{min-height:46px!important;padding:4px!important;gap:2px;font-size:13px}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions svg{width:22px;height:22px}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .main-grid>aside{min-height:0;overflow:auto}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.footer{flex:0 0 auto;margin:0!important;padding:2px 6px!important;min-height:0;line-height:1.2;font-size:10px}
+html.dk-standalone[data-dk-appearance="metro"] .playback-settings-panel.dk-anchored-settings:popover-open{position:fixed;inset:auto;margin:0;overflow:auto;z-index:1000}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions button[aria-expanded="true"]{outline:2px solid white!important;outline-offset:-3px}
+@media(max-height:510px){html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools{grid-template-columns:repeat(2,100px)!important;width:202px!important;max-width:202px!important;flex-basis:202px!important}html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.footer{display:none}}

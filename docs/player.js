@@ -10013,11 +10013,13 @@
     for(const id of toolbarIds)byId(id).hidden=false;
     const click=id=>{const node=byId(id);if(node&&!node.disabled)node.click();};
     const categoryAvailable=id=>Boolean(byId("playerSettingsPanel")?.querySelector('[data-category="'+id+'"]'));
-    const settings=category=>{
+    const settings=(category,origin=null)=>{
       if(!settingsDetails)return;
       const panel=byId("playerSettingsPanel");
-      const trigger=menu.querySelector('.dk-app-menu-trigger[data-menu="settings"]');
-      panel?.dispatchEvent(new CustomEvent("dk-settings-anchor",{detail:trigger}));
+      const trigger=origin||menu.querySelector('.dk-app-menu-trigger[data-menu="settings"]');
+      const visible=element=>element?.isConnected&&element.getBoundingClientRect().width>0&&element.getBoundingClientRect().height>0;
+      const anchor=visible(trigger)?trigger:visible(byId("dkMetroMore"))?byId("dkMetroMore"):settingsDetails.querySelector("summary");
+      panel?.dispatchEvent(new CustomEvent("dk-settings-anchor",{detail:anchor}));
       settingsDetails.open=true;
       const back=byId("playerSettingsPanel")?.querySelector(".dk-settings-category-nav > button:not([data-category])");
       for(let i=0;i<2&&back&&!back.hidden;i++)back.click();
@@ -10195,7 +10197,7 @@
     more?.addEventListener("click",()=>setMore(!document.body.classList.contains("dk-metro-more-open")));open?.addEventListener("click",()=>void openLocalFiles("open"));
     queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));});
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
-    appbar?.addEventListener("click",event=>{const action=event.target.closest("button[data-action]")?.dataset.action;if(action==="library")byId("returnToLibrary")?.click();else if(action==="picture"||action==="audio")settings(action);else if(action==="record")byId("recordVideo")?.click();});
+    appbar?.addEventListener("click",event=>{const tile=event.target.closest("button[data-action]"),action=tile?.dataset.action;if(action==="library")byId("returnToLibrary")?.click();else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
     const recording=byId("recordVideo"),recordTile=appbar?.querySelector('[data-action="record"]');if(recording&&recordTile){const sync=()=>{recordTile.disabled=recording.disabled;recordTile.setAttribute("aria-pressed",recording.getAttribute("aria-pressed")||"false");};new MutationObserver(sync).observe(recording,{attributes:true,attributeFilter:["disabled","aria-pressed"]});sync();}
   }
   // Local remote controls invoke the existing playback handlers, so queue,

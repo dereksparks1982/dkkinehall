@@ -1,0 +1,11 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {menuBounds,visibleRect}=require("../playback-settings-layer.js");
+const bottom={top:740,bottom:790,left:430,right:730,width:300,height:50};
+const upper=menuBounds(bottom,1366,830);assert.equal(upper.upward,true);assert(upper.maxHeight>=700);assert(upper.left>=12);
+const top={top:10,bottom:34,left:1200,right:1310,width:110,height:24};
+const lower=menuBounds(top,1366,830,true);assert.equal(lower.upward,false);assert(lower.maxHeight>700);
+assert.equal(visibleRect({isConnected:true,getBoundingClientRect:()=>({...bottom,width:0})},830),null);
+assert.equal(visibleRect({isConnected:true,getBoundingClientRect:()=>bottom},830),bottom);
+const edge=menuBounds({...bottom,right:200},640,480);assert(edge.left>=12);assert(edge.width<=616);
+console.log("Metro settings anchor geometry PASS");

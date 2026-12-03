@@ -2301,3 +2301,5 @@ html.dk-standalone .screen.dk-radio-playing .dk-radio-identity{gap:4px;}
 /* All application menu triggers use the same selected-state palette. */
 html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]),html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"]:not([aria-expanded="true"]){background:#233f65!important;color:#fff!important;border-color:#597391!important;border-image:none!important;box-shadow:none!important;}
 html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[aria-expanded="true"],html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"][aria-expanded="true"],html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger.dk-settings-selected{background:#f5f7fb!important;color:#17243b!important;border-color:#fff!important;border-image:none!important;box-shadow:none!important;}
+
+.dk-ab-dialog{max-width:min(520px,92vw)}.dk-ab-dialog .dk-ab-field{display:flex;align-items:center;gap:8px;min-width:0}.dk-ab-dialog .dk-ab-field input{min-width:0;flex:1}.dk-ab-dialog .dk-ab-field button{flex:none}.dk-ab-dialog label{font-weight:700}

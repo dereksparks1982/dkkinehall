@@ -690,6 +690,8 @@
   // Session-only A–B repeat uses the original media clock, not the
   // decoder's temporary segment clock. Never change whole-file repeat.
   let abLoop=null;
+  const abCountValid=n=>Number.isInteger(n)&&n>=0&&n<=999;
+  const abLabel=loop=>loop.limit?Math.max(0,loop.limit-loop.repeated)+" repeats remaining":"Infinite repeat";
   const canSetAB=()=>{
     const item=current(),length=playbackDuration(),at=playbackSeconds();
     return Boolean(window.DKLibraryBridge?.internalPages&&item?.kind==="file"&&
@@ -707,14 +709,14 @@
     if(!canSetAB())return;
     const item=current(),at=playbackSeconds();
     if(at>=playbackDuration())return;
-    abLoop={item,epoch:item.playbackEpoch,a:at,b:null,busy:false};
+    abLoop={item,epoch:item.playbackEpoch,a:at,b:null,busy:false,limit:0,repeated:0};
     status(streamSay("Loop start A: ","Начало повтора А: ")+time(at),true);
   };
   const setABEnd=()=>{
     if(!canSetAB()||!validAB(current(),abLoop))return;
     const at=playbackSeconds();
     if(!abRangeValid(abLoop.a,at,playbackDuration())){status("Point B must be at least half a second after point A.");return;}
-    abLoop.b=at;
+    abLoop.b=at;abLoop.repeated=0;
     cancelNextCountdown();
     status(streamSay("A–B loop: ","Повтор А–Б: ")+time(abLoop.a)+" – "+time(at),true);
     if(!media.paused)repeatAB(false);
@@ -727,12 +729,14 @@
     const at=playbackSeconds(),length=playbackDuration();
     if(!abRangeValid(loop.a,loop.b,length)){clearAB();return false;}
     if(!Number.isFinite(at)||at<loop.b)return false;
+    if(loop.limit>0&&loop.repeated>=loop.limit){clearAB();status("A–B repeat completed.",true);return false;}
     loop.busy=true;cancelNextCountdown();watchSample=null;
     item.historyResumeTarget=0;
     const finish=ok=>{
       if(abLoop!==loop||!validAB(current(),loop))return;
       loop.busy=false;
-      if(!ok){clearAB();status("A–B repeat could not seek.");}
+      if(!ok){clearAB();status("A–B repeat could not seek.");return;}
+      loop.repeated++;if(loop.limit>0)status("A–B loop: "+abLabel(loop),true);
     };
     if(codecPlayback?.isActive(item)){
       const request=ended?codecPlayback.start(item,loop.a,true,
@@ -7851,6 +7855,24 @@
     dlg.addEventListener("close",()=>{dlg.remove();revealControls();},{once:true});
     screen.append(dlg);dlg.showModal();window.DKLocale?.apply();input.focus();input.select();revealControls();
   };
+  // Edit exact original-media positions without changing the whole-file repeat mode.
+  const openABEditor=()=>{
+    if(!canSetAB()||document.querySelector("dialog[open]"))return;
+    const item=current(),epoch=item.playbackEpoch,existing=validAB(item,abLoop)?abLoop:null;
+    const dialog=document.createElement("dialog");dialog.className="dk-jump-dialog dk-ab-dialog";dialog.setAttribute("aria-labelledby","dkABHeading");
+    dialog.innerHTML='<form><strong id="dkABHeading">A–B Repeat</strong><p class="helper" data-ab-duration></p><label for="dkABStart">Start A (seconds or hh:mm:ss.sss)</label><div class="dk-ab-field"><input id="dkABStart" type="text" maxlength="24" required><button type="button" class="btn" data-ab-start>Use current</button></div><label for="dkABEnd">End B (seconds or hh:mm:ss.sss)</label><div class="dk-ab-field"><input id="dkABEnd" type="text" maxlength="24" required><button type="button" class="btn" data-ab-end>Use current</button></div><label for="dkABCount">Additional repeats (0 = infinite)</label><input id="dkABCount" type="number" min="0" max="999" step="1" required><p class="helper">After the final pass, normal playback continues. Original files are unchanged.</p><p class="helper" data-ab-error role="alert"></p><div class="inline-buttons"><button type="submit" class="btn primary">Apply and seek to A</button><button type="button" class="btn" data-ab-clear>Clear loop</button><button type="button" class="btn" data-ab-cancel>Cancel</button></div></form>';
+    const a=dialog.querySelector("#dkABStart"),b=dialog.querySelector("#dkABEnd"),count=dialog.querySelector("#dkABCount"),error=dialog.querySelector("[data-ab-error]");
+    const precise=n=>String(Math.round(n*1000)/1000),length=playbackDuration(),at=playbackSeconds(),start=existing?.a??Math.min(at,Math.max(0,length-.5));
+    a.value=precise(start);b.value=precise(existing?.b??Math.min(length,start+10));count.value=String(existing?.limit||0);dialog.querySelector("[data-ab-duration]").textContent="Duration: "+time(length)+(existing?.b!=null?" · "+abLabel(existing):"");
+    const valid=()=>current()===item&&item.playbackEpoch===epoch&&canSetAB();
+    for(const [selector,input] of [["[data-ab-start]",a],["[data-ab-end]",b]])dialog.querySelector(selector).onclick=()=>{if(valid())input.value=precise(playbackSeconds());};
+    dialog.querySelector("[data-ab-cancel]").onclick=()=>dialog.close();dialog.querySelector("[data-ab-clear]").onclick=()=>{if(validAB(item,abLoop)&&current()===item)clearAB(true);dialog.close();};
+    dialog.querySelector("form").onsubmit=event=>{event.preventDefault();if(!valid()){dialog.close();return;}const start=parseJumpTime(a.value),end=parseJumpTime(b.value),limit=Number(count.value);if(!abRangeValid(start,end,playbackDuration())||count.value===""||!abCountValid(limit)){error.textContent="Enter a valid range at least 0.5 seconds long, within the video, and 0–999 additional repeats.";return;}
+      const loop={item,epoch,a:start,b:end,limit,repeated:0,busy:true};abLoop=loop;cancelNextCountdown();watchSample=null;item.historyResumeTarget=0;dialog.close();
+      const done=ok=>{if(abLoop!==loop||!validAB(current(),loop))return;loop.busy=false;if(!ok){clearAB();status("Could not seek to loop start.");return;}status("A–B: "+time(start)+" to "+time(end)+" · "+abLabel(loop),true);};
+      if(codecPlayback?.isActive(item))void Promise.resolve(codecPlayback.seek(item,start)).then(done,()=>done(false));else{try{media.currentTime=start;done(true);}catch(_){done(false);}}updateTime();};
+    dialog.addEventListener("close",()=>{dialog.remove();revealControls();},{once:true});screen.append(dialog);dialog.showModal();a.focus();a.select();revealControls();
+  };
   // Named source-clock bookmarks are separate from resume/watched history.
   // Use a validated catalog identity and edition fingerprint, never a title.
   const bookmarkKey=item=>{
@@ -7934,6 +7956,7 @@
       {disabled: !current() || !Number.isFinite(media.duration) || state.stopped});
 
     if(window.DKLibraryBridge?.internalPages){for(const tier of ["short","medium","long"]){const seconds=jumpSteps()[tier];addMenuItem("Back "+seconds+" seconds",()=>seekTier(tier,-1),{disabled:!seekTierAvailable()});addMenuItem("Forward "+seconds+" seconds",()=>seekTier(tier,1),{disabled:!seekTierAvailable()});}addMenuItem("Jump to Time",openJumpToTime,{disabled:!canJumpToTime()});addMenuItem("Scene bookmarks",openBookmarks,{disabled:!canBookmark()});
+      addMenuItem("Edit A–B repeat…",openABEditor,{disabled:!canSetAB()});
       addMenuItem("Set loop start (A)",setABStart,{disabled:!canSetAB()});
       addMenuItem("Set loop end (B)",setABEnd,{disabled:!canSetAB()||!validAB(current(),abLoop)});
       addMenuItem("Clear A–B loop",()=>clearAB(true),{disabled:!validAB(current(),abLoop)});
@@ -10012,6 +10035,7 @@
         ["Scene bookmarks",openBookmarks,canBookmark],
         ["Media information",openMediaInfo,hasMedia],
         [streamSay("Playback script…","Сценарий воспроизведения…"),openPlaybackScript,()=>hasMedia()&&current()?.kind==="file"&&!isStream(current())],
+        ["Edit A–B repeat…",openABEditor,canSetAB],
         ["Set loop start (A)",setABStart,canSetAB],
         ["Set loop end (B)",setABEnd,()=>canSetAB()&&validAB(current(),abLoop)],
         ["Clear A–B loop",()=>clearAB(true),()=>validAB(current(),abLoop)],

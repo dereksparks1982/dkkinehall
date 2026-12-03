@@ -1,3 +1,9 @@
+# DK Kinehall 1.76.0 development poster continuity build
+
+- Reuse poster object URLs across cards while the original Blob is retained in the bounded LRU cache. Reference-count visible images independently so cache eviction never revokes a URL still displayed by a card. Release disconnected cards after replacement instead of invalidating every poster before asynchronous filtering completes.
+- Reconcile virtual grid child nodes incrementally instead of detaching/reinserting all retained cards each scroll. Preserve overlapping cards and their images, guard empty/overscrolled row windows, and keep speculative detail enrichment behind pending cached poster reads.
+- Syntax, shared URL lifecycle, cache eviction while visible, detached-card cleanup, incremental node reconciliation and row-window fixtures checked. Actual Chromium decoding reuse, fast scrolling and installed memory/latency remain unverified; uncached artwork still requires retrieval. No new dependency, library limit, schema change or local update.
+
 # DK Kinehall 1.75.0 development predictive poster loading build
 
 - Cached poster reads now have their own batched IndexedDB pipeline, independent of online metadata/artwork slots. Prioritize near-viewport reads, preload up to five mounted rows in either direction with an expanded observer margin, eagerly request image decoding, and attach recent cached images before card insertion.

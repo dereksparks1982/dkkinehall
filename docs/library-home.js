@@ -99,12 +99,28 @@ const applyLibraryZoom=(value,persist=true)=>{
 };
 let deferredProgress=false,historyTimer=null,historyRevision=0;
 const artAttempted=new Set(),titleAttempted=new Set(),jfChecked=new Map();
-const imageUrls=new Set();
+// Share an object URL for the lifetime of a cached Blob and any mounted
+// images using it. Revoking a cache entry must not blank a visible card.
+function createPosterUrlPool(createUrl,revokeUrl){
+ const records=new WeakMap(),images=new Map();
+ const acquire=blob=>{let entry=records.get(blob);if(!entry){entry={blob,url:createUrl(blob),pins:0,views:0};records.set(blob,entry);}return entry;};
+ const prune=entry=>{if(entry.pins||entry.views)return;records.delete(entry.blob);revokeUrl(entry.url);};
+ return {
+  pin(blob){acquire(blob).pins++;},
+  unpin(blob){const entry=records.get(blob);if(entry&&entry.pins){entry.pins--;prune(entry);}},
+  attach(image,blob){if(images.has(image))throw Error("Poster image already attached");const entry=acquire(blob);entry.views++;images.set(image,entry);return entry.url;},
+  release(image){const entry=images.get(image);if(!entry)return;images.delete(image);entry.views--;prune(entry);},
+  sweep(){for(const image of images.keys())if(!image.isConnected)this.release(image);},
+  count(){return images.size;}
+ };
+}
+const posterUrls=createPosterUrlPool(blob=>URL.createObjectURL(blob),url=>URL.revokeObjectURL(url));
+
 const imageQueue=[],activeArtwork=new Map(),memoryArtwork=new Map();let memoryArtworkBytes=0;
 const ART_CACHE_BYTES=64*1024*1024,ART_CACHE_ITEMS=384;
-function forgetMemoryArtwork(id){const old=memoryArtwork.get(id);if(old){memoryArtworkBytes-=old.size;memoryArtwork.delete(id);}}
+function forgetMemoryArtwork(id){const old=memoryArtwork.get(id);if(old){memoryArtworkBytes-=old.size;memoryArtwork.delete(id);posterUrls.unpin(old);}}
 function recentArtwork(id){const blob=memoryArtwork.get(id);if(blob){memoryArtwork.delete(id);memoryArtwork.set(id,blob);}return blob;}
-function rememberArtwork(id,blob){if(!blob||blob.size>ART_CACHE_BYTES)return;forgetMemoryArtwork(id);memoryArtwork.set(id,blob);memoryArtworkBytes+=blob.size;while(memoryArtwork.size>ART_CACHE_ITEMS||memoryArtworkBytes>ART_CACHE_BYTES)forgetMemoryArtwork(memoryArtwork.keys().next().value);}
+function rememberArtwork(id,blob){if(!blob||blob.size>ART_CACHE_BYTES)return;if(memoryArtwork.get(id)===blob){recentArtwork(id);return;}forgetMemoryArtwork(id);memoryArtwork.set(id,blob);posterUrls.pin(blob);memoryArtworkBytes+=blob.size;while(memoryArtwork.size>ART_CACHE_ITEMS||memoryArtworkBytes>ART_CACHE_BYTES)forgetMemoryArtwork(memoryArtwork.keys().next().value);}
 let artworkBusy=0;
 const MAX_LOOKUPS=2,ARTWORK_LIMIT=1200;
 let networkArtworkCount=0,artworkBudgetAt=Date.now();
@@ -280,10 +296,8 @@ const mediaName=row=>row.kind==="tv"?
 const artId=(row,series=false)=>row.kind==="tv"&&series?
   "tv-series:"+String(row.series||"").normalize("NFKC").toLowerCase():
   row.id;
-const cleanImageUrls=()=>{
-  for(const url of imageUrls)try{URL.revokeObjectURL(url);}catch(_){}
-  imageUrls.clear();
-};
+// Disconnected cards can be reclaimed after a replacement render commits.
+const cleanImageUrls=()=>posterUrls.sweep();
 function create(tag,cls,text){
   const el=document.createElement(tag);
   if(cls)el.className=cls;
@@ -493,7 +507,7 @@ function queueCachedDetails(task){
  cachedDetailsQueue.set(task.row.id,task);pumpCachedDetails();
 }
 function pumpCachedDetails(){
- if(scanning||maintaining||detailsBusy||imageQueue.length||artworkBusy)return;
+ if(scanning||maintaining||detailsBusy||imageQueue.length||artworkBusy||cacheReadBusy||cachedArtworkQueue.length)return;
  while(cachedDetailsQueue.size){
   const [id,task]=cachedDetailsQueue.entries().next().value;cachedDetailsQueue.delete(id);
   if(!validArtworkTask(task))continue;
@@ -839,8 +853,8 @@ async function findArtwork(row,id,series=false,force=false){
 // Do not repeatedly request a failed match during the same Home session.
 function displayArtwork(view,blob,allowDetached=false){
   if(view.epoch!==renderEpoch||(!allowDetached&&!view.box.isConnected)||view.box.querySelector("img"))return;
-  const url=URL.createObjectURL(blob);imageUrls.add(url);
-  const image=create("img");image.alt="";image.loading="eager";image.decoding="async";image.src=url;
+  const image=create("img");image.alt="";image.loading="eager";image.decoding="async";
+  image.src=posterUrls.attach(image,blob);
   view.box.prepend(image);
 }
 async function fillCachedDetails(row,series){
@@ -1583,7 +1597,7 @@ function paintLibraryUpNext(){
  const rows=orderedShelf("next",candidates,x=>x.reason,x=>x.stamp,false);
  nextReasons=new Map(rows.map(x=>[x.row.id,x.reason]));
  const existing=new Map([...list.children].map(card=>[card.dataset.libraryId,card])),keep=new Set(rows.map(x=>x.row.id)),previous=list.firstElementChild?.dataset.libraryId;
- for(const [id,card] of existing)if(!keep.has(id)){for(const image of card.querySelectorAll("img")){if(imageUrls.delete(image.src))URL.revokeObjectURL(image.src);}card.remove();}
+ for(const [id,card] of existing)if(!keep.has(id)){card.remove();discardVirtualCard(card);}
  rows.forEach(({row},i)=>{const card=existing.get(row.id)||createCard(row,{next:true});if(list.children[i]!==card)list.insertBefore(card,list.children[i]||null);});
  applyHomeShelfFolds();
  revealNewestContinue(list,previous);pumpArtwork();
@@ -1600,10 +1614,7 @@ function paintContinueWatching(){
   const keep=new Set(rows.map(row=>row.id));
   for(const [id,card] of existing){
     if(keep.has(id))continue;
-    for(const image of card.querySelectorAll("img")){
-      const url=image.src;if(imageUrls.delete(url))URL.revokeObjectURL(url);
-    }
-    card.remove();
+    card.remove();discardVirtualCard(card);
   }
   rows.forEach((row,i)=>{
     let card=existing.get(row.id);
@@ -1719,12 +1730,24 @@ function publishViewerCatalog(){
  * spacer rows preserve scroll extent without retaining offscreen cards. */
 const virtualGridDisposers=new Set();
 function virtualRowWindow(total,columns,pitch,offset,height,overscan=5){
- const rows=Math.ceil(total/columns),first=Math.max(0,Math.min(rows-1,Math.floor(offset/pitch)-overscan)),last=Math.max(first,Math.min(rows,Math.ceil((offset+height)/pitch)+overscan));
+ if(total<=0)return {start:0,end:0,before:0,after:0};
+ const rows=Math.ceil(total/columns),first=Math.max(0,Math.min(rows-1,Math.floor(offset/pitch)-overscan)),last=Math.max(first+1,Math.min(rows,Math.ceil((offset+height)/pitch)+overscan));
  return {start:first*columns,end:Math.min(total,last*columns),before:first,after:rows-last};
 }
 function discardVirtualCard(card){
  for(const box of card.querySelectorAll(".library-poster")){cardArtworkObserver?.unobserve(box);delete box.dkPendingArtwork;}
- for(const image of card.querySelectorAll("img"))if(imageUrls.delete(image.src))URL.revokeObjectURL(image.src);
+ for(const image of card.querySelectorAll("img"))posterUrls.release(image);
+}
+// Preserve overlapping nodes, decoded posters and focus while the row
+// window advances. Do not detach and reinsert every retained card.
+function reconcilePosterNodes(list,nodes){
+ const keep=new Set(nodes);
+ for(const child of [...list.children])if(!keep.has(child))child.remove();
+ let cursor=list.firstElementChild;
+ for(const node of nodes){
+  if(node===cursor)cursor=cursor.nextElementSibling;
+  else list.insertBefore(node,cursor||null);
+ }
 }
 function virtualGrid(list,items,makeCard){
  if(!items.length){list.replaceChildren();return;}
@@ -1733,11 +1756,11 @@ function virtualGrid(list,items,makeCard){
  const top=spacer(),bottom=spacer();
  const gap=()=>parseFloat(getComputedStyle(list).rowGap)||0;
  function mount(start,end,before,after){
-  const old=mounted;for(const [i,card] of old)if(i<start||i>=end){discardVirtualCard(card);old.delete(i);}
+  const old=mounted;for(const [i,card] of old)if(i<start||i>=end){card.remove();discardVirtualCard(card);old.delete(i);}
   const nodes=[];if(before>0){top.style.height=Math.max(0,before*pitch-gap())+"px";nodes.push(top);}
   for(let i=start;i<end;i++){let card=old.get(i);if(!card){card=makeCard(items[i]);old.set(i,card);}nodes.push(card);}
   if(after>0){bottom.style.height=Math.max(0,after*pitch-gap())+"px";nodes.push(bottom);}
-  list.replaceChildren(...nodes);first=start;last=end;
+  reconcilePosterNodes(list,nodes);first=start;last=end;cleanImageUrls();
  }
  function refresh(){
   frame=0;if(disposed||epoch!==renderEpoch||!list.isConnected||!list.getClientRects().length||!list.clientWidth)return;
@@ -1755,7 +1778,7 @@ function virtualGrid(list,items,makeCard){
   if(actual>pitch+1){pitch=actual;if(w.before)top.style.height=Math.max(0,w.before*pitch-gap())+"px";if(w.after)bottom.style.height=Math.max(0,w.after*pitch-gap())+"px";}
  }
  function schedule(){if(!disposed&&!frame)frame=requestAnimationFrame(refresh);}
- function dispose(){disposed=true;if(frame)cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);resize?.disconnect();for(const card of mounted.values())discardVirtualCard(card);mounted.clear();virtualGridDisposers.delete(dispose);}
+ function dispose(){disposed=true;if(frame)cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);resize?.disconnect();mounted.clear();virtualGridDisposers.delete(dispose);}
  virtualGridDisposers.add(dispose);window.addEventListener("scroll",schedule,true);window.addEventListener("resize",schedule);
  if(typeof ResizeObserver==="function"){resize=new ResizeObserver(schedule);resize.observe(list);}
  refresh();schedule();
@@ -1776,19 +1799,19 @@ function performanceChecks(){
   workerCheck("catalogueWorker",db),workerCheck("providerWorker",provider),
   {id:"uiLongTasks",status:longTaskObserver?"information":"notTested",value:longTaskObserver?"Observed "+round((performance.now()-performanceStarted)/1000)+" s · "+p.longTasks+" tasks ≥50 ms · worst "+round(p.worstTaskMs)+" ms · "+p.maintenanceTasks+" during scan/maintenance":null},
   {id:"libraryRenderTime",status:p.renders?"information":"notTested",value:p.renders?p.renders+" renders · last "+round(p.lastRenderMs)+" ms · max "+round(p.maxRenderMs)+" ms (wall time, includes async reads)":null},
-  {id:"libraryWorkingSet",status:"information",value:all.length.toLocaleString("en-US")+" records · "+document.querySelectorAll(".library-card").length+" mounted cards · "+(memoryArtworkBytes/1048576).toFixed(1)+" MiB cached artwork · "+artworkBusy+" network lookups · "+cachedArtworkQueue.length+" queued cached posters"},
+  {id:"libraryWorkingSet",status:"information",value:all.length.toLocaleString("en-US")+" records · "+document.querySelectorAll(".library-card").length+" mounted cards · "+(memoryArtworkBytes/1048576).toFixed(1)+" MiB cached artwork · "+artworkBusy+" network lookups · "+cachedArtworkQueue.length+" queued cached posters · "+posterUrls.count()+" poster image references"},
   {id:"libraryActivity",status:"information",value:scanning?"Scanning":maintaining?"Maintenance":"Idle"}
  ];
 }
 
-async function render(){const start=performance.now();try{return await renderCatalogue();}finally{const duration=performance.now()-start;libraryPerformance.renders++;libraryPerformance.lastRenderMs=duration;libraryPerformance.maxRenderMs=Math.max(libraryPerformance.maxRenderMs,duration);}}
+async function render(){const start=performance.now();try{return await renderCatalogue();}finally{cleanImageUrls();const duration=performance.now()-start;libraryPerformance.renders++;libraryPerformance.lastRenderMs=duration;libraryPerformance.maxRenderMs=Math.max(libraryPerformance.maxRenderMs,duration);}}
 async function renderCatalogue(){
   const epoch=++renderEpoch;
   for(const dispose of [...virtualGridDisposers])dispose();
   recordNavigation();
   if(bottomObserver)bottomObserver.disconnect();
   cardArtworkObserver?.disconnect();cardArtworkObserver=null;
-  imageQueue.length=0;cachedArtworkQueue.length=0;cachedDetailsQueue.clear();cleanImageUrls();
+  imageQueue.length=0;cachedArtworkQueue.length=0;cachedDetailsQueue.clear();
   historyRevision++;
   await loadCatalogue();
   if(epoch!==renderEpoch)return;

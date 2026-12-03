@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Studio draft preview:** Dual source/timeline monitors, browser-linked multitrack composition, clip fades, audio mixing and preview track controls. DVR grip supports the full workspace at the current zoom.
+
 - **Radio TV:** Compact station list by default, independent guide preferences, radio settings dialog and improved station artwork compatibility. Scan journal completion no longer sends transaction Events through its worker.
 
 - **Scan controls:** The shared progress banner keeps its red Stop Scan / Stop Repair control at the far right, with the progress bar below.
@@ -65,7 +67,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.108.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.109.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

@@ -378,3 +378,7 @@ html.dk-standalone .dk-dvr-center button.dk-dvr-size-grip{width:40px;min-width:4
 }
 
 #dkDvrCenter>.dk-dvr-page-search{display:flex;flex:none;min-width:0;padding:6px 10px;}#dkDvrSearch{width:100%;min-width:0;box-sizing:border-box;}
+
+/* User sizing controls the outer panel, while the transfer area consumes its remainder. */
+html.dk-standalone main.dk-dvr-active>#dkDvrCenter[data-dvr-user-size="true"]{flex:0 0 auto;min-width:0;min-height:0;max-width:100%;max-height:100%;box-sizing:border-box;overflow:hidden;}
+html.dk-standalone main.dk-dvr-active>#dkDvrCenter[data-dvr-user-size="true"]>.dk-dvr-workspace{flex:1 1 0;height:auto;min-height:0;max-height:none;overflow:hidden;}

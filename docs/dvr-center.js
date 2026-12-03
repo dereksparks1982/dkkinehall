@@ -21,8 +21,8 @@
  const statesActive=new Set(["queued","downloading","recording","getting-metadata","seeding","checking"]);
  const statesError=new Set(["failed","interrupted","missed","cancelled"]);
  let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
- let workspace=null,draggingSize=null;
- const sizeKey="dk-kinehall.dvr-centre-size.v1";
+ let workspace=null,draggingSize=null,restoreWindowSize=()=>{},resizeObserver=null;
+ const sizeKey="dk-kinehall.dvr-centre-size.v2";
  let address=null,quality=null,refreshTimer=null,loading=false,acting=false,requestId=0,error="";
  let downloads=null,tv=null,jobs=[],chosen=null,filter="all",tab="general",sortKey="added",sortDirection=-1;
  let detailHeight=250,trackers=new Map(),previewLinks=new Map(),pendingStreamWatch=null,transferQuery="";
@@ -32,7 +32,7 @@
  function resetWindowSize(){
   if(!panel)return;
   delete panel.dataset.dvrUserSize;
-  panel.style.removeProperty("width");
+  panel.style.removeProperty("width");panel.style.removeProperty("height");
   workspace?.style.removeProperty("height");
   try{localStorage.removeItem(sizeKey);}catch(_){}
  }
@@ -135,43 +135,51 @@
   sizeReset.setAttribute("aria-label","Reset DVR Centre size");
   const sizeGrip=button("⇲",()=>{},"dk-dvr-size-grip");
   sizeGrip.setAttribute("aria-label","Resize DVR Centre");sizeGrip.title="Drag to resize DVR Centre";
-  const fitWidth=w=>Math.max(Math.min(480,panel.parentElement?.clientWidth||480),Math.min(Math.round(w),panel.parentElement?.clientWidth||Math.round(w)));
-  const fitHeight=h=>Math.max(320,Math.min(1600,Math.round(h)));
-  function applyWindowSize(width,height){
-   if(!workspace)return;
-   panel.dataset.dvrUserSize="true";
-   panel.style.width=fitWidth(width)+"px";
-   workspace.style.height=fitHeight(height)+"px";
+  // All dimensions are panel border-box CSS pixels, not screen pixels.
+  function availableSize(){
+   const parent=panel.parentElement,r=panel.getBoundingClientRect(),pr=parent.getBoundingClientRect();
+   const zoom=pr.width/Math.max(1,parent.offsetWidth)||1;
+   const style=getComputedStyle(parent),right=(parseFloat(style.paddingRight)||0)+(parseFloat(style.borderRightWidth)||0),bottom=(parseFloat(style.paddingBottom)||0)+(parseFloat(style.borderBottomWidth)||0);
+   return {width:Math.max(1,(pr.right-r.left)/zoom-right),height:Math.max(1,(pr.bottom-r.top)/zoom-bottom),zoom};
   }
+  const bounded=(value,min,max)=>Math.max(Math.min(min,max),Math.min(max,value));
+  function applyWindowSize(width,height,remember=true){
+   if(!workspace||!active())return;
+   const a=availableSize(),w=bounded(Number.isFinite(width)?width:a.width,480,a.width),h=bounded(Number.isFinite(height)?height:a.height,280,a.height);
+   panel.dataset.dvrUserSize="true";
+   panel.style.width=w+"px";panel.style.height=h+"px";
+   if(remember){try{localStorage.setItem(sizeKey,JSON.stringify({width:w,height:h,fullWidth:a.width-w<2,fullHeight:a.height-h<2}));}catch(_){}}
+  }
+  restoreWindowSize=()=>{
+   if(!active())return;
+   try{const saved=JSON.parse(localStorage.getItem(sizeKey)||"null");if(saved&&Number.isFinite(saved.width)&&Number.isFinite(saved.height)){const a=availableSize();applyWindowSize(saved.fullWidth?a.width:saved.width,saved.fullHeight?a.height:saved.height,false);}}catch(_){}
+  };
   sizeGrip.addEventListener("pointerdown",event=>{
-   if(event.button!==0||!workspace)return;
-   const bounds=panel.getBoundingClientRect();
-   draggingSize={id:event.pointerId,x:event.clientX,y:event.clientY,width:bounds.width,height:workspace.getBoundingClientRect().height};
+   if((event.button!==0&&event.pointerType!=="touch")||!workspace)return;
+   const bounds=panel.getBoundingClientRect(),a=availableSize();
+   draggingSize={id:event.pointerId,x:event.clientX,y:event.clientY,width:bounds.width/a.zoom,height:bounds.height/a.zoom,zoom:a.zoom};
    sizeGrip.setPointerCapture(event.pointerId);event.preventDefault();
   });
   sizeGrip.addEventListener("pointermove",event=>{
    if(!draggingSize||draggingSize.id!==event.pointerId)return;
-   applyWindowSize(draggingSize.width+event.clientX-draggingSize.x,
-    draggingSize.height+event.clientY-draggingSize.y);
+   event.preventDefault();
+   applyWindowSize(draggingSize.width+(event.clientX-draggingSize.x)/draggingSize.zoom,
+    draggingSize.height+(event.clientY-draggingSize.y)/draggingSize.zoom);
   });
   const stopSizing=event=>{
    if(!draggingSize||draggingSize.id!==event.pointerId)return;
-   draggingSize=null;
+   draggingSize=null;if(sizeGrip.hasPointerCapture(event.pointerId))sizeGrip.releasePointerCapture(event.pointerId);
   };
-  sizeGrip.addEventListener("pointerup",stopSizing);
-  sizeGrip.addEventListener("pointercancel",stopSizing);
+  for(const name of ["pointerup","pointercancel","lostpointercapture"])sizeGrip.addEventListener(name,stopSizing);
   sizeGrip.addEventListener("keydown",event=>{
    if(!["ArrowRight","ArrowLeft","ArrowDown","ArrowUp"].includes(event.key)||!workspace)return;
-   event.preventDefault();const step=event.shiftKey?80:25;
-   applyWindowSize(panel.getBoundingClientRect().width+
-    (event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),
-    workspace.getBoundingClientRect().height+
-    (event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0));
+   event.preventDefault();const step=event.shiftKey?80:25,a=availableSize(),r=panel.getBoundingClientRect();
+   applyWindowSize(r.width/a.zoom+(event.key==="ArrowRight"?step:event.key==="ArrowLeft"?-step:0),
+    r.height/a.zoom+(event.key==="ArrowDown"?step:event.key==="ArrowUp"?-step:0));
   });
-  window.addEventListener("resize",()=>{
-   if(panel?.hidden||!workspace||!panel.style.width)return;
-   panel.style.width=fitWidth(panel.getBoundingClientRect().width)+"px";
-  });
+  const refit=()=>{if(active()&&!draggingSize&&panel.dataset.dvrUserSize==="true")restoreWindowSize();};
+  window.addEventListener("resize",refit);
+  if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(refit);observer.observe(panel.parentElement||document.body);const scan=$("libraryStatus");if(scan)observer.observe(scan);resizeObserver=observer;}
   const tools=el("div","dk-dvr-toolbar");
   address=el("input","dk-dvr-address");address.id="dkDvrAddress";address.type="text";address.maxLength=8192;
   address.placeholder="Paste video URL or magnet link";address.setAttribute("aria-label","Video URL or magnet link");
@@ -645,14 +653,14 @@
  }
  function open(){
   init();window.DKLiveTV?.close();
-  resetWindowSize(); // DVR always opens filling its Library page.
   panel.hidden=false;panel.parentElement.classList.add("dk-dvr-active");
+  if(resizeObserver)resizeObserver.observe(panel.parentElement);restoreWindowSize();
   window.dispatchEvent(new Event("dk-live-route-change"));
   clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(active())void draw();},3000);
   void draw(true);
  }
  function close(){
-  if(!panel)return;pendingStreamWatch=null;clearInterval(refreshTimer);refreshTimer=null;requestId++;panel.hidden=true;
+  if(!panel)return;draggingSize=null;pendingStreamWatch=null;clearInterval(refreshTimer);refreshTimer=null;requestId++;panel.hidden=true;
   panel.parentElement.classList.remove("dk-dvr-active");
   window.dispatchEvent(new Event("dk-live-route-change"));
  }

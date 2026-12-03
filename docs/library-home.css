@@ -1938,3 +1938,18 @@ html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.librar
 .dk-version-picker{display:grid;gap:5px;width:100%;min-width:0;font-weight:700}.dk-version-picker select{max-width:100%;min-width:0}.dk-collection-category{grid-column:1/-1;min-width:0;border-bottom:1px solid #647fa9;padding:8px 0}.dk-collection-category>summary{font-size:1.1rem;font-weight:750;cursor:pointer;margin-bottom:12px}.dk-collection-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.dk-metadata-audit-list{max-height:50vh;overflow:auto}.dk-metadata-audit-list>div{padding:8px;border-bottom:1px solid #647fa9;overflow-wrap:anywhere}
 
 .dk-iso-panel{display:grid;gap:10px;padding:15px;border:1px solid #597391;border-radius:8px;margin:10px 0;min-width:0}.dk-iso-panel h3{margin:0}.dk-iso-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;background:#0b1420;padding:12px;color:#fff;user-select:text}.dk-iso-panel .dk-studio-actions{flex-wrap:wrap}
+
+/* Source and composition monitors share the editing workspace without changing Player. */
+#dkStudio .dk-studio-dual-monitors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px;min-width:0;flex:0 0 auto;}
+#dkStudio .dk-studio-dual-monitors .dk-studio-viewer{min-height:0;max-height:none;aspect-ratio:16/9;}
+#dkStudio .dk-studio-dual-monitors .dk-studio-viewer-empty{min-height:0;padding:14px;font-size:12px;}
+#dkStudio .dk-studio-program{display:flex;flex-direction:column;gap:5px;min-width:0;background:#102038;border:1px solid #49607b;border-radius:4px;padding:5px;}
+#dkStudio .dk-studio-program-label{font-size:12px;color:#e0ecfa;letter-spacing:.04em}
+#dkStudio .dk-studio-program-screen{display:block;width:100%;height:auto;aspect-ratio:16/9;background:black;}
+#dkStudio .dk-studio-program-tools,#dkStudio .dk-studio-preview-tracks,#dkStudio .dk-studio-preview-track{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;}
+#dkStudio .dk-studio-program-tools button,#dkStudio .dk-studio-preview-track button{min-height:28px;padding:3px 6px!important;font-size:12px!important;}
+#dkStudio .dk-studio-program-clock{font-size:12px;font-variant-numeric:tabular-nums;margin-left:auto;}
+#dkStudio .dk-studio-program-status{margin:0;min-height:1.4em;}
+#dkStudio .dk-studio-preview-tracks>span.helper{width:100%;margin:0;}
+#dkStudio .dk-studio-preview-track button[aria-pressed="true"]{background:#f0cf66!important;color:#13243b!important;}
+@media(max-width:900px){#dkStudio .dk-studio-dual-monitors{grid-template-columns:minmax(0,1fr);}}

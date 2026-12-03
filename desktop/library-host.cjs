@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.98.0";
+const VERSION="1.99.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -4757,7 +4757,9 @@ function studioPlan(clips,settings,owner){
  const rows=clips.map((c,i)=>{
   const src=studioSources.get(c.token),start=Number(c.start),begin=Number(c.in),end=Number(c.out),gain=Number(c.gain);
   if(!src||src.owner!==owner||!["video","audio"].includes(c.track)||![1,2].includes(c.lane)||!Number.isFinite(start)||start<0||!Number.isFinite(begin)||begin<0||!Number.isFinite(end)||end-begin<1/fps||end>src.duration+.05||!Number.isFinite(gain)||gain<0||gain>2||c.track==="video"&&!src.video||c.track==="audio"&&!src.audio)throw Error("Relink and validate every enabled source and its trim range");
-  return {...c,src,i,start,begin,length:end-begin,gain,mute:c.mute===true};
+  const length=end-begin,fades={};for(const key of ["videoFadeIn","videoFadeOut","audioFadeIn","audioFadeOut"]){const v=Number(c[key]??0);if(!Number.isFinite(v)||v<0||v>length+1e-6)throw Error("Invalid clip fade duration");fades[key]=Math.min(length,v);}
+  for(const prefix of ["video","audio"])if(fades[prefix+"FadeIn"]+fades[prefix+"FadeOut"]>length+1e-6)throw Error("Clip fades exceed the trim duration");
+  return {...c,...fades,src,i,start,begin,length,gain,mute:c.mute===true};
  });
  const duration=Math.max(...rows.map(c=>c.start+c.length));if(duration>7200||duration<=0)throw Error("Timeline export is limited to two hours");
  if(!rows.some(c=>c.track==="video"))throw Error("Add at least one enabled video clip");
@@ -4783,13 +4785,14 @@ async function studioRender(event,clips,settings,id){
   }
   graph.push("color=c=black:s="+width+"x"+height+":r="+fps+":d="+total+"[base]");
   let last="base",step=0;const audio=[];
+  const fadeFilters=(c,prefix,filter)=>{const fi=c[prefix+"FadeIn"],fo=c[prefix+"FadeOut"];return (fi>=.000001?","+filter+"=t=in:st=0:d="+num(fi):"")+(fo>=.000001?","+filter+"=t=out:st="+num(Math.max(0,c.length-fo))+":d="+num(fo):"");};
   for(const c of rows.filter(c=>c.track==="video").sort((a,b)=>a.lane-b.lane||a.i-b.i)){
    const tag="v"+c.i,next="layer"+(++step);
-   graph.push("["+c.i+":V:0]trim=duration="+num(c.length)+",setpts=PTS-STARTPTS,fps="+fps+",scale="+width+":"+height+":force_original_aspect_ratio=decrease:force_divisible_by=2,pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,setpts=PTS+"+num(c.start)+"/TB["+tag+"]");
+   graph.push("["+c.i+":V:0]trim=duration="+num(c.length)+",setpts=PTS-STARTPTS,fps="+fps+",scale="+width+":"+height+":force_original_aspect_ratio=decrease:force_divisible_by=2,pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"+fadeFilters(c,"video","fade")+",setpts=PTS+"+num(c.start)+"/TB["+tag+"]");
    graph.push("["+last+"]["+tag+"]overlay=eof_action=pass:repeatlast=0:enable='gte(t,"+num(c.start)+")*lt(t,"+num(c.start+c.length)+")'["+next+"]");last=next;
   }
   for(const c of rows){if(c.mute||!c.src.audio||c.gain===0)continue;const tag="a"+c.i;
-   graph.push("["+c.i+":a:0]atrim=duration="+num(c.length)+",asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume="+num(c.gain)+",adelay="+Math.round(c.start*1000)+":all=1,apad,atrim=duration="+total+"["+tag+"]");audio.push("["+tag+"]");
+   graph.push("["+c.i+":a:0]atrim=duration="+num(c.length)+",asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume="+num(c.gain)+fadeFilters(c,"audio","afade")+",adelay="+Math.round(c.start*1000)+":all=1,apad,atrim=duration="+total+"["+tag+"]");audio.push("["+tag+"]");
   }
   if(audio.length)graph.push(audio.join("")+"amix=inputs="+audio.length+":duration=longest:normalize=0,alimiter=limit=0.95,atrim=duration="+total+"[mix]");
   else graph.push("anullsrc=r=48000:cl=stereo,atrim=duration="+total+"[mix]");

@@ -2286,3 +2286,14 @@ html.dk-standalone body #playerContextMenu :is(button.context-section-toggle[ari
 html.dk-standalone body #playerContextMenu button.context-item[aria-checked="true"]::before{color:#f3d477;flex:none;}
 html.dk-standalone body #playerContextMenu button.context-item:disabled{opacity:.7;cursor:default;}
 html.dk-standalone body #playerContextMenu :is(.context-heading,.context-group-caption){font-family:inherit;font-size:16px;font-weight:700;line-height:1.35;letter-spacing:0;text-transform:none;color:#fff;}
+
+/* Shared playback notice stays inside the actual screen in every viewing mode. */
+html.dk-standalone .screen>#status.info-status{position:absolute!important;top:12px!important;right:12px!important;left:auto!important;bottom:auto!important;z-index:48!important;max-width:44%!important;width:max-content!important;margin:0!important;padding:8px 11px!important;box-sizing:border-box;background:#101a2cef;color:#fff;border:1px solid #f5f7fb;border-radius:8px;font-size:clamp(14px,1.15vw,18px);font-weight:700;line-height:1.3;overflow-wrap:anywhere;opacity:0;pointer-events:none;}
+html.dk-standalone .screen>#status.dk-notice-visible{opacity:1;}
+html.dk-standalone .screen>.dk-virtual-now{right:auto;max-width:46%;box-sizing:border-box;}
+html.dk-standalone .screen:has(>#status.dk-notice-visible)>.dk-live-player-tools{top:70px!important;}
+html.dk-standalone .screen.dk-radio-playing>.controls{z-index:20!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;transform:none!important;padding-top:8px;}
+html.dk-standalone .screen.dk-radio-playing>.dk-radio-display{padding:8px 10px 105px;overflow:auto;}
+html.dk-standalone .screen.dk-radio-playing .dk-radio-face{width:min(700px,91%);max-height:100%;box-sizing:border-box;padding:clamp(8px,1.5vw,18px);gap:clamp(6px,1vw,15px);}
+html.dk-standalone .screen.dk-radio-playing .dk-radio-viz-slot{height:clamp(30px,7vh,70px);}
+html.dk-standalone .screen.dk-radio-playing .dk-radio-identity{gap:4px;}

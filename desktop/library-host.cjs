@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.101.0";
+const VERSION="1.102.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -3520,8 +3520,13 @@ async function jfPerson(cfg,info,catalog,url,kind){
   const credit=jfCreditList(info.People).find(p=>p.id===personId);
   if(!credit)return missing;
   const user=cfg.userId?{UserId:cfg.userId}:{};
-  if(url.pathname==="/person-image"&&kind==="image")
-    return await jellyfinGet(cfg,"/Items/"+personId+"/Images/Primary",{maxWidth:280,maxHeight:420,quality:85},true)||missing;
+  if(url.pathname==="/person-image"&&kind==="image"){
+    const cached=await jellyfinGet(cfg,"/Items/"+personId+"/Images/Primary",{maxWidth:280,maxHeight:420,quality:85},true);if(cached?.ok)return cached;
+    // Query the provider only for an authenticated credit on this exact item.
+    const remote=await jellyfinGet(cfg,"/Items/"+personId+"/RemoteImages",{type:"Primary",startIndex:0,limit:6,includeAllLanguages:true},false,12000);
+    for(const image of (Array.isArray(remote?.Images)?remote.Images:[]).slice(0,3)){if(image.Type!=="Primary")continue;const target=jfGallerySize(image.ThumbnailUrl||image.Url,"w342");if(!target)continue;const result=await jfGalleryImage(target);if(result.ok)return result;}
+    return missing;
+  }
   if(url.pathname!=="/person"||kind!=="json")return missing;
   const person=await jellyfinGet(cfg,"/Items/"+personId,user);
   if(!person||person.Id!==personId||person.Type!=="Person")return missing;

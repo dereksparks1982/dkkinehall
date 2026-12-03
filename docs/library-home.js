@@ -880,14 +880,15 @@ function createCard(row,{resume=false,series=false,next=false}={}){
     }
     showContextMenu(catalogueItem(row.id)||row,event.clientX,event.clientY,resume,false,next);
   });
-  card.addEventListener("click",()=>{
+  let detailClickTimer=null;
+  card.addEventListener("click",event=>{
     if(series){
       homePage=null;mode="tv";collectionFilter={kind:"",value:"",query:"",saved:false};
       selectedSeries=seriesIdentity(row);
       selectedSeason=null;
       visibleCount=72;
       void render().then(recordNavigation);
-    }else {const latest=catalogueItem(row.id)||row;if(resume||next)void openVideo(latest);else void showMovieDetails(latest,false);}
+    }else {const latest=catalogueItem(row.id)||row;if(resume||next)void openVideo(latest);else if(event.detail===0)void showMovieDetails(latest,false);else{clearTimeout(detailClickTimer);if(event.detail>1){void openVideo(latest);return;}detailClickTimer=setTimeout(()=>{if(card.isConnected)void showMovieDetails(catalogueItem(row.id)||row,false);},420);}}
   });
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
@@ -980,7 +981,7 @@ async function verifyMediaCategory(row){
    result=await jfCall("classification",params);
   }catch(_){}
  }
- if(!result&&navigator.onLine&&artworkFinder?.classifyMedia)result=await artworkFinder.classifyMedia(row.filename,{seriesHint:row.kind==="tv"?row.series:""});
+ if((!result||result.ambiguous)&&navigator.onLine&&artworkFinder?.classifyMedia){const alternative=await artworkFinder.classifyMedia(row.filename,{seriesHint:row.kind==="tv"?row.series:""});if(alternative&&!alternative.ambiguous&&alternative.exactArchive===true){const {exactArchive,...verified}=alternative;result=verified;}else if(!result)result=alternative;}
  if(result&&staleSequenceResult(row,result))result=null;
  if(result&&await store.applyVerifiedClassification(row,result))return await store.item(row.id)||row;
  return row;
@@ -1372,7 +1373,7 @@ function personCreditsPanel(dialog,row,scope,people=[]){
       const img=create("img");img.alt="";img.hidden=true;
       card.append(img,create("strong",null,person.name),create("span",null,[creditRole(person.type),person.role].filter(Boolean).join(" · ")));
       card.addEventListener("click",()=>void showPersonProfile(row,scope,person));grid.append(card);
-      if(person.hasImage)images.push({person,img});
+      images.push({person,img});
     }
     more.hidden=shown>=credits.length;
     void (async()=>{for(const {person,img} of images){
@@ -1563,7 +1564,7 @@ const manualRefreshes=new Set();
 async function refreshSingleMetadata(row,series=false){
  const id=artId(row,series);if(manualRefreshes.has(id))return;manualRefreshes.add(id);
  try{artworkFinder?.clear();artAttempted.delete(id);titleAttempted.delete(row.id);while(activeArtwork.has(id))await new Promise(r=>setTimeout(r,80));const current=await store.item(row.id);if(!current||current.userHidden)return;
- forgetMemoryArtwork(id);const result=await findArtwork(current,id,series,true);if(result)rememberArtwork(id,result);await render();if(!scanning&&!maintaining)status(result?"Metadata refreshed.":"Metadata search completed; no new artwork available.");
+ forgetMemoryArtwork(id);const classified=series?current:await verifyMediaCategory(current);const result=await findArtwork(classified,artId(classified,series),series,true);if(result)rememberArtwork(artId(classified,series),result);await render();if(!scanning&&!maintaining)status(result?"Metadata refreshed.":"Metadata search completed; no new artwork available.");
  }catch(e){if(!scanning&&!maintaining)status("Metadata refresh failed: "+String(e.message||e).slice(0,150),null,true);}finally{manualRefreshes.delete(id);}
 }
 async function refreshSelection(){

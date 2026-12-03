@@ -591,6 +591,7 @@
     node.textContent = message;
     node.classList.toggle("good", good);
     if(window.DKLibraryBridge?.internalPages){
+      if(node.parentElement!==screen)screen.append(node);
       clearTimeout(statusTimer);
       node.classList.toggle("dk-notice-visible",Boolean(message));
       if(message&&!persistent)statusTimer=setTimeout(()=>{
@@ -1567,7 +1568,8 @@
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(item?.networkTransport==="virtual"&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
-   radioDisplay.hidden=!on;if(!on)return;radioWikiButton.hidden=!item.radioWiki;
+   radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);if(!on)return;radioWikiButton.hidden=!item.radioWiki;
+   queueMicrotask(()=>{if(current()===item&&!state.stopped){syncViz();}});
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"","MY RADIO"].filter(Boolean).join(" · ");
    radioName.textContent=p.channel||item.name;radioTitle.textContent=p.title||"";
@@ -1609,7 +1611,7 @@
     liveWatch=p.offsetAtStart===0&&!p.estimated&&p.id&&["movie","tv"].includes(p.kind)?{item,epoch:item.playbackEpoch,instance:p.instance,first:null,last:0,at:0,played:0,invalid:false}:null;
     observeLiveWatch();
   }
-  let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
+  let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
   setInterval(()=>void pollProgramme(),1500);
   const paintQueueFavorite=star=>{if(star.dkRadioId){const active=window.DKCollections?.radioHas(star.dkRadioId);star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" radio Favorites";star.setAttribute("aria-label",star.title);return;}if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
   const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};
@@ -5300,7 +5302,7 @@
   let controlPointer=null,keyboardControlFocus=false;
   // Standalone: a paused picture is still a displayed movie. Mouse focus
   // left on a button after a click is not an active control interaction.
-  const idleEligible=()=>Boolean(current()&&!state.stopped&&!media.ended&&
+  const idleEligible=()=>Boolean(current()&&!isLiveRadio(current())&&!state.stopped&&!media.ended&&
     !screen.classList.contains("empty"));
   const idleBlocked=()=>menuOpen||settingsDetails?.open||!infoPanel.hidden||
     (!standaloneChapters&&!chapterPicker.hidden)||controlPointer!==null||
@@ -5467,11 +5469,12 @@
     }
     try { media.currentTime = 0; } catch (_) {}
     screen.classList.add("empty", "stopped");
-    radioDisplay.hidden=true;
+    radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");
+    if(isLiveRadio(item)){item.autoplayRequested=false;item.streamBuffering=false;media.removeAttribute("src");media.load();stopViz();}
     syncPgsOverlay();
     screen.classList.remove("audio", "ui-hidden", "cursor-hidden");
     byId("emptyTitle").textContent = "Stopped";
-    byId("emptyDescription").textContent = "Press the red Play button to restart this movie.";
+    byId("emptyDescription").textContent = isLiveRadio(item)?"Radio off. Press Play to tune in again.":"Press the red Play button to restart this movie.";
     updateChapterMarkers();
     keepControlsVisible();
     updateButtons();
@@ -6152,7 +6155,8 @@
   const disconnectViz=()=>{if(vizTap){try{vizTap.gain.disconnect(vizTap.analyser);}catch(_){}try{vizTap.analyser.disconnect();}catch(_){}vizTap=null;}};
   const stopViz=()=>{if(vizFrame)cancelAnimationFrame(vizFrame);vizFrame=0;disconnectViz();vizCanvas.hidden=true;};
   const radioVizActive=()=>current()?.networkTransport==="virtual"&&current()?.programme?.kind==="radio"&&current()?.programme?.audioOnly;
-  const canViz=()=>desktopVolume&&vizMode!=="off"&&!document.hidden&&!media.paused&&!media.ended&&(current()?.audio||radioVizActive())&&!state.stopped;
+  const effectiveVizMode=()=>radioVizActive()?"spectrum":vizMode;
+  const canViz=()=>desktopVolume&&effectiveVizMode()!=="off"&&!document.hidden&&!media.paused&&!media.ended&&(current()?.audio||radioVizActive())&&!state.stopped;
   const drawViz=()=>{
     vizFrame=0;if(!canViz()){stopViz();return;}
     const source=mkvAudio?.active()?mkvAudio.visualizationSource?.():volumeAudioGraph;
@@ -6169,18 +6173,18 @@
     const ctx=vizCanvas.getContext("2d");if(!ctx){stopViz();return;}
     ctx.clearRect(0,0,w,h);ctx.fillStyle="#211b18";ctx.fillRect(0,0,w,h);
     const {analyser,data}=vizTap;
-    if(vizMode==="waveform"){
+    if(effectiveVizMode()==="waveform"){
       analyser.getByteTimeDomainData(data);ctx.strokeStyle="#ffffff";ctx.lineWidth=2*ratio;ctx.beginPath();
       for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
     }else{
       analyser.getByteFrequencyData(data);const bars=48,step=w/bars;
-      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=k<32?"#0039A6":"#D52B1E";ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
+      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=radioVizActive()?(k<32?"#58a6ff":"#ff696f"):(k<32?"#0039A6":"#D52B1E");ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
     }
     vizFrame=requestAnimationFrame(drawViz);
   };
   const syncViz=()=>{
     if(!canViz()){stopViz();return;}
-    if(!mkvAudio?.active()&&!ensureVolumeBoost()){stopViz();return;}
+    if(!mkvAudio?.active()){if(!volumeAudioGraph){if(!ensureVolumeBoost()){stopViz();return;}applyVolume();}resumeBoost();}
     if(!vizFrame)vizFrame=requestAnimationFrame(drawViz);
   };
   for(const name of ["play","playing","pause","ended","emptied","loadedmetadata"])media.addEventListener(name,()=>queueMicrotask(syncViz));
@@ -6243,7 +6247,7 @@
     const externalSelected=Boolean(externalAudioControl?.active());
     const separateAudio=Boolean(mkvAudio?.active());
     if(!separateAudio&&!externalSelected&&(volumePercent>100||replayGainFactor!==1||
-      ((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(vizMode!=="off"&&(current()?.audio||radioVizActive())))&&current()&&!state.stopped))){
+      ((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(effectiveVizMode()!=="off"&&(current()?.audio||radioVizActive())))&&current()&&!state.stopped))){
       if(!ensureVolumeBoost()&&volumePercent>100)volumePercent=100;
     }
     syncAudioDelay();
@@ -6314,7 +6318,8 @@
     // Only the actual media surface (including audio art and subtitles)
     // owns the volume gesture; interactive controls and overlays do not.
     if (target !== media && target !== screen && !target?.classList?.contains("dk-live-spatial") &&
-        !target?.closest?.(".audio-art,.mkv-pgs-overlay")) return;
+        !target?.closest?.(".audio-art,.mkv-pgs-overlay,.dk-radio-display")) return;
+    if(target?.closest?.("button,input,select,a,textarea"))return;
     event.preventDefault();
     setVolume(volumePercent + (event.deltaY < 0 ? 5 : -5));
   }, {passive: false});
@@ -6720,7 +6725,7 @@
     const vizSelect=document.createElement("select");vizSelect.id="audioVisualization";
     for(const [value,text] of [["off","Off"],["spectrum","Spectrum bars"],["waveform","Waveform"]]){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
     vizSelect.addEventListener("change",()=>{vizMode=vizSelect.value;write(vizKey,vizMode);applyAudioSettings();syncViz();});
-    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Visualizations appear during audio-only playback. Frequency filters affect playback, not the original file.";
+    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Music visualization preference. My Radio always uses live spectrum bars. Frequency filters affect playback, not the original file.";
     section.append(frequencyLabel,frequencySelect,vizLabel,vizSelect,visualNote);
     const reset=document.createElement("button");reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset audio enhancements";
     const note=document.createElement("p");note.className="helper";note.textContent="Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.";

@@ -14,6 +14,8 @@
  const TM="https://api.themoviedb.org/3";
  const APPLE="https://itunes.apple.com/search";
  const CINEMETA="https://v3-cinemeta.strem.io";
+ // Explicit title + year only; the expanded 1916 edition must not be folded into 1915.
+ const archiveFilms={"a burlesque on carmen:1915":{title:"A Burlesque on Carmen",year:1915,imdbId:"tt0005077",details:{description:"A silent comedy parody of Carmen, made by Charlie Chaplin for Essanay.",genres:["Comedy","Short"],cast:["Charlie Chaplin","Edna Purviance"],directors:["Charlie Chaplin"]}},"burlesque on carmen:1915":{title:"A Burlesque on Carmen",year:1915,imdbId:"tt0005077",details:{description:"A silent comedy parody of Carmen, made by Charlie Chaplin for Essanay.",genres:["Comedy","Short"],cast:["Charlie Chaplin","Edna Purviance"],directors:["Charlie Chaplin"]}}};
  const MAX_BODY=3*1024*1024;
  function normalize(value){
    return String(value||"").normalize("NFKD")
@@ -380,6 +382,7 @@
    async function cinemetaMovie(info){
      const key=normalize(info.title)+":"+(info.year||"");
      if(!searchCinema.has(key)){
+       const archive=archiveFilms[key];if(archive){const id=archive.imdbId;searchCinema.set(key,Promise.resolve({...archive,type:"movie",provider:"Cinemeta",series:null,still:"https://images.metahub.space/poster/medium/"+id+"/img",credit:"https://www.imdb.com/title/"+id+"/"}));return searchCinema.get(key);}
        // Verified exact identity for the reported ambiguous Bond remake.
        if(key==="casino royale:2006"){
          searchCinema.set(key,Promise.resolve({type:"movie",title:"Casino Royale",year:2006,imdbId:"tt0381061",provider:"Cinemeta",series:null,still:"https://images.metahub.space/poster/medium/tt0381061/img",credit:"https://www.imdb.com/title/tt0381061/"}));
@@ -546,6 +549,7 @@
        return tv?.title?{kind:"tv",title:info.series,series:info.series,season:info.season,episode:info.episode,episodeTitle:tv.title,year:info.year,provider:tv.provider}:null;
      }
      const query=info.title, norm=normalize(query);
+     const archive=archiveFilms[norm+":"+info.year];if(archive)return {kind:"movie",title:archive.title,year:archive.year,series:null,season:null,episode:null,episodeTitle:"",provider:"Cinemeta",exactArchive:true};
      if(["popeye the sailor","popeye"].includes(normalize(seriesHint))){
        const clean=query.replace(/^v\d+\s*d\d+\s*[-: ]*/i,"");
        const show=findShow({series:"Popeye",year:1933},await request(TV+"/search/shows?q=Popeye"));

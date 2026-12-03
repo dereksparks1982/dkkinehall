@@ -1,3 +1,7 @@
+# DK Kinehall 1.88.0 native media folder monitoring
+
+Add an opt-out native worker watcher on assigned mounted roots, recursive when supported by Node/Linux with root-only fallback and periodic incremental checks retained. Coalesce file changes (12 seconds quiet, at most 60 seconds during continuous changes), refresh mounted roots every 15 seconds, and schedule incremental scans including while the Player view is active. Watchers stop on opt-out or exit. Existing scan/metadata/cancellation safeguards and source scope remain. No new dependencies, no media-file writes. Watch delivery depends on filesystem/runtime support; moved-file history uses existing reconciliation, not a new guaranteed move tracker. Runtime tests left to owner. Owner-authorized build; no local update.
+
 # DK Kinehall 1.87.0 owner-controlled release acceptance
 
 Owner approval controls application build acceptance, versioning, release and local update eligibility. Test results remain informational; unperformed tests are not marked as passed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement payload is available; archive integrity, installation preflight and rollback safeguards remain. The application release is authorized. No runtime tests or local update performed for this policy change.

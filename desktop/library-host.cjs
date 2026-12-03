@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.87.0";
+const VERSION="1.88.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -40,7 +40,48 @@ function sourceMounted(source){
 function saveLibrarySources(rows){
  const dest=sourceFile(),temp=dest+".tmp";fs.mkdirSync(path.dirname(dest),{recursive:true});
  fs.writeFileSync(temp,JSON.stringify(rows),{mode:0o600});fs.renameSync(temp,dest);
- librarySources=rows;native.setSelectedRoots(rows.map(r=>r.path));jfSync(false);return rows;
+ librarySources=rows;native.setSelectedRoots(rows.map(r=>r.path));refreshLibraryWatch();jfSync(false);return rows;
+}
+
+// Watch only explicitly assigned, mounted roots; recursive traversal lives off the main thread.
+let libraryWatchWorker=null,libraryWatchEnabled=false,libraryWatchTimer=null,libraryWatchSignature="",libraryWatchQuiet=null,libraryWatchDeadline=null;
+function notifyLibraryWatch(){
+ clearTimeout(libraryWatchQuiet);clearTimeout(libraryWatchDeadline);libraryWatchQuiet=libraryWatchDeadline=null;
+ if(libraryWatchEnabled&&home&&!home.isDestroyed())home.webContents.send("dk-library:media-changed");
+}
+function queueLibraryWatch(){
+ if(!libraryWatchEnabled)return;
+ clearTimeout(libraryWatchQuiet);libraryWatchQuiet=setTimeout(notifyLibraryWatch,12000);libraryWatchQuiet.unref?.();
+ if(!libraryWatchDeadline){libraryWatchDeadline=setTimeout(notifyLibraryWatch,60000);libraryWatchDeadline.unref?.();}
+}
+function refreshLibraryWatch(){
+ if(!libraryWatchEnabled)return;
+ const roots=getLibrarySources().filter(sourceMounted).map(s=>s.path).sort(),signature=JSON.stringify(roots);
+ if(!libraryWatchWorker){
+  const {Worker}=require("node:worker_threads");
+  const workerCode=`const fs=require("node:fs"),{parentPort}=require("node:worker_threads");
+   const watchers=new Map();let last=0;
+   function changed(){const now=Date.now();if(now-last>=1000){last=now;parentPort.postMessage("changed");}else if(!changed.timer){changed.timer=setTimeout(()=>{changed.timer=null;last=Date.now();parentPort.postMessage("changed");},1000);}}
+   function close(root){try{watchers.get(root)?.close();}catch(_){}watchers.delete(root);}
+   parentPort.on("message",roots=>{
+    for(const root of watchers.keys())if(!roots.includes(root))close(root);
+    for(const root of roots){if(watchers.has(root))continue;
+     let w;try{w=fs.watch(root,{recursive:true},changed);}catch(_){try{w=fs.watch(root,changed);}catch(_){continue;}}
+     watchers.set(root,w);w.on("error",()=>{close(root);parentPort.postMessage("retry");});
+    }
+   });`;
+  try{const w=new Worker(workerCode,{eval:true});libraryWatchWorker=w;libraryWatchSignature="";w.unref();
+   w.on("message",msg=>{if(libraryWatchWorker!==w)return;if(msg==="changed")queueLibraryWatch();else if(msg==="retry"){libraryWatchSignature="";queueLibraryWatch();}});
+   const failed=()=>{if(libraryWatchWorker===w){libraryWatchWorker=null;libraryWatchSignature="";}};w.on("error",failed);w.on("exit",failed);
+  }catch(_){return;}
+ }
+ if(signature!==libraryWatchSignature){libraryWatchSignature=signature;libraryWatchWorker.postMessage(roots);queueLibraryWatch();}
+}
+function setLibraryWatch(enabled){
+ libraryWatchEnabled=enabled===true;
+ if(libraryWatchEnabled){refreshLibraryWatch();if(!libraryWatchTimer){libraryWatchTimer=setInterval(refreshLibraryWatch,15000);libraryWatchTimer.unref?.();}return;}
+ clearInterval(libraryWatchTimer);libraryWatchTimer=null;clearTimeout(libraryWatchQuiet);clearTimeout(libraryWatchDeadline);libraryWatchQuiet=libraryWatchDeadline=null;
+ const w=libraryWatchWorker;libraryWatchWorker=null;libraryWatchSignature="";if(w)void w.terminate();
 }
 
 /* Explicit, bounded IPv4 LAN discovery and read-only network playback.
@@ -6796,6 +6837,8 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:sources",event=>{
     if(!allowed(event))throw Error("Library sources request rejected");return getLibrarySources();
   });
+  home.once("closed",()=>setLibraryWatch(false));app.once("before-quit",()=>setLibraryWatch(false));
+  ipcMain.handle("dk-library:watch-media",(event,enabled)=>{if(!allowed(event))throw Error("Library watch request rejected");setLibraryWatch(enabled);return true;});
   ipcMain.handle("dk-library:source-statuses",event=>{
     if(!allowed(event))throw Error("Library drive status request rejected");
     return getLibrarySources().map(source=>({id:source.id,connected:sourceMounted(source)}));

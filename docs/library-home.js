@@ -2320,24 +2320,26 @@ try{autoScanEnabled=automaticScanPreference(localStorage.getItem(AUTO_SCAN_KEY))
 function scanFolderSummary(){return "Assigned folders: "+assignedSources.length+" · "+(autoScanEnabled?"Automatic scans on":"Automatic scans off");}
 function anyConnectedSource(sources,connectivity){return sources.some(s=>connectivity.get(s.id)===true);}
 function newlyConnectedSource(previous,next){return [...next].some(([id,connected])=>connected&&previous.get(id)!==true);}
-function requestAutomaticScan(){if(autoScanEnabled)autoScanNext=Math.min(autoScanNext,Date.now()+1000);}
+let autoWatchTimer=null;
+function requestAutomaticScan(){if(!autoScanEnabled)return;autoScanNext=Math.min(autoScanNext,Date.now()+1000);clearTimeout(autoWatchTimer);autoWatchTimer=setTimeout(()=>void automaticLibraryTick(),1100);}
 function canAutoScan({enabled,visible,busy,sources,now,next}){
  return enabled&&visible&&!busy&&sources>0&&now>=next;
 }
 function setAutoScan(value){
  autoScanEnabled=!!value;autoScanNext=Date.now()+1000;
+ if(nativeBridge?.watchMedia)void nativeBridge.watchMedia(autoScanEnabled).catch(()=>{});
  if($("folderSummary"))$("folderSummary").textContent=scanFolderSummary();
  try{localStorage.setItem(AUTO_SCAN_KEY,autoScanEnabled?"1":"0");}catch(_){}
  if(!autoScanEnabled&&autoScanRunning&&scanning)void scan(true);
 }
 async function automaticLibraryTick(){
- if(!nativeBridge?.internalPages||!canAutoScan({enabled:autoScanEnabled,visible:!document.hidden,busy:scanning||maintaining||recoveringFile||autoScanChecking||!!document.querySelector("dialog[open]")||!!cinema?.main.classList.contains("dk-live-active")||!!cinema?.main.classList.contains("dk-dvr-active"),sources:assignedSources.length,now:Date.now(),next:autoScanNext}))return;
+ if(!nativeBridge?.internalPages||!canAutoScan({enabled:autoScanEnabled,visible:true,busy:scanning||maintaining||recoveringFile||autoScanChecking||!!document.querySelector("dialog[open]")||!!cinema?.main.classList.contains("dk-live-active")||!!cinema?.main.classList.contains("dk-dvr-active"),sources:assignedSources.length,now:Date.now(),next:autoScanNext}))return;
  autoScanChecking=true;
  try{
   await refreshSourceConnectivity();
-  if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden||!anyConnectedSource(assignedSources,sourceConnectivity))return;
+  if(!autoScanEnabled||scanning||maintaining||recoveringFile||!anyConnectedSource(assignedSources,sourceConnectivity))return;
   // A paused manual metadata job must not block new-file detection.
-  if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden)return;
+  if(!autoScanEnabled||scanning||maintaining||recoveringFile)return;
   autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;
   await scan(true,null,false,true);
  }catch(_){autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;}
@@ -4574,8 +4576,8 @@ function connect(){
         toolButton("Refresh Metadata",()=>{dlg.close();void libraryMaintenance("refresh");});
         toolButton("Full Metadata Refresh",()=>{dlg.close();void libraryMaintenance("refresh",null,true);});
         const autoLabel=create("label","helper"),autoToggle=create("input");autoToggle.type="checkbox";autoToggle.checked=autoScanEnabled;
-        autoToggle.onchange=()=>{setAutoScan(autoToggle.checked);status(autoScanEnabled?"Automatic media detection enabled (15-minute incremental checks).":"Automatic media detection disabled.");};
-        autoLabel.append(autoToggle,document.createTextNode(" Automatically detect new media and missing metadata (every 15 minutes)"));extra.append(autoLabel);extra.hidden=false;
+        autoToggle.onchange=()=>{setAutoScan(autoToggle.checked);status(autoScanEnabled?"Automatic media detection enabled (folder monitoring and incremental fallback).":"Automatic media detection disabled.");};
+        autoLabel.append(autoToggle,document.createTextNode(" Automatically monitor media folders and missing metadata (15-minute fallback)"));extra.append(autoLabel);extra.hidden=false;
         toolButton("Restart Metadata Refresh",async()=>{if(scanning||maintaining)return;if(!confirm("Discard saved metadata refresh progress? Existing metadata will be kept."))return;for(const key of ["movie","tv","all","refresh","full-refresh","automatic"]){const job=await store.loadScanJournal(key);if(job)await store.advanceScanJournal(key,job.token,job.cursor,true);}status("Saved metadata refresh checkpoints cleared.");dlg.close();});
         if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
       }
@@ -4738,7 +4740,7 @@ function connect(){
   }
   void (async()=>{if(nativeBridge?.librarySources){assignedSources=await nativeBridge.librarySources();await store.applyNativeScope(assignedSources);if(nativeBridge.sourceStatuses)await refreshSourceConnectivity();}await render();})().then(()=>{
     recordNavigation();
-    if(nativeBridge?.internalPages){autoScanNext=Date.now()+1000;setTimeout(()=>void automaticLibraryTick(),1000);setInterval(()=>void automaticLibraryTick(),30000);window.addEventListener("focus",()=>void automaticLibraryTick());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void automaticLibraryTick();});}
+    if(nativeBridge?.internalPages){nativeBridge.onMediaChanged?.(()=>requestAutomaticScan());if(nativeBridge.watchMedia)void nativeBridge.watchMedia(autoScanEnabled).catch(()=>{});autoScanNext=Date.now()+1000;setTimeout(()=>void automaticLibraryTick(),1000);setInterval(()=>void automaticLibraryTick(),30000);window.addEventListener("focus",()=>void automaticLibraryTick());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void automaticLibraryTick();});}
     if(nativeBridge?.sourceStatuses){
      let checking=false;
      const poll=async()=>{

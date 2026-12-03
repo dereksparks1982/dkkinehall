@@ -1,3 +1,9 @@
+## 1.119.0: Matching Metro player app bars
+
+- Four equal-width top actions in a single horizontal row, using the same height and spacing as the bottom action tiles.
+- Removed redundant in-page player branding; native window title retained. Compact viewport-fit layout unchanged.
+- Source assertions passed; Electron rendering and actual installed dimensions pending local verification.
+
 ## 1.118.0 — Metro player ergonomics
 
 - Fixed Picture and Audio tiles opening and immediately closing due to a hidden Settings anchor; actual tile anchors and visible fallbacks.

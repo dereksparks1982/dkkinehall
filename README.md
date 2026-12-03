@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro Player 1.119.0:** Open files, Up Next, More and Home now form one horizontal row matching the lower four-button app bar in default docked view, with shared 46px height and 3px gaps. No stacked or wrapped header; the native title bar identifies the application. Existing playback actions are unchanged.
+
 - **Metro Player 1.118.0:** Picture and Audio tiles open the existing settings directly above their actual visible anchors. Switching between settings no longer closes the panel. Compact stacked header actions, floating More menu, viewport-fit docked video and a shorter four-colour app bar; fullscreen and floating-player modes retained. Native visual acceptance pending.
 
 - **Metro 1.117.0:** Fixed the Live TV portrait-card packaging rejection without removing the invariant. The updater checks source layout and player settings before modifying installed resources. Metro controls override the legacy blue and rounded button skin through a scoped CSS cascade layer. Farouk Omar (2012) numbered files are grouped under one series, season 1, and existing incorrect catalogue identities are repaired in place; manual overrides and playback history are preserved. No physical media renamed.

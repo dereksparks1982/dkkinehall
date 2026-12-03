@@ -6167,9 +6167,10 @@
   const vizKey="dk-kinehall.audio-visualization.v1",vizModes=["off","spectrum","waveform"];
   const savedViz=desktopVolume?read(vizKey,"off"):"off";
   let vizMode=vizModes.includes(savedViz)?savedViz:"off",vizFrame=0,vizTap=null;
+  const vizPeaks=new Float32Array(48),vizHold=new Float64Array(48);let vizLast=0;
   const vizCanvas=document.createElement("canvas");vizCanvas.className="dk-audio-visualizer";vizCanvas.hidden=true;vizCanvas.setAttribute("aria-hidden","true");
   screen.querySelector(".audio-art")?.append(vizCanvas);
-  const disconnectViz=()=>{if(vizTap){try{vizTap.gain.disconnect(vizTap.analyser);}catch(_){}try{vizTap.analyser.disconnect();}catch(_){}vizTap=null;}};
+  const disconnectViz=()=>{if(vizTap){try{vizTap.gain.disconnect(vizTap.analyser);}catch(_){}try{vizTap.analyser.disconnect();}catch(_){}vizTap=null;}vizPeaks.fill(0);vizHold.fill(0);vizLast=0;};
   const stopViz=()=>{if(vizFrame)cancelAnimationFrame(vizFrame);vizFrame=0;disconnectViz();vizCanvas.hidden=true;};
   const radioVizActive=()=>current()?.networkTransport==="virtual"&&current()?.programme?.kind==="radio"&&current()?.programme?.audioOnly;
   const effectiveVizMode=()=>radioVizActive()?"spectrum":vizMode;
@@ -6205,13 +6206,18 @@
       analyser.getByteTimeDomainData(data);ctx.strokeStyle="#ffffff";ctx.lineWidth=2*ratio;ctx.beginPath();
       for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
     }else{
-      analyser.getByteFrequencyData(data);const bars=48;
+      analyser.getByteFrequencyData(data);const bars=48,now=performance.now(),dt=vizLast?Math.min(.1,(now-vizLast)/1000):0;vizLast=now;
+      const segment=Math.max(3,Math.round(5*ratio)),seam=Math.max(1,Math.round(ratio));
       for(let k=0;k<bars;k++){
         const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.min(analyser.frequencyBinCount,Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars))));
         let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);
         const col=spectrumColumn(k,w,h,ratio,peak);if(!col.width)continue;
         ctx.fillStyle=col.color;ctx.globalAlpha=.45;ctx.fillRect(col.x,h-col.base,col.width,col.base);
-        ctx.globalAlpha=1;if(col.height>0)ctx.fillRect(col.x,h-col.height,col.width,col.height);
+        ctx.globalAlpha=1;
+        if(peak>=vizPeaks[k]){vizPeaks[k]=peak;vizHold[k]=now+550;}else if(now>vizHold[k])vizPeaks[k]=Math.max(peak,vizPeaks[k]-95*dt);
+        for(let y=0;y<col.height;y+=segment){const height=Math.min(segment-seam,col.height-y);if(height<=0)continue;ctx.globalAlpha=.64+.36*(y/Math.max(1,h));ctx.fillRect(col.x,h-y-height,col.width,height);}
+        if(vizPeaks[k]>0){const cap=spectrumColumn(k,w,h,ratio,vizPeaks[k]).height;ctx.globalAlpha=.9;ctx.fillRect(col.x,Math.max(0,h-cap-seam),col.width,seam);}
+        ctx.globalAlpha=1;
       }
     }
     vizFrame=requestAnimationFrame(drawViz);

@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Experimental:** Independent Windows 8.1-inspired Start tile workspace with four sizes, saved groups, pin/unpin, drag-and-drop, colours, density and live information. Original Home remains unchanged.
+
 - **Audio spectrum:** Full-width white, blue and red frequency bars with a visible quiet-band baseline in music and Radio TV.
 
 - **Studio draft preview:** Dual source/timeline monitors, browser-linked multitrack composition, clip fades, audio mixing and preview track controls. DVR grip supports the full workspace at the current zoom.
@@ -69,7 +71,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.112.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.113.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

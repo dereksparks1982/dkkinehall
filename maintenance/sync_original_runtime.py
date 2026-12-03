@@ -108,7 +108,7 @@ def sync(root, codec_source=None):
     required = {"index.html","player.js","player.css","episode-continuity.js","audio-channel-mode.js","stereo-widener.js","room-spatializer.js","video-posterize.js","video-gradient-edges.js","video-grain.js","video-logo-overlay.js","network-sources.js","network-playlist.js","external-audio.js","audio-replaygain.js","mkv-tracks.js",
                 "mkv-subtitles.js","pgs-subtitles.js","vobsub.js",
                 "queue-autoplay.js","folder-access.js","i18n.js",
-                "library.html","library-home.css","library-home.js",
+                "library.html","library-home.css","library-home.js","experimental.js","experimental.css",
                 "dvr-center.js","dvr-center.css",
                 "library-store.js","native-file.js","images/tricolour-mosaic.png",
                 "button-sound.js","assets/sound/button-click.wav",

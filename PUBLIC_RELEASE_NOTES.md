@@ -1,3 +1,7 @@
+# DK Kinehall 1.113.0 Experimental Start workspace and Hi-Fi spectrum
+
+Add a separate optional Experimental dialog launched from a sidebar button, using Windows 8.1-inspired four-size tiles (1x1, 2x2, 4x2, 4x4), independent local layout, named and reorderable groups, multi-selection, desktop drag/drop, keyboard-accessible edit commands, move between groups, pin/unpin, per-tile colour and live-data toggles, four backgrounds, normal/compact/overview scales, and reset scoped only to Experimental. Tiles invoke existing Kinehall navigation; clock and server state use live data, no external desktop applications or OS shell replacement. No existing Home layout or library mutation. Shared spectrum retains white/blue/red full width and adds segmented illumination and timed peak-hold markers; no change to audio routing. Source syntax and pure packing/move/color fixtures checked; installed interaction, touch drag, visual and audio performance remain unverified. No local update or tag performed through connector.
+
 # DK Kinehall 1.112.0 Russian tricolor spectrum order
 
 Owner-requested white, blue (#0039A6), red (#D52B1E) sequence from left to right in the shared music/radio spectrum. Retain the 1.111.0 full-width column geometry, quiet-band baseline and live resizing. No audio routing or waveform changes. Source syntax and color/geometry fixtures checked; installed visual acceptance and local update pending. Prior 1.111.0 changes are included in this cumulative update.

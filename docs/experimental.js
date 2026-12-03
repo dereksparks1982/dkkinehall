@@ -79,9 +79,10 @@
   const el=(tag,cls="",value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
   const btn=(parent,label,fn,cls="")=>{const b=el("button",cls,label);b.type="button";b.addEventListener("click",fn);parent.append(b);return b;};
   const dlg=el(mount?"section":"dialog","dk-experimental dk-menu-no-resize dk-metro"+(mount?" dk-home-tiles":""));dlg.id="dkExperimental";dlg.setAttribute("aria-label","Home tile workspace");
-  const header=el("header","dk-metro-head");header.append(el("h1","","Home"));btn(header,"+ Add section",()=>newGroup(),"dk-metro-add-section");if(!mount)btn(header,"Close",()=>dlg.close());
+  // The mounted Home needs no header; section creation is in its existing context menu.
+  if(!mount){const header=el("header","dk-metro-head");btn(header,"Close",()=>dlg.close());dlg.append(header);}
   const grid=el("div","dk-metro-grid"),status=el("div","dk-metro-status");status.setAttribute("role","status");
-  dlg.append(header,grid,status);(mount||document.body).append(dlg);
+  dlg.append(grid,status);(mount||document.body).append(dlg);
   const groupNodes=new Map(),nodes=new Map(),media=new Map(),urls=new Map(),pending=new Set(),tokens=new Map(),undo=[];let disposed=false,drag=null,suppress=0,cols=6,groupCount=1,cell=60,columnStep=66,gap=6,priority=layout.priority||null,menu=null,mediaTimer=null,menuCleanup=null,rotating=false;
   const save=()=>{layout.priority=priority;try{localStorage.setItem(key,JSON.stringify(layout));}catch(_){status.textContent="Layout could not be saved.";}};const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>30)undo.shift();};
   const tiles=()=>layout.groups.flatMap(g=>g.tiles).filter(t=>byId.has(t.id));

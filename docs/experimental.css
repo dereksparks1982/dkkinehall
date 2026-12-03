@@ -112,3 +112,8 @@
 }
 
 .dk-metro-section-editor{width:min(380px,90vw);padding:20px;color:#fff;background:#252329;border:1px solid #777}.dk-metro-section-editor form{display:grid;gap:14px}.dk-metro-section-editor h2{margin:0;font-size:22px}.dk-metro-section-editor input{box-sizing:border-box;width:100%;min-height:38px;padding:7px;font-size:16px}.dk-metro-section-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Recover vertical space without changing horizontal tracks or tile dimensions. */
+#dkExperimental.dk-home-tiles.dk-metro{padding-block:2px 2px!important;gap:0!important}
+#dkExperimental.dk-home-tiles.dk-metro .dk-metro-grid{row-gap:8px;padding-block:0 2px;scrollbar-gutter:stable}
+#dkExperimental.dk-home-tiles.dk-metro .dk-metro-group-name{margin-bottom:4px}

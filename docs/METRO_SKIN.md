@@ -1,10 +1,10 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.126.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.127.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
-- Flat square-edged charcoal surfaces, strong solid section colours, white pictograms, light headings. Home title 24px, editable section labels and Add section control, no clock, routine scan notices hidden by default.
+- Flat square-edged charcoal surfaces, strong solid section colours, white pictograms, light headings. No mounted Home title or visible Add section control; editable section labels and context-menu Add section, no clock, routine scan notices hidden by default.
 - Palette: Library blue #0078c6, Movies magenta #a20075, TV teal #008577, Live TV green #398500, Radio orange #c94b16, DVR crimson #b91d1d, Studio purple #6a00ad, Favorites gold #9b7100, Settings graphite #565656, Server green #387449. Home button may use custom colour.
 - Player: upper and lower four-column bars, 46px height, 3px gaps, centred horizontal icon and label pairs with native tooltips and accessible labels. Top actions Open files, Up Next, More, Home; bottom Library, Picture, Audio, Record. Optional queue, advanced flyouts, video-first layout, top-centre volume notice, teal seek and gold chapters.
 - Sound: original three-note startup sequence, third note (440 Hz, 95 ms) default feedback, legacy flashlight alternative. Compact TV guide and broadcast wordmarks.
@@ -35,3 +35,8 @@ The full-width stacked section experiment from 1.124.0 is no longer active. Home
 ## 1.126.0
 Preserve the 1.125.0 Home layout, styles, tile dimensions and section placement by default. Allow deliberate drag or resize beyond six units into unoccupied adjacent screen space, preserving existing track sizes. Save explicit section extensions; on smaller windows, temporarily constrain them without discarding saved widths. Occupied neighboring sections are not moved or overlapped.
 The extension retains the original six-unit group's width and CSS, extending only its internal grid by the original cell width and gap. There is no forced full-width or stacked layout, and no horizontal scrolling. Native visual acceptance pending.
+
+
+## 1.127.0
+Remove the mounted Home heading and Add section button; keep Add section in the blank-space context menu. Recover vertical space from the header, outer padding, section margins and row gaps without changing tile geometry, saved positions, horizontal spacing, artwork or section names. Keep vertical scrolling only when content exceeds the viewport.
+Vertical row gap 8px, heading bottom margin 4px, mounted outer vertical padding 2px. Stable scrollbar gutter avoids horizontal track jumps. Single-screen fit depends on viewport and tile arrangement. Native visual acceptance pending.

@@ -1125,6 +1125,17 @@ async function savePersonCache(id,kind,name,value){
  return true;
 }
 async function artwork(id){return get("art",id);}
+// Read only the requested nearby posters in one readonly transaction.
+// Never load the complete artwork store into memory.
+async function artworkBatch(ids){
+ if(!Array.isArray(ids)||!ids.length)return [];
+ const db=await open();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("art","readonly"),table=tx.objectStore("art"),rows=new Array(ids.length);
+  for(let i=0;i<ids.length;i++){const req=table.get(ids[i]);req.onsuccess=()=>{rows[i]=req.result?.blob||null;};}
+  tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error||Error("Artwork batch read failed"));
+ });
+}
 async function removeArtwork(id){await erase("art",id);changed({artwork:true,id});}
 async function saveArtwork(id,blob,credit="",manual=false){
   if(!(blob instanceof Blob)||blob.size<=0||blob.size>MAX_IMAGE_BYTES||
@@ -1148,7 +1159,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,artwork,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,artwork,artworkBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

@@ -101,8 +101,10 @@ let deferredProgress=false,historyTimer=null,historyRevision=0;
 const artAttempted=new Set(),titleAttempted=new Set(),jfChecked=new Map();
 const imageUrls=new Set();
 const imageQueue=[],activeArtwork=new Map(),memoryArtwork=new Map();let memoryArtworkBytes=0;
+const ART_CACHE_BYTES=64*1024*1024,ART_CACHE_ITEMS=384;
 function forgetMemoryArtwork(id){const old=memoryArtwork.get(id);if(old){memoryArtworkBytes-=old.size;memoryArtwork.delete(id);}}
-function rememberArtwork(id,blob){if(!blob)return;forgetMemoryArtwork(id);memoryArtwork.set(id,blob);memoryArtworkBytes+=blob.size;while(memoryArtwork.size>160||memoryArtworkBytes>32*1024*1024)forgetMemoryArtwork(memoryArtwork.keys().next().value);}
+function recentArtwork(id){const blob=memoryArtwork.get(id);if(blob){memoryArtwork.delete(id);memoryArtwork.set(id,blob);}return blob;}
+function rememberArtwork(id,blob){if(!blob||blob.size>ART_CACHE_BYTES)return;forgetMemoryArtwork(id);memoryArtwork.set(id,blob);memoryArtworkBytes+=blob.size;while(memoryArtwork.size>ART_CACHE_ITEMS||memoryArtworkBytes>ART_CACHE_BYTES)forgetMemoryArtwork(memoryArtwork.keys().next().value);}
 let artworkBusy=0;
 const MAX_LOOKUPS=2,ARTWORK_LIMIT=1200;
 let networkArtworkCount=0,artworkBudgetAt=Date.now();
@@ -479,15 +481,82 @@ function listCardFacts(row,series){
  return facts.slice(0,8);
 }
 let cardArtworkObserver=null;
+const cachedArtworkQueue=[],cachedArtworkReading=new Map(),cachedDetailsQueue=new Map();
+let cacheReadBusy=false,cacheReadScheduled=false,detailsBusy=0;
+const ART_CACHE_BATCH=16,DETAILS_QUEUE_LIMIT=48;
+function validArtworkTask(task){return task.epoch===renderEpoch&&task.box.isConnected;}
+function queueCachedDetails(task){
+ if(task.scene||!nativeBridge||!artworkFinder||titleAttempted.has(task.row.id)||networkTitleCount>=TITLE_LOOKUP_LIMIT)return;
+ const latest=catalogueItem(task.row.id)||task.row;
+ if(latest.kind==="movie"?!!latest.movieDetails:task.series||!!latest.metadataVerified)return;
+ if(cachedDetailsQueue.size>=DETAILS_QUEUE_LIMIT)return;
+ cachedDetailsQueue.set(task.row.id,task);pumpCachedDetails();
+}
+function pumpCachedDetails(){
+ if(scanning||maintaining||detailsBusy||imageQueue.length||artworkBusy)return;
+ while(cachedDetailsQueue.size){
+  const [id,task]=cachedDetailsQueue.entries().next().value;cachedDetailsQueue.delete(id);
+  if(!validArtworkTask(task))continue;
+  detailsBusy++;
+  void fillCachedDetails(task.row,task.series).catch(()=>{}).finally(()=>{detailsBusy--;setTimeout(pumpCachedDetails,0);});
+  return;
+ }
+}
+function enqueueCachedArtwork(task){
+ const blob=recentArtwork(task.id);
+ if(blob){displayArtwork(task,blob,true);queueMicrotask(()=>{if(validArtworkTask(task))queueCachedDetails(task);});return;}
+ cachedArtworkQueue.push(task);
+ if(!cacheReadScheduled){cacheReadScheduled=true;queueMicrotask(()=>{cacheReadScheduled=false;void pumpCachedArtwork();});}
+}
+function artworkTaskDistance(task){
+ const r=task.box.getBoundingClientRect();
+ return Math.max(0,-r.bottom,r.top-window.innerHeight,-r.right,r.left-window.innerWidth);
+}
+async function pumpCachedArtwork(){
+ if(cacheReadBusy)return;
+ cacheReadBusy=true;
+ try{
+  while(cachedArtworkQueue.length){
+   // Cache hits always bypass the network/metadata worker slots.
+   const tasks=cachedArtworkQueue.splice(0).filter(validArtworkTask);
+   const priorities=tasks.map(task=>({task,distance:artworkTaskDistance(task)})).sort((a,b)=>a.distance-b.distance);
+   const groups=new Map();
+   for(const {task} of priorities){
+    const blob=recentArtwork(task.id);
+    if(blob){displayArtwork(task,blob);queueCachedDetails(task);continue;}
+    if(!groups.has(task.id)&&groups.size>=ART_CACHE_BATCH){cachedArtworkQueue.push(task);continue;}
+    if(!groups.has(task.id))groups.set(task.id,[]);
+    groups.get(task.id).push(task);
+   }
+   if(!groups.size)continue;
+   const ids=[...groups.keys()],tickets=ids.map(id=>{const ticket={invalidated:false};cachedArtworkReading.set(id,ticket);return ticket;});
+   let blobs;
+   try{blobs=store.artworkBatch?await store.artworkBatch(ids):await Promise.all(ids.map(async id=>(await store.artwork(id))?.blob||null));}
+   catch(_){blobs=ids.map(()=>null);}
+   for(let i=0;i<ids.length;i++){
+    const id=ids[i],ticket=tickets[i];cachedArtworkReading.delete(id);
+    const views=groups.get(id).filter(validArtworkTask);
+    if(ticket.invalidated){for(const view of views)cachedArtworkQueue.push(view);continue;}
+    const blob=blobs[i];
+    if(blob){if(views.length)rememberArtwork(id,blob);for(const view of views){displayArtwork(view,blob);queueCachedDetails(view);}}
+    else for(const view of views)if(!view.box.querySelector("img"))imageQueue.push(view);
+   }
+   void pumpArtwork();
+   if(cachedArtworkQueue.length)await uiYield();
+  }
+ }finally{cacheReadBusy=false;pumpCachedDetails();}
+}
 function queueVisibleArtwork(task){
- if(typeof IntersectionObserver!=="function"){imageQueue.push(task);return;}
+ // Revisited cards can attach the saved image before insertion in the DOM.
+ const blob=recentArtwork(task.id);
+ if(blob){displayArtwork(task,blob,true);queueMicrotask(()=>{if(validArtworkTask(task))queueCachedDetails(task);});return;}
+ if(typeof IntersectionObserver!=="function"){enqueueCachedArtwork(task);return;}
  if(!cardArtworkObserver)cardArtworkObserver=new IntersectionObserver(entries=>{
   for(const entry of entries){if(!entry.isIntersecting)continue;
    const box=entry.target;cardArtworkObserver.unobserve(box);const pending=box.dkPendingArtwork;delete box.dkPendingArtwork;
-   if(pending&&pending.epoch===renderEpoch&&box.isConnected)imageQueue.push(pending);
+   if(pending&&validArtworkTask(pending))enqueueCachedArtwork(pending);
   }
-  void pumpArtwork();
- },{rootMargin:"350px"});
+ },{rootMargin:"2800px 1400px"});
  task.box.dkPendingArtwork=task;cardArtworkObserver.observe(task.box);
 }
 function paintFavoriteStar(star){
@@ -768,10 +837,10 @@ async function findArtwork(row,id,series=false,force=false){
 }
 // Fetch missing descriptive data independently of cached image display.
 // Do not repeatedly request a failed match during the same Home session.
-function displayArtwork(view,blob){
-  if(view.epoch!==renderEpoch||!view.box.isConnected||view.box.querySelector("img"))return;
+function displayArtwork(view,blob,allowDetached=false){
+  if(view.epoch!==renderEpoch||(!allowDetached&&!view.box.isConnected)||view.box.querySelector("img"))return;
   const url=URL.createObjectURL(blob);imageUrls.add(url);
-  const image=create("img");image.src=url;image.alt="";image.loading="lazy";image.decoding="async";
+  const image=create("img");image.alt="";image.loading="eager";image.decoding="async";image.src=url;
   view.box.prepend(image);
 }
 async function fillCachedDetails(row,series){
@@ -835,11 +904,19 @@ async function findNextScene(row,id){
 }
 
 async function pumpArtwork(){
+  // Prioritize visible misses rather than filling the network slots with
+  // speculative lookups far down a page. Cache reads are independent.
+  if(imageQueue.length>1){
+    const ranked=imageQueue.splice(0).filter(validArtworkTask).map(task=>({task,distance:artworkTaskDistance(task)})).sort((a,b)=>a.distance-b.distance);
+    for(const {task} of ranked)imageQueue.push(task);
+  }
   while(imageQueue.length){
     const task=imageQueue[0];
     if(task.epoch!==renderEpoch||!task.box.isConnected){
       imageQueue.shift();continue;
     }
+    const cached=recentArtwork(task.id);
+    if(cached){imageQueue.shift();displayArtwork(task,cached);queueCachedDetails(task);continue;}
     const ongoing=activeArtwork.get(task.id);
     if(ongoing){
       const view=imageQueue.shift();
@@ -854,18 +931,18 @@ async function pumpArtwork(){
     artworkBusy++;
     (async()=>{
       try{
-        const blob=memoryArtwork.get(task.id)||(task.scene?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series));
+        const blob=recentArtwork(task.id)||(task.scene?await findNextScene(task.row,task.id):await findArtwork(task.row,task.id,task.series));
         if(!blob)return;
         rememberArtwork(task.id,blob);request.blob=blob;
         for(const view of request.views)displayArtwork(view,blob);
         request.views.length=0;
-        // Keep metadata lookups inside the bounded worker pool, not an unbounded queue.
-        await fillCachedDetails(task.row,task.series);
+        // Descriptive metadata must never occupy a poster loading slot.
+        if(validArtworkTask(task))queueCachedDetails(task);
       }catch(_){}
       finally{
         activeArtwork.delete(task.id);
         artworkBusy--;
-        setTimeout(pumpArtwork,0);
+        setTimeout(()=>{void pumpArtwork();pumpCachedDetails();},0);
       }
     })();
   }
@@ -1641,7 +1718,7 @@ function publishViewerCatalog(){
 /* Virtual vertical grids: mount only viewport rows plus overscan. The
  * spacer rows preserve scroll extent without retaining offscreen cards. */
 const virtualGridDisposers=new Set();
-function virtualRowWindow(total,columns,pitch,offset,height,overscan=3){
+function virtualRowWindow(total,columns,pitch,offset,height,overscan=5){
  const rows=Math.ceil(total/columns),first=Math.max(0,Math.min(rows-1,Math.floor(offset/pitch)-overscan)),last=Math.max(first,Math.min(rows,Math.ceil((offset+height)/pitch)+overscan));
  return {start:first*columns,end:Math.min(total,last*columns),before:first,after:rows-last};
 }
@@ -1699,7 +1776,7 @@ function performanceChecks(){
   workerCheck("catalogueWorker",db),workerCheck("providerWorker",provider),
   {id:"uiLongTasks",status:longTaskObserver?"information":"notTested",value:longTaskObserver?"Observed "+round((performance.now()-performanceStarted)/1000)+" s · "+p.longTasks+" tasks ≥50 ms · worst "+round(p.worstTaskMs)+" ms · "+p.maintenanceTasks+" during scan/maintenance":null},
   {id:"libraryRenderTime",status:p.renders?"information":"notTested",value:p.renders?p.renders+" renders · last "+round(p.lastRenderMs)+" ms · max "+round(p.maxRenderMs)+" ms (wall time, includes async reads)":null},
-  {id:"libraryWorkingSet",status:"information",value:all.length.toLocaleString("en-US")+" records · "+document.querySelectorAll(".library-card").length+" mounted cards · "+(memoryArtworkBytes/1048576).toFixed(1)+" MiB cached artwork · "+artworkBusy+" active lookups"},
+  {id:"libraryWorkingSet",status:"information",value:all.length.toLocaleString("en-US")+" records · "+document.querySelectorAll(".library-card").length+" mounted cards · "+(memoryArtworkBytes/1048576).toFixed(1)+" MiB cached artwork · "+artworkBusy+" network lookups · "+cachedArtworkQueue.length+" queued cached posters"},
   {id:"libraryActivity",status:"information",value:scanning?"Scanning":maintaining?"Maintenance":"Idle"}
  ];
 }
@@ -1711,7 +1788,7 @@ async function renderCatalogue(){
   recordNavigation();
   if(bottomObserver)bottomObserver.disconnect();
   cardArtworkObserver?.disconnect();cardArtworkObserver=null;
-  imageQueue.length=0;cleanImageUrls();
+  imageQueue.length=0;cachedArtworkQueue.length=0;cachedDetailsQueue.clear();cleanImageUrls();
   historyRevision++;
   await loadCatalogue();
   if(epoch!==renderEpoch)return;
@@ -4217,7 +4294,7 @@ function connect(){
   });
   store.onChange(event=>{
     if(event.entries||event.folders){if(scanning||maintaining)maintenanceCatalogueDirty=true;else invalidateCatalogue();}
-    if(event.artwork&&event.id){forgetMemoryArtwork(event.id);return;}
+    if(event.artwork&&event.id){forgetMemoryArtwork(event.id);const ticket=cachedArtworkReading.get(event.id);if(ticket)ticket.invalidated=true;return;}
     // Bulk refreshes publish one coherent catalogue instead of repeatedly
     // reading and repainting individual metadata rows during the operation.
     if(maintaining&&(event.metadata||event.hierarchy)){maintenanceCatalogueDirty=true;return;}

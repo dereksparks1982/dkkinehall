@@ -1,3 +1,9 @@
+# 1.75.0 predictive cached poster loading (2026-12-02)
+
+- Cached poster reads now have their own batched IndexedDB pipeline, independent of online metadata/artwork slots. Prioritize near-viewport reads, preload up to five mounted rows in either direction with an expanded observer margin, eagerly request image decoding, and attach recent cached images before card insertion.
+- Use a 64 MiB/384-image LRU blob cache (not a catalogue limit); keep missing descriptive metadata in a separate bounded queue, suspend speculative detail enrichment during maintenance, and prioritize visible artwork misses. In-flight cache reads invalidated by artwork changes are retried. No deletion of saved posters, provider changes or schema migration.
+- Source syntax, cache eviction, near-viewport window and batched read routing fixtures checked. Actual installed IndexedDB latency, image decoding, scrolling geometry, fast jumps and contention with real metadata refresh remain unverified. Uncached or unavailable artwork cannot be displayed before it is retrieved. No local update performed.
+
 # 1.74.0 cooperative search and indexed browsing (2026-12-02)
 
 - Evaluate search filters in cooperative 512-record slices with cancellation when a newer navigation or search render supersedes the current one. Compile query and filter normalization once; skip metadata lookups when no filters are selected. Do not publish partial search results.

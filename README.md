@@ -43,7 +43,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.89.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.90.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 
@@ -74,3 +74,5 @@ The Radio sidebar contains My Radio and an AM/FM hardware receiver panel. Native
 From the project checkout, run `node maintenance/test-library-performance.cjs`. This uses temporary synthetic video fixtures, not your media library. Installed playback and scrolling tests are optional and can be performed by the owner at their discretion.
 
 Local metadata portability: right-click an individual movie or episode → **Local Metadata & Artwork**. Import same-basename NFO fields or local artwork with confirmation, or export a new NFO or cached poster beside the source video. Existing sidecar files are not overwritten. Series-level and automatic NFO ingestion are not included in this increment.
+
+Local subtitles: automatic adjacent/ Subs / Subtitles folder discovery now exposes up to eight matching text tracks in Player Settings → Subtitles. Select a local track or find files again after adding one; remembered language and explicit CC-off are respected by automatic discovery. Online subtitle-provider downloads are not part of this increment.

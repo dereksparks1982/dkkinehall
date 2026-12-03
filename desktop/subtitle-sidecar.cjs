@@ -28,12 +28,14 @@ function choose(video,names){
 }
 // A selected video's own directory wins. If it has no matching subtitle,
  // also check conventional one-level folders, never recursive media scans.
-async function readCandidates(video,directory,names){
+async function readCandidates(video,directory,names,results,seen){
  for(const candidate of choose(video,names)){
+  if(results.length>=8||results.reduce((n,r)=>n+r.data.length,0)>=5*1024*1024)break;
+  if(seen.has(candidate.name.toLowerCase()))continue;
   const filename=path.join(directory,candidate.name);
   let file;
   try{
-   file=await fs.promises.open(filename,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+   file=await fs.promises.open(filename,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
    const stat=await file.stat();
    if(!stat.isFile()||stat.size<1||stat.size>MAX_BYTES)continue;
    const content=Buffer.alloc(stat.size);
@@ -43,8 +45,7 @@ async function readCandidates(video,directory,names){
     if(!result.bytesRead)break;
     offset+=result.bytesRead;
    }
-   if(offset===content.length)
-    return {name:candidate.name,language:candidate.language,data:content.toString("base64")};
+   if(offset===content.length){const data=content.toString("base64");if(results.length&&results.reduce((n,r)=>n+r.data.length,0)+data.length>5*1024*1024)continue;results.push({name:candidate.name,language:candidate.language,data});seen.add(candidate.name.toLowerCase());}
   }catch(_){/* Inaccessible or changed sidecars must never block video. */}
   finally{if(file)await file.close().catch(()=>{});}
  }
@@ -54,8 +55,8 @@ async function read(video){
  if(typeof video!=="string"||!path.isAbsolute(video)||video.length>4096)throw Error("Selected video required");
  const directory=path.dirname(video),entries=await fs.promises.readdir(directory,{withFileTypes:true});
  if(entries.length>MAX_ENTRIES)return null;
- const adjacent=await readCandidates(video,directory,entries.map(entry=>entry.name));
- if(adjacent)return adjacent;
+ const results=[],seen=new Set();
+ await readCandidates(video,directory,entries.filter(entry=>entry.isFile()).map(entry=>entry.name),results,seen);
  // Only actual child directories are accepted; directory symlinks and deeper
  // trees are deliberately ignored. Original basename and 1.5 MiB limits apply.
  const folders=entries.filter(entry=>entry.isDirectory()&&/^(?:subs|subtitles)$/i.test(entry.name))
@@ -68,10 +69,9 @@ async function read(video){
    if(!stat.isDirectory()||stat.isSymbolicLink())continue;
    const names=await fs.promises.readdir(child,{withFileTypes:true});
    if(names.length>MAX_ENTRIES)continue;
-   const found=await readCandidates(video,child,names.filter(entry=>entry.isFile()).map(entry=>entry.name));
-   if(found)return found;
+   await readCandidates(video,child,names.filter(entry=>entry.isFile()).map(entry=>entry.name),results,seen);
   }catch(_){/* Missing or unreadable subtitle folders are optional. */}
  }
- return null;
+ return results.length?{...results[0],alternatives:results.slice(1)}:null;
 }
 module.exports={choose,read,MAX_BYTES};

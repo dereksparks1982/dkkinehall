@@ -930,6 +930,7 @@
       "Subtitles: " + (showing.label || showing.language || "On") :
       detected ? "Subtitles off · " + detected + " embedded MKV track" +
         (detected === 1 ? "" : "s") + " found" : "Subtitles off";
+    const adjacent=byId("dkAdjacentSubtitles");if(adjacent){const list=item?.sidecarEpoch===item?.playbackEpoch?item?.adjacentChoices||[]:[];const signature=JSON.stringify(list.map(x=>x.name));if(adjacent.dataset.signature!==signature){adjacent.replaceChildren(new Option("Choose local subtitle…",""),...list.map((x,i)=>new Option(x.name,String(i))));adjacent.dataset.signature=signature;}adjacent.disabled=!list.length||state.stopped;adjacent.value="";}
     updateSubtitleToggle();
     updateSubtitleDelayControls();
     refreshSubtitleTrackOptions();
@@ -1096,27 +1097,23 @@
   // VLC-style automatic sidecar discovery. Reuse the existing SRT/VTT/ASS
   // importer, track selector and source validation; never overwrite the user's
   // explicit CC choice or a track already installed by another decoder.
+  const installAdjacentChoice=(sidecar,activate)=>{const bytes=Uint8Array.from(atob(sidecar.data),c=>c.charCodeAt(0));const raw=window.DKSubtitleText.decodeBytes(bytes.buffer,subtitleStyle.encoding);const vtt=window.DKSubtitleText.toWebVTT(raw,sidecar.name,{fps:Number(subtitleStyle.sourceFps)});installSubtitleVTT(vtt,sidecar.name,sidecar.language||"und",null,false,activate);};
   const loadAdjacentSubtitle=async item=>{
     if(!window.DKLibraryBridge?.internalPages||!localCodecBridge?.sidecarSubtitle||
        !window.DKSubtitleText||!item?.file||item.file.dvdToken||
        item.kind!=="file"||state.stopped||item.sidecarEpoch===item.playbackEpoch)return;
-    item.sidecarEpoch=item.playbackEpoch;
+    item.sidecarEpoch=item.playbackEpoch;item.adjacentChoices=[];
     const epoch=item.playbackEpoch,subtitleEpoch=state.subtitleEpoch;
     try{
-      const sidecar=await localCodecBridge.sidecarSubtitle(item.file);
-      if(!sidecar||current()!==item||state.stopped||item.playbackEpoch!==epoch||
-         state.subtitleEpoch!==subtitleEpoch||state.subtitleNode||
-         state.nativeSubtitle||state.activePgsTrack)return;
-      const bytes=Uint8Array.from(atob(sidecar.data),c=>c.charCodeAt(0));
-      const raw=window.DKSubtitleText.decodeBytes(bytes.buffer,subtitleStyle.encoding);
-      const vtt=window.DKSubtitleText.toWebVTT(raw,sidecar.name,{fps:Number(subtitleStyle.sourceFps)});
-      if(current()!==item||state.stopped||item.playbackEpoch!==epoch||
-         state.subtitleEpoch!==subtitleEpoch||state.subtitleNode)return;
-      const pref=state.subtitlePreference,language=normalizeSubtitleLanguage(sidecar.language);
-      const activate=pref.mode==="track"&&
-        (!pref.label||pref.label===sidecar.name||pref.language&&
-          normalizeSubtitleLanguage(pref.language)===language);
-      installSubtitleVTT(vtt,sidecar.name,sidecar.language||"und",null,false,activate);
+      const result=await localCodecBridge.sidecarSubtitle(item.file);
+      if(current()!==item||state.stopped||item.playbackEpoch!==epoch)return;
+      item.adjacentChoices=result?[result,...(result.alternatives||[])].slice(0,8).map(({name,language,data})=>({name,language,data})):[];
+      updateSubtitleStatus();
+      if(!item.adjacentChoices.length||state.subtitleEpoch!==subtitleEpoch||state.subtitleNode||state.nativeSubtitle||state.activePgsTrack)return;
+      const pref=state.subtitlePreference;
+      const sidecar=item.adjacentChoices.find(x=>pref.label&&x.name===pref.label)||item.adjacentChoices.find(x=>pref.language&&normalizeSubtitleLanguage(x.language)===normalizeSubtitleLanguage(pref.language))||item.adjacentChoices[0];
+      const activate=pref.mode==="track"&&(!pref.label||pref.label===sidecar.name||pref.language&&normalizeSubtitleLanguage(pref.language)===normalizeSubtitleLanguage(sidecar.language));
+      installAdjacentChoice(sidecar,activate);
     }catch(_){/* Missing/unsupported subtitle sidecars never block video. */}
   };
   const rememberEmbeddedSubtitle = track => {
@@ -8276,6 +8273,8 @@
   updateFullscreenButton();
   // Subtitle tracks and delay live in the gear menu. An external SRT/VTT
   // is a direct file picker, without opening a second nested settings menu.
+  byId("dkAdjacentSubtitles")?.addEventListener("change",async event=>{const item=current(),value=event.target.value;event.target.value="";if(value===""||!item||state.stopped||item.sidecarEpoch!==item.playbackEpoch)return;const choice=item.adjacentChoices?.[Number(value)];if(!choice)return;try{if(dvdSubOn(item)){await changeDVDSubtitle(item,-1);if(current()!==item||dvdSubOn(item))return;}installAdjacentChoice(choice,true);}catch(_){status("Could not load the selected local subtitle.");}});
+  byId("dkRefreshAdjacentSubtitles")?.addEventListener("click",()=>{const item=current();if(item&&!state.stopped){item.sidecarEpoch=null;void loadAdjacentSubtitle(item);}});
   byId("addSubtitles").addEventListener("click", () => {
     if (!current()) return;
     byId("subtitlePicker").click();

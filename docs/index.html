@@ -60,7 +60,7 @@
 <script src="./audio-replaygain.js?v=20261201-replaygain1" defer></script>
 <script src="./network-sources.js?v=20261201-network-bundle1" defer></script>
 <script src="./network-playlist.js?v=20261201-network-bundle1" defer></script>
-<script src="./player.js?v=20261202-radio162" defer></script>
+<script src="./player.js?v=20261203-subtitles190" defer></script>
 <script src="./sleep-timer.js?v=20261130-a" defer></script>
 <script defer src="./ui-dismiss.js?v=20261201-dialog147"></script>
 <script src="./playback-settings-layer.js?v=20261129-transport-dropdown" defer></script>
@@ -98,6 +98,7 @@
 <label for="subtitleTrackSelect">Subtitle track</label>
 <select id="subtitleTrackSelect" aria-label="Subtitle track" disabled><option value="off">Subtitles off</option></select>
 <button type="button" class="btn ghost small player-settings-load" id="addSubtitles">＋ Load subtitles…</button>
+<label for="dkAdjacentSubtitles">Local subtitle files</label><select id="dkAdjacentSubtitles" disabled><option value="">Choose local subtitle…</option></select><button type="button" class="btn ghost small" id="dkRefreshAdjacentSubtitles">Find local subtitles again</button>
 <span class="helper" id="subtitleLabel" role="status" aria-live="polite">No external subtitles</span>
 <div class="subtitle-sync-controls" role="group" aria-label="Subtitle delay">
 <span class="subtitle-delay-caption">Delay</span>

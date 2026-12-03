@@ -1,3 +1,7 @@
+# DK Kinehall 1.90.0 multiple local subtitle discovery
+
+Expand the existing native sidecar reader to return up to eight matching text subtitles from the video folder and conventional Subs/Subtitles child directories, within a bounded IPC payload. Prefer remembered label/language, retain automatic CC-off behavior, allow explicit local subtitle selection and on-demand rediscovery inside the existing subtitle settings. Reuse the existing text conversion and subtitle sync engine. No online provider downloads or bitmap-sidecar support added. Owner-authorized; installed testing left to owner, no local update.
+
 # DK Kinehall 1.89.0 local metadata and artwork sidecars
 
 Add explicit per-movie/episode NFO and artwork import/export through the existing context menu. Import uses bounded XML with DTD/entities rejected, protects imported fields, preserves other values and history; export writes new same-basename NFO or poster sidecars with native confirmation and exclusive creation. Reuse native assigned-folder checks and existing artwork cache. Series/season NFO, batch or automatic NFO import, and wider Kodi tags remain future work. Owner-authorized; no installed tests or local update performed.

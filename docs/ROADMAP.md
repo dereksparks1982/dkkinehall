@@ -1,3 +1,7 @@
+# DK Kinehall 1.108.0 Radio artwork installer compatibility
+
+Correct the runtime synchronizer's portrait invariant to permit only the two exact radio-scoped 4:3 artwork selectors introduced in 1.107.0. Preserve normal movie, television, queue and non-radio channel portrait validation and existing Home exceptions. Validate all current aspect-ratio rules with a source-level equivalent check and negative fixtures. Full installed runtime remains pending; no local installation or tag performed through this connector.
+
 # DK Kinehall 1.107.0 Compact Radio TV and scan checkpoint repair
 
 Radio defaults to a compact station list with independently remembered view, preserving the satellite grid and cards. Radio Settings opens an on-demand dialog for station management and AM/FM receiver controls; network navigation, search, favorites and listening remain accessible. Compact grid selection strip, smaller consistent landscape station logos, readable rows and Listen Live terminology. Preserve original user artwork, support valid WebP logos directly in Chromium rather than relying on Electron nativeImage decoding, cache successful remote PNG/WebP/SVG with bounded SVG retry, and use the existing pinned source and wiki fallback. Original logos remain dependent on source availability; no claim every station logo was retrieved. Fix IndexedDB completion callbacks to resolve without DOM Events, including scan journal checkpoint, so worker replies are cloneable. Existing scan journals and cancellation remain intact. No local runtime or release tag performed via connector.

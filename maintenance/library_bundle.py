@@ -48,7 +48,7 @@ class LibraryBundle:
         self.preload_count=0
 
     def assert_portrait_cards(self):
-        """Keep portrait artwork except the two approved Home scene shelves."""
+        """Keep portrait artwork except approved Home scenes and radio station marks."""
         targets = {
             "library-home.css": (".library-poster", ".dk-online-art-card img", ".dk-person-card img"),
             "player.css": (".queue-artwork",),
@@ -79,6 +79,15 @@ class LibraryBundle:
                                 and re.fullmatch(r"\s*\.dk-live-grid\.dk-live-list\s+\.dk-live-card\s*", selector)
                                 is not None
                                 and normalized == "auto"):
+                            continue
+                        # Radio is a separate opt-in workspace; its station
+                        # logos are landscape, not movie/TV posters.
+                        if (name == "live-tv.css" and target == ".dk-live-art"
+                                and selector.strip() in {
+                                    "#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-art",
+                                    "#liveTvPanel.dk-radio-page>.dk-live-grid:not(.dk-classic-active):not(.dk-live-list) .dk-live-art",
+                                }
+                                and normalized == "4/3"):
                             continue
                         expected = "3/4" if name == "live-tv.css" and target == ".dk-live-card" else "2/3"
                         if normalized != expected:

@@ -2248,22 +2248,34 @@ async function planScanMetadata(rows,prior,{full=false,now=Date.now(),isCancelle
  }
  return due;
 }
-async function enrichScanMetadata(tasks,isCancelled,onProgress){
- let done=0;
- for(const task of tasks){
+function journalTask(task){return {id:task.row.id,series:!!task.series,field:task.field,artId:task.id,size:task.row.size,modified:task.row.modified,nativePath:task.row.nativePath||null};}
+function sameJournalFile(task,row){return !!row&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived&&row.size===task.size&&row.modified===task.modified&&(row.nativePath||null)===task.nativePath;}
+async function runMetadataJournal(key,tasks,isCancelled,onProgress,{verify=false}={}){
+ let job=await store.loadScanJournal(key);
+ if(!job&&tasks.length)job=await store.beginScanJournal(key,tasks.map(journalTask));
+ if(!job)return {done:0,total:0,paused:false};
+ let done=job.cursor;const total=job.tasks.length;
+ onProgress(done,total);
+ for(;done<total;){
   if(isCancelled()||!navigator.onLine)break;
-  try{
-   while(activeArtwork.has(task.id)&&!isCancelled())await new Promise(resolve=>setTimeout(resolve,80));
-   if(isCancelled())break;
-   const current=await store.item(task.row.id);
-   if(current&&!current.missing&&!current.userHidden){
-    await findArtwork(current,artId(current,task.series),task.series,true);
-    await store.recordScanAttempt(current,task.field,Date.now());
+  const task=job.tasks[done];
+  while(activeArtwork.has(task.artId)&&!isCancelled())await new Promise(resolve=>setTimeout(resolve,80));
+  if(isCancelled()||!navigator.onLine)break;
+  const current=await store.item(task.id);
+  if(sameJournalFile(task,current)&&connectedLibraryItem(current)&&!store.excludedDiscovery(current)){
+   const row=verify&&!task.series?await verifyMediaCategory(current):current;
+   if(!task.series||row.kind==="tv"){
+    await findArtwork(row,artId(row,task.series),task.series,true);
+    await store.recordScanAttempt(row,task.field,Date.now());
    }
-  }catch(_){}
-  done++;onProgress(done,tasks.length);await uiYield();
+  }else if(current&&!current.missing&&!current.userHidden&&!connectedLibraryItem(current)){break;}
+  // Advance only after the attempt is committed. A crash can repeat at
+  // most the in-flight attempt; no completed prefix is replayed.
+  done++;await store.advanceScanJournal(key,job.token,done);
+  onProgress(done,total);await uiYield();
  }
- return done;
+ if(done===total)await store.advanceScanJournal(key,job.token,done,true);
+ return {done,total,paused:done<total};
 }
 
 // Serialize preview writes. Coalesce small progress packets and publish
@@ -2374,7 +2386,7 @@ async function scan(manual=false,scopeKind=null,full=false){
           status("Preparing library metadata…");
           const tasks=await planScanMetadata(await eligibleRows(),prior,{isCancelled:()=>controller.signal.aborted});
           let lastMetadataProgress=0;
-          await enrichScanMetadata(tasks,()=>controller.signal.aborted,(done,total)=>{if(done===total||Date.now()-lastMetadataProgress>=500){lastMetadataProgress=Date.now();status("Refreshing metadata: "+done+" / "+total);}});
+          await runMetadataJournal(scopeKind||"all",tasks,()=>controller.signal.aborted,(done,total)=>{if(done===total||Date.now()-lastMetadataProgress>=500){lastMetadataProgress=Date.now();status("Refreshing metadata: "+done+" / "+total);}});
         }
       }
       cancelled=cancelled||controller.signal.aborted;
@@ -2604,25 +2616,25 @@ async function libraryMaintenance(action,selection=null,full=false){
         if(!seen.has(id)){seen.add(id);tasks.push({row,series:true,id,field:"seriesMetadataScanAt"});}
       }
       if(!full&&!selection)tasks=await planScanMetadata(rows,new Map(rows.map(r=>[r.id,r])),{isCancelled:()=>refreshCancelled});
-      let done=0,lastProgressAt=0;
-      await send({busy:true,done,total:tasks.length});
-      if(!tasks.length){status("No missing or due metadata to refresh.");return;}
-      for(const task of tasks){
+      let lastProgressAt=0;
+      if(!selection){
+       const progress=(done,total)=>{if(done===total||Date.now()-lastProgressAt>=500){lastProgressAt=Date.now();status("Refreshing metadata: "+done+" / "+total);void send({busy:true,done,total});}};
+       const outcome=await runMetadataJournal(full?"full-refresh":"refresh",tasks,()=>refreshCancelled,progress,{verify:full});
+       result={busy:false,...outcome,cancelled:outcome.paused};
+      }else{
+       let done=0;
+       for(const task of tasks){
+        if(refreshCancelled||!navigator.onLine)break;
+        while(activeArtwork.has(task.id)&&!refreshCancelled)await new Promise(resolve=>setTimeout(resolve,80));
         if(refreshCancelled)break;
-        try{
-          // Wait for any earlier background lookup to finish before forcing a new one.
-          while(activeArtwork.has(task.id)&&!refreshCancelled)await new Promise(resolve=>setTimeout(resolve,80));
-          if(refreshCancelled)break;
-          const current=await store.item(task.row.id)||task.row;
-          const classified=task.series||!full&&!selection?current:await verifyMediaCategory(current);
-          if(!task.series||classified.kind==="tv"){await findArtwork(classified,artId(classified,task.series),task.series,true);await store.recordScanAttempt(classified,task.field,Date.now());}
-        }catch(_){}
-        done++;
-        if(done===tasks.length||Date.now()-lastProgressAt>=500){lastProgressAt=Date.now();status("Refreshing metadata: "+done+" / "+tasks.length,"Обновление данных: "+done+" / "+tasks.length);await send({busy:true,done,total:tasks.length});}await uiYield();
+        const current=await store.item(task.row.id);
+        if(current&&!current.missing&&!current.userHidden){const classified=task.series?current:await verifyMediaCategory(current);if(!task.series||classified.kind==="tv"){await findArtwork(classified,artId(classified,task.series),task.series,true);await store.recordScanAttempt(classified,task.field,Date.now());}}
+        done++;await uiYield();
+       }
+       result={busy:false,done,total:tasks.length,cancelled:refreshCancelled};
       }
-      result={busy:false,done,total:tasks.length,cancelled:refreshCancelled};
       flushMaintenanceCatalogue();await render();
-      status(refreshCancelled?"Metadata refresh stopped.":"Metadata refresh finished; existing data retained when providers had no match.",
+      status(result.cancelled?"Metadata refresh paused; select the same refresh action to resume.":"Metadata refresh finished; existing data retained when providers had no match.",
         refreshCancelled?"Обновление остановлено.":"Обновление завершено; прежние данные сохранены при отсутствии совпадений.");
     }
   }catch(_){
@@ -4524,6 +4536,7 @@ function connect(){
         toolButton("Duplicate Manager",()=>{dlg.close();void showMediaDuplicates(true);});
         toolButton("Refresh Metadata",()=>{dlg.close();void libraryMaintenance("refresh");});
         toolButton("Full Metadata Refresh",()=>{dlg.close();void libraryMaintenance("refresh",null,true);});
+        toolButton("Restart Metadata Refresh",async()=>{if(scanning||maintaining)return;if(!confirm("Discard saved metadata refresh progress? Existing metadata will be kept."))return;for(const key of ["movie","tv","all","refresh","full-refresh"]){const job=await store.loadScanJournal(key);if(job)await store.advanceScanJournal(key,job.token,job.cursor,true);}status("Saved metadata refresh checkpoints cleared.");dlg.close();});
         if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
       }
       if(id==="general"){extra.append(create("p","helper","English is the active interface during development."));extra.hidden=false;}

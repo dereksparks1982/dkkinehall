@@ -7,7 +7,7 @@
  if(typeof module==="object"&&module.exports){module.exports=api;return;}
  // Use the exact production parser and database transactions in a dedicated
  // Blob worker. Verify shared IndexedDB before dispatching any writes.
- const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
+ const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","beginScanJournal","advanceScanJournal","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
  let starting=null,worker=null,sequence=0,prepared=null,workerState="not-started";
  const pending=new Map();
  function workerProgram(){
@@ -1130,6 +1130,28 @@ async function savePersonCache(id,kind,name,value){
 }
 // Store scan attempt times on the existing record, without rewriting any
 // playback or manually edited fields. Stale fingerprints cannot mark a new file.
+// One persistent manifest and a tiny cursor per operation; no schema change.
+const scanJournalKeys=new Set(["movie","tv","all","refresh","full-refresh"]);
+const scanJournalKey=key=>{if(!scanJournalKeys.has(key))throw Error("Invalid scan journal key");return "dk-scan-journal:v1:"+key;};
+async function loadScanJournal(key){
+ const id=scanJournalKey(key),[manifest,progress]=await Promise.all([get("art",id),get("art",id+":cursor")]);
+ if(!manifest||!Array.isArray(manifest.tasks)||typeof manifest.token!=="string")return null;
+ return {...manifest,cursor:progress?.token===manifest.token?Math.max(0,Math.min(manifest.tasks.length,Math.trunc(progress.cursor)||0)):0};
+}
+async function beginScanJournal(key,tasks){
+ const id=scanJournalKey(key),token=Date.now()+"-"+Math.random().toString(36).slice(2);
+ const manifest={id,token,started:Date.now(),tasks};
+ await putBatch("art",[manifest,{id:id+":cursor",token,cursor:0}]);return {...manifest,cursor:0};
+}
+async function advanceScanJournal(key,token,cursor,finished=false){
+ const id=scanJournalKey(key),db=await open();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("art","readwrite"),table=tx.objectStore("art"),req=table.get(id);
+  req.onsuccess=()=>{const job=req.result;if(job?.token!==token)return;if(finished){table.delete(id);table.delete(id+":cursor");}else table.put({id:id+":cursor",token,cursor});};
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Scan checkpoint failed"));
+ });
+}
+
 async function recordScanAttempt(snapshot,field,at){
  if(!["categoryScanAt","metadataScanAt","seriesMetadataScanAt"].includes(field)||!Number.isFinite(at)||!snapshot?.id)return false;
  const db=await open();let saved=false;
@@ -1185,7 +1207,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,loadScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

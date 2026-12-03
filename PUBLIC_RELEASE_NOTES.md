@@ -1,3 +1,7 @@
+# DK Kinehall 1.82.0 persistent metadata progress
+
+Persist metadata task manifests and cursor in the existing IndexedDB store (separate per Movies, TV, all, incremental refresh and full refresh). Resume with the same action; revalidate file fingerprints, pause on disconnected source or offline status, checkpoint after attempts, and retain saved metadata on failure. Restart Metadata Refresh clears checkpoints only. Filesystem traversal restarts incrementally; no exact traversal cursor. A crash may repeat the current task; new files not in a resumed manifest are picked up on a subsequent scan. No schema change. Mock checkpoint, resume and cancellation tests and syntax checks; installed IndexedDB/Electron acceptance outstanding.
+
 # DK Kinehall 1.81.0 development live scan publishing
 
 - Native discovery emits newly inspected video records in bounded progress packets (up to 128 records); the host assigns the same source/category identity used for final discovery. The renderer coalesces packets, serializes additive catalogue writes in batches of 256 and throttles library publication. Existing unchanged files are not streamed again.

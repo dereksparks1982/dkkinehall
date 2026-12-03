@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.131.0:** Library live tile cycles through the complete eligible movie and TV episode catalogue; left-click opens Library and right-click opens the shown title. Player live tile uses the current decoded picture, station art or cached library artwork, updating every four seconds while Windows is visible; click returns to Player and its menu includes Stop playback. Radio TV and Live TV preview clicks tune in the existing player without leaving the guide, select the exact channel and scroll to it. Existing dashboard geometry and preferences remain unchanged. Native visual/playback acceptance pending.
+
 - **Metro 1.130.0:** Windows Movies tiles rotate independently of Discover, ignore stale focus and fall back to title when artwork is unavailable. Live TV tile previews one muted low-resolution stream from indexed My TV, saved antenna channels and known tuner/IPTV sources, advances after 90 seconds of decoded playback, skips failures and closes on navigation. Left-click the radio face for a radial selector of available My Radio stations, with network tabs, station artwork, paging, keyboard and mouse selection, and Radio Off. Existing dashboard geometry and preferences retained. Native playback acceptance pending.
 
 - **Metro 1.129.0:** Apply purpose-based Metro colours to extended player menu categories and dropdown actions. Media blue, playback teal, audio orange, video magenta, subtitles gold, Studio purple, View green, settings blue; red for stop, reset, mute, record and other destructive/stop actions. More is purple. Preserve dimensions, controls, availability and keyboard navigation. Native visual acceptance pending.

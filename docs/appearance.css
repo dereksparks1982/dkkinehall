@@ -318,3 +318,6 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-station,.dk-wheel-network)[aria-pressed="true"]{border-color:#ffc400!important;background:#0078c6!important}
  html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:focus-visible{outline:2px solid #ffc400!important;outline-offset:2px}
 }
+
+/* Selected live channel in card/list guides, independent of the guide layout. */
+html.dk-standalone[data-dk-appearance="metro"] .dk-live-card.dk-metro-tuned{outline:2px solid #ffc400!important;outline-offset:-2px}

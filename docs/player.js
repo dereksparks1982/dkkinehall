@@ -10313,6 +10313,21 @@
 
   let librarySelectionChain=Promise.resolve();
   if(window.DKLibraryBridge?.internalPages)window.DKQueueLibraryItem=id=>{const work=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id,true));librarySelectionChain=work;return work;};
+  // Read-only, on-demand snapshot from the existing player. No second decoder.
+  if(window.DKLibraryBridge?.internalPages){
+    window.DKMetroNowPlaying=()=>{
+      const item=current();if(!item||state.stopped||media.ended)return null;
+      const p=item.programme,radio=isLiveRadio(item),id=p?.id||item.libraryId||item.file?.nativeId||"";
+      const name=radio?(p?.channel||item.name):p?programmeTitle(p):byId("nowTitle")?.textContent?.trim()||item.name;
+      let frame="";
+      if(!radio&&!item.audio&&media.readyState>=2&&media.videoWidth>0&&media.videoHeight>0){
+        try{const c=document.createElement("canvas"),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight);c.width=Math.max(1,Math.round(media.videoWidth*ratio));c.height=Math.max(1,Math.round(media.videoHeight*ratio));c.getContext("2d").drawImage(media,0,0,c.width,c.height);frame=c.toDataURL("image/jpeg",.72);}catch(_){}
+      }
+      const art=typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,paused:media.paused,art,frame};
+    };
+    window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
+  }
   window.DKLibraryBridge?.onLibrarySelection?.(id=>{
     deferStartup=false;
     librarySelectionChain=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id));

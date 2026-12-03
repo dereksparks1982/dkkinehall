@@ -1646,6 +1646,7 @@ async function hideContinueRow(row){
 }
 async function removeContinueWatching(){const row=contextRow;hideContextMenu();return hideContinueRow(row);}
 async function metroMediaAction(command,selection){
+ if(command==="stop-player")return await nativeBridge?.metroStopPlaying?.()===true;
  const row=selection?.local&&catalogueItem(selection.local.id);if(!row)return false;
  if(command==="remove")return hideContinueRow(row);
  if(command==="watched"||command==="restart"){
@@ -4298,12 +4299,13 @@ function cinemaFacets(){
  * A tile publishes its artwork and exact selection as one immutable pair. */
 let metroPools=null,metroPoolTime=0,metroPoolSource=null,metroOutsideTurn=0;
 async function metroMedia(id,exclude=[],previous){
+ if(id==="showPlayer"){try{const p=await nativeBridge?.metroNowPlaying?.();if(!p?.name)return null;let blob=null;const dataBlob=src=>{const m=/^data:(image\/(?:jpeg|png|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(src||"");return m&&src.length<400000?new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]}):null;};blob=dataBlob(p.radio?p.art:p.frame)||dataBlob(p.art);const row=p.id&&catalogueItem(p.id);if(!blob&&row){for(const k of [backdropKey(row,row.kind==="tv"?"series":"item"),artId(row,row.kind==="tv"),row.id]){try{const a=await store.artwork(k);if(a?.blob){blob=a.blob;break;}}catch(_){}}}return {key:"player:"+p.key,selection:{name:p.name,radio:p.radio,player:true,local:row||null},blob};}catch(_){return null;}}
  if(id==="libraryRadio")return await window.DKLiveTV?.metroRadioTile(previous);
  if(!metroPools||metroPoolSource!==all||Date.now()-metroPoolTime>60000){
   const rows=all.filter(r=>cinemaEligible(r)&&!r.missing&&!r.unavailable&&!r.userHidden);
   const movies=rows.filter(r=>r.kind==="movie"),tv=uniqueSeries(rows.filter(r=>r.kind==="tv"));
   const grouped=new Set((window.DKCollections?.groups()||[]).flatMap(g=>g.members||[]));
-  metroPools={tabMovies:movies,tabTV:tv,dkNavLibrary:rows.slice().sort((a,b)=>(Number(b.added)||Number(b.modified)||0)-(Number(a.added)||Number(a.modified)||0)).slice(0,100),
+  metroPools={tabMovies:movies,tabTV:tv,dkNavLibrary:[...movies,...rows.filter(r=>r.kind==="tv")],
    dkNavWatch:rows.filter(r=>window.DKCollections?.has(r,r.kind==="tv"?"episode":undefined)||r.kind==="tv"&&window.DKCollections?.has(r,"series")),
    dkNavCollections:movies.filter(r=>grouped.has(r.id)||r.movieDetails?.collection||r.movieDetails?.collectionName||r.movieDetails?.belongsToCollection),
    discover:[...movies,...tv],resume:orderedContinueRows().filter(r=>!r.missing&&!r.unavailable),
@@ -4321,9 +4323,9 @@ async function metroMedia(id,exclude=[],previous){
    }}
   }catch(_){}
  }
- const key=r=>id==="resume"||id==="next"?"episode-item:"+r.id:r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
+ const key=r=>id==="resume"||id==="next"||id==="dkNavLibrary"&&r.kind==="tv"?"episode-item:"+r.id:r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
  const pool=id==="resume"?orderedContinueRows().filter(r=>!r.missing&&!r.unavailable):metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
- const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r))).length?pool.filter(r=>!exclude.includes(key(r))):id==="tabMovies"?pool.filter(r=>key(r)!==previous):[];if(!candidates.length&&id==="tabMovies"&&pool.length)candidates.push(pool[0]);if(!candidates.length)return null;
+ const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r))).length?pool.filter(r=>!exclude.includes(key(r))):["tabMovies","dkNavLibrary"].includes(id)?pool.filter(r=>key(r)!==previous):[];if(!candidates.length&&["tabMovies","dkNavLibrary"].includes(id)&&pool.length)candidates.push(pool[0]);if(!candidates.length)return null;
  const start=id==="resume"||id==="next"?0:Math.floor(Math.random()*candidates.length);
  let movieFallback=null;
  for(let i=0;i<Math.min(12,candidates.length);i++){
@@ -4333,7 +4335,7 @@ async function metroMedia(id,exclude=[],previous){
    const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
    if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}
   }catch(_){}}
-  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume")return result;if(id==="tabMovies"&&!movieFallback)movieFallback=result;
+  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume")return result;if(["tabMovies","dkNavLibrary"].includes(id)&&!movieFallback)movieFallback=result;
  }
  return movieFallback;
 }

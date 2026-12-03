@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.130.0";
+const VERSION="1.131.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6598,7 +6598,7 @@ function install(originalWindow,originalPlayer){
     catch(error){dropTVGrant(grant.token);throw error;}
     return {number:selected.number,name:selected.name};
   });
-  ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[],httpHeaders=null)=>{
+  ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[],httpHeaders=null,stayInGuide=false)=>{
     if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc","virtual"].includes(kind)||
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");
     let grant=null;
@@ -6626,9 +6626,9 @@ function install(originalWindow,originalPlayer){
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);
       if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");
-      showPage("player");
+      if(stayInGuide!==true)showPage("player");
       const art=typeof artwork==="string"&&artwork.length<=400000&&(/^(?:data:image\/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]+|\.\/assets\/channel_logos\/builtin\/[A-Za-z0-9_.%()-]+\.bmp)$/.test(artwork))?artwork:"";
-      player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art});
+      player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art,surf:stayInGuide===true});
       grant=null;
       return true;
     }finally{if(grant)dropTVGrant(grant.token);}
@@ -6979,6 +6979,15 @@ function install(originalWindow,originalPlayer){
        !(typeof value==="boolean"||typeof value==="string"&&value.length<=200||value===null))
       throw Error("Settings request rejected");
     return player.webContents.executeJavaScript("window.DKSharedSettings.change("+[id,action,value].map(v=>JSON.stringify(v)).join(",")+")");
+  });
+  ipcMain.handle("dk-library:metro-now-playing",async event=>{
+    if(!allowed(event)||activePage!=="library")throw Error("Player tile request rejected");
+    if(!installedWindow()||player.webContents.isCrashed())return null;
+    try{return await player.webContents.executeJavaScript("window.DKMetroNowPlaying?.() || null");}catch(_){return null;}
+  });
+  ipcMain.handle("dk-library:metro-stop-playing",async event=>{
+    if(!allowed(event)||activePage!=="library"||!installedWindow())return false;
+    try{return await player.webContents.executeJavaScript("window.DKMetroStopPlaying?.() || false");}catch(_){return false;}
   });
   ipcMain.handle("dk-library:show-player",event=>{
     if(!allowed(event))throw new Error("Library navigation rejected");

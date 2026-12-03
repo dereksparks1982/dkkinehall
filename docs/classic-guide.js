@@ -77,7 +77,7 @@
    }
   }
   root.append(head,slots,list);grid.append(root);
-  if(initialRow)choose(initialRow,initialEvent,initialCell);
+  if(initialRow){if(!initialCell&&selection?.key===key(initialRow)){const i=sorted.indexOf(initialRow);initialCell=list.children[i]?.querySelector(".dk-classic-station");}choose(initialRow,initialEvent,initialCell);}
   
  }
  return Object.freeze({segments,render});

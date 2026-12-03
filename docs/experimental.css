@@ -44,3 +44,34 @@
 #dkExperimental.dk-home-tiles[data-density="compact"]{--unit:44px}#dkExperimental.dk-home-tiles[data-density="overview"]{--unit:27px}
 #dkExperimental.dk-home-tiles .dk-exp-header{padding-right:0}#dkExperimental.dk-home-tiles .dk-exp-strip{min-height:0;flex:1 1 0}#dkExperimental.dk-home-tiles .dk-exp-commands{background:#0005}
 @media(max-height:720px){#dkExperimental.dk-home-tiles[data-density="normal"]{--unit:43px}}
+/* Full-window Metro Home: visual style independent from the application sidebar. */
+#dkExperimental.dk-metro{--gap:6px;display:flex!important;gap:12px!important;overflow:hidden!important;background:radial-gradient(ellipse at 80% 5%,#283b57,transparent 55%),linear-gradient(145deg,#111822,#171b25)!important;}
+#dkExperimental.dk-metro[data-theme="charcoal"]{background:#15171c!important}
+#dkExperimental.dk-metro[data-theme="blue"]{background:linear-gradient(145deg,#10264a,#174c78)!important}
+#dkExperimental.dk-metro[data-theme="violet"]{background:linear-gradient(145deg,#24123f,#38235a)!important}
+#dkExperimental.dk-metro[data-theme="green"]{background:linear-gradient(145deg,#103d32,#14302d)!important}
+#dkExperimental.dk-metro .dk-metro-head{display:flex;align-items:center;justify-content:space-between;flex:none;padding:0 3px}
+#dkExperimental.dk-metro .dk-metro-head h1{font-size:clamp(28px,4vw,46px);font-weight:300;color:#fff;margin:0}
+#dkExperimental.dk-metro .dk-metro-clock{font-size:clamp(15px,2vw,26px);font-weight:300}
+#dkExperimental.dk-metro .dk-metro-grid{display:grid;grid-template-columns:repeat(var(--cols,12),minmax(0,1fr));grid-auto-rows:var(--unit,60px);gap:6px;align-content:start;min-height:0;min-width:0;flex:1;overflow-x:hidden;overflow-y:auto;padding:3px;scrollbar-width:thin}
+#dkExperimental.dk-metro .dk-metro-status:empty{display:none}
+#dkExperimental.dk-metro button.dk-metro-tile{position:relative;isolation:isolate;background:var(--tile)!important;background-image:linear-gradient(145deg,#ffffff13,transparent 70%)!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;padding:9px!important;display:flex!important;flex-direction:column;justify-content:space-between;min-width:0!important;min-height:0!important;overflow:hidden;touch-action:none;user-select:none;cursor:grab;color:white!important;}
+#dkExperimental.dk-metro button.dk-metro-tile:hover,#dkExperimental.dk-metro button.dk-metro-tile:focus-visible{border-color:#fff!important;filter:none!important}
+#dkExperimental.dk-metro button.dk-metro-tile.dk-metro-art{background-image:linear-gradient(0deg,#000d 0%,#0006 30%,transparent 65%),var(--art,none)!important;background-size:cover!important;background-position:center!important}
+#dkExperimental.dk-metro .dk-metro-art:has(.dk-exp-live:not(:empty)) .dk-exp-icon{opacity:.45;}
+#dkExperimental.dk-metro .dk-exp-icon{display:grid;place-items:center;flex:1;width:100%;min-height:0;line-height:1;font-size:clamp(19px,3.4vw,48px)}
+#dkExperimental.dk-metro .dk-exp-icon svg{width:clamp(20px,3.6vw,48px);height:clamp(20px,3.6vw,48px)}
+#dkExperimental.dk-metro .dk-metro-copy{display:flex;flex-direction:column;gap:3px;max-width:100%;text-align:left;text-shadow:0 1px 3px #000}
+#dkExperimental.dk-metro .dk-exp-label{font-size:clamp(11px,1.35vw,17px);font-weight:500;color:white;}
+#dkExperimental.dk-metro .dk-exp-live{font-size:clamp(11px,1.5vw,20px);font-weight:600;text-overflow:ellipsis;max-width:100%;white-space:nowrap;overflow:hidden;}
+#dkExperimental.dk-metro [data-compact="true"]{padding:3px!important}
+#dkExperimental.dk-metro [data-compact="true"] .dk-exp-label{font-size:10px}
+#dkExperimental.dk-metro [data-compact="true"] .dk-exp-live{font-size:10px}
+#dkExperimental.dk-metro [data-compact="true"] .dk-exp-icon svg{width:20px;height:20px}
+#dkExperimental.dk-metro .dk-metro-grip{position:absolute;bottom:0;right:0;width:22px;height:22px;z-index:5;cursor:nwse-resize;background:linear-gradient(135deg,transparent 56%,#fff9 57%,#fff9 63%,transparent 64%,transparent 73%,#fff9 74%,#fff9 80%,transparent 81%);opacity:.15;touch-action:none}
+#dkExperimental.dk-metro .dk-metro-tile:hover .dk-metro-grip,#dkExperimental.dk-metro .dk-metro-tile:focus-visible .dk-metro-grip,.dk-metro-dragging .dk-metro-grip{opacity:1}
+#dkExperimental.dk-metro .dk-metro-dragging{z-index:10;outline:2px solid white;outline-offset:-2px;cursor:grabbing!important}
+.dk-metro-menu{position:fixed;z-index:10000;display:flex;flex-direction:column;gap:2px;min-width:210px;max-height:85vh;overflow:auto;padding:7px;background:#202630;color:white;border:1px solid #8794aa;box-shadow:0 8px 25px #0008}
+.dk-metro-menu button,.dk-metro-menu label{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:31px;padding:6px 9px!important;border:0!important;border-radius:0!important;background:#202630!important;color:white!important;font-size:14px!important;font-weight:600!important;text-align:left;box-shadow:none!important}
+.dk-metro-menu button:hover{background:#435b7e!important}
+.dk-metro-menu input[type="color"]{width:42px;height:24px;padding:0}

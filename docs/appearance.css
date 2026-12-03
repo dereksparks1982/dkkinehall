@@ -15,3 +15,9 @@ html.dk-standalone[data-dk-appearance] .brandname :is(.dk-brand-red,.dk-brand-bl
 html.dk-standalone[data-dk-appearance] .dk-radio-face{background:linear-gradient(145deg,var(--dk-bg-b),var(--dk-bg-a));border-color:var(--dk-theme-line);color:#f4f6fa;}
 .dk-appearance-controls{display:flex;flex-wrap:wrap;gap:12px;padding:10px 0;align-items:center}.dk-appearance-controls label{display:flex;gap:7px;align-items:center}.dk-appearance-controls input[type="color"]{width:48px;height:34px;padding:2px;}
 .dk-dvr-studio-tabs{display:flex;gap:5px;flex-wrap:wrap;padding:4px 7px;flex:none}.dk-dvr-studio-tabs [aria-current="page"]{background:var(--dk-theme-accent,#d9ad58)!important;color:#121a26!important;}
+/* Graphite cinema controls, retaining the transport state and record colours. */
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls{background:linear-gradient(0deg,#12151cec,#21252bbd,transparent)!important;}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls #seek{accent-color:#e4ad48!important;}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#e4ad48!important;}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls :is(#previous,#next,#stop,#subtitleToggle){background:#dce0e6!important;color:#232932!important;border-color:#939da9!important;}
+html.dk-standalone[data-dk-appearance] body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]){background:#393f48!important;border-color:#7c8796!important;}

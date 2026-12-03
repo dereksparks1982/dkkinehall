@@ -339,6 +339,17 @@ function seedHash(value){
 // Extend all channels in chronological order, avoiding overlap with any
 // already scheduled matching programme, including a different file copy.
 // If a channel has no conflict-free choice, keep it on air rather than stall.
+function radioPlan(channel,pool,start,end,hash,keyFn){
+ const ranks=new Map((channel.rotation?.ids||[]).map((id,i)=>[id,i]));
+ const order=pool.filter(x=>Number.isFinite(x.seconds)&&x.seconds>0).map(item=>({item,hash:hash(channel.id+":"+item.path)})).sort((a,b)=>channel.rotation?.order==="sequential"?((ranks.get(a.item.id)??Infinity)-(ranks.get(b.item.id)??Infinity)||String(a.item.series||a.item.title).localeCompare(String(b.item.series||b.item.title))||(a.item.season||0)-(b.item.season||0)||(a.item.episode||0)-(b.item.episode||0)||(a.item.year||0)-(b.item.year||0)||a.hash-b.hash):a.hash-b.hash||a.item.path.localeCompare(b.item.path)).map(x=>x.item);
+ const total=order.reduce((n,x)=>n+Math.ceil(x.seconds),0);if(!total)return [];
+ // A stable station-specific phase against UTC: no process-start anchor.
+ let offset=((Math.floor(start)+hash(channel.id))%total+total)%total,at=Math.floor(start),i=0;
+ while(offset>=Math.ceil(order[i].seconds)){offset-=Math.ceil(order[i].seconds);i++;}
+ at-=offset;const rows=[];
+ while(at<end&&rows.length<60000){const item=order[i],finish=at+Math.ceil(item.seconds);rows.push({path:item.path,mtime:item.mtime,start:at,end:finish,key:keyFn(item),estimated:!!item.estimated});at=finish;i=(i+1)%order.length;}
+ return rows;
+}
 function planSchedules(channels,pools,previous,start,end){
  const plans={},states=[],byProgramme=new Map();
  const indexEntry=(state,entry)=>{let list=byProgramme.get(entry.key);if(!list)byProgramme.set(entry.key,list=[]);list.push({state,entry});};
@@ -793,7 +804,7 @@ class VirtualTV{
   // Keep enough history for the guide, plus a stable future schedule.
   const start=Math.floor(now/3600)*3600-2*3600,end=Math.floor(now/3600)*3600+26*3600;
   const plans=planSchedules(channels.filter(c=>c.kind!=="radio"),pools,this.schedules,start,end);
-  for(const c of channels.filter(c=>c.kind==="radio"))Object.assign(plans,planSchedules([c],pools,this.schedules,start,end));
+  for(const c of channels.filter(c=>c.kind==="radio"))plans[c.id]=radioPlan(c,pools.get(c.id)||[],start,end,seedHash,programmeKey);
   const next=Object.fromEntries(this.channels.map(c=>[c.id,plans[c.id]??this.schedules[c.id]??[]]));
   const before=JSON.stringify(this.schedules),after=JSON.stringify(next);
   this.schedules=next;
@@ -1008,4 +1019,4 @@ class VirtualTV{
   this.clients.clear();this.server?.close();this.server=null;
  }
 }
-module.exports={VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile};
+module.exports={radioPlan,VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile};

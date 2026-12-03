@@ -1958,3 +1958,8 @@ html.dk-standalone .library-shell.dk-cinema.dk-start-shell{height:calc(100dvh / 
 html.dk-standalone .library-shell.dk-cinema>main.dk-start-active{display:flex;flex-direction:column;grid-column:2;grid-row:2;min-width:0;min-height:0;width:100%;max-width:none;overflow:hidden;margin:0;padding:0!important;}
 html.dk-standalone .library-shell.dk-cinema>main.dk-start-active>:not(#dkExperimental,#libraryStatus,#dkInlineLibrarySettings){display:none!important;}
 html.dk-standalone main.dk-start-active>#libraryStatus:not(.dk-cinema-idle):not(:empty){flex:0 0 auto;}
+/* Home is a route, not a page inside the sidebar. Preserve the scan banner. */
+html.dk-standalone .library-shell.dk-cinema.dk-start-shell{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;max-width:none!important;width:100%!important;}
+html.dk-standalone .library-shell.dk-cinema.dk-start-shell>#dkCinemaSidebar,html.dk-standalone .library-shell.dk-cinema.dk-start-shell>.topbar{display:none!important}
+html.dk-standalone .library-shell.dk-cinema.dk-start-shell>main.dk-start-active{grid-column:1!important;grid-row:1!important;width:100%!important;max-width:none!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden!important;}
+html.dk-standalone main.dk-start-active>#libraryStatus.dk-cinema-idle{display:none!important}

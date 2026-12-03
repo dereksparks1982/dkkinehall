@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Owner-authorized application release. Test results are informational, not release prerequisites. No replacement codec asset is available; retain installed codec binaries.",
+  "reason": "Owner-authorized Metro Home source revision; full Electron and hardware acceptance not run.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.114.0",
+  "development_version": "1.115.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

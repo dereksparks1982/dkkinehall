@@ -10,9 +10,9 @@
 
 ## Features
 
-- **Home and Library:** Customisable embedded tile Home, original shelves retained as Library, unified DVR Centre editing/transfer navigation, four appearance palettes and optional original startup chime.
+- **Metro Home (1.115.0):** Full-window Start dashboard without a sidebar. Drag tiles directly; resize from the lower-right corner. Preferred coordinates are preserved while displaced tiles reflow; right-click for colours, reset, lock and pin/unpin; Ctrl+Z undoes layout changes. Live media tiles share Discover details and open the exact displayed title. Original shelves remain Library. Radio schedules use a station-specific absolute UTC phase. Player controls use graphite, silver and amber accents.
 
-- **Experimental:** Independent Windows 8.1-inspired Start tile workspace with four sizes, saved groups, pin/unpin, drag-and-drop, colours, density and live information. Original Home remains unchanged.
+- **Roadmap: MySpace-style Home themes:** a user-authored HTML/CSS template editor, preview, import/export, scoped styles and a sandboxed renderer with no native bridge or filesystem access. Safe reset and recovery must remain available. This is planned, not implemented.
 
 - **Audio spectrum:** Full-width white, blue and red frequency bars with a visible quiet-band baseline in music and Radio TV.
 

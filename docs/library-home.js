@@ -3301,9 +3301,8 @@ function decorateDiscover(){
  discoverToggle.setAttribute("aria-expanded",String(!discoverMinimized));
  discoverChevron.textContent=discoverMinimized?"▸":"▾";
 }
-function openDiscoverDetails(){
- if(!cinema||homePage!=="home"||discoverMinimized||!discoverSelection)return;
- const chosen=discoverSelection;
+function openDiscoverDetails(chosen){
+ if(!chosen||!Array.isArray(chosen.genres)){if(!cinema||homePage!=="home"||discoverMinimized||!discoverSelection)return;chosen=discoverSelection;}
  document.getElementById("dkDiscoverDetailsDialog")?.close();
  document.getElementById("dkDiscoverDetailsDialog")?.remove();
  const dialog=create("dialog","dk-discover-details-dialog");dialog.id="dkDiscoverDetailsDialog";
@@ -4267,11 +4266,53 @@ function cinemaFacets(){
  return cachedFacets;
 }
 
+
+/* Home Live Tiles share the library, Discover taste, identity and details flow.
+ * A tile publishes its artwork and exact selection as one immutable pair. */
+let metroPools=null,metroPoolTime=0,metroPoolSource=null,metroOutsideTurn=0;
+async function metroMedia(id,exclude=[],previous){
+ if(!metroPools||metroPoolSource!==all||Date.now()-metroPoolTime>60000){
+  const rows=all.filter(r=>cinemaEligible(r)&&!r.missing&&!r.unavailable&&!r.userHidden);
+  const movies=rows.filter(r=>r.kind==="movie"),tv=uniqueSeries(rows.filter(r=>r.kind==="tv"));
+  metroPools={tabMovies:movies,tabTV:tv,dkNavLibrary:rows.slice().sort((a,b)=>(Number(b.added)||Number(b.modified)||0)-(Number(a.added)||Number(a.modified)||0)).slice(0,100),
+   dkNavWatch:rows.filter(r=>window.DKCollections?.has(r,r.kind==="tv"?"episode":undefined)||r.kind==="tv"&&window.DKCollections?.has(r,"series")),
+   dkNavCollections:movies.filter(r=>r.movieDetails?.collection||r.movieDetails?.collectionName||r.movieDetails?.belongsToCollection),
+   discover:[...movies,...tv],resume:orderedContinueRows().filter(r=>!r.missing&&!r.unavailable),
+   next:nextRecommendations(all,window.DKCollections?.groups()||[],seriesKey,r=>window.DKCollections?.movieIdentity(r)||r.id,currentProgress).filter(x=>!dismissedNext[x.reason]).map(x=>x.row)};
+  metroPoolSource=all;metroPoolTime=Date.now();
+ }
+ if(id==="discover"&&!scanning&&!maintaining&&++metroOutsideTurn%2===0&&nativeBridge?.metadataRequest){
+  try{
+   const kind=metroOutsideTurn%4===0?"series":"movie",genre=discoverTaste.genres[0]||null;
+   const rows=await discoveryRows(genre,kind,0),index=discoveryIdentity?.ownedIndex(all,kind);
+   const choices=(index?discoveryIdentity.candidates(rows,index):[]).filter(r=>!exclude.includes("outside:"+r.id)&&previous!=="outside:"+r.id&&/^tt\d+$/.test(r.id));
+   const r=discoverTasteApi?.choose(choices,discoverTaste,new Set())||choices[0];
+   if(r){const im=await nativeBridge.metadataRequest("https://images.metahub.space/background/medium/"+r.id+"/img","image");if(im.ok&&/^image\/(jpeg|png|webp)$/.test(im.mime)){
+    return {key:"outside:"+r.id,selection:{local:null,name:String(r.name),year:String(r.releaseInfo||r.year||"").slice(0,4),genres:Array.isArray(r.genres)?r.genres:[],description:String(r.description||"").slice(0,550),kind,imdbId:r.id},blob:new Blob([im.bytes],{type:im.mime})};
+   }}
+  }catch(_){}
+ }
+ const key=r=>r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+r.id;
+ const pool=metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
+ const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r)));if(!candidates.length)return null;
+ const start=id==="resume"||id==="next"?0:Math.floor(Math.random()*candidates.length);
+ for(let i=0;i<Math.min(8,candidates.length);i++){
+  const r=candidates[(start+i)%candidates.length],isTV=r.kind==="tv",d=cinemaDetails(r);
+  let art=null;for(const artKey of [backdropKey(r,isTV?"series":"item"),artId(r,isTV),r.id]){try{art=await store.artwork(artKey);if(art?.blob)break;}catch(_){}}
+  if(!art?.blob&&!scanning&&!maintaining&&nativeBridge?.metadataRequest&&i===0){try{
+   const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
+   if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}
+  }catch(_){}}
+  if(art?.blob)return {key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art.blob};
+ }
+ return null;
+}
+
 function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections",studioOpen=Boolean($("dkStudio")?.open);
  const start=homePage==="start"&&!live&&!studioOpen;
  n.main.classList.toggle("dk-start-active",start);n.shell.classList.toggle("dk-start-shell",start);
- if(start&&!$("dkExperimental")&&window.DKExperimental)window.DKExperimental.open({mount:n.main,launch:id=>id==="dkNavStudio"?openStudio("video"):$(id)?.click(),getLive:()=>({dkSidebarServer:jfLast?.state||"Unknown"})});
+ if(start&&!$("dkExperimental")&&window.DKExperimental)window.DKExperimental.open({mount:n.main,launch:id=>id==="dkNavStudio"?openStudio("video"):$(id)?.click(),getLive:()=>({dkSidebarServer:jfLast?.state||"Unknown"}),getMedia:metroMedia,openMedia:openDiscoverDetails});
  if(!start)$("dkExperimental")?.dkDispose?.();
  n.shell.classList.toggle("dk-cinema-home",home&&!live&&!studioOpen);n.shell.classList.toggle("dk-cinema-watch",watch&&!live&&!studioOpen);
  n.syncViewSwitches();

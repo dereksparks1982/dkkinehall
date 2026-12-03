@@ -1,3 +1,10 @@
+## 1.115.0 — Metro Home and radio continuity
+
+- Full-window Home, persistent tile drag/resize, collision reflow and direct media details.
+- Stable wall-clock radio schedule for an unchanged station rotation; graphite player accents.
+- MySpace-inspired HTML/CSS customisation roadmap; no upstream Metro 11 source copied because no licence is declared.
+- Source-level geometry and phase assertions passed; Electron installation and hardware playback not tested here.
+
 # DK Kinehall 1.114.0 Home, Library and unified DVR Centre
 
 Promote the tile workspace to default embedded Home; preserve previous Home shelves and storage as Library. Remove Experimental and standalone Studio sidebar entries. Migrate saved tile layout; arbitrary tile colours, independent sidebar Home colour/size. DVR Centre exposes downloads/recordings and five editing workspaces with existing engines/projects; switching workspaces releases session-only preview resources. Add Midnight Sapphire default and three optional palettes, theme-matched spectrum and original three-note startup chime (autoplay may defer until first input). Avoid unnecessary favorite render, preserve scroll when filtered views refresh. Targeted verified Farouk Omar filename and 1962 title-year handling; existing records require metadata refresh, manual locks preserved. Source syntax and pure fixtures checked, installed UI/audio not executed. No local update or tag through connector.

@@ -29,7 +29,7 @@
   const from=Math.floor(Date.now()/1800000)*1800+offset*3600,to=from+7200;
   const btn=(label,fn,cls="dk-classic-button")=>{const b=element("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;};
   const root=element("section","dk-classic-guide"),head=element("header","dk-classic-top"),details=element("div","dk-classic-details"),nav=element("div","dk-classic-nav"),slots=element("div","dk-classic-times"),list=element("div","dk-classic-rows");
-  root.setAttribute("aria-label",t("Programme grid guide","Таблица телепрограммы"));
+  const radio=rows.length>0&&rows.every(row=>row.radio);if(radio)root.classList.add("dk-radio-classic");root.setAttribute("aria-label",radio?"Radio schedule grid":t("Programme grid guide","Таблица телепрограммы"));
   nav.append(btn(t("◀ Earlier","◀ Раньше"),()=>onShift(-2)),btn(t("Now","Сейчас"),()=>onShift(0)),btn(t("Later ▶","Позже ▶"),()=>onShift(2)));
   head.append(details,nav);
   slots.append(element("strong","dk-classic-date",new Date(from*1000).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})));
@@ -39,10 +39,10 @@
    details.replaceChildren();
    const description=element("div","dk-classic-copy"),controls=element("div","dk-classic-actions");
    description.append(element("small","dk-classic-channel-label",[o.sourceLabel?.(row),row.number,row.name].filter(Boolean).join(" · ")),
-    element("strong","dk-classic-programme-title",row.guidePending?"Checking local media…":row.offAir?"Off Air":event?.title||row.name),
+    element("strong","dk-classic-programme-title",row.guidePending?"Checking local media…":row.offAir?"Off Air":radio?row.name:event?.title||row.name),
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
-   if(event?.desc)description.append(element("p","dk-classic-description",event.desc));
-   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>Date.now()/1000&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
+   if(event?.desc&&!radio)description.append(element("p","dk-classic-description",event.desc));
+   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":radio?"Listen Live":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>Date.now()/1000&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
@@ -56,11 +56,11 @@
    const rowKey=key(row),line=element("div","dk-classic-row"+(row.kind==="virtual"?" dk-classic-local":"")+(row.offAir?" dk-classic-off-air":""));
    const station=btn("",()=>choose(row,null,station),"dk-classic-station");
    const logo=element("span","dk-classic-logo");attachLogo(logo,row);
-   station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",row.name+" · "+(o.sourceLabel?.(row)||"TV")));
+   station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",radio?row.name:row.name+" · "+(o.sourceLabel?.(row)||"TV")));
    station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>play(row));
    const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
    for(const part of segments(events,from,to)){
-    const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
+    const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":radio&&event?row.name:event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
     cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";if(event&&event.start<=Date.now()/1000&&event.end>Date.now()/1000)cell.classList.add("dk-classic-now");
     cell.title=row.offAir?"Off Air — no matching media":event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
     cell.addEventListener("dblclick",()=>play(row));

@@ -1583,7 +1583,7 @@
   radioWikiButton.addEventListener("click",event=>{event.stopPropagation();openStationWiki();});
   radioDisplay.addEventListener("click",event=>{event.stopPropagation();cancelVideoClick();revealControls();});
   radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
-  const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
+  const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(item?.networkTransport==="virtual"&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
    radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);if(!on)return;radioWikiButton.hidden=!item.radioWiki;

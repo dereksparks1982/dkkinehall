@@ -71,7 +71,8 @@ function logo(row){
 }
 const entryKey=row=>row.kind==="virtual"?"virtual:"+row.id:row.kind==="atsc"?"atsc:"+row.device+":"+row.number:row.kind==="tuner"?"tuner:"+row.host+":"+row.number:"url:"+row.url;
 const isSaved=row=>row.radio?!!window.DKCollections?.radioHas(row.id):saved.some(x=>entryKey(x)===entryKey(row));
-let radioNetworkFilter=read("dk-kinehall.radio.network.v1",""),radioTabs=null,radioHardware=null;
+let radioNetworkFilter=read("dk-kinehall.radio.network.v1",""),radioTabs=null,radioHardware=null,radioSettings=null,radioSettingsButton=null;
+function openRadioSettings(){if(radioSettings&&!radioSettings.open){paintVirtualList();radioSettings.showModal();}}
 const radioMatches=row=>radioNetworkFilter==="@favorites"?isSaved({...row,radio:true}):radioNetworkFilter==="@amfm"?false:!radioNetworkFilter||row.network===radioNetworkFilter;
 const radioSort=(a,b)=>Number(!!a.offAir)-Number(!!b.offAir)||Number(a.number)-Number(b.number);
 const radioWiki=row=>/^GTA (?:V|Vice City)$/.test(row.network||"");
@@ -224,7 +225,7 @@ function render(){
  grid.classList.toggle("dk-live-list",guideMode==="list");
  for(const choice of panel.querySelectorAll(".dk-guide-view-mode"))
   choice.setAttribute("aria-pressed",String(choice.dataset.guideView===guideMode));
- if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?(!virtualState?"Loading your saved My TV channels…":query?"No matching My TV channels.":"Create a channel from your indexed movies and shows."):mode==="radio"?(radioNetworkFilter==="@amfm"?"Choose an AM/FM receiver above.":radioNetworkFilter==="@favorites"?"No favorite radio stations yet.":"No stations in this network yet."):mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
+ if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?(!virtualState?"Loading your saved My TV channels…":query?"No matching My TV channels.":"Create a channel from your indexed movies and shows."):mode==="radio"?(radioNetworkFilter==="@amfm"?"Choose an AM/FM receiver in Radio Settings.":radioNetworkFilter==="@favorites"?"No favorite radio stations yet.":"No stations in this network yet."):mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
  if(guideMode==="grid"&&window.DKClassicGuide){
   window.DKClassicGuide.render({grid,rows,programmes:programRows,attachLogo,play,schedule:showSchedule,
    key:entryKey,isSaved,sourceLabel:sourceType,
@@ -242,20 +243,20 @@ function render(){
  }
  const frag=document.createDocumentFragment();
  for(const row of rows){
-  const card=el("article","dk-live-card"),identity=el("div","dk-live-identity"),art=el("div","dk-live-art"),name=el("div","dk-live-name");
+  const card=el("article","dk-live-card"+(row.radio?" dk-radio-card":"")),identity=el("div","dk-live-identity"),art=el("div","dk-live-art"),name=el("div","dk-live-name");
   attachLogo(art,row);
   const channelTitle=el("strong","dk-live-channel-title",row.name);channelTitle.title=row.name;name.append(channelTitle);
   const location=row.kind==="virtual"?(row.guidePending?"Checking media":row.offAir?"Off Air":row.network||"My TV"):row.region&&builtin?.states?.[row.region]?flag("US")+" "+builtin.states[row.region]:row.country?flag(row.country)+" "+countryLabel(row.country):row.kind==="url"?tr("Country unknown","Страна неизвестна"):tr("Local tuner","Местный тюнер");
-  const locationText=[sourceType(row),row.number,location].filter(Boolean).join(" · ");
+  const locationText=[row.radio?"":sourceType(row),row.number,location].filter(Boolean).join(" · ");
   const countryLine=el("small","dk-live-country",locationText);countryLine.title=locationText;name.append(countryLine);
   const details=[(row.categories||[]).map(categoryName).join(", "),(row.languages||[]).map(languageName).join(", ")].filter(Boolean).join(" · ");
-  if(details){const detailLine=el("small","dk-live-details",details);detailLine.title=details;name.append(detailLine);}
+  if(details&&!row.radio){const detailLine=el("small","dk-live-details",details);detailLine.title=details;name.append(detailLine);}
   if(row.kind==="url"){const badge=el("small","dk-live-check");paintCheck(badge,checks.get(row.url));name.append(badge);observeCheck(card,row.url,badge);}
   const star=el("button","dk-live-small dk-live-save");star.type="button";paintSavedStar(star,row);star.addEventListener("click",()=>saveRow(row,star));
   identity.append(art,name,star);
   const {current,next}=guideInfo(row);
-  const info=el("div","dk-live-programs");if(row.guidePending)info.append(el("strong","dk-live-muted","Checking local media…"));else if(row.offAir)info.append(el("strong","dk-live-muted","Off Air — no matching media"));else info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
-  const watch=button(row.guidePending?"Checking media…":row.offAir?"Off Air":"Watch Live","Смотреть",()=>void play(row),"dk-live-small dk-live-watch");watch.disabled=!!(row.offAir||row.guidePending);
+  const info=el("div","dk-live-programs");if(row.guidePending)info.append(el("strong","dk-live-muted","Checking local media…"));else if(row.offAir)info.append(el("strong","dk-live-muted","Off Air — no matching media"));else if(row.radio){const label=el("strong","dk-radio-now",current?.title||"On Air");label.title=current?.title||"On Air";info.append(label);}else info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
+  const watch=button(row.guidePending?"Checking media…":row.offAir?"Off Air":row.radio?"Listen Live":"Watch Live","Смотреть",()=>void play(row),"dk-live-small dk-live-watch");watch.disabled=!!(row.offAir||row.guidePending);
   const actions=el("div","dk-live-card-actions");actions.append(watch,button("Schedule","Расписание",()=>showSchedule(row)));if(row.radio&&radioWiki(row))actions.append(button("Station Wiki","Station Wiki",()=>openRadioWiki(row)));
   if(!row.radio){const record=button("Record","Запись",()=>showRecord(row));record.disabled=row.kind!=="url";actions.append(record);}
   card.append(identity,info,actions);frag.append(card);
@@ -370,13 +371,14 @@ function myTVMark(row){
  return svg;
 }
 const radioArtCache=new Map(),radioArtPending=new Map();
+const validRadioArt=src=>typeof src==="string"&&src.length<400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
 function attachLogo(art,row){
  if(row.kind==="virtual"&&row.radio&&row.id){
   const cacheKey=[row.id,row.name,row.artworkRevision||""].join(":");
   const fallback=myTVMark(row);if(fallback)art.replaceChildren(fallback);
-  const paint=src=>{if(!/^data:image\/(?:png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src)||src.length>400000)return;const img=el("img");img.alt="";img.src=src;img.onerror=()=>{if(fallback)art.replaceChildren(fallback);};art.replaceChildren(img);};
-  if(radioArtCache.has(cacheKey))paint(radioArtCache.get(cacheKey));
-  else {if(!radioArtPending.has(cacheKey)){const pending=Promise.resolve(bridge.virtualTV("radio-artwork",row.id)).then(src=>{if(typeof src==="string"&&src.length<400000&&src.startsWith("data:image/png;")){radioArtCache.set(cacheKey,src);while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);}return src;}).finally(()=>radioArtPending.delete(cacheKey));radioArtPending.set(cacheKey,pending);}radioArtPending.get(cacheKey).then(src=>{if(art.isConnected&&typeof src==="string")paint(src);}).catch(()=>{});}
+  const paint=src=>{if(!validRadioArt(src))return;const img=el("img");img.alt="";img.src=src;img.onerror=()=>{if(fallback)art.replaceChildren(fallback);};art.replaceChildren(img);};
+  const cached=radioArtCache.get(cacheKey);if(cached){paint(cached.src);if(Date.now()-cached.at<cached.ttl)return;}
+  if(!radioArtPending.has(cacheKey)){const pending=Promise.resolve().then(()=>bridge.virtualTV("radio-artwork",row.id)).then(src=>{if(validRadioArt(src)){radioArtCache.set(cacheKey,{src,at:Date.now(),ttl:src.startsWith("data:image/svg+xml;")?60000:3600000});while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);}return src;}).finally(()=>radioArtPending.delete(cacheKey));radioArtPending.set(cacheKey,pending);}radioArtPending.get(cacheKey).then(src=>{if(art.isConnected&&validRadioArt(src))paint(src);}).catch(()=>{});
   return;
  }
  const mark=myTVMark(row);if(mark){art.replaceChildren(mark);return;}
@@ -406,7 +408,7 @@ function pumpLogos(){
   }).catch(()=>{if(job.alternate&&job.alternate!==job.url&&job.generation===logoGeneration)logoQueue.push({...job,url:job.alternate,alternate:null});}).finally(()=>{logoBusy--;pumpLogos();});
  }
 }
-function clearWork(){workspace.replaceChildren();virtualList=null;radioTabs=null;radioHardware=null;}
+function clearWork(){if(radioSettings){if(radioSettings.open)radioSettings.close();radioSettings.remove();radioSettings=null;}workspace.replaceChildren();virtualList=null;radioTabs=null;radioHardware=null;}
 function makeInput(type,en,russian){const input=el("input","dk-live-input");input.type=type;input.placeholder=tr(en,russian);input.setAttribute("aria-label",tr(en,russian));return input;}
 async function loadAllAntenna(){
  if(allAntennaPending||atscRunning||busy||!bridge.liveTvLocalTuners||!bridge.liveTvAtscRun)return;
@@ -811,9 +813,9 @@ function paintRadioTabs(){
  if(!radioTabs||mode!=="radio")return;
  const networks=[...new Set((virtualState?.channels||[]).filter(c=>c.kind==="radio").map(c=>c.network||"Personal Radio"))].sort();
  if(virtualState?.scope==="radio"&&radioNetworkFilter&&!["@favorites","@amfm",...networks].includes(radioNetworkFilter))radioNetworkFilter="";
- radioTabs.replaceChildren();for(const [id,label] of [["","All Stations"],["@favorites","Favorites"],...networks.map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
+ radioTabs.replaceChildren();for(const [id,label] of [["","All Stations"],["@favorites","Favorites"],...networks.map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
  if(radioNetworkFilter==="GTA Vice City")radioTabs.append(button("Network Source","Network Source",()=>void bridge.virtualTV("radio-network-source","GTA Vice City").catch(e=>report(String(e.message||e),"Source unavailable"))));
- if(radioHardware){radioHardware.hidden=radioNetworkFilter!=="@amfm"&&radioNetworkFilter!=="";if(radioNetworkFilter==="@amfm")radioHardware.open=true;}
+ if(radioHardware){radioHardware.hidden=false;if(radioNetworkFilter==="@amfm")radioHardware.open=true;}
 }
 function paintVirtualList(){
  if(!virtualList)return;
@@ -856,11 +858,11 @@ function hardwareRadioPanel(){
 }
 function showVirtual(radio=false){
  if(!radio){serial++;clearTimeout(startupTimer);startupTimer=null;guideFollowup=false;search.value="";report("Loading your saved My TV channels…","Loading your saved My TV channels…");}
- clearWork();mode=radio?"radio":"virtual";syncTabs();country="";categoryFilter="";languageFilter="";search.value="";guideSelected=null;guideShift=0;guideMode="grid";
+ clearWork();mode=radio?"radio":"virtual";syncTabs();country="";categoryFilter="";languageFilter="";search.value="";guideSelected=null;guideShift=0;guideMode=radio?read("dk-kinehall.radio.guide-mode.v1","list"):"grid";if(!["grid","list","cards"].includes(guideMode))guideMode=radio?"list":"grid";
  if(virtualState?.scope!==(radio?"radio":"tv")){virtualState=null;virtualRows=[];virtualPrograms=new Map();}
- if(radio){radioTabs=el("div","dk-live-tiles dk-radio-network-tabs");radioTabs.setAttribute("aria-label","Radio networks");workspace.append(radioTabs);radioHardware=hardwareRadioPanel();workspace.append(radioHardware);paintRadioTabs();}
+ if(radio){radioTabs=el("div","dk-live-tiles dk-radio-network-tabs");radioTabs.setAttribute("aria-label","Radio networks");workspace.append(radioTabs);radioHardware=hardwareRadioPanel();radioSettings=el("dialog","dk-radio-settings");const settingsTitle=el("h2","","Radio Settings"),closeSettings=button("Close","Close",()=>radioSettings?.close());const settingsHead=el("div","dk-radio-settings-head");settingsHead.append(settingsTitle,closeSettings);radioSettings.append(settingsHead,radioHardware);document.body.append(radioSettings);paintRadioTabs();}
  const management=el("details","dk-my-tv-management");management.append(el("summary","",radio?"Manage My Radio stations":"Manage My TV channels"));
-  const controls=el("div","dk-my-tv-controls");management.append(controls);workspace.append(management);
+  const controls=el("div","dk-my-tv-controls");management.append(controls);if(radio){management.open=true;radioSettings.append(management);}else workspace.append(management);
   controls.append(el("p","dk-live-muted",
   radio?"Drop recordings into their station folder or the network folder in Videos/Stations. Completed recordings are detected automatically. Empty stations appear Off Air.":"Automatic and custom rotations. Empty channels appear Off Air."));
  const form=el("form","dk-virtual-editor");
@@ -948,16 +950,16 @@ function init(){
  cat.addEventListener("change",()=>{categoryFilter=cat.value;render();});lang.addEventListener("change",()=>{languageFilter=lang.value;render();});
  const available=el("input");available.type="checkbox";const availabilityLabel=el("label","dk-live-small");availabilityLabel.append(available,el("span","",tr("Responding sources (not guaranteed)","Отвечающие источники (без гарантии)")));
  available.addEventListener("change",()=>{availableOnly=available.checked;render();});
- const gridChoice=button("Grid Guide","Таблица",()=>{guideMode="grid";write("dk-kinehall.live.guide-mode.v1",guideMode);render();}),
-  cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write("dk-kinehall.live.guide-mode.v1",guideMode);render();}),
-  listChoice=button("Channel List","Channel List",()=>{guideMode="list";write("dk-kinehall.live.guide-mode.v1",guideMode);render();});
+ const gridChoice=button("Grid Guide","Таблица",()=>{guideMode="grid";write(mode==="radio"?"dk-kinehall.radio.guide-mode.v1":"dk-kinehall.live.guide-mode.v1",guideMode);render();}),
+  cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write(mode==="radio"?"dk-kinehall.radio.guide-mode.v1":"dk-kinehall.live.guide-mode.v1",guideMode);render();}),
+  listChoice=button("Channel List","Channel List",()=>{guideMode="list";write(mode==="radio"?"dk-kinehall.radio.guide-mode.v1":"dk-kinehall.live.guide-mode.v1",guideMode);render();});
  gridChoice.classList.add("dk-guide-view-mode");cardsChoice.classList.add("dk-guide-view-mode");listChoice.classList.add("dk-guide-view-mode");gridChoice.dataset.guideView="grid";cardsChoice.dataset.guideView="cards";listChoice.dataset.guideView="list";
  guideSource=el("select","dk-live-input");guideSource.setAttribute("aria-label","Channel source");for(const [id,label] of [["all","All sources"],["Antenna","Antenna"],["IPTV","IPTV"],["My TV","My TV"]]){const o=el("option","",label);o.value=id;guideSource.append(o);}
  guideSource.addEventListener("change",()=>{allSource=guideSource.value;categoryFilter="";languageFilter="";render();void autoGuide();});
  guidePager=el("div","dk-guide-pager");const turnPage=delta=>{guidePage=Math.max(0,guidePage+delta);guideSelected=null;const old=grid.querySelector(".dk-classic-rows");if(old)old.scrollTop=0;grid.scrollTop=0;render();if(tvActive())void autoGuide();};
  guidePager.append(button("◀ Previous","Previous",()=>turnPage(-1)),el("span",""),button("Next ▶","Next",()=>turnPage(1)));guideCoverage=el("span","dk-live-muted dk-guide-coverage");
  guideBar.append(heading,gridChoice,cardsChoice,listChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),button("Refresh Guide","Refresh Guide",()=>{if(mode==="virtual"||mode==="radio")void loadVirtual();else if(mode==="all"){void loadVirtual();void autoGuide(true);}else void autoGuide(true);}),cat,lang,availabilityLabel,guideSource,guidePager,guideCoverage);
- const searchRow=el("div","dk-live-page-search");searchRow.append(search);grid=el("div","dk-live-grid");panel.append(notice,searchRow,top,workspace,guideBar,grid);
+ const searchRow=el("div","dk-live-page-search");radioSettingsButton=button("⚙ Radio Settings","Radio Settings",openRadioSettings,"dk-radio-settings-button");radioSettingsButton.hidden=true;searchRow.append(search,radioSettingsButton);grid=el("div","dk-live-grid");panel.append(notice,searchRow,top,workspace,guideBar,grid);
  $("libraryStatus").after(panel);
  fetch("./assets/channel_logos/manifest.json").then(r=>r.json()).then(m=>{logoFiles=m.files.map(x=>x.name);if(active)render();}).catch(()=>{});
  // File URLs may not support fetch in Chromium; the embedded manifest fallback
@@ -967,7 +969,7 @@ function init(){
  setInterval(()=>{if(active&&(programs.size||broadcastPrograms.size))render();},60000);
  setInterval(()=>void refreshRadioFolders(),10000);
 }
-function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected",String(mode!=="radio"));$("libraryRadio")?.setAttribute("aria-selected",String(mode==="radio"));panel?.classList.toggle("dk-radio-page",mode==="radio");if(search){search.placeholder=mode==="radio"?"Search stations":"Search channels";search.setAttribute("aria-label",search.placeholder);}}
+function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected",String(mode!=="radio"));$("libraryRadio")?.setAttribute("aria-selected",String(mode==="radio"));panel?.classList.toggle("dk-radio-page",mode==="radio");if(radioSettingsButton)radioSettingsButton.hidden=mode!=="radio";if(search){search.placeholder=mode==="radio"?"Search stations":"Search channels";search.setAttribute("aria-label",search.placeholder);}}
 function open(page="tv"){
  window.DKDVR?.close();
  init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");
@@ -982,7 +984,7 @@ function open(page="tv"){
  guideRefreshTimer=setInterval(()=>{if(active){render();if(mode==="virtual"||mode==="all")void loadVirtual();if(mode!=="radio"&&mode!=="virtual")void autoGuide();}},5*60*1000);
 }
 
-function close(){if(!active)return;clearTimeout(startupTimer);startupTimer=null;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");$("libraryRadio")?.setAttribute("aria-selected","false");panel.classList.remove("dk-radio-page");}
+function close(){if(!active)return;clearTimeout(startupTimer);startupTimer=null;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;if(radioSettings?.open)radioSettings.close();panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");$("libraryRadio")?.setAttribute("aria-selected","false");panel.classList.remove("dk-radio-page");}
 window.addEventListener("dk-radio-favorites-changed",()=>{if(active&&mode==="radio"&&radioNetworkFilter==="@favorites"){render();paintVirtualList();}});
 window.DKLiveTV={open,close,syncTabs,isRadio:()=>active&&mode==="radio"};
 })();

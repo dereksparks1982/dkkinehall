@@ -183,7 +183,7 @@ async function putBatch(table,rows){
           lastPlayed:live.lastPlayed||0,completed:!!live.completed,continueHidden:!!live.continueHidden,watchedSeconds:live.watchedSeconds,sequenceStartedAt:live.sequenceStartedAt,continueSelectedAt:live.continueSelectedAt,watchResetAt:live.watchResetAt,watchedChangedAt:live.watchedChangedAt}:row);
       };
     }
-    tx.oncomplete=resolve;
+    tx.oncomplete=()=>resolve();
     tx.onabort=()=>reject(tx.error||new Error("Library save failed"));
   });
 }
@@ -261,7 +261,7 @@ async function removeFolder(id) {
       tx.objectStore("entries").delete(entry.id);
       tx.objectStore("art").delete(entry.id);
     }
-    tx.oncomplete=resolve;
+    tx.oncomplete=()=>resolve();
     tx.onabort=()=>reject(tx.error||new Error("Unable to remove folder"));
   });
   changed({folders:true,entries:true});
@@ -306,7 +306,7 @@ async function repairGoldenGun(){
         }
         cursor.continue();
       };
-      tx.oncomplete=resolve;
+      tx.oncomplete=()=>resolve();
       tx.onabort=()=>reject(tx.error||new Error("Movie metadata repair failed"));
     });
   })().catch(error=>{goldenGunRepair=null;throw error;});
@@ -561,7 +561,7 @@ async function applyNativeScope(sources){
   await new Promise((resolve,reject)=>{
    const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries");
    for(const id of ids.slice(i,i+80)){const req=table.get(id);req.onsuccess=()=>{if(!req.result)return;const patch=scopePatch(req.result,sources);if(patch){table.put(patch);count++;}};}
-   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not apply library folders"));
+   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not apply library folders"));
   });
   if(i+80<ids.length)await yieldControl();
  }
@@ -580,7 +580,7 @@ async function resetNativeLibrary(kind,keepHistory){
      cursor.update({...saved,resetArchived:true,missing:true,scopeExcluded:!!row.scopeExcluded});
     }else cursor.delete();
    }cursor.continue();
-  };tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Library reset failed"));
+  };tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Library reset failed"));
  });
  changed({entries:true,native:true,libraryReset:true,keepHistory:!!keepHistory,kind,removed});return removed;
 }
@@ -747,7 +747,7 @@ async function mergeNativeRows(old,target,candidate=null){
         oldArt.onsuccess=transfer;newArt.onsuccess=transfer;didMerge=true;
       };
       a.onsuccess=combine;b.onsuccess=combine;
-      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Library reconciliation failed"));
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Library reconciliation failed"));
     });
 
  return didMerge;
@@ -757,7 +757,7 @@ async function setUnavailable(id,value){
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),entries=tx.objectStore("entries"),request=entries.get(id);
   request.onsuccess=()=>{const row=request.result;if(!row||row.source!=="native")return;result={...row,unavailable:!!value,...(!value?{missing:false}:{})};entries.put(result);};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not update availability"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not update availability"));
  });
  if(result)changed({entries:true,id});return result;
 }
@@ -781,7 +781,7 @@ async function emptyTrash(confirmedIds=[]){
         const request=entries.get(id);
         request.onsuccess=()=>{if(request.result?.source==="native"){entries.delete(id);art.delete(id);removed++;}};
       }
-      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Empty Trash failed"));
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Empty Trash failed"));
     });
   }
   if(removed)changed({entries:true,native:true});
@@ -802,7 +802,7 @@ async function hideEntry(id){
         completed:row.completed,watchedSeconds:row.watchedSeconds,sequenceStartedAt:row.sequenceStartedAt,continueSelectedAt:row.continueSelectedAt,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true});
       tx.objectStore("art").delete(id);hidden=true;
     };
-    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Remove from library failed"));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Remove from library failed"));
   });
   if(hidden)changed({entries:true,id});return hidden;
 }
@@ -814,7 +814,7 @@ async function removeEntry(id){
     const tx=db.transaction(["entries","art"],"readwrite");
     tx.objectStore("entries").delete(id);
     tx.objectStore("art").delete(id);
-    tx.oncomplete=resolve;
+    tx.oncomplete=()=>resolve();
     tx.onabort=()=>reject(tx.error||new Error("Unable to remove library entry"));
   });
   changed({entries:true,id});
@@ -861,7 +861,7 @@ async function markContinueSelected(id,observedAt=Date.now()){
   const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries"),req=object.get(id);
   req.onsuccess=()=>{const row=req.result;if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
    object.put({...row,continueSelectedAt:Math.max(Number(row.continueSelectedAt)||0,observedAt)});saved=true;};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not record selection"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not record selection"));
  });
  if(saved)changed({progress:true,id});return saved;
 }
@@ -871,7 +871,7 @@ async function markPlaybackStarted(id,observedAt=Date.now()){
   const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries"),req=object.get(id);
   req.onsuccess=()=>{const row=req.result;if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
    object.put({...row,sequenceStartedAt:Math.max(Number(row.sequenceStartedAt)||0,observedAt),lastPlayed:Math.max(Number(row.lastPlayed)||0,observedAt),continueHidden:false});saved=true;};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not record playback start"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not record playback start"));
  });
  if(saved)changed({progress:true,id});return saved;
 }
@@ -881,7 +881,7 @@ async function setContinueHidden(id,hidden=true){
     const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries");
     const request=object.get(id);
     request.onsuccess=()=>{const row=request.result;if(!row)return;object.put({...row,continueHidden:!!hidden});saved=true;};
-    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not update Continue Watching"));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not update Continue Watching"));
   });
   if(saved)changed({progress:true,id});
   return saved;
@@ -901,7 +901,7 @@ async function setWatched(ids,watched){
         saved++;
       };
     }
-    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not save watched status"));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not save watched status"));
   });
   if(saved)changed({progress:true,watched:true,ids:unique});
   return saved;
@@ -938,7 +938,7 @@ async function updateProgress(id,position,duration,completed=false,playedDelta=0
         ...(standalone?{watchedSeconds:Math.min(10,prior+delta),watchedChangedAt:done&&!row.completed?Date.now():row.watchedChangedAt}: {})});
       saved=true;
     };
-    tx.oncomplete=resolve;
+    tx.oncomplete=()=>resolve();
     tx.onabort=()=>reject(tx.error||new Error("Playback history could not be saved"));
   });
   if(saved)changed({progress:true,id});
@@ -1013,7 +1013,7 @@ async function updateMetadata(id,{episodeTitle,episodeDetails,movieTitle,movieYe
       }else return;
       changedRow=true;
     };
-    tx.oncomplete=resolve;
+    tx.oncomplete=()=>resolve();
     tx.onabort=()=>reject(tx.error||new Error("Episode metadata save failed"));
   });
   if(changedRow)changed({metadata:true,id});
@@ -1039,7 +1039,7 @@ async function applyVerifiedClassification(snapshot,match){
     ...((changedKind||changedEpisode)?{jellyfinIdentity:null,manualMatch:null,movieMetadataVerified:false,movieDetails:null,movieProvider:null,metadataVerified:false,episodeDetails:null,episodeDescription:null}:{})});
    saved=true;
   };
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Classification update failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Classification update failed"));
  });
  if(saved)changed({entries:true,id:snapshot.id});return saved;
 }
@@ -1059,7 +1059,7 @@ async function reclassifyNative(id,fields){
    s.put({...row,...info,manualClassification:info,verifiedClassification:null,classificationReview:false,manualMatch:null,manualFields:null,localizations:null,jellyfinIdentity:null,
     movieMetadataVerified:false,movieDetails:null,movieProvider:null,metadataVerified:false,episodeDetails:null,episodeDescription:null});
    saved=true;};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Classification save failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Classification save failed"));
  });
  if(saved)changed({entries:true,metadata:true,id});return saved;
 }
@@ -1083,7 +1083,7 @@ async function editLocalMetadata(id,fields,unlock=false){
       else return;
       saved=true;
     };
-    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Metadata edit failed"));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Metadata edit failed"));
   });
   if(saved)changed({metadata:true,id});return saved;
 }
@@ -1111,7 +1111,7 @@ async function saveHierarchyMetadata(key,record,manual=false,unlock=false){
       }
       s.put({id,record:next,manual:false,manualFields:locks,updatedAt:Date.now()});saved=true;
     };
-    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Hierarchy metadata save failed"));
+    tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Hierarchy metadata save failed"));
   });
   if(saved)changed({hierarchy:true,key});return saved;
 }
@@ -1146,7 +1146,7 @@ async function savePersonCache(id,kind,name,value){
   req.onsuccess=()=>{const cur=req.result;if(cur){if(cur.key!==key)rows.push({id:cur.key,bytes:cur.value.bytes,updatedAt:cur.value.updatedAt});cur.continue();return;}
    a.put(row);for(const id of personCacheEvictions(rows))a.delete(id);
   };
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Person cache write failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Person cache write failed"));
  });
  return true;
 }
@@ -1171,7 +1171,7 @@ async function advanceScanJournal(key,token,cursor,finished=false){
  return new Promise((resolve,reject)=>{
   const tx=db.transaction("art","readwrite"),table=tx.objectStore("art"),req=table.get(id+":cursor");
   req.onsuccess=()=>{const job=req.result;if(job?.token!==token)return;if(finished){table.delete(id);table.delete(id+":cursor");}else table.put({id:id+":cursor",token,cursor:Math.max(job.cursor||0,cursor)});};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Scan checkpoint failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Scan checkpoint failed"));
  });
 }
 
@@ -1186,7 +1186,7 @@ async function recordDuplicateEvidence(snapshot,evidence){
   req.onsuccess=()=>{const r=req.result;if(!r||r.missing||r.unavailable||excludedDiscovery(r)||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified||r.fileNode!==snapshot.fileNode||r.volumeIdentity!==snapshot.volumeIdentity)return;
    const stamp=JSON.stringify([r.nativePath,r.size,r.modified,r.fileNode||null,r.volumeIdentity||null]),old=r.duplicateEvidence?.stamp===stamp?r.duplicateEvidence:{stamp};
    table.put({...r,duplicateEvidence:{...old,[evidence.stage]:evidence.stage==="quality"?q:evidence.hash}});saved=true;};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Duplicate evidence save failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Duplicate evidence save failed"));
  });return saved;
 }
 const duplicateHistoryTime=r=>Math.max(0,...["lastPlayed","watchedChangedAt","watchResetAt","sequenceStartedAt","continueSelectedAt"].map(k=>Number(r[k])||0));
@@ -1206,7 +1206,7 @@ async function inheritDuplicateHistory(target,source){
    patch.duration=duration;patch.position=Math.max(0,Math.min(Number(from.position)||0,duration||Infinity));if(patch.completed)patch.position=0;
    table.put(patch);result=patch;
   };
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Duplicate history handoff failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Duplicate history handoff failed"));
  });return result;
 }
 async function recordScanAttempt(snapshot,field,at){
@@ -1215,7 +1215,7 @@ async function recordScanAttempt(snapshot,field,at){
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),req=table.get(snapshot.id);
   req.onsuccess=()=>{const r=req.result;if(!r||r.userHidden||r.missing||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified)return;table.put({...r,[field]:at,...(field==="categoryScanAt"?{categoryPending:false}:{})});saved=true;};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Scan timestamp save failed"));
+  tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Scan timestamp save failed"));
  });
  return saved;
 }
@@ -1250,12 +1250,12 @@ async function saveArtwork(id,blob,credit="",manual=false){
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(["entries","art"],"readwrite"),request=tx.objectStore("entries").get(id),a=tx.objectStore("art");
       request.onsuccess=()=>{if(request.result&&!request.result.userHidden){const prior=a.get(id);prior.onsuccess=()=>{if(prior.result?.manual&&!manual)return;a.put({id,blob,credit,manual:!!manual,updatedAt:Date.now()});saved=true;};}};
-      tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Artwork save failed"));
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Artwork save failed"));
     });
     if(!saved)return false;
   }else{
     const db=await open();let saved=false;
-    await new Promise((resolve,reject)=>{const tx=db.transaction("art","readwrite"),a=tx.objectStore("art"),prior=a.get(id);prior.onsuccess=()=>{if(prior.result?.manual&&!manual)return;a.put({id,blob,credit,manual:!!manual,updatedAt:Date.now()});saved=true;};tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Artwork save failed"));});
+    await new Promise((resolve,reject)=>{const tx=db.transaction("art","readwrite"),a=tx.objectStore("art"),prior=a.get(id);prior.onsuccess=()=>{if(prior.result?.manual&&!manual)return;a.put({id,blob,credit,manual:!!manual,updatedAt:Date.now()});saved=true;};tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Artwork save failed"));});
     if(!saved)return false;
   }
   changed({artwork:true,id});

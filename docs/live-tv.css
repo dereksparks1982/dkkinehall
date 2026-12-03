@@ -216,3 +216,35 @@ html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:0 0 auto;margin:0 auto
 #liveTvPanel>.dk-live-grid>.dk-live-muted{grid-column:1/-1;flex:none;}
 
 #liveTvPanel>.dk-live-page-search{flex:none;padding:6px;display:flex;min-width:0;}#dkLiveSearch{width:100%;min-width:0;box-sizing:border-box;}#liveTvPanel>.dk-live-notice:empty{display:none!important;}
+
+/* Radio-first workspace: management is modal, list is compact, TV is unchanged. */
+#liveTvPanel.dk-radio-page>.dk-live-page-search{gap:7px;align-items:center}
+#liveTvPanel .dk-radio-settings-button{flex:none;white-space:nowrap;min-height:36px;padding:6px 12px;border:1px solid #597391;border-radius:5px;background:#233f65;color:#fff;font-weight:700;cursor:pointer}
+#liveTvPanel .dk-radio-settings-button[hidden]{display:none!important}
+#liveTvPanel.dk-radio-page>.dk-live-workspace{flex:none;max-height:none;overflow:visible;padding:0 6px!important}
+#liveTvPanel.dk-radio-page .dk-radio-network-tabs{display:flex;flex-wrap:wrap;gap:5px;width:100%;margin:0}
+#liveTvPanel.dk-radio-page .dk-radio-network-tabs button{padding:6px 10px;min-height:32px}
+#liveTvPanel.dk-radio-page>.dk-live-guidebar{gap:5px;padding:4px 6px}
+#liveTvPanel.dk-radio-page>.dk-live-guidebar>select,#liveTvPanel.dk-radio-page>.dk-live-guidebar>label{display:none!important}
+#liveTvPanel.dk-radio-page .dk-guide-coverage{display:none}
+#liveTvPanel.dk-radio-page .dk-guide-pager:has(button:first-child:disabled):has(button:last-child:disabled){display:none}
+.dk-radio-settings{box-sizing:border-box;width:min(1000px,94vw);max-height:85vh;overflow:auto;background:#17243b;color:#fff;border:1px solid #728baa;border-radius:8px;padding:16px}
+.dk-radio-settings::backdrop{background:#0009}
+.dk-radio-settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#17243b;z-index:2;padding:5px 0}
+.dk-radio-settings-head h2{margin:0}
+.dk-radio-settings button{color:#fff;background:#233f65;border:1px solid #597391;border-radius:5px;padding:7px 10px;cursor:pointer}
+.dk-radio-settings input,.dk-radio-settings select{color:#fff;background:#10253d;border:1px solid #597391;border-radius:4px;padding:7px;max-width:100%;box-sizing:border-box}
+.dk-radio-settings .dk-my-tv-management{width:100%;box-sizing:border-box;margin:8px 0}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list{gap:3px!important;padding:4px!important}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list>.dk-radio-card{display:grid!important;grid-template-columns:minmax(235px,1.4fr) minmax(100px,1fr) auto!important;min-height:72px!important;height:auto!important;aspect-ratio:auto!important;gap:8px!important;padding:5px 8px!important;align-items:center}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-identity{display:grid;grid-template-columns:88px minmax(0,1fr) 34px!important;align-items:center;gap:8px}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-art{width:88px!important;height:58px!important;aspect-ratio:4/3!important;flex-basis:88px!important}
+#liveTvPanel.dk-radio-page .dk-radio-card .dk-live-art svg{width:100%;height:100%;object-fit:contain}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-programs{display:block!important;min-width:0;overflow:hidden}
+#liveTvPanel.dk-radio-page .dk-radio-now{display:block;font-size:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-card-actions{display:flex!important;flex-wrap:wrap;grid-column:auto;margin:0;gap:4px!important}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-card-actions .dk-live-watch{flex:0 1 auto!important;white-space:nowrap}
+#liveTvPanel.dk-radio-page>.dk-live-grid:not(.dk-classic-active):not(.dk-live-list)>.dk-radio-card{aspect-ratio:auto!important;grid-template-rows:auto auto auto;min-height:0}
+#liveTvPanel.dk-radio-page>.dk-live-grid:not(.dk-classic-active):not(.dk-live-list) .dk-live-art{aspect-ratio:4/3!important}
+@media(max-width:850px){#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list>.dk-radio-card{grid-template-columns:minmax(180px,1fr) auto!important}#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-programs{display:none!important}}
+@media(max-width:560px){#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list>.dk-radio-card{grid-template-columns:minmax(0,1fr)!important}#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-card-actions{justify-content:flex-end}}

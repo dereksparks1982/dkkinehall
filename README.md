@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Radio TV:** Compact station list by default, independent guide preferences, radio settings dialog and improved station artwork compatibility. Scan journal completion no longer sends transaction Events through its worker.
+
 - **Scan controls:** The shared progress banner keeps its red Stop Scan / Stop Repair control at the far right, with the progress bar below.
 
 - **Disc Studio ISO tools:** create ISO9660 data images from a folder, browse contents, extract into a newly created directory, verify readable payload and calculate/compare SHA-256. Uses Ubuntu's optional BSD-licensed libarchive-tools (`bsdtar`); no source files or existing images overwritten. Radio spectrum is red/white/blue, volume feedback centered, local seek requests coalesced with bounded MP4 recovery.
@@ -63,7 +65,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.106.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.107.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

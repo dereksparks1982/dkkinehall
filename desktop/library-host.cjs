@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.97.0";
+const VERSION="1.98.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -4728,6 +4728,82 @@ async function editMedia(event,token,order,opts,id){
  }catch(error){if(conversionJob?.cancelled)return {cancelled:true};throw error;}finally{audioExtractChild=null;audioExtractBusy=false;conversionJob=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}}
 }
 
+// Studio sources are granted only by the native file chooser. Tokens are session-only.
+const studioSources=new Map();
+function studioProbe(file){
+ return new Promise((resolve,reject)=>require("node:child_process").execFile(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist",editInputFormats,"-show_entries","format=duration:stream=codec_type:stream_disposition=attached_pic","-of","json",file],{env:tvCodecEnv(),timeout:15000,maxBuffer:262144},(error,stdout)=>{
+  if(error)return reject(Error("Cannot inspect Studio source"));try{const data=JSON.parse(stdout),duration=Number(data.format?.duration),video=data.streams?.some(x=>x.codec_type==="video"&&!x.disposition?.attached_pic),audio=data.streams?.some(x=>x.codec_type==="audio");if(!Number.isFinite(duration)||duration<=0||duration>86400||!video&&!audio)throw Error("Unsupported source");resolve({duration,video:!!video,audio:!!audio});}catch(e){reject(e);}
+ }));
+}
+const studioSame=(a,b)=>a.isFile()&&b.isFile()&&a.size===b.size&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs&&a.ino===b.ino&&a.dev===b.dev;
+async function studioPick(event,multiple){
+ if(audioExtractBusy||jfClosing)throw Error("Studio media selection unavailable");
+ const chosen=await dialog.showOpenDialog(home,{title:"Choose Studio source media",properties:multiple?["openFile","multiSelections"]:["openFile"]});
+ if(chosen.canceled)return [];
+ if(!allowed(event)||activePage!=="library"||jfClosing)throw Error("Studio unavailable");
+ const rows=[];
+ for(const raw of chosen.filePaths.slice(0,24)){
+  try{const file=await fs.promises.realpath(raw),stat=await fs.promises.stat(file);if(!stat.isFile())continue;const info=await studioProbe(file);if(!studioSame(stat,await fs.promises.stat(file)))continue;
+   const token=randomBytes(24).toString("hex");studioSources.set(token,{owner:event.sender.id,file,stat,...info});while(studioSources.size>512)studioSources.delete(studioSources.keys().next().value);
+   rows.push({token,name:path.basename(file),size:stat.size,...info});
+  }catch(_){rows.push({name:path.basename(raw),error:"Unsupported or unavailable media"});}
+ }return rows;
+}
+function studioPlan(clips,settings,owner){
+ if(!Array.isArray(clips)||!clips.length||clips.length>16)throw Error("Render requires 1 to 16 enabled clips");
+ const height=Number(settings?.height),fps=Number(settings?.fps),crf=Number(settings?.crf);
+ if(![480,720,1080,2160].includes(height)||![24,25,30,50,60].includes(fps)||![18,23,28].includes(crf))throw Error("Invalid render settings");
+ const width=Math.round(height*16/9/2)*2;
+ const rows=clips.map((c,i)=>{
+  const src=studioSources.get(c.token),start=Number(c.start),begin=Number(c.in),end=Number(c.out),gain=Number(c.gain);
+  if(!src||src.owner!==owner||!["video","audio"].includes(c.track)||![1,2].includes(c.lane)||!Number.isFinite(start)||start<0||!Number.isFinite(begin)||begin<0||!Number.isFinite(end)||end-begin<1/fps||end>src.duration+.05||!Number.isFinite(gain)||gain<0||gain>2||c.track==="video"&&!src.video||c.track==="audio"&&!src.audio)throw Error("Relink and validate every enabled source and its trim range");
+  return {...c,src,i,start,begin,length:end-begin,gain,mute:c.mute===true};
+ });
+ const duration=Math.max(...rows.map(c=>c.start+c.length));if(duration>7200||duration<=0)throw Error("Timeline export is limited to two hours");
+ if(!rows.some(c=>c.track==="video"))throw Error("Add at least one enabled video clip");
+ return {rows,width,height,fps,crf,duration};
+}
+async function studioRender(event,clips,settings,id){
+ if(audioExtractBusy||jfClosing)throw Error("Another export is running");
+ const plan=studioPlan(clips,settings,event.sender.id);
+ conversionBegin(event,id);audioExtractBusy=true;let folder=null;
+ try{
+  const {rows,width,height,fps,crf,duration}=plan;
+  for(const c of rows)if(!studioSame(c.src.stat,await fs.promises.stat(c.src.file)))throw Error("A source changed; relink it");
+  const picked=await dialog.showSaveDialog(home,{title:"Export DK Studio timeline",defaultPath:path.join(app.getPath("videos"),"DK-Studio-Timeline.mp4"),filters:[{name:"MP4 video",extensions:["mp4"]}]});
+  if(picked.canceled||!picked.filePath)return {cancelled:true};
+  if(!allowed(event)||activePage!=="library"||jfClosing)throw Error("Studio unavailable");
+  const dest=path.extname(picked.filePath).toLowerCase()===".mp4"?picked.filePath:picked.filePath+".mp4";
+  if(fs.existsSync(dest))throw Error("Choose a new output filename");
+  folder=fs.mkdtempSync(path.join(path.dirname(dest),".dk-studio-render-"));const output=path.join(folder,"output.mp4");
+  const num=v=>Number(v.toFixed(6)).toString(),total=num(duration),graph=[],inputs=[];
+  for(const c of rows){
+   if(!studioSame(c.src.stat,await fs.promises.stat(c.src.file)))throw Error("A source changed; relink it");
+   inputs.push("-threads","1","-ss",num(c.begin),"-protocol_whitelist","file","-format_whitelist",editInputFormats,"-i",c.src.file);
+  }
+  graph.push("color=c=black:s="+width+"x"+height+":r="+fps+":d="+total+"[base]");
+  let last="base",step=0;const audio=[];
+  for(const c of rows.filter(c=>c.track==="video").sort((a,b)=>a.lane-b.lane||a.i-b.i)){
+   const tag="v"+c.i,next="layer"+(++step);
+   graph.push("["+c.i+":V:0]trim=duration="+num(c.length)+",setpts=PTS-STARTPTS,fps="+fps+",scale="+width+":"+height+":force_original_aspect_ratio=decrease:force_divisible_by=2,pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,setpts=PTS+"+num(c.start)+"/TB["+tag+"]");
+   graph.push("["+last+"]["+tag+"]overlay=eof_action=pass:repeatlast=0:enable='gte(t,"+num(c.start)+")*lt(t,"+num(c.start+c.length)+")'["+next+"]");last=next;
+  }
+  for(const c of rows){if(c.mute||!c.src.audio||c.gain===0)continue;const tag="a"+c.i;
+   graph.push("["+c.i+":a:0]atrim=duration="+num(c.length)+",asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume="+num(c.gain)+",adelay="+Math.round(c.start*1000)+":all=1,apad,atrim=duration="+total+"["+tag+"]");audio.push("["+tag+"]");
+  }
+  if(audio.length)graph.push(audio.join("")+"amix=inputs="+audio.length+":duration=longest:normalize=0,alimiter=limit=0.95,atrim=duration="+total+"[mix]");
+  else graph.push("anullsrc=r=48000:cl=stereo,atrim=duration="+total+"[mix]");
+  conversionStage(1,2,duration);
+  await conversionRun([...inputs,"-filter_complex_threads","2","-filter_complex",graph.join(";"),"-map","["+last+"]","-map","[mix]","-t",total,"-c:v","libx264","-threads","2","-preset","fast","-crf",String(crf),"-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-ac","2","-movflags","+faststart","-f","mp4",output]);
+  conversionStage(2,2,duration);
+  const verified=await studioProbe(output);conversionCheck();
+  if(!verified.video||!verified.audio||Math.abs(verified.duration-duration)>Math.max(.3,2/fps))throw Error("Export failed duration or stream verification");
+  for(const c of rows)if(!studioSame(c.src.stat,await fs.promises.stat(c.src.file)))throw Error("A source changed during export");
+  const bytes=fs.statSync(output).size;if(!bytes)throw Error("Empty output");fs.linkSync(output,dest);return {name:path.basename(dest),bytes,duration:verified.duration};
+ }catch(e){if(conversionJob?.cancelled)return {cancelled:true};throw e;}
+ finally{audioExtractChild=null;audioExtractBusy=false;conversionJob=null;if(folder)try{fs.rmSync(folder,{recursive:true,force:true});}catch(_){}}
+}
+
 /* Explicit X11 desktop surface. Never change the system wallpaper or
  * reuse the main video element; closing restores the existing desktop. */
 function wallpaperSession(env,platform){
@@ -6722,6 +6798,10 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:screen-record-sources",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Capture request rejected");return screenRecordSources();});
   ipcMain.handle("dk-library:screen-record-begin",(event,id,format,videoCodec,audioCodec,encoding)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Capture request rejected");return screenRecordBegin(event,id,format,videoCodec,audioCodec,encoding);});
   ipcMain.handle("dk-library:screen-record-action",(event,action,token,chunk)=>{if(!onlyPlayer(event))throw Error("Capture request rejected");return screenRecordAction(event,action,token,chunk);});
+  ipcMain.handle("dk-studio:pick",(event,multiple)=>{if(!allowed(event)||activePage!=="library")throw Error("Studio request rejected");return studioPick(event,multiple===true);});
+  ipcMain.handle("dk-studio:render",(event,clips,settings,id)=>{if(!allowed(event)||activePage!=="library")throw Error("Studio request rejected");return studioRender(event,clips,settings,id);});
+  ipcMain.handle("dk-studio:status",(event,id)=>allowed(event)?conversionStatus(event,id):null);
+  ipcMain.handle("dk-studio:cancel",(event,id)=>allowed(event)?conversionCancel(event,id):false);
   ipcMain.handle("dk-library:edit-pick",(event,mode)=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Edit request rejected");return pickEditFiles(event,mode);});
   ipcMain.handle("dk-library:conversion-formats",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Conversion request rejected");return historicalConversionAvailability();});
   ipcMain.handle("dk-library:broadcast-inspect",event=>{if(!onlyPlayer(event)||activePage!=="player")throw Error("Inspection request rejected");return pickBroadcastInspection(event);});

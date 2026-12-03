@@ -3614,8 +3614,17 @@ function openStudio(workspace="video"){
  if(existing?.open){existing.dispatchEvent(new CustomEvent("dk-studio-workspace",{detail:initial}));return;}
  const dlg=studioDialog("dkStudio","DK Studio","Студия ДК");if(!dlg)return;
  let projects=studioRead(),kind=initial,selected=null,studioView="edit",selectedClip=-1;
- const previewUrls=new Map(),previewFiles=new Map();
- dlg.addEventListener("close",()=>{for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();});
+ const previewUrls=new Map(),previewFiles=new Map(),renderLinks=new Map(),undoStacks=new Map(),redoStacks=new Map();
+ let rendering=false,renderId=null,renderTimer=null,renderMessage="",renderProgress=0;
+ const uid=()=>crypto.randomUUID?.()||String(Date.now())+Math.random();
+ const clipDuration=a=>Math.max(0,(Number.isFinite(a.out)&&a.out>0?a.out:Number(a.duration)||0)-(Number(a.in)||0));
+ function timelineRows(p){const ends=new Map();return (p.assets||[]).map((asset,index)=>{const track=asset.track||"video",lane=asset.lane===2?2:1,key=track+lane,start=Number.isFinite(asset.start)&&asset.start>=0?asset.start:ends.get(key)||0,length=clipDuration(asset);ends.set(key,Math.max(ends.get(key)||0,start+length));return {asset,index,track,lane,start,length};});}
+ const checkpoint=p=>{const list=undoStacks.get(p.id)||[];list.push(JSON.stringify(p.assets||[]));if(list.length>50)list.shift();undoStacks.set(p.id,list);redoStacks.set(p.id,[]);};
+ const history=(p,redo=false)=>{const from=(redo?redoStacks:undoStacks).get(p.id)||[];if(!from.length)return;const to=(redo?undoStacks:redoStacks).get(p.id)||[];to.push(JSON.stringify(p.assets||[]));(redo?undoStacks:redoStacks).set(p.id,to);p.assets=JSON.parse(from.pop());selectedClip=Math.min(selectedClip,p.assets.length-1);save();render();};
+ function linkAsset(asset,source){renderLinks.set(asset.id,source);asset.duration=source.duration;asset.name=source.name;asset.size=source.size;}
+ async function pickSources(p,asset=null){if(rendering||!nativeBridge.studioPick)return;try{const list=await nativeBridge.studioPick(!asset);if(!dlg.open)return;const valid=list.filter(x=>x.token);if(!valid.length){if(list.length)message.textContent="No supported sources selected.";return;}if(asset){const src=valid[0],different=src.name!==asset.name||src.size!==asset.size;if(different&&!confirm("Replace the source reference with this different file?"))return;checkpoint(p);if(different){asset.in=0;asset.out=null;const old=previewUrls.get(asset.id);if(old)URL.revokeObjectURL(old);previewUrls.delete(asset.id);previewFiles.delete(asset.id);}linkAsset(asset,src);}else{checkpoint(p);for(const src of valid){const item={id:uid(),name:src.name,size:src.size,track:src.video?"video":"audio",lane:1,in:0,out:null};linkAsset(item,src);p.assets.push(item);}selectedClip=p.assets.length-valid.length;}save();render();if(list.length!==valid.length)message.textContent="Some unsupported sources were skipped.";}catch(e){message.textContent=String(e.message||e);}}
+ async function deliver(p,settings){if(rendering)return;const rows=timelineRows(p).filter(x=>!x.asset.disabled);if(rows.some(x=>x.track==="subtitle")){message.textContent="Disable subtitle clips before this first timeline export.";return;}const clips=[];for(const x of rows){const a=x.asset,src=renderLinks.get(a.id);if(!src||src.name!==a.name||src.size!==a.size||!x.length){message.textContent="Link and set a valid range for every enabled clip: "+a.name;return;}clips.push({token:src.token,track:x.track,lane:x.lane,start:x.start,in:Number(a.in)||0,out:(Number(a.in)||0)+x.length,gain:Number.isFinite(a.gain)?a.gain:1,mute:!!a.mute});}rendering=true;renderId=uid();renderMessage="Choose output filename…";renderProgress=0;render();const id=renderId;renderTimer=setInterval(async()=>{try{const s=await nativeBridge.studioStatus(id);if(!s||renderId!==id)return;renderProgress=s.index===2?99:s.duration?Math.min(98,Math.floor(98*s.seconds/s.duration)):0;renderMessage=s.phase==="cancelling"?"Cancelling…":s.index===2?"Checking output…":s.phase==="selecting"?"Choose output filename…":"Rendering "+renderProgress+"% · "+(s.speed||"");const node=dlg.querySelector(".dk-studio-render-status"),bar=dlg.querySelector(".dk-studio-render-progress");if(node)node.textContent=renderMessage;if(bar)bar.value=renderProgress;}catch(_){}},500);try{const result=await nativeBridge.studioRender(clips,settings,id);renderMessage=result.cancelled?"Export cancelled.":"Exported "+result.name+" · "+result.duration.toFixed(2)+"s";renderProgress=result.cancelled?0:100;}catch(e){renderMessage=String(e.message||e);renderProgress=0;}finally{clearInterval(renderTimer);renderTimer=null;rendering=false;renderId=null;if(dlg.open)render();}}
+ dlg.addEventListener("close",()=>{if(renderId)void nativeBridge.studioCancel?.(renderId).catch(()=>{});clearInterval(renderTimer);for(const url of previewUrls.values())URL.revokeObjectURL(url);previewUrls.clear();});
  dlg.addEventListener("dk-studio-workspace",event=>{
   if(!studioTypes.some(t=>t[0]===event.detail))return;
   kind=event.detail;selected=null;selectedClip=-1;render();
@@ -3684,7 +3693,8 @@ function openStudio(workspace="video"){
  name:x.name.slice(0,240),size:x.size,track:["video","audio","subtitle"].includes(x.track)?x.track:"video",
  in:Number.isFinite(x.in)&&x.in>=0&&x.in<86400?x.in:0,
  out:Number.isFinite(x.out)&&x.out>0&&x.out<86400?x.out:null,
- duration:Number.isFinite(x.duration)&&x.duration>0&&x.duration<86400?x.duration:null
+ duration:Number.isFinite(x.duration)&&x.duration>0&&x.duration<86400?x.duration:null,
+ lane:x.lane===2?2:1,start:Number.isFinite(x.start)&&x.start>=0&&x.start<=7200?x.start:null,gain:Number.isFinite(x.gain)&&x.gain>=0&&x.gain<=2?x.gain:1,mute:!!x.mute,disabled:!!x.disabled
 })):[];const options=Object.fromEntries(Object.entries(p.options||{}).filter(([k,v])=>typeof v==="string"));const copy={id:crypto.randomUUID?.()||String(Date.now())+Math.random(),kind:p.kind,name:p.name,notes:String(p.notes||""),assets:assets.map(a=>({...a,id:crypto.randomUUID?.()||String(Date.now())+Math.random()})),options,updated:Date.now()};projects.push(copy);kind=copy.kind;selected=copy.id;selectedClip=-1;save();render();}catch(_){message.textContent=say("Invalid project file.","Недопустимый файл проекта.");}};
   const t=studioTypes.find(t=>t[0]===kind);
   const pageTitle=kind==="video"?videoPages.find(([id])=>id===studioView)?.[1]||"Edit":say(t[1],t[2]);
@@ -3735,26 +3745,26 @@ function openStudio(workspace="video"){
    }
    body.append(viewer);
    const timeline=create("section","dk-studio-timeline");
-   timeline.append(create("div","dk-studio-timeline-title", "Timeline · sequence planning"));
-   for(const [lane,label] of [["video","V1 · VIDEO"],["audio","A1 · AUDIO"],["subtitle","S1 · SUBTITLES"]]){
-    const line=create("div","dk-studio-timeline-lane"),head=create("span","dk-studio-timeline-track",label),clips=create("div","dk-studio-timeline-clips");
-    line.dataset.track=lane;
-    for(const [index,asset] of (p.assets||[]).entries()){
-     if((asset.track||"video")!==lane)continue;
-     const clip=b(clips,asset.name,asset.name,()=>{selectedClip=index;render();});
-     const inAt=Number(asset.in)||0,outAt=Number(asset.out);
-     if(inAt>0||Number.isFinite(outAt)&&outAt>inAt){
-      clip.append(create("small","dk-studio-clip-range",
-       " "+inAt.toFixed(1)+"s → "+(Number.isFinite(outAt)&&outAt>inAt?outAt.toFixed(1)+"s":"end")));
-     }
-     clip.classList.add("dk-studio-timeline-clip");
-     clip.dataset.track=lane;clip.setAttribute("aria-pressed",String(selectedClip===index));
-     clip.title=asset.name+" · Select to inspect"+(previewUrls.has(asset.id)?" and preview":"");
-    }
-    if(!clips.childElementCount)clips.append(create("span","dk-studio-timeline-empty","Add sources in the Media Pool and assign their tracks"));
-    line.append(head,clips);timeline.append(line);
-   }
-   timeline.append(create("p","helper","Timeline blocks are sequence references, not rendered edits. Native media tools handle real trims and exports."));
+   const positions=timelineRows(p),total=Math.max(0,...positions.map(x=>x.start+x.length)),scale=Number(p.options?.zoom)||8;
+   timeline.append(create("div","dk-studio-timeline-title","Timeline · "+total.toFixed(1)+"s"));
+   const controls=create("div","dk-studio-clip-controls");
+   const undo=b(controls,"Undo","Undo",()=>history(p)),redo=b(controls,"Redo","Redo",()=>history(p,true));undo.disabled=!(undoStacks.get(p.id)||[]).length;redo.disabled=!(redoStacks.get(p.id)||[]).length;
+   b(controls,"Import render sources","Import render sources",()=>void pickSources(p));
+   const zoom=create("select","select");for(const value of [2,4,8,16,32]){const o=create("option",null,value+" px/s");o.value=String(value);zoom.append(o);}zoom.value=String(scale);zoom.onchange=()=>{option(p,"zoom",zoom.value);render();};controls.append(zoom);timeline.append(controls);
+   const scroller=create("div","dk-studio-time-scroll"),canvas=create("div","dk-studio-time-canvas");canvas.style.width=Math.min(240000,Math.max(640,total*scale+100))+"px";
+   const ruler=create("div","dk-studio-ruler");const tick=scale<=4?60:scale<=8?30:scale<=16?10:5;
+   for(let t=0;t<=total+tick&&t/tick<1000;t+=tick){const mark=create("span",null,Math.floor(t/60)+":"+String(t%60).padStart(2,"0"));mark.style.left=t*scale+"px";ruler.append(mark);}canvas.append(ruler);
+   for(const [lane,number,label] of [["video",2,"V2 · VIDEO"],["video",1,"V1 · VIDEO"],["audio",1,"A1 · AUDIO"],["audio",2,"A2 · AUDIO"],["subtitle",1,"S1 · SUBTITLES"]]){
+    const line=create("div","dk-studio-time-lane"),head=create("span","dk-studio-time-label",label);line.append(head);
+    for(const x of positions.filter(x=>x.track===lane&&x.lane===number)){
+     const asset=x.asset,clip=b(line,asset.name,asset.name,()=>{selectedClip=x.index;render();});clip.classList.add("dk-studio-positioned-clip");clip.dataset.track=lane;clip.setAttribute("aria-pressed",String(selectedClip===x.index));clip.style.left=x.start*scale+"px";clip.style.width=Math.max(36,x.length*scale)+"px";clip.title=asset.name+" · "+x.start.toFixed(2)+"s · "+x.length.toFixed(2)+"s";if(asset.disabled)clip.classList.add("dk-studio-disabled-clip");if(!renderLinks.has(asset.id))clip.append(create("small",null," · Unlinked"));
+    }canvas.append(line);
+   }scroller.append(canvas);timeline.append(scroller);
+   const delivery=create("div","dk-studio-delivery"),settings={height:Number(p.options?.renderHeight)||1080,fps:Number(p.options?.renderFps)||30,crf:Number(p.options?.renderCrf)||23};
+   for(const [key,label,values] of [["height","Output resolution",[480,720,1080,2160]],["fps","Frames per second",[24,25,30,50,60]],["crf","Quality",[18,23,28]]]){const l=create("label","dk-studio-field",label),select=create("select","select");for(const value of values){const o=create("option",null,key==="height"?value+"p":key==="crf"?({18:"High",23:"Standard",28:"Small file"}[value]):String(value));o.value=String(value);select.append(o);}select.value=String(settings[key]);select.onchange=()=>{settings[key]=Number(select.value);option(p,({height:"renderHeight",fps:"renderFps",crf:"renderCrf"})[key],select.value);};l.append(select);delivery.append(l);}
+   const exportButton=b(delivery,"Render timeline MP4","Render timeline MP4",()=>void deliver(p,settings));exportButton.disabled=rendering||!nativeBridge.studioRender;
+   const cancel=b(delivery,"Cancel render","Cancel render",()=>{if(renderId)void nativeBridge.studioCancel(renderId);});cancel.disabled=!rendering;
+   const progress=create("progress","dk-studio-render-progress");progress.max=100;progress.value=renderProgress;delivery.append(progress,create("p","helper dk-studio-render-status",renderMessage||"V2 overlays V1; audio clips mix at their timeline positions. Link each render source after reopening a project."));timeline.append(delivery);
    body.append(timeline);
    const selectedAsset=p.assets?.[selectedClip];
    if(selectedAsset){
@@ -3764,8 +3774,15 @@ function openStudio(workspace="video"){
      const choice=create("option",null,title);choice.value=value;trackSelect.append(choice);
     }
     trackSelect.value=selectedAsset.track||"video";
-    trackSelect.addEventListener("change",()=>{selectedAsset.track=trackSelect.value;save();render();});
+    trackSelect.addEventListener("change",()=>{checkpoint(p);selectedAsset.track=trackSelect.value;if(selectedAsset.track==="subtitle")selectedAsset.lane=1;save();render();});
     trackLabel.append(trackSelect);inspector.append(trackLabel);
+    const position=timelineRows(p)[selectedClip];
+    const laneLabel=create("label","dk-studio-field","Lane"),laneSelect=create("select","select");for(const v of selectedAsset.track==="subtitle"?[1]:[1,2]){const o=create("option",null,String(v));o.value=String(v);laneSelect.append(o);}laneSelect.value=String(selectedAsset.lane===2?2:1);laneSelect.onchange=()=>{checkpoint(p);selectedAsset.lane=Number(laneSelect.value);save();render();};laneLabel.append(laneSelect);inspector.append(laneLabel);
+    const startLabel=create("label","dk-studio-field","Timeline start (seconds)"),startInput=create("input","field");startInput.type="number";startInput.min="0";startInput.max="7200";startInput.step=".1";startInput.value=String(position.start);startInput.onchange=()=>{const v=Number(startInput.value);if(!Number.isFinite(v)||v<0||v>7200)return;checkpoint(p);selectedAsset.start=v;save();render();};startLabel.append(startInput);inspector.append(startLabel);
+    b(inspector,"Auto place / ripple","Auto place / ripple",()=>{checkpoint(p);selectedAsset.start=null;save();render();});
+    const gainLabel=create("label","dk-studio-field","Clip volume (%)"),gain=create("input","field");gain.type="number";gain.min="0";gain.max="200";gain.step="5";gain.value=String((Number.isFinite(selectedAsset.gain)?selectedAsset.gain:1)*100);gain.onchange=()=>{const v=Number(gain.value);if(!Number.isFinite(v)||v<0||v>200)return;checkpoint(p);selectedAsset.gain=v/100;save();};gainLabel.append(gain);inspector.append(gainLabel);
+    for(const [key,label] of [["mute","Mute clip audio"],["disabled","Exclude clip from export"]]){const l=create("label","dk-studio-field"),c=create("input");c.type="checkbox";c.checked=!!selectedAsset[key];c.onchange=()=>{checkpoint(p);selectedAsset[key]=c.checked;save();render();};l.append(c,document.createTextNode(label));inspector.append(l);}
+    b(inspector,renderLinks.has(selectedAsset.id)?"Change render source":"Link render source","Link render source",()=>void pickSources(p,selectedAsset));
     const relink=create("label","dk-studio-field","Relink source file for this session");
     const relinkInput=create("input","field");relinkInput.type="file";relinkInput.accept="video/*,audio/*";
     relink.append(relinkInput);inspector.append(relink);
@@ -3773,7 +3790,7 @@ function openStudio(workspace="video"){
      const file=relinkInput.files?.[0];if(!file)return;
      if(file.name!==selectedAsset.name||file.size!==selectedAsset.size){
       if(!confirm("This is a different media file. Replace the source reference?"))return;
-      selectedAsset.name=file.name;selectedAsset.size=file.size;
+      checkpoint(p);renderLinks.delete(selectedAsset.id);selectedAsset.name=file.name;selectedAsset.size=file.size;
       selectedAsset.in=0;selectedAsset.out=null;selectedAsset.duration=null;
      }
      const previous=previewUrls.get(selectedAsset.id);if(previous)URL.revokeObjectURL(previous);
@@ -3797,6 +3814,7 @@ function openStudio(workspace="video"){
         duration!==null&&(start>=duration||end!==null&&end>duration)){
       message.textContent="Invalid In/Out range. Out must be after In and within the source duration.";return false;
      }
+     if(selectedAsset.in!==Math.round(start*10)/10||selectedAsset.out!==(end===null?null:Math.round(end*10)/10))checkpoint(p);
      selectedAsset.in=Math.round(start*10)/10;
      selectedAsset.out=end===null?null:Math.round(end*10)/10;
      save();return true;
@@ -3836,9 +3854,9 @@ function openStudio(workspace="video"){
      if(!Number.isFinite(point)||!Number.isFinite(end)||point<=start+0.1||point>=end-0.1){
       message.textContent="Choose a playhead position inside the current In/Out range.";return;
      }
-     const after={...selectedAsset,id:crypto.randomUUID?.()||String(Date.now())+Math.random(),
+     checkpoint(p);const after={...selectedAsset,id:uid(),start:position.start+point-start,
       in:point,out:Number.isFinite(selectedAsset.out)?selectedAsset.out:null};
-     selectedAsset.out=point;
+     selectedAsset.out=point;selectedAsset.start=position.start;if(renderLinks.has(selectedAsset.id))renderLinks.set(after.id,renderLinks.get(selectedAsset.id));
      p.assets.splice(selectedClip+1,0,after);
      const file=previewFiles.get(selectedAsset.id);
      if(file){previewFiles.set(after.id,file);previewUrls.set(after.id,URL.createObjectURL(file));}
@@ -3850,7 +3868,7 @@ function openStudio(workspace="video"){
     const move=direction=>{
      const destination=selectedClip+direction;
      if(destination<0||destination>=p.assets.length)return;
-     [p.assets[selectedClip],p.assets[destination]]=[p.assets[destination],p.assets[selectedClip]];
+     checkpoint(p);[p.assets[selectedClip],p.assets[destination]]=[p.assets[destination],p.assets[selectedClip]];
      selectedClip=destination;save();render();
     };
     const earlier=b(clipControls,"↑ Earlier","↑ Earlier",()=>move(-1)),later=b(clipControls,"↓ Later","↓ Later",()=>move(1));
@@ -3872,17 +3890,17 @@ function openStudio(workspace="video"){
     if(/^(video|audio)\//.test(f.type)){previewFiles.set(asset.id,f);previewUrls.set(asset.id,URL.createObjectURL(f));}
     return asset;
    });
-   p.assets=[...(p.assets||[]),...additions];
+   checkpoint(p);p.assets=[...(p.assets||[]),...additions];
    if(selectedClip<0&&additions.length)selectedClip=(p.assets||[]).length-additions.length;
    save();render();
   };
   let total=0;for(const [i,item] of (p.assets||[]).entries()){total+=Number(item.size)||0;const row=create("div","dk-studio-asset-row"),label=create("span",null,item.name+" · "+((item.size||0)/1048576).toFixed(1)+" "+say("MiB","МиБ"));row.append(label);
-   if(kind==="video"||kind==="audio"){const select=create("select","select");for(const [id,en,ru] of [["video","Video","Видео"],["audio","Audio","Звук"],["subtitle","Subtitles","Субтитры"]]){const opt=create("option",null,say(en,ru));opt.value=id;select.append(opt);}select.value=item.track||"video";select.onchange=()=>{item.track=select.value;save();};row.append(select);}
-   const move=d=>{const j=i+d;if(j<0||j>=p.assets.length)return;[p.assets[i],p.assets[j]]=[p.assets[j],p.assets[i]];save();render();};
+   if(kind==="video"||kind==="audio"){const select=create("select","select");for(const [id,en,ru] of [["video","Video","Видео"],["audio","Audio","Звук"],["subtitle","Subtitles","Субтитры"]]){const opt=create("option",null,say(en,ru));opt.value=id;select.append(opt);}select.value=item.track||"video";select.onchange=()=>{checkpoint(p);item.track=select.value;save();render();};row.append(select);}
+   const move=d=>{const j=i+d;if(j<0||j>=p.assets.length)return;checkpoint(p);[p.assets[i],p.assets[j]]=[p.assets[j],p.assets[i]];save();render();};
    const up=b(row,"↑","↑",()=>move(-1)),down=b(row,"↓","↓",()=>move(1));up.disabled=i===0;down.disabled=i===p.assets.length-1;
-   b(row,"Remove","Удалить",()=>{p.assets.splice(i,1);save();render();});assets.append(row);
+   b(row,"Remove","Удалить",()=>{checkpoint(p);p.assets.splice(i,1);selectedClip=Math.min(selectedClip,p.assets.length-1);save();render();});assets.append(row);
   }
-  assets.append(create("p","helper",say("References store names and sizes only. Select actual files again in the media tools.","Ссылки содержат только имена и размеры. Выберите исходные файлы повторно в инструментах обработки.")));
+  assets.append(create("p","helper",say("Projects store references only. Native render links and browser previews are session-only.","Ссылки содержат только имена и размеры. Выберите исходные файлы повторно в инструментах обработки.")));
   if(kind==="disc"){
    const types=[["cd",700000000,"CD"],["dvd",4700000000,"DVD"],["dvd-dl",8500000000,"DVD DL"],["bd",25000000000,"BD"],["bd-dl",50000000000,"BD DL"]];
    const label=create("label","dk-studio-field",say("Target disc","Целевой диск")),select=create("select","select");
@@ -3893,7 +3911,7 @@ function openStudio(workspace="video"){
   }
   if(kind==="restore"){const label=create("label","dk-studio-field",say("Restoration goal","Цель восстановления")),select=create("select","select");for(const [id,en,ru] of [["denoise","Denoise","Шумоподавление"],["upscale","Upscale","Увеличение разрешения"],["colour","Colour correction","Цветокоррекция"],["audio","Audio cleanup","Очистка звука"]]){const o=create("option",null,say(en,ru));o.value=id;select.append(o);}select.value=p.options?.goal||"denoise";select.onchange=()=>option(p,"goal",select.value);label.append(select);assets.append(label);}
   left.append(assets);
-  body.append(create("p","helper",say("Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.","Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.")));
+  body.append(create("p","helper",say("Video Studio supports bounded MP4 timeline rendering; subtitle export, advanced effects, disc authoring and restoration export remain in development.","Project planning is available. Dedicated timeline rendering, multitrack mixing, disc authoring and restoration export are in development.")));
  }
  render();
 }

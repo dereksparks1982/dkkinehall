@@ -46,7 +46,7 @@
     state:String(raw.state||"queued"),progress:Math.max(0,Math.min(100,Number(raw.progress)||0)),
     added:Number(raw.added)||0,total:Number(raw.total)||0,downloaded:Number(raw.downloaded)||0,
     speed:Number(raw.speed)||0,uploadSpeed:Number(raw.uploadSpeed)||0,peers:Number(raw.peers)||0,
-    eta:Number(raw.eta),output:String(raw.output||"")});
+    eta:raw.state==="scheduled"?Math.max(0,(Number(raw.notBefore)-Date.now())/1000):Number(raw.eta),output:String(raw.output||"")});
   }
   const now=Date.now()/1000;
   for(const raw of Array.isArray(television?.jobs)?television.jobs:[]){
@@ -105,17 +105,17 @@
    if(action==="remove"&&!["scheduled","recording"].includes(job.state))void tvCommand("remove-job",job.id);
    return;
   }
-  if(action==="start"&&["paused","failed","queued"].includes(job.state))void command(job.state==="failed"?"retry":"resume",{id:job.id});
-  if(action==="pause"&&statesActive.has(job.state))void command("pause",{id:job.id});
-  if(action==="stop"&&statesActive.has(job.state))void command("pause",{id:job.id});
+  if(action==="start"&&["paused","failed","queued","scheduled"].includes(job.state))void command(job.state==="failed"?"retry":"resume",{id:job.id});
+  if(action==="pause"&&(statesActive.has(job.state)||job.state==="scheduled"))void command("pause",{id:job.id});
+  if(action==="stop"&&(statesActive.has(job.state)||job.state==="scheduled"))void command("pause",{id:job.id});
   if(action==="remove")void command("remove",{id:job.id});
   if((action==="queue-up"||action==="queue-down")&&job.kind!=="tv")void command(action,{id:job.id});
  }
  function paintToolbar(){
   if(!panel)return;
-  const job=current(),able=!acting&&!!job,isTV=job?.kind==="tv",live=statesActive.has(job?.state);
+  const job=current(),able=!acting&&!!job,isTV=job?.kind==="tv",live=statesActive.has(job?.state)||job?.state==="scheduled";
   const enabled={
-   start:able&&!isTV&&["paused","failed","queued"].includes(job.state),
+   start:able&&!isTV&&["paused","failed","queued","scheduled"].includes(job.state),
    pause:able&&!isTV&&live,
    stop:able&&(isTV?["scheduled","recording"].includes(job.state):live),
    remove:able&&(!isTV||!["scheduled","recording"].includes(job.state)),
@@ -181,19 +181,28 @@
   const streamOnly=el("input");streamOnly.type="checkbox";streamOnly.id="dkDvrStreamOnly";
   streamOnly.setAttribute("aria-label","Stream torrent temporarily and clear files after playback");
   streamChoice.append(streamOnly,el("span","","Stream only (temporary)"));
+  const scheduleChoice=el("label","dk-dvr-schedule-time","Start at (optional)"),startAt=el("input");
+  startAt.type="datetime-local";startAt.setAttribute("aria-label","Download start time");scheduleChoice.append(startAt);
+  const playlistChoice=el("label","dk-dvr-stream-choice"),includePlaylist=el("input");includePlaylist.type="checkbox";
+  playlistChoice.append(includePlaylist,el("span","","Include YouTube playlist"));
+  const chosenTime=()=>{if(!startAt.value)return 0;const n=new Date(startAt.value).getTime();if(!Number.isFinite(n)||n<=Date.now())throw Error("Choose a future download start time");return n;};
   const add=async()=>{
    const url=address.value.trim();if(!url)return;
    if(streamOnly.checked&&!/^magnet:/i.test(url)){
     showError("Stream-only is available for magnet links and .torrent files.");return;
    }
-   const result=await command("add",{url,quality:quality.value,streamOnly:streamOnly.checked});
-   if(result){address.value="";
+   let notBefore;try{notBefore=chosenTime();}catch(e){showError(e.message);return;}
+   if(notBefore&&streamOnly.checked){showError("Temporary streams cannot be scheduled.");return;}
+   const result=await command("add",{url,quality:quality.value,streamOnly:streamOnly.checked,notBefore,includePlaylist:includePlaylist.checked});
+   if(result){address.value="";startAt.value="";includePlaylist.checked=false;
     if(streamOnly.checked){pendingStreamWatch=result;showError("Finding video in torrent…");}
    }
   };
   address.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();void add();}});
-  tools.append(address,quality,streamChoice,button("＋ Add",()=>void add()),button("Open .torrent",async()=>{
-   const result=await command("torrent-file",{streamOnly:streamOnly.checked});
+  tools.append(address,quality,streamChoice,scheduleChoice,playlistChoice,button("＋ Add",()=>void add()),button("Open .torrent",async()=>{
+   let notBefore;try{notBefore=chosenTime();}catch(e){showError(e.message);return;}
+   if(notBefore&&streamOnly.checked){showError("Temporary streams cannot be scheduled.");return;}
+   const result=await command("torrent-file",{streamOnly:streamOnly.checked,notBefore});if(result)startAt.value="";
    if(result&&streamOnly.checked){pendingStreamWatch=result;showError("Finding video in torrent…");}
   }),button("Recording Folder",()=>void command("folder")),button("TV Guide / Schedule",()=>{
    $("libraryLiveTV")?.click();
@@ -515,6 +524,16 @@
     ["Destination",job.streamOnly?"Temporary app cache (removed when playback ends)":job.output||downloads?.folder||tv?.folder||"Not selected"],
     ["Source address",job.kind==="tv"?job.url:job.url||"—"]
    ]));
+   if(job.kind!=="tv"){
+    if(job.notBefore)content.append(dataField("Next start",date(job.notBefore)));
+    if(job.retryCount)content.append(dataField("Automatic retry",job.retryCount+" of 2"));
+    if(!job.streamOnly&&["scheduled","queued","paused","failed"].includes(job.state)){
+     const row=el("div","dk-dvr-settings dk-dvr-control-line"),when=el("input");when.type="datetime-local";when.setAttribute("aria-label","New start time");
+     if(job.notBefore>Date.now()){const local=new Date(job.notBefore);when.value=new Date(local.getTime()-local.getTimezoneOffset()*60000).toISOString().slice(0,16);}
+     row.append(when,button("Set start time",()=>{const n=new Date(when.value).getTime();if(!Number.isFinite(n)||n<=Date.now()){showError("Choose a future download start time");return;}void command("reschedule",{id:job.id,notBefore:n});}));content.append(row);
+    }
+    if(job.playlist&&["complete","failed"].includes(job.state))content.append(execButton("Refresh playlist / download new entries","refresh-playlist",{id:job.id}));
+   }
    if(job.kind==="p2p")renderP2PSettings(content,job);
   }else if(tab==="files"){
    if(job.kind==="p2p"){
@@ -530,6 +549,11 @@
      if(file.video)line.append(execButton("Select for preview","select-file",{id:job.id,index:file.index}));
      content.append(line);
     }
+   }else if(job.playlist){
+    const entries=Array.isArray(job.playlistCompleted)?job.playlistCompleted:[];
+    content.append(fieldList([["Completed files",entries.length],["Current entry",job.playlistIndex?job.playlistIndex+" / "+(job.playlistCount||"?"):"—"],["Current entry progress",job.state==="downloading"?job.progress.toFixed(1)+"%":"—"],["Playlist folder",job.playlistFolder||"Not created"]]));
+    for(const file of entries.slice(-300))content.append(el("div","dk-dvr-file",String(file).split("/").pop()+" · Completed"));
+    if(entries.length>300)content.append(el("p","dk-dvr-muted","Showing most recent 300 completed files."));
    }else content.append(fieldList([["Output file",job.output||"Not created"],["Folder",downloads?.folder||tv?.folder||"—"]]));
   }else if(tab==="peers"){
    if(job.kind!=="p2p")content.append(el("p","dk-dvr-muted","Peer information applies to P2P jobs only."));

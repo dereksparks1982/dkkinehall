@@ -16,7 +16,9 @@ const validMediaURL=value=>{
  if(typeof value!=="string"||value.length>4096||/[\x00-\x20\x7f]/.test(value))return false;
  try{const u=new URL(value);return ["http:","https:"].includes(u.protocol)&&!!u.hostname&&!u.username&&!u.password&&!u.hash;}catch(_){return false;}
 };
-function playlistURL(value){try{const u=new URL(value);return /^(?:www\.|m\.|music\.)?youtube\.com$/i.test(u.hostname)&&u.pathname==="/playlist"&&!!u.searchParams.get("list");}catch(_){return false;}}
+function playlistURL(value,include=false){try{const u=new URL(value);const id=u.searchParams.get("list");return /^(?:www\.|m\.|music\.)?youtube\.com$/i.test(u.hostname)&&(u.pathname==="/playlist"||(include&&u.pathname==="/watch"))&&/^[A-Za-z0-9_-]{2,128}$/.test(id||"")?"https://www.youtube.com/playlist?list="+id:"";}catch(_){return "";}}
+function scheduledTime(value){if(value==null||value==="")return 0;const n=Number(value);if(!Number.isSafeInteger(n)||n<0||n>8640000000000000)throw Error("Invalid download start time");return n;}
+function retryableVideoError(value){return /timed?\s*out|temporary failure|connection (?:reset|refused|aborted)|network is unreachable|HTTP Error (?:408|429|50[0234])|remote end closed|incomplete read/i.test(String(value||""));}
 function executable(file){
  try{const s=fs.statSync(file);return s.isFile()&&(s.mode&0o111)!==0;}catch(_){return false;}
 }
@@ -121,6 +123,8 @@ class DVRCenter{
    }
    if(Array.isArray(saved.jobs))this.jobs=saved.jobs.filter(j=>j&&typeof j.id==="string"&&["youtube","p2p"].includes(j.kind)&&typeof j.url==="string").slice(-700).map(j=>({
     ...j,state:activeStates.has(j.state)?"queued":j.state,
+    notBefore:Number.isSafeInteger(j.notBefore)&&j.notBefore>0?j.notBefore:0,
+    retryCount:Math.max(0,Math.min(2,Number(j.retryCount)||0)),
     progress:Math.max(0,Math.min(100,Number(j.progress)||0)),
     label:typeof j.label==="string"&&j.label.length<=48&&!/[\x00-\x1f\x7f]/.test(j.label)?j.label.trim():"",
     manualSpeedLimits:j.manualSpeedLimits&&Number.isInteger(j.manualSpeedLimits.down)&&Number.isInteger(j.manualSpeedLimits.up)?
@@ -260,12 +264,19 @@ class DVRCenter{
   const kind=validMagnet(url)||options.torrentFile?"p2p":validMediaURL(url)?"youtube":null;
   if(!kind)throw Error("Enter a supported video URL, magnet link or torrent file");
   const streamOnly=kind==="p2p"&&options?.streamOnly===true;
-  const previous=this.jobs.find(j=>j.url===url&&Boolean(j.streamOnly)===streamOnly&&
-   ["queued","downloading","seeding","paused","getting-metadata"].includes(j.state));
+  const notBefore=scheduledTime(options.notBefore);
+  if(streamOnly&&notBefore>Date.now())throw Error("Temporary streams cannot be scheduled");
+  const playlist=kind==="youtube"?playlistURL(url,options.includePlaylist===true):"";
+  if(playlist)url=playlist;
+  const previous=this.jobs.find(j=>(j.url===url||(playlist&&playlistURL(j.url)===playlist))&&Boolean(j.streamOnly)===streamOnly&&
+   (["scheduled","queued","downloading","seeding","paused","getting-metadata"].includes(j.state)||(playlist&&["complete","failed"].includes(j.state))));
+  if(previous&&playlist&&["complete","failed"].includes(previous.state)){
+   previous.playlist=true;previous.state=notBefore>Date.now()?"scheduled":"queued";previous.notBefore=notBefore;previous.retryCount=0;previous.error="";previous.progress=0;this.changed();this.pump();return previous.id;
+  }
   if(previous)return previous.id;
   if(this.jobs.length>=700)throw Error("DVR list full; remove older jobs");
   const job={id:randomBytes(12).toString("hex"),kind,url,quality:["best","1080","720","480"].includes(options.quality)?options.quality:"best",
-   state:"queued",progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":"Online video",
+   state:notBefore>Date.now()?"scheduled":"queued",notBefore,retryCount:0,playlist:!!playlist,progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":playlist?"YouTube playlist":"Online video",
    added:Date.now(),streamOnly,manualSpeedLimits:{down:0,up:0},label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",
    output:"",error:"",files:[],total:0,downloaded:0};
   if(streamOnly)this.streamDestination(job);else this.destination();
@@ -276,7 +287,7 @@ class DVRCenter{
   if(answer.canceled||!answer.filePaths?.[0])return null;
   const file=fs.realpathSync(answer.filePaths[0]),stat=fs.statSync(file);
   if(!stat.isFile()||stat.size>8*1024*1024||!file.toLowerCase().endsWith(".torrent"))throw Error("Invalid torrent file");
-  return this.add(file,{torrentFile:true,streamOnly:options?.streamOnly===true});
+  return this.add(file,{torrentFile:true,streamOnly:options?.streamOnly===true,notBefore:options.notBefore});
  }
  async selectFolder(){
   const answer=await this.dialog.showOpenDialog(this.home,{properties:["openDirectory","createDirectory"]});
@@ -291,20 +302,21 @@ class DVRCenter{
   let y=activeYT,p=activeP2P;
   for(const job of this.jobs){
    if(job.kind==="p2p"&&this.peers.has(job.id))this.applyBandwidth(job);
-   if(job.state!=="queued")continue;
+   if(job.state==="scheduled"&&Number(job.notBefore||0)<=Date.now()){job.state="queued";job.notBefore=0;this.changed();}
+   if(job.state!=="queued"||this.processes.has(job.id)||this.peers.has(job.id))continue;
    const failLaunch=error=>{job.state="failed";job.error=cleanError(error?.message||error);job.speed=0;this.changed();};
    if(job.kind==="youtube"&&tools.youtubePath&&y<this.network.videoSlots){y++;try{this.launchYoutube(job,tools.youtubePath);}catch(error){failLaunch(error);}}
    if(job.kind==="p2p"&&tools.p2pPath&&p<this.network.p2pSlots){p++;void this.launchP2P(job,tools.p2pPath).catch(failLaunch);}
   }
  }
  launchYoutube(job,bin){
-  const base=this.destination(),playlist=playlistURL(job.url);
+  const base=this.destination(),playlist=!!playlistURL(job.url);
   let folder=base;
-  if(playlist){if(!/^[a-f0-9]{24}$/.test(job.id))throw Error("Invalid playlist job");folder=path.join(base,"Playlist-"+job.id);fs.mkdirSync(folder,{recursive:true,mode:0o700});if(!fs.lstatSync(folder).isDirectory()||fs.realpathSync(folder)!==folder)throw Error("Invalid playlist folder");job.playlist=true;job.playlistFolder=folder;job.playlistCompleted=Array.isArray(job.playlistCompleted)?job.playlistCompleted:[];job.name="YouTube playlist";}
+  if(playlist){if(!/^[a-f0-9]{24}$/.test(job.id))throw Error("Invalid playlist job");folder=path.join(base,"Playlist-"+job.id);if(job.playlistFolder){const saved=job.playlistFolder;if(!path.isAbsolute(saved)||path.basename(saved)!=="Playlist-"+job.id||!fs.existsSync(saved))throw Error("Original playlist folder unavailable; reconnect its drive");folder=saved;}else fs.mkdirSync(folder,{recursive:true,mode:0o700});if(!fs.lstatSync(folder).isDirectory()||fs.realpathSync(folder)!==folder)throw Error("Invalid playlist folder");job.playlist=true;job.playlistFolder=folder;job.playlistCompleted=Array.isArray(job.playlistCompleted)?job.playlistCompleted:[];job.name="YouTube playlist";}
   const quality=job.quality==="best"?"bv*+ba/b": "bv*[height<="+job.quality+"]+ba/b[height<="+job.quality+"]";
   const args=["--ignore-config","--newline","--continue",playlist?"--yes-playlist":"--no-playlist","--no-overwrites",
     "--progress-template","download:%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.speed)s|%(progress.eta)s",
-    "--print","after_move:filepath","--no-simulate","-P",folder,"-o",playlist?"%(playlist_index)05d - %(title).160B [%(id)s].%(ext)s":"%(title).160B [%(id)s].%(ext)s",
+    "--print","after_move:filepath","--retries","3","--fragment-retries","3","--no-simulate","-P",folder,"-o",playlist?"%(playlist_index)05d - %(title).160B [%(id)s].%(ext)s":"%(title).160B [%(id)s].%(ext)s",
     "-f",quality,"--merge-output-format","mkv","--",job.url];
   if(playlist){args.splice(args.length-2,0,"--download-archive",path.join(folder,".download-archive.txt"),"--print","before_dl:dk-playlist:%(playlist_index)s|%(playlist_count)s|%(title)s");}
   const ffmpeg=path.join(this.app.getAppPath(),"bin","ffmpeg");
@@ -319,7 +331,7 @@ class DVRCenter{
    let end;
    while((end=buffer.indexOf("\n"))>=0){
     const line=buffer.slice(0,end).trim();buffer=buffer.slice(end+1);
-    if(playlist&&line.startsWith("dk-playlist:")){const [index,count,...title]=line.slice(12).split("|");job.playlistIndex=Number(index)||0;job.playlistCount=Number(count)||0;job.name="Playlist "+(job.playlistIndex||"?")+"/"+(job.playlistCount||"?")+" · "+title.join("|").slice(0,160);job.progress=0;}
+    if(playlist&&line.startsWith("dk-playlist:")){const [index,count,...title]=line.slice(12).split("|");job.playlistIndex=Number(index)||0;job.playlistCount=Number(count)||0;job.name="Playlist "+(job.playlistIndex||"?")+"/"+(job.playlistCount||"?")+" · "+title.join("|").slice(0,160);job.progress=0;job.downloaded=0;job.total=0;job.speed=0;job.eta=0;}
     else if(line.startsWith("download:")){
      const cols=line.slice(9).split("|");const percent=Number((cols[0]||"").replace(/[^0-9.]/g,""));
      if(Number.isFinite(percent))job.progress=Math.max(0,Math.min(100,percent));
@@ -332,8 +344,10 @@ class DVRCenter{
   child.on("close",code=>{
    this.processes.delete(job.id);
    if(job.state==="downloading"){
-    job.state=code===0?"complete":"failed";if(code===0)job.progress=100;
-    else job.error=cleanError(job.error||errors||"yt-dlp exited "+code);
+    job.state=code===0?"complete":"failed";if(code===0){job.progress=100;job.retryCount=0;job.notBefore=0;}
+    else{job.error=cleanError(job.error||errors||"yt-dlp exited "+code);
+     if(!this.stopping&&retryableVideoError(errors+" "+job.error)&&Number(job.retryCount||0)<2){job.retryCount=Number(job.retryCount||0)+1;job.notBefore=Date.now()+30000*job.retryCount;job.state="scheduled";}
+    }
    }
    if(playlist)job.name="YouTube playlist · "+job.playlistCompleted.length+" completed";
    job.speed=0;this.changed();this.pump();
@@ -418,8 +432,16 @@ class DVRCenter{
    this.bandwidthApplied.clear();this.changed();this.pump();return this.list();
   }
   if(action==="add")return this.add(typeof value==="string"?value:value?.url,typeof value==="object"?value:{});
-  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","tracker-add","tracker-remove","stream-start","stream-stop","label"].includes(action))throw Error("Unknown DVR action");
+  if(!["pause","resume","retry","remove","file-priority","select-file","speed-limits","seed-rules","reannounce","recheck","queue-up","queue-down","trackers","tracker-add","tracker-remove","stream-start","stream-stop","label","refresh-playlist","reschedule"].includes(action))throw Error("Unknown DVR action");
   const job=this.jobs.find(j=>j.id===value?.id);if(!job)throw Error("DVR job unavailable");
+  if(action==="reschedule"){
+   if(job.streamOnly||!["scheduled","queued","paused","failed"].includes(job.state)||this.processes.has(job.id)||this.peers.has(job.id))throw Error("Only inactive permanent jobs can be scheduled");
+   job.notBefore=scheduledTime(value.notBefore);job.state=job.notBefore>Date.now()?"scheduled":"queued";job.retryCount=0;job.error="";this.changed();this.pump();return this.list();
+  }
+  if(action==="refresh-playlist"){
+   if(job.kind!=="youtube"||!playlistURL(job.url)||!["complete","failed"].includes(job.state)||this.processes.has(job.id))throw Error("Only finished or failed playlists can be refreshed");
+   job.notBefore=0;job.retryCount=0;job.error="";job.progress=0;job.state="queued";this.changed();this.pump();return this.list();
+  }
   if(action==="label"){
    if(job.kind!=="p2p")throw Error("Labels are for torrents");
    job.label=cleanTorrentLabel(value?.label);this.changed();return this.list();
@@ -440,15 +462,15 @@ class DVRCenter{
    if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);job.state="paused";job.speed=0;}
    else if(job.streamOnly&&job.state==="queued"){job.state="paused";this.clearStreamCache(job.id);}
    else if(child){job.state="paused";child.kill("SIGINT");}
-   else if(job.state==="queued")job.state="paused";
+   else if(["queued","scheduled"].includes(job.state))job.state="paused";
    else throw Error("Job cannot be paused");
    this.changed();this.pump();return this.list();
   }
   if(["resume","retry"].includes(action)){
    if(peer&&!peer.closed){await peer.request("resume");job.state="downloading";job.error="";this.changed();return this.list();}
    if(child)throw Error("Download is already active");
-   if(!["paused","failed","cancelled","queued","downloading"].includes(job.state))throw Error("Job cannot be restarted");
-   job.state="queued";job.error="";this.changed();this.pump();return this.list();
+   if(!["paused","failed","cancelled","queued","scheduled","downloading"].includes(job.state))throw Error("Job cannot be restarted");
+   job.state="queued";job.notBefore=0;job.retryCount=0;job.error="";this.changed();this.pump();return this.list();
   }
   if(job.kind!=="p2p"||!peer||peer.closed)throw Error("P2P transfer is not running");
   const map={"file-priority":"priority","select-file":"select","speed-limits":"limits","seed-rules":"seed-rules","reannounce":"reannounce","recheck":"recheck","queue-up":"queue-up","queue-down":"queue-down","trackers":"trackers","tracker-add":"tracker-add","tracker-remove":"tracker-remove","stream-start":"stream-start","stream-stop":"stream-stop"};

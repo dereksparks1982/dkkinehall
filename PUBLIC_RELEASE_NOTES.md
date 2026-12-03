@@ -1,3 +1,11 @@
+## 1.120.0: Metro player colour and sound
+
+- Colour-coded upper app bar with solid icons; Home respects its configured colour.
+- Optional Up Next panel controls follow functional Metro colours, with existing toggle and queue operations unchanged.
+- Volume notice at the top centre of the shared video/radio screen, above other in-screen notices.
+- Third startup note (440 Hz, 95 ms) is the default click and keyboard feedback. Original flashlight click is selectable in settings; startup sequence unchanged.
+- Source checks and generated WAV validation passed; installed appearance and audio acceptance pending.
+
 ## 1.119.0: Matching Metro player app bars
 
 - Four equal-width top actions in a single horizontal row, using the same height and spacing as the bottom action tiles.

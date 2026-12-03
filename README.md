@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.120.0:** Colour-coded player header and optional Up Next panel, matching pictograms, shared 46px app-bar geometry, top-centre volume feedback for video and radio, and the third startup note as the default interface sound. Original flashlight click remains selectable; startup chime and sound-disable preference retained.
+
 - **Metro Player 1.119.0:** Open files, Up Next, More and Home now form one horizontal row matching the lower four-button app bar in default docked view, with shared 46px height and 3px gaps. No stacked or wrapped header; the native title bar identifies the application. Existing playback actions are unchanged.
 
 - **Metro Player 1.118.0:** Picture and Audio tiles open the existing settings directly above their actual visible anchors. Switching between settings no longer closes the panel. Compact stacked header actions, floating More menu, viewport-fit docked video and a shorter four-colour app bar; fullscreen and floating-player modes retained. Native visual acceptance pending.

@@ -1,20 +1,33 @@
 (() => {
   "use strict";
   if(!window.DKStandalone&&!window.DKLibraryBridge?.internalPages)return;
-  const key="dk-kinehall.button-sound.v1";
+  const key="dk-kinehall.button-sound.v1",toneKey="dk-kinehall.button-tone.v1";
   let enabled=true,last=-Infinity;
   const sound=new Audio(new URL("./assets/sound/button-click.wav",document.baseURI).href);
   sound.preload="auto";sound.volume=.32;
   const read=()=>{try{enabled=localStorage.getItem(key)!=="off";}catch(_){}return enabled;};
   const set=value=>{enabled=!!value;try{localStorage.setItem(key,enabled?"on":"off");}catch(_){}};
+  // Last startup note, original 440 Hz fundamental and harmonic envelope.
+  const makeChime=()=>{
+    const rate=44100,n=Math.round(rate*.103),data=new ArrayBuffer(44+2*n),v=new DataView(data);
+    const tag=(offset,value)=>{for(let i=0;i<value.length;i++)v.setUint8(offset+i,value.charCodeAt(i));};
+    tag(0,"RIFF");v.setUint32(4,36+2*n,true);tag(8,"WAVE");tag(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,"data");v.setUint32(40,2*n,true);
+    for(let i=0;i<n;i++){const t=i/rate,env=t<.008?.001+(.095-.001)*t/.008:t<.095?.095*Math.pow(.001/.095,(t-.008)/(.095-.008)):.001*Math.max(0,1-(t-.095)/.008);const phase=2*Math.PI*440*t;const sample=env*(.8*Math.sin(phase)+.19*Math.sin(2*phase)+.06*Math.sin(3*phase));v.setInt16(44+i*2,Math.round(sample*32767),true);}
+    return data;
+  };
+  const toneURL=URL.createObjectURL(new Blob([makeChime()],{type:"audio/wav"})),chime=new Audio(toneURL);chime.preload="auto";chime.volume=1;
+  const tone=()=>{try{return localStorage.getItem(toneKey)==="flashlight"?"flashlight":"chime";}catch(_){return "chime";}};
+  const setTone=value=>{if(!["flashlight","chime"].includes(value))return;try{localStorage.setItem(toneKey,value);}catch(_){}};
+  const preview=()=>{if(!read())return;const selected=tone()==="flashlight"?sound:chime;try{selected.currentTime=0;void selected.play().catch(()=>{});}catch(_){}};
   read();
-  window.DKButtonSound=Object.freeze({enabled:read,set});
-  window.addEventListener("storage",event=>{if(event.key===key){read();const input=document.getElementById("buttonSoundEnabled");if(input)input.checked=enabled;}});
+  window.DKButtonSound=Object.freeze({enabled:read,set,tone,setTone,preview});
+  window.addEventListener("pagehide",event=>{if(!event.persisted)URL.revokeObjectURL(toneURL);});
+  window.addEventListener("storage",event=>{if(event.key===key){read();const input=document.getElementById("buttonSoundEnabled");if(input)input.checked=enabled;}if(event.key===toneKey){const input=document.getElementById("buttonSoundTone");if(input)input.value=tone();}});
   document.addEventListener("change",event=>{if(event.target?.id==="buttonSoundEnabled")set(event.target.checked);},true);
   const play=()=>{
     if(!read()||performance.now()-last<50)return;
     last=performance.now();
-    try{sound.currentTime=0;void sound.play().catch(()=>{});}catch(_){}
+    preview();
   };
   let keyboardAt=-Infinity;
   document.addEventListener("keydown",event=>{

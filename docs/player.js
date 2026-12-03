@@ -9559,7 +9559,11 @@
     const soundLabel=document.createElement("label"),soundInput=document.createElement("input");soundInput.type="checkbox";soundInput.id="buttonSoundEnabled";
     soundInput.checked=window.DKButtonSound?.enabled()!==false;
     const soundCaption=document.createElement("span");soundCaption.textContent="Button click sound";
-    soundLabel.append(soundInput,soundCaption);buttonSoundSection.append(soundLabel);panel.append(buttonSoundSection);
+    soundLabel.append(soundInput,soundCaption);buttonSoundSection.append(soundLabel);
+    const toneLabel=document.createElement("label"),toneSelect=document.createElement("select");toneLabel.textContent="Interface sound ";toneSelect.id="buttonSoundTone";
+    for(const [value,label] of [["chime","Startup chime (third note)"],["flashlight","Original flashlight click"]]){const option=document.createElement("option");option.value=value;option.textContent=label;toneSelect.append(option);}
+    toneSelect.value=window.DKButtonSound?.tone()||"chime";toneLabel.append(toneSelect);buttonSoundSection.append(toneLabel);panel.append(buttonSoundSection);
+    toneSelect.addEventListener("change",()=>{window.DKButtonSound?.setTone(toneSelect.value);window.DKButtonSound?.preview();});
     soundInput.addEventListener("change",()=>window.DKButtonSound?.set(soundInput.checked));
     const allowedSections=()=>[
       buttonSoundSection,
@@ -9633,7 +9637,7 @@
     };
     const available=node=>!exclude.has(node.id)&&!node.closest("[data-media-only]")&&!(node.id==="picture-geometry-x"||node.id==="picture-geometry-y");
     const snapshot=()=>{
-      syncSubtitleDefault();soundInput.checked=window.DKButtonSound?.enabled()!==false;controlMap.clear();beginDefaultPicture?.();
+      syncSubtitleDefault();soundInput.checked=window.DKButtonSound?.enabled()!==false;toneSelect.value=window.DKButtonSound?.tone()||"chime";controlMap.clear();beginDefaultPicture?.();
       try{return allowedSections().map(section=>{
         const clone=section.cloneNode(true);window.DKLocale?.restoreClone(section,clone);clone.hidden=false;clone.dataset.settingsCategory=categoryFor(section);
         const live=Array.from(section.querySelectorAll("input,select,button"));

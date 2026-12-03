@@ -94,7 +94,7 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .control
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media):not(.dk-metro-more-open) .screen .controls :is(#dkRepeatToggle,#dkShuffleToggle,#chapters,#floatPlayer,#theaterMode){display:none!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .now-playing{background:#18181c!important;color:white!important;border:0!important;border-radius:0!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .now-playing .media-title{font-size:23px;font-weight:300!important}
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .volume-overlay{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .volume-overlay{top:20px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important}
 
 /* Scoped important layer beats the old unlayered Imperial button skin. */
 @layer dk-metro-controls {
@@ -162,3 +162,29 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.to
 html.dk-standalone[data-dk-appearance="metro"] body.dk-metro-queue-open:has(#page-player>.main-grid:not(.dk-player-expanded)) .shell>.topbar>.header-tools{flex:0 0 calc(100% - min(45%,clamp(180px,31%,305px)) - 6px)!important;width:calc(100% - min(45%,clamp(180px,31%,305px)) - 6px)!important}
 @media(max-width:420px){html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button{font-size:11px!important;padding:2px!important}}
 
+
+/* Metro app-bar and optional Up Next panel role colours. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(#dkMetroOpen,#dkMetroQueue,#dkMetroMore,#returnToLibrary){background:var(--metro-top-role)!important;background-image:none!important;color:white!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;flex-direction:column;gap:2px!important;font-weight:400!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkMetroOpen{--metro-top-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] #dkMetroQueue{--metro-top-role:#008577}
+ html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#565656}
+ html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{--metro-top-role:var(--dk-home-custom,#6a00ad)}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>#returnToLibrary{color:var(--dk-home-ink,#fff)!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(:hover,:focus-visible,[aria-expanded="true"]){border-color:white!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .screen>#volumeOverlay{position:absolute!important;z-index:120!important;top:20px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;background:#202024f2!important;border:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;font-size:clamp(15px,1.4vw,21px)!important;font-weight:700!important;line-height:1.25!important;padding:8px 15px!important;pointer-events:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside button:is(#addQueueFiles,#clearQueue,#shuffleQueue,#loopQueue,#selectFolder,#reopenFolder,#forgetFolder,#playerServer){background:var(--metro-queue-role)!important;background-image:none!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;font-weight:400!important}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside :is(#addQueueFiles,#selectFolder){--metro-queue-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside :is(#clearQueue,#forgetFolder){--metro-queue-role:#b91d1d}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside :is(#shuffleQueue,#loopQueue){--metro-queue-role:#008577}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside #reopenFolder{--metro-queue-role:#6a00ad}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside #playerServer{--metro-queue-role:#c94b16}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside button:is(#addQueueFiles,#clearQueue,#shuffleQueue,#loopQueue,#selectFolder,#reopenFolder,#forgetFolder,#playerServer):is(:hover,:focus-visible,[aria-pressed="true"]):not(:disabled){border-color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player aside button:disabled{opacity:.45!important;cursor:default!important}
+}
+html.dk-standalone[data-dk-appearance="metro"] .header-tools>button>.dk-metro-top-icon{display:block;flex:0 0 20px;width:20px!important;height:20px!important;min-width:20px;min-height:20px;fill:currentColor}
+html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions button>svg{flex:0 0 20px;width:20px!important;height:20px!important;min-width:20px;min-height:20px}
+html:not([data-dk-appearance="metro"]) .header-tools .dk-metro-top-icon{display:none}
+html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-actions,html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-play-order{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+html.dk-standalone[data-dk-appearance="metro"] #page-player aside :is(.sidebar-actions,.sidebar-play-order,.folder-actions)>button{min-width:0!important;min-height:40px!important;white-space:normal!important}
+html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title h2{font-weight:300!important;font-size:22px!important}

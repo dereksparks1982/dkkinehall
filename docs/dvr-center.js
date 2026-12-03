@@ -71,7 +71,7 @@
   if(key.startsWith("label:"))return job.kind==="p2p"&&job.label===key.slice(6);
   return job.kind===key;
  }
- const rank={scheduled:1,queued:2,"getting-metadata":3,downloading:4,recording:5,seeding:6,paused:7,complete:8,failed:9,cancelled:10,interrupted:11,missed:12};
+ const rank={scheduled:1,queued:2,"getting-metadata":3,checking:3,downloading:4,recording:5,seeding:6,paused:7,complete:8,failed:9,cancelled:10,interrupted:11,missed:12};
  const numberValue=(job,key)=>key==="added"?Number(job.added)||0:key==="progress"?Number(job.progress)||0:key==="eta"?Number.isFinite(job.eta)?Number(job.eta):Infinity:key==="total"?Number(job.total)||0:key==="speed"?Number(job.speed)||0:key==="uploadSpeed"?Number(job.uploadSpeed)||0:key==="peers"?Number(job.peers)||0:0;
  function ordered(){
   const list=jobs.filter(job=>matches(job,filter));
@@ -546,7 +546,7 @@
      const select=el("select","dk-dvr-file-priority");select.setAttribute("aria-label","Priority for "+String(file.path||"file"));
      for(const [value,label] of [[-1,"Unknown"],[0,"Skip"],[1,"Low"],[2,"Priority 2"],[3,"Priority 3"],[4,"Normal"],[5,"Priority 5"],[6,"Priority 6"],[7,"High"]]){const opt=el("option","",label);opt.value=String(value);select.append(opt);}
      select.firstElementChild.disabled=true;select.value=Number.isInteger(file.priority)&&file.priority>=0&&file.priority<=7?String(file.priority):"-1";
-     select.disabled=!["downloading","getting-metadata","seeding"].includes(job.state);
+     select.disabled=job.state!=="downloading";
      select.addEventListener("change",()=>void command("file-priority",{id:job.id,index:file.index,priority:Number(select.value)}));
      line.append(select);
      if(file.video)line.append(execButton("Select for preview","select-file",{id:job.id,index:file.index}));

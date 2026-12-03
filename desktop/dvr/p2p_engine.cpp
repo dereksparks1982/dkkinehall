@@ -604,7 +604,7 @@ std::vector<P2PFileInfo> P2PEngine::files() const {
             item.path = storage.file_path(lt::file_index_t(i));
             item.size = static_cast<std::uint64_t>(storage.file_size(lt::file_index_t(i)));
             item.video = is_video_path(item.path);
-            item.priority = static_cast<int>(impl_->handle.file_priority(lt::file_index_t(i)));
+            item.priority = static_cast<std::uint8_t>(impl_->handle.file_priority(lt::file_index_t(i)));
             out.push_back(item);
         }
     } catch (const std::exception&) {}

@@ -269,7 +269,7 @@ class DVRCenter{
   const playlist=kind==="youtube"?playlistURL(url,options.includePlaylist===true):"";
   if(playlist)url=playlist;
   const previous=this.jobs.find(j=>(j.url===url||(playlist&&playlistURL(j.url)===playlist))&&Boolean(j.streamOnly)===streamOnly&&
-   (["scheduled","queued","downloading","seeding","paused","getting-metadata"].includes(j.state)||(playlist&&["complete","failed"].includes(j.state))));
+   (["scheduled","queued","downloading","seeding","paused","getting-metadata","checking"].includes(j.state)||(playlist&&["complete","failed"].includes(j.state))));
   if(previous&&playlist&&["complete","failed"].includes(previous.state)){
    previous.playlist=true;previous.state=notBefore>Date.now()?"scheduled":"queued";previous.notBefore=notBefore;previous.retryCount=0;previous.error="";previous.progress=0;this.changed();this.pump();return previous.id;
   }
@@ -514,7 +514,7 @@ class DVRCenter{
   if(action==="tracker-add"||action==="tracker-remove")return peer.request("trackers");
   if(action==="select-file")job.selectedFileIndex=args[0];
   if(action==="seed-rules")job.seedRules={ratio:args[0],minutes:args[1]};
-  if(action==="file-priority"){const file=job.files?.find(f=>f.index===args[0]);if(file)file.priority=args[1];}
+  // File priority changes are asynchronous in libtorrent; the next native status is authoritative.
   if(action==="trackers"||action==="stream-start")return response;
   this.changed();return this.list();
  }

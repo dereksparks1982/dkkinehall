@@ -7,7 +7,7 @@
  if(typeof module==="object"&&module.exports){module.exports=api;return;}
  // Use the exact production parser and database transactions in a dedicated
  // Blob worker. Verify shared IndexedDB before dispatching any writes.
- const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","recordDuplicateEvidence","beginScanJournal","advanceScanJournal","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
+ const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","recordDuplicateEvidence","inheritDuplicateHistory","beginScanJournal","advanceScanJournal","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
  let starting=null,worker=null,sequence=0,prepared=null,workerState="not-started";
  const pending=new Map();
  function workerProgram(){
@@ -1176,15 +1176,38 @@ async function advanceScanJournal(key,token,cursor,finished=false){
 }
 
 async function recordDuplicateEvidence(snapshot,evidence){
- if(!snapshot?.id||!evidence||!["sample","full"].includes(evidence.stage)||!/^[a-f0-9]{64}$/.test(evidence.hash))return false;
+ if(!snapshot?.id||!evidence||!["sample","full","quality"].includes(evidence.stage))return false;
+ const q=evidence.quality;
+ if(evidence.stage==="quality"){if(!q||!Number.isFinite(q.duration)||q.duration<=0||!Number.isInteger(q.width)||!Number.isInteger(q.height)||q.width<1||q.height<1||q.width>32768||q.height>32768||typeof q.edition!=="string"||q.edition.length>500)return false;}
+ else if(!/^[a-f0-9]{64}$/.test(evidence.hash))return false;
  const db=await open();let saved=false;
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),req=table.get(snapshot.id);
   req.onsuccess=()=>{const r=req.result;if(!r||r.missing||r.unavailable||excludedDiscovery(r)||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified||r.fileNode!==snapshot.fileNode||r.volumeIdentity!==snapshot.volumeIdentity)return;
    const stamp=JSON.stringify([r.nativePath,r.size,r.modified,r.fileNode||null,r.volumeIdentity||null]),old=r.duplicateEvidence?.stamp===stamp?r.duplicateEvidence:{stamp};
-   table.put({...r,duplicateEvidence:{...old,[evidence.stage]:evidence.hash}});saved=true;};
+   table.put({...r,duplicateEvidence:{...old,[evidence.stage]:evidence.stage==="quality"?q:evidence.hash}});saved=true;};
   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Duplicate evidence save failed"));
  });return saved;
+}
+const duplicateHistoryTime=r=>Math.max(0,...["lastPlayed","watchedChangedAt","watchResetAt","sequenceStartedAt","continueSelectedAt"].map(k=>Number(r[k])||0));
+async function inheritDuplicateHistory(target,source){
+ if(!target?.id||!source?.id||target.id===source.id)return null;
+ const db=await open();let result=null;
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),a=table.get(target.id),b=table.get(source.id);
+  b.onsuccess=()=>{
+   const to=a.result,from=b.result;
+   const same=(r,s)=>r&&!r.missing&&!r.unavailable&&!excludedDiscovery(r)&&r.nativePath===s.nativePath&&r.size===s.size&&r.modified===s.modified&&r.fileNode===s.fileNode&&r.volumeIdentity===s.volumeIdentity&&JSON.stringify(r.duplicateEvidence)===JSON.stringify(s.duplicateEvidence)&&r.kind===s.kind&&r.series===s.series&&r.title===s.title&&r.year===s.year&&r.season===s.season&&r.episode===s.episode;
+   if(!same(to,target)||!same(from,source))return;
+   result=to;
+   if(duplicateHistoryTime(from)<=duplicateHistoryTime(to))return;
+   const patch={...to};for(const k of ["position","lastPlayed","completed","watchedSeconds","sequenceStartedAt","continueSelectedAt","watchResetAt","watchedChangedAt","continueHidden"])patch[k]=from[k];
+   const duration=Number(to.duplicateEvidence?.quality?.duration)||Number(to.duration)||Number(from.duration)||0;
+   patch.duration=duration;patch.position=Math.max(0,Math.min(Number(from.position)||0,duration||Infinity));if(patch.completed)patch.position=0;
+   table.put(patch);result=patch;
+  };
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Duplicate history handoff failed"));
+ });return result;
 }
 async function recordScanAttempt(snapshot,field,at){
  if(!["categoryScanAt","metadataScanAt","seriesMetadataScanAt"].includes(field)||!Number.isFinite(at)||!snapshot?.id)return false;
@@ -1241,7 +1264,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,recordDuplicateEvidence,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,recordDuplicateEvidence,inheritDuplicateHistory,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

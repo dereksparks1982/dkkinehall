@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.96.0";
+const VERSION="1.97.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -6997,9 +6997,11 @@ function install(originalWindow,originalPlayer){
    }finally{try{await handle?.close();}finally{duplicateHashBusy=false;}}
   });
   let fileInfoBusy=false;
-  ipcMain.handle("dk-library:file-info",async(event,id,filePath)=>{
+  ipcMain.handle("dk-library:file-info",async(event,id,filePath,expected=null)=>{
     if(!allowed(event))throw Error("File information request rejected");
     const {target,stat}=await native.checkVideo(id,filePath);
+    const source=expected?getLibrarySources().find(s=>inSource(s.path,target)):null;
+    if(expected&&(!source||!sourceMounted(source)||stat.size!==expected.size||Math.abs(stat.mtimeMs-expected.modified)>1||await fs.promises.realpath(target)!==target))throw Error("File changed or source unavailable");
     const result={filename:path.basename(target),path:target,size:stat.size,
       extension:path.extname(target).slice(1).toUpperCase(),streams:[],probeStatus:"unavailable"};
     if(!probeAvailable||fileInfoBusy)return result;
@@ -7008,7 +7010,7 @@ function install(originalWindow,originalPlayer){
       const data=await new Promise(resolve=>{
         let child;
         try{child=spawn(probeBin,["-v","error","-protocol_whitelist","file,pipe",
-          "-show_entries","format=format_name,duration:stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate,channels,channel_layout:stream_tags=language:stream_disposition=attached_pic",
+          "-show_entries","format=format_name,duration:format_tags=edition,title:stream=codec_type,codec_name,width,height,bit_rate,avg_frame_rate,r_frame_rate,channels,channel_layout,sample_rate,bits_per_raw_sample:stream_tags=language,title,BPS,BPS-eng:stream_disposition=attached_pic",
           "-of","json","-i",target],{shell:false,stdio:["ignore","pipe","ignore"],
           env:{...process.env,LD_LIBRARY_PATH:path.join(app.getAppPath(),"lib")+path.delimiter+(process.env.LD_LIBRARY_PATH||"")}});}
         catch(_){resolve(null);return;}
@@ -7020,7 +7022,10 @@ function install(originalWindow,originalPlayer){
         child.on("error",()=>finish(null));
         child.on("close",code=>{if(code!==0){finish(null);return;}try{finish(JSON.parse(output));}catch(_){finish(null);}});
       });
+      if(expected){const after=await fs.promises.stat(target);if(!sourceMounted(source)||after.size!==stat.size||after.mtimeMs!==stat.mtimeMs||after.ctimeMs!==stat.ctimeMs||after.ino!==stat.ino||after.dev!==stat.dev)throw Error("File changed during inspection");}
       if(data){
+        result.edition=String(data.format?.tags?.edition||"").slice(0,180);
+        result.containerTitle=String(data.format?.tags?.title||"").slice(0,180);
         result.format=String(data.format?.format_name||"");
         result.duration=Number(data.format?.duration)||null;
         result.streams=(Array.isArray(data.streams)?data.streams:[]).filter(stream=>

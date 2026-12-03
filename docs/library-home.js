@@ -62,7 +62,7 @@ function catalogueSeries(series){ensureCatalogueIndex();return seriesIndex.get(s
 function catalogueItem(id){ensureCatalogueIndex();const i=rowById.get(id);return i===undefined?null:all[i];}
 function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||seriesIdentity(old)!==seriesIdentity(row)){all[i]=row;indexSource=null;}else Object.assign(old,row);facetRevision++;return true;}
 const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
+async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;if(nativeBridge)await handoffDuplicateHistory();ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
 // Only filter the visible catalog. Preserve records, art and resume data.
 let sourceConnectivity=new Map();
 async function refreshSourceConnectivity(){
@@ -497,21 +497,67 @@ let duplicateReview=[],duplicateVerifying=false,duplicateTimer=null,duplicatePas
 const evidenceStamp=r=>JSON.stringify([r.nativePath,r.size,r.modified,r.fileNode||null,r.volumeIdentity||null]);
 const evidenceFor=r=>r.duplicateEvidence?.stamp===evidenceStamp(r)?r.duplicateEvidence:{};
 const duplicateIdentity=r=>r.kind==="tv"?JSON.stringify(["tv",seriesIdentity(r),Number(r.season)||0,Number(r.episode)||0,seriesEdition(r).provider||""]):JSON.stringify(["movie",seriesKey(r.title),Number(r.year)||0]);
-function duplicateCandidates(rows){
+function duplicateCandidates(rows,exact=false){
  const groups=new Map();
  for(const r of rows){if(r.source!=="native"||r.missing||r.unavailable||!r.nativePath||!Number.isSafeInteger(r.size)||r.size<1||store.excludedDiscovery(r)||!connectedLibraryItem(r))continue;
-  const key=JSON.stringify([duplicateIdentity(r),r.size]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
+  const key=JSON.stringify([duplicateIdentity(r),exact?r.size:null]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
  }
  return [...groups.values()].filter(g=>g.length>1);
+}
+const qualityNumber=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):0;
+function qualityEdition(row,info){
+ const text=[row.filename,row.relative,info.edition,info.containerTitle].filter(Boolean).join(" ").replace(/[._-]+/g," ").toLowerCase();
+ const tags=[["director",/director.?s? cut/],["extended",/extended(?: cut| edition| version)?/],["theatrical",/theatrical(?: cut| edition| version)?/],["unrated",/unrated|uncensored/],["uncut",/\buncut\b/],["special",/special edition|collector.?s edition/],["final",/final cut/],["alternate",/alternate cut|alternate ending/],["restored",/restored|remastered/],["colour",/colou?ri[sz]ed/],["blackwhite",/black and white|black white/],["imax",/\bimax\b/],["3d",/\b3d\b|half sbs|full sbs/],["fanedit",/fan edit|fanedit/],["part",/\b(?:part|disc|cd)\s*[1-9]\b/]];
+ return tags.filter(([,re])=>re.test(text)).map(([tag])=>tag).join("|")+(info.edition?"|"+seriesKey(info.edition):"");
+}
+function qualityFacts(row,info){
+ if(info?.probeStatus!=="ok"||!Array.isArray(info.streams)||!qualityNumber(info.duration))return null;
+ const video=info.streams.filter(s=>s.codec_type==="video"&&qualityNumber(s.width)&&qualityNumber(s.height)).sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+ if(!video)return null;
+ const bitrate=s=>qualityNumber(s.bit_rate)||qualityNumber(s.tags?.BPS)||qualityNumber(s.tags?.["BPS-eng"]);
+ const audio=info.streams.filter(s=>s.codec_type==="audio"),subs=info.streams.filter(s=>s.codec_type==="subtitle");
+ const bestAudio=[...audio].sort((a,b)=>qualityNumber(b.channels)-qualityNumber(a.channels)||bitrate(b)-bitrate(a))[0]||{};
+ return {width:Number(video.width),height:Number(video.height),duration:Number(info.duration),videoBitrate:bitrate(video),audioChannels:qualityNumber(bestAudio.channels),audioBitrate:bitrate(bestAudio),audioTracks:audio.length,subtitleTracks:subs.length,edition:qualityEdition(row,info)};
+}
+function resolutionRank(q){
+ if(!q)return 0;
+ const w=Math.max(q.width,q.height),h=Math.min(q.width,q.height);
+ return w>=7400||h>=4200?4320:w>=3700||h>=2100?2160:w>=2450||h>=1400?1440:w>=1850||h>=1000?1080:w>=1200||h>=700?720:h>=560?576:h>=470?480:h;
+}
+function qualityCompare(a,b){
+ const x=evidenceFor(a).quality,y=evidenceFor(b).quality;
+ for(const key of ["resolution","videoBitrate","audioChannels","audioBitrate","audioTracks","subtitleTracks"]){
+  const av=key==="resolution"?resolutionRank(x):qualityNumber(x?.[key]),bv=key==="resolution"?resolutionRank(y):qualityNumber(y?.[key]);
+  if(av!==bv&&(key==="resolution"||av&&bv))return bv-av;
+ }
+ return Number(!!b.manualMatch||!!b.manualFields)-Number(!!a.manualMatch||!!a.manualFields)||Number(!!b.completed)-Number(!!a.completed)||Number(b.lastPlayed||0)-Number(a.lastPlayed||0)||Number(b.position||0)-Number(a.position||0)||String(a.nativePath).localeCompare(String(b.nativePath));
+}
+function compatibleQuality(a,b){
+ const x=evidenceFor(a),y=evidenceFor(b);
+ if(x.full&&y.full&&x.full===y.full&&a.size===b.size)return true;
+ const u=x.quality,v=y.quality;if(!u||!v||u.edition!==v.edition)return false;
+ // Require a known production and numbered episode, not a title-only guess.
+ if(a.kind==="tv"){const e=seriesEdition(a);if(!(e.year||e.provider)||Number(a.episode)<1||Number(a.season)<0)return false;
+  if(a.metadataVerified&&b.metadataVerified&&a.episodeTitle&&b.episodeTitle&&seriesKey(a.episodeTitle)!==seriesKey(b.episodeTitle))return false;
+ }else if(!(Number(a.year)>=1900&&Number(a.year)<=2099))return false;
+ for(const provider of ["Imdb","Tmdb","Tvmaze","Tvdb"]){const id=r=>r.manualMatch?.providerIds?.[provider]||r.jellyfinIdentity?.providerIds?.[provider];if(id(a)&&id(b)&&String(id(a))!==String(id(b)))return false;}
+ // Very close durations reduce the chance of combining different cuts.
+ return Math.abs(u.duration-v.duration)<=Math.min(2,Math.max(.25,Math.min(u.duration,v.duration)*.001));
 }
 function suppressExactDuplicates(rows){
  const hidden=new Set(),review=[];
  for(const candidates of duplicateCandidates(rows)){
-  const groups=new Map();for(const r of candidates){const hash=evidenceFor(r).full;if(!/^[a-f0-9]{64}$/.test(hash||""))continue;if(!groups.has(hash))groups.set(hash,[]);groups.get(hash).push(r);}
-  for(const copies of groups.values()){if(copies.length<2)continue;copies.sort((a,b)=>Number(!!b.manualMatch||!!b.manualFields)-Number(!!a.manualMatch||!!a.manualFields)||Number(!!b.completed)-Number(!!a.completed)||Number(b.lastPlayed||0)-Number(a.lastPlayed||0)||Number(b.position||0)-Number(a.position||0)||String(a.nativePath).localeCompare(String(b.nativePath)));review.push(copies);for(const row of copies.slice(1))hidden.add(row.id);}
+  const groups=[];for(const row of [...candidates].sort(qualityCompare)){const group=groups.find(g=>g.every(other=>compatibleQuality(row,other)));if(group)group.push(row);else groups.push([row]);}
+  for(const copies of groups){if(copies.length<2)continue;review.push(copies);for(const row of copies.slice(1))hidden.add(row.id);}
  }
  duplicateReview=review;
  return rows.filter(r=>!hidden.has(r.id));
+}
+const historyStamp=r=>Math.max(0,...["lastPlayed","watchedChangedAt","watchResetAt","sequenceStartedAt","continueSelectedAt"].map(k=>Number(r[k])||0));
+async function handoffDuplicateHistory(){
+ for(const group of duplicateReview){const target=group[0],source=group.reduce((best,r)=>historyStamp(r)>historyStamp(best)?r:best,target);
+  if(source!==target&&historyStamp(source)>historyStamp(target)){try{const updated=await store.inheritDuplicateHistory(target,source);if(updated)Object.assign(target,updated);}catch(_){}}
+ }
 }
 function scheduleDuplicateVerification(){
  if(!nativeBridge?.duplicateHash||duplicateVerifying||duplicateTimer)return;
@@ -535,9 +581,21 @@ async function verifyDuplicates(force=false){
   let interrupted=false;
   for(const group of groups){
    if(scanning||maintaining||document.hidden){interrupted=true;break;}
-   const samples=new Map();
-   for(const row of group){const hash=await getHash(row,"sample");if(hash){if(!samples.has(hash))samples.set(hash,[]);samples.get(hash).push(row);}}
-   for(const matches of samples.values())if(matches.length>1)for(const row of matches){if(scanning||maintaining||document.hidden){interrupted=true;break;}await getHash(row,"full");await new Promise(resolve=>setTimeout(resolve,50));}
+   for(const row of group){
+    if(scanning||maintaining||document.hidden){interrupted=true;break;}
+    if(evidenceFor(row).quality)continue;
+    try{const info=await nativeBridge.fileInfo(row.id,row.nativePath,{size:row.size,modified:row.modified}),quality=qualityFacts(row,info);
+     if(!quality){failed++;continue;}
+     if(await store.recordDuplicateEvidence(row,{stage:"quality",quality})){row.duplicateEvidence={...evidenceFor(row),stamp:evidenceStamp(row),quality};saved++;}
+    }catch(_){failed++;}
+    await new Promise(resolve=>setTimeout(resolve,100));
+   }
+   const sizes=new Map();for(const row of group){if(!sizes.has(row.size))sizes.set(row.size,[]);sizes.get(row.size).push(row);}
+   for(const sameSize of sizes.values())if(sameSize.length>1){
+    const samples=new Map();
+    for(const row of sameSize){const hash=await getHash(row,"sample");if(hash){if(!samples.has(hash))samples.set(hash,[]);samples.get(hash).push(row);}}
+    for(const matches of samples.values())if(matches.length>1)for(const row of matches){if(scanning||maintaining||document.hidden){interrupted=true;break;}await getHash(row,"full");await new Promise(resolve=>setTimeout(resolve,50));}
+   }
    await uiYield();
   }
   duplicateFailures=failed;if(!interrupted)duplicatePassKey=key;
@@ -552,14 +610,14 @@ async function showMediaDuplicates(force=false){
  const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list"),close=create("button","btn","Close");
  close.type="button";close.onclick=()=>dialog.close();
  const hidden=duplicateReview.reduce((n,g)=>n+g.length-1,0);
- const notice=create("p","helper",hidden+" verified identical copies excluded from display. Original files and history remain on disk. Different editions and uncertain matches stay visible."+(duplicateFailures?" Some files could not be verified.":""));
+ const notice=create("p","helper",hidden+" alternate copies excluded from display. Highest measured resolution is preferred; matching identity, edition and runtime are required for different encodings. Original files remain on disk. Different editions and uncertain matches stay visible."+(duplicateFailures?" Some files could not be verified.":""));
  const refresh=create("button","btn small","Verify again");refresh.type="button";refresh.onclick=()=>{dialog.close();duplicatePassKey="";void verifyDuplicates(true);};
  dialog.append(create("h2",null,"Automatic Duplicate Manager"),notice,list,refresh,close);
  for(const group of duplicateReview.slice(0,300)){
   const section=create("section","dk-duplicate-group"),first=group[0];section.append(create("strong",null,first.kind==="tv"?seriesLabel(first)+" · "+formatCode(first):first.title+(first.year?" ("+first.year+")":"")));
-  for(let i=0;i<group.length;i++){const row=group[i],entry=create("div","dk-duplicate-copy");entry.append(create("p",null,(i===0?"Shown: ":"Identical copy: ")+row.nativePath));const show=create("button","btn small","Show in Folder");show.type="button";show.onclick=()=>void nativeBridge.showInFolder(row.id,row.nativePath).catch(e=>{notice.textContent=String(e.message||e);});entry.append(show);section.append(entry);}list.append(section);
+  for(let i=0;i<group.length;i++){const row=group[i],entry=create("div","dk-duplicate-copy");entry.append(create("p",null,(i===0?"Preferred: ":"Alternate: ")+row.nativePath));const q=evidenceFor(row).quality;if(q)entry.append(create("p","helper",q.width+" × "+q.height+" · "+Math.round(q.duration/60)+" min"+(q.videoBitrate?" · "+(q.videoBitrate/1000000).toFixed(2)+" Mbps video":"")+" · "+q.audioTracks+" audio / "+q.subtitleTracks+" subtitle tracks"));const show=create("button","btn small","Show in Folder");show.type="button";show.onclick=()=>void nativeBridge.showInFolder(row.id,row.nativePath).catch(e=>{notice.textContent=String(e.message||e);});entry.append(show);section.append(entry);}list.append(section);
  }
- if(!duplicateReview.length)list.append(create("p","helper",duplicateVerifying?"Verification is running.":"No byte-verified duplicate groups yet."));
+ if(!duplicateReview.length)list.append(create("p","helper",duplicateVerifying?"Verification is running.":"No matching duplicate groups yet."));
  if(duplicateReview.length>300)list.append(create("p","helper","Showing first 300 verified groups."));
  document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }

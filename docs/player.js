@@ -6174,6 +6174,17 @@
   const radioVizActive=()=>current()?.networkTransport==="virtual"&&current()?.programme?.kind==="radio"&&current()?.programme?.audioOnly;
   const effectiveVizMode=()=>radioVizActive()?"spectrum":vizMode;
   const canViz=()=>desktopVolume&&effectiveVizMode()!=="off"&&!document.hidden&&!media.paused&&!media.ended&&(current()?.audio||radioVizActive())&&!state.stopped;
+  // Integer column boundaries cover the complete canvas, including quiet
+  // high-frequency bands. A dim baseline denotes a band, not audio energy.
+  const spectrumColumn=(k,w,h,ratio,peak)=>{
+    const left=Math.floor(k*w/48),right=Math.floor((k+1)*w/48);
+    const gap=Math.min(Math.round(2*ratio),Math.max(0,right-left-1));
+    const before=k===0?0:Math.floor(gap/2),after=k===47?0:gap-Math.floor(gap/2);
+    const base=Math.min(h,Math.max(1,Math.round(3*ratio)));
+    return {x:left+before,width:Math.max(0,right-left-before-after),base,
+      height:Math.min(h,Math.max(0,peak/255*h*.92)),
+      color:k<16?"#D52B1E":k<32?"#FFFFFF":"#3890FF"};
+  };
   const drawViz=()=>{
     vizFrame=0;if(!canViz()){stopViz();return;}
     const source=mkvAudio?.active()?mkvAudio.visualizationSource?.():volumeAudioGraph;
@@ -6194,8 +6205,14 @@
       analyser.getByteTimeDomainData(data);ctx.strokeStyle="#ffffff";ctx.lineWidth=2*ratio;ctx.beginPath();
       for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
     }else{
-      analyser.getByteFrequencyData(data);const bars=48,step=w/bars;
-      for(let k=0;k<bars;k++){const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars)));let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);const bar=peak/255*h*.92;ctx.fillStyle=k<16?"#D52B1E":k<32?"#FFFFFF":"#3890FF";ctx.fillRect(k*step+1,h-bar,Math.max(1,step-2),bar);}
+      analyser.getByteFrequencyData(data);const bars=48;
+      for(let k=0;k<bars;k++){
+        const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.min(analyser.frequencyBinCount,Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars))));
+        let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);
+        const col=spectrumColumn(k,w,h,ratio,peak);if(!col.width)continue;
+        ctx.fillStyle=col.color;ctx.globalAlpha=.45;ctx.fillRect(col.x,h-col.base,col.width,col.base);
+        ctx.globalAlpha=1;if(col.height>0)ctx.fillRect(col.x,h-col.height,col.width,col.height);
+      }
     }
     vizFrame=requestAnimationFrame(drawViz);
   };

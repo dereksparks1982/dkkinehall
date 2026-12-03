@@ -1,3 +1,7 @@
+# DK Kinehall 1.95.0 readable Player context menu
+
+Unify the original right-click menu section labels, standalone actions, nested options and group captions at 16px bold with high-contrast white on the existing blue palette. Action rows share a 44px minimum height, aligned padding and wrapping for long labels; submenu arrows remain right aligned, checked states use gold accents, disabled options stay distinguishable, and the close control is unchanged. Scope is the Player context menu only. No playback, navigation or decoder changes. Installed visual verification not performed; owner-authorized. Studio multitrack work remains queued.
+
 # DK Kinehall 1.94.0 VLC parity: precision seeking and speed steps
 
 Add persistent short (1–5 seconds), medium (15–60 seconds) and long (90–600 seconds) seek intervals in Playback settings, defaulting to 3/30/300 seconds. Both directions available in Playback and context menus; six optional assignable hotkeys are unassigned by default to preserve user shortcuts. Use existing source-clock seek and disable extra jumps on live channels/radio. Keep original 10-second buttons and arrows. Expand playback rate choices to 0.25×–3×, including near-normal and finer steps; use the existing rate handler and report rejected rates. Audio behavior at extremes depends on engine. No native decoder changes or complete VLC parity claim; interactive authored disc menus, network transport and HDR/output coverage remain open. Owner-authorized; installed runtime not verified; no local update.

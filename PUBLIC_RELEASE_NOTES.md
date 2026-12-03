@@ -1,3 +1,8 @@
+## 1.129.0: Purpose-coloured extended player controls
+
+- Apply purpose-based Metro colours to extended player menu categories and dropdown actions. Media blue, playback teal, audio orange, video magenta, subtitles gold, Studio purple, View green, settings blue; red for stop, reset, mute, record and other destructive/stop actions. More is purple. Preserve dimensions, controls, availability and keyboard navigation.
+- Includes Windows rename, gold navigation and Up Next colours from 1.128.0. Native visual acceptance pending.
+
 ## 1.128.0: Windows navigation and Up Next colours
 
 - Rename Home to Windows in sidebar, player and appearance settings. Use approved gold #ffc400 and original white four-pane/play glyph. Reset only the Windows button colour once, keeping existing sizes, layouts and internal routes. Restore Metro role colours on Up Next controls, including active-state outlines, without changing queue logic. Includes 1.127.0 headerless dashboard spacing.

@@ -272,3 +272,23 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body #page-player .main-grid>aside.panel #addQueuePlaylist{--metro-queue-role:#0078c6}
  html.dk-standalone[data-dk-appearance="metro"] body #page-player .main-grid>aside.panel :is(.remove,.dk-queue-favorite){background:transparent!important;color:inherit!important;border-radius:0!important;box-shadow:none!important}
 }
+
+/* Extended player menu: colour by purpose, never a generic grey action strip. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="media"]{--menu-role:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="playback"]{--menu-role:#008577}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="audio"]{--menu-role:#a64c19}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="video"]{--menu-role:#a20075}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="subtitle"]{--menu-role:#9b7100}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="studio"]{--menu-role:#6a00ad}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="view"]{--menu-role:#398500}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-group[data-menu="settings"]{--menu-role:#0050a4}
+ html.dk-standalone[data-dk-appearance="metro"] body .shell>.topbar>#dkApplicationMenu .dk-app-menu-group>button.dk-app-menu-trigger,
+ html.dk-standalone[data-dk-appearance="metro"] body .shell>.topbar>#dkApplicationMenu .dk-app-menu-group>.dk-app-menu-panel>button{background:var(--menu-action,var(--menu-role,#0078c6))!important;background-image:none!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-panel>button:is([data-menu-action="stop"],[data-menu-action="record"],.dk-menu-close){--menu-action:#b91d1d}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-panel>button[data-menu-action="file"]{--menu-action:#0078c6}
+ html.dk-standalone[data-dk-appearance="metro"] body .shell>.topbar>#dkApplicationMenu .dk-app-menu-group>button.dk-app-menu-trigger:is([aria-expanded="true"],:hover,:focus-visible),
+ html.dk-standalone[data-dk-appearance="metro"] body .shell>.topbar>#dkApplicationMenu .dk-app-menu-group>.dk-app-menu-panel>button:is(:hover,:focus-visible):not(:disabled){border-color:#fff!important;outline:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-panel>button:disabled{opacity:.45!important;cursor:default!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#7953a4}
+}

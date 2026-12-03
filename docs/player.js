@@ -10166,14 +10166,14 @@
       group.trigger.setAttribute("aria-expanded","true");
     };
     entries.forEach(([label,actions],index)=>{
-      const group=document.createElement("div");group.className="dk-app-menu-group";
+      const group=document.createElement("div");group.className="dk-app-menu-group";group.dataset.menu=label.toLowerCase();
       const trigger=document.createElement("button"),panel=document.createElement("div");
       trigger.type="button";trigger.className="dk-app-menu-trigger";trigger.dataset.menu=label.toLowerCase();trigger.textContent=label;
       trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls","dk-app-menu-"+index);
       panel.id="dk-app-menu-"+index;panel.className="dk-app-menu-panel";panel.hidden=true;
       const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="dk-menu-close";dismiss.textContent="×";dismiss.setAttribute("aria-label",streamSay("Close","Закрыть"));dismiss.onclick=()=>closeMenu(true);panel.append(dismiss);
       const items=actions.map(([text,action,available])=>{
-        const item=document.createElement("button");item.type="button";item.textContent=text;
+        const item=document.createElement("button");item.type="button";item.textContent=text;item.dataset.menuAction=/^(Stop|Clear|Mute|Remove|Forget|Reset)/i.test(text)?"stop":/^(Record media)/i.test(text)?"record":/^(Open|Choose|Import|Load|Save)/i.test(text)?"file":"";
         item.addEventListener("click",()=>{if(item.disabled)return;closeMenu();action();});
         panel.append(item);return {item,available};
       });

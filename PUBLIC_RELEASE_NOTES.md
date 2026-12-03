@@ -1,3 +1,10 @@
+## 1.122.0: Metro finishing details
+
+- Icon-only upper and lower player app bars, unchanged actions, colours and dimensions; tooltips and accessible labels retained.
+- Server and Settings medium defaults, one-time migration of unmodified small dimensions, server status lamp.
+- Continue Watching Home tile actions use the existing library history store; dismiss preserves playback history and files. Mark watched and restart explicitly change history.
+- Record Metro design contract for a future skin pack. Native rendering and playback acceptance pending.
+
 ## 1.121.0: Quiet scanning and navigation
 
 - Hide routine scan progress by default; diagnostic banner toggle and Stop Scan remain accessible. Errors retained.

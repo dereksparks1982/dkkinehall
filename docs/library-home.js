@@ -1632,17 +1632,28 @@ async function markHistory(rows,watched){
       all=all.map(row=>latest.get(row.id)||row);
       paintContinueWatching();refreshWatchedCards();
     }
-    status(watched?"Marked as watched.":"Marked as unwatched.",watched?"Отмечено просмотренным.":"Отмечено непросмотренным.");
-  }catch(_){status("Could not save watched status.","Не удалось сохранить состояние просмотра.",true);}
+    status(watched?"Marked as watched.":"Marked as unwatched.",watched?"Отмечено просмотренным.":"Отмечено непросмотренным.");return true;
+  }catch(_){status("Could not save watched status.","Не удалось сохранить состояние просмотра.",true);return false;}
 }
 function markContext(watched){
   const row=contextRow,series=contextSeries;hideContextMenu();
   if(row)void markHistory(series?seriesRows(row):[row],watched);
 }
-async function removeContinueWatching(){
-  const row=contextRow;hideContextMenu();if(!row)return;
-  try{await store.setContinueHidden(row.id,true);const latest=await store.item(row.id);if(latest)all=all.map(item=>item.id===row.id?latest:item);paintContinueWatching();}
-  catch(_){status("Could not remove from Continue Watching.","Не удалось убрать из списка продолжения просмотра.",true);}
+async function hideContinueRow(row){
+  if(!row)return false;
+  try{if(!await store.setContinueHidden(row.id,true))return false;const latest=await store.item(row.id);if(latest)updateCatalogueRow(latest);metroPools=null;paintContinueWatching();return true;}
+  catch(_){status("Could not remove from Continue Watching.","Не удалось убрать из списка продолжения просмотра.",true);return false;}
+}
+async function removeContinueWatching(){const row=contextRow;hideContextMenu();return hideContinueRow(row);}
+async function metroMediaAction(command,selection){
+ const row=selection?.local&&catalogueItem(selection.local.id);if(!row)return false;
+ if(command==="remove")return hideContinueRow(row);
+ if(command==="watched"||command==="restart"){
+   const ok=await markHistory([row],command==="watched");if(!ok)return false;
+   metroPools=null;if(command==="restart"){const latest=await store.item(row.id);if(latest)await openVideo(latest);}
+   return true;
+ }
+ return false;
 }
 async function removeFromLibrary(){
   const row=contextRow;hideContextMenu();
@@ -4308,8 +4319,8 @@ async function metroMedia(id,exclude=[],previous){
    }}
   }catch(_){}
  }
- const key=r=>r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
- const pool=metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
+ const key=r=>id==="resume"||id==="next"?"episode-item:"+r.id:r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
+ const pool=id==="resume"?orderedContinueRows().filter(r=>!r.missing&&!r.unavailable):metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
  const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r)));if(!candidates.length)return null;
  const start=id==="resume"||id==="next"?0:Math.floor(Math.random()*candidates.length);
  for(let i=0;i<Math.min(8,candidates.length);i++){
@@ -4319,7 +4330,7 @@ async function metroMedia(id,exclude=[],previous){
    const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
    if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}
   }catch(_){}}
-  if(art?.blob)return {key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art.blob};
+  if(art?.blob||id==="resume")return {key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};
  }
  return null;
 }
@@ -4328,7 +4339,7 @@ function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections",studioOpen=Boolean($("dkStudio")?.open);
  const start=homePage==="start"&&!live&&!studioOpen;
  n.main.classList.toggle("dk-start-active",start);n.shell.classList.toggle("dk-start-shell",start);
- if(start&&!$("dkExperimental")&&window.DKExperimental)window.DKExperimental.open({mount:n.main,launch:id=>id==="dkNavStudio"?openStudio("video"):$(id)?.click(),getLive:()=>({dkSidebarServer:jfLast?.state||"Unknown"}),getMedia:metroMedia,openMedia:openDiscoverDetails});
+ if(start&&!$("dkExperimental")&&window.DKExperimental)window.DKExperimental.open({mount:n.main,launch:id=>id==="dkNavStudio"?openStudio("video"):$(id)?.click(),getLive:()=>({dkSidebarServer:jfLast?.state||"Unknown"}),getMedia:metroMedia,openMedia:openDiscoverDetails,mediaAction:metroMediaAction});
  if(!start)$("dkExperimental")?.dkDispose?.();
  n.shell.classList.toggle("dk-cinema-home",home&&!live&&!studioOpen);n.shell.classList.toggle("dk-cinema-watch",watch&&!live&&!studioOpen);
  n.syncViewSwitches();

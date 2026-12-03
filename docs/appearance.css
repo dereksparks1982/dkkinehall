@@ -188,3 +188,14 @@ html:not([data-dk-appearance="metro"]) .header-tools .dk-metro-top-icon{display:
 html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-actions,html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-play-order{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
 html.dk-standalone[data-dk-appearance="metro"] #page-player aside :is(.sidebar-actions,.sidebar-play-order,.folder-actions)>button{min-width:0!important;min-height:40px!important;white-space:normal!important}
 html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title h2{font-weight:300!important;font-size:22px!important}
+
+/* Icon-only Metro player app bars; labels remain available to assistive
+   technology and native hover tooltips. Other skins retain their text. */
+html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .header-tools>button:is(#dkMetroOpen,#dkMetroQueue,#dkMetroMore,#returnToLibrary)>span,
+html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions .dk-metro-action-label{display:none!important}
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(#dkMetroOpen,#dkMetroQueue,#dkMetroMore,#returnToLibrary),
+ html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions>button{display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .header-tools>button>.dk-metro-top-icon,
+ html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-actions>button>svg{display:block!important;flex:0 0 28px!important;width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;max-width:28px!important;max-height:28px!important}
+}

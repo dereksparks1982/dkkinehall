@@ -96,3 +96,9 @@
 #dkExperimental.dk-metro .dk-metro-head h1{font-size:24px;line-height:1.2}
 #dkExperimental.dk-metro .dk-metro-clock{font-size:16px}
 #dkExperimental.dk-metro .dk-metro-grid{padding-top:2px}
+
+#dkExperimental .dk-metro-tile[data-tile="dkSidebarServer"] .dk-exp-live{display:flex;align-items:center;gap:8px}
+#dkExperimental .dk-metro-tile[data-tile="dkSidebarServer"] .dk-exp-live::before{content:"";width:14px;height:14px;flex:0 0 14px;border-radius:50%;background:#a9a9a9;border:1px solid #fff9}
+#dkExperimental .dk-metro-tile[data-server-state="ready"] .dk-exp-live::before,#dkExperimental .dk-metro-tile[data-server-state="scanning"] .dk-exp-live::before,#dkExperimental .dk-metro-tile[data-server-state="external"] .dk-exp-live::before{background:#56ed74}
+#dkExperimental .dk-metro-tile[data-server-state="off"] .dk-exp-live::before,#dkExperimental .dk-metro-tile[data-server-state="unavailable"] .dk-exp-live::before{background:#ff4545}
+#dkExperimental .dk-metro-tile:is([data-server-state="starting"],[data-server-state="stopping"]) .dk-exp-live::before{background:#ffc14c}

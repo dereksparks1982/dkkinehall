@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.122.0:** Eight player-facing app-bar tiles now use centred icon-only controls with tooltips and accessible labels; Home Settings and Server default to the Live TV tile size; Continue Watching tile actions dismiss, mark watched or restart the displayed item. See [Metro skin design record](docs/METRO_SKIN.md) for design history and future skin-pack extraction.
+
 - **Metro 1.121.0:** Scan progress hidden by default, with a persistent Show scan progress banner option and Stop Scan in Settings → Tools → Server → Diagnostic Centre. Scan errors remain visible. Home title is 24px with reduced padding. Back/Forward distinguishes the Start dashboard from Library, normalises routes, restores scroll state, and handles open settings before navigating between pages. Native title version corrected.
 
 - **Metro 1.120.0:** Colour-coded player header and optional Up Next panel, matching pictograms, shared 46px app-bar geometry, top-centre volume feedback for video and radio, and the third startup note as the default interface sound. Original flashlight click remains selectable; startup chime and sound-disable preference retained.

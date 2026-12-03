@@ -62,7 +62,7 @@ function catalogueSeries(series){ensureCatalogueIndex();return seriesIndex.get(s
 function catalogueItem(id){ensureCatalogueIndex();const i=rowById.get(id);return i===undefined?null:all[i];}
 function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||seriesIdentity(old)!==seriesIdentity(row)){all[i]=row;indexSource=null;}else Object.assign(old,row);facetRevision++;return true;}
 const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;if(nativeBridge)await handoffDuplicateHistory();ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
+async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;if(nativeBridge)await handoffDuplicateHistory();ensureCatalogueIndex();window.DKCollections?.rebuildLocal(rows);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
 // Only filter the visible catalog. Preserve records, art and resume data.
 let sourceConnectivity=new Map();
 async function refreshSourceConnectivity(){
@@ -494,9 +494,12 @@ function paintWatchedCard(card,row,series=false){
 }
 // Exact duplicate suppression is a reversible display policy. Source rows and history remain intact.
 let duplicateReview=[],duplicateVerifying=false,duplicateTimer=null,duplicatePassKey="",duplicateFailures=0;
+let versionGroups=new Map(),versionRepresentative=new Map();
+const preferredId=id=>versionRepresentative.get(id)||id;
+const versionsFor=row=>versionGroups.get(preferredId(row.id))||[row];
 const evidenceStamp=r=>JSON.stringify([r.nativePath,r.size,r.modified,r.fileNode||null,r.volumeIdentity||null]);
 const evidenceFor=r=>r.duplicateEvidence?.stamp===evidenceStamp(r)?r.duplicateEvidence:{};
-const duplicateIdentity=r=>r.kind==="tv"?JSON.stringify(["tv",seriesIdentity(r),Number(r.season)||0,Number(r.episode)||0,seriesEdition(r).provider||""]):JSON.stringify(["movie",seriesKey(r.title),Number(r.year)||0]);
+const duplicateIdentity=r=>r.kind==="tv"?JSON.stringify(["tv",seriesIdentity(r),Number(r.season)||0,Number(r.episode)||0,seriesEdition(r).provider||""]):JSON.stringify(["movie",window.DKCollections?.movieIdentity(r)||seriesKey(r.title),Number(r.year)||0]);
 function duplicateCandidates(rows,exact=false){
  const groups=new Map();
  for(const r of rows){if(r.source!=="native"||r.missing||r.unavailable||!r.nativePath||!Number.isSafeInteger(r.size)||r.size<1||store.excludedDiscovery(r)||!connectedLibraryItem(r))continue;
@@ -524,10 +527,11 @@ function resolutionRank(q){
  const w=Math.max(q.width,q.height),h=Math.min(q.width,q.height);
  return w>=7400||h>=4200?4320:w>=3700||h>=2100?2160:w>=2450||h>=1400?1440:w>=1850||h>=1000?1080:w>=1200||h>=700?720:h>=560?576:h>=470?480:h;
 }
+function estimatedResolution(row){const q=evidenceFor(row).quality;if(q)return resolutionRank(q);const text=String(row.filename||"");const match=/(?:^|[^0-9])(4320|2160|1440|1080|720|576|480)p(?:[^a-z0-9]|$)/i.exec(text);return match?Number(match[1]):/\b4k\b/i.test(text)?2160:0;}
 function qualityCompare(a,b){
  const x=evidenceFor(a).quality,y=evidenceFor(b).quality;
  for(const key of ["resolution","videoBitrate","audioChannels","audioBitrate","audioTracks","subtitleTracks"]){
-  const av=key==="resolution"?resolutionRank(x):qualityNumber(x?.[key]),bv=key==="resolution"?resolutionRank(y):qualityNumber(y?.[key]);
+  const av=key==="resolution"?estimatedResolution(a):qualityNumber(x?.[key]),bv=key==="resolution"?estimatedResolution(b):qualityNumber(y?.[key]);
   if(av!==bv&&(key==="resolution"||av&&bv))return bv-av;
  }
  return Number(!!b.manualMatch||!!b.manualFields)-Number(!!a.manualMatch||!!a.manualFields)||Number(!!b.completed)-Number(!!a.completed)||Number(b.lastPlayed||0)-Number(a.lastPlayed||0)||Number(b.position||0)-Number(a.position||0)||String(a.nativePath).localeCompare(String(b.nativePath));
@@ -544,18 +548,27 @@ function compatibleQuality(a,b){
  // Very close durations reduce the chance of combining different cuts.
  return Math.abs(u.duration-v.duration)<=Math.min(2,Math.max(.25,Math.min(u.duration,v.duration)*.001));
 }
+function sameMovieIdentity(a,b){
+ if(a.kind!=="movie"||b.kind!=="movie"||a.classificationReview||b.classificationReview)return false;
+ const key=window.DKCollections?.movieIdentity(a);if(!key||key!==window.DKCollections?.movieIdentity(b))return false;
+ const id=(r,p)=>r.manualMatch?.providerIds?.[p]||r.jellyfinIdentity?.providerIds?.[p]||(p==="Imdb"?r.movieDetails?.imdbId:null);
+ for(const p of ["Imdb","Tmdb","Tvdb"]){const x=id(a,p),y=id(b,p);if(x&&y&&String(x)!==String(y))return false;}
+ // Numbered discs/parts are not interchangeable versions of a whole film.
+ if([a,b].some(r=>/\b(?:disc|cd|part)[ ._-]*[1-9]\b/i.test(String(r.filename||"").replace(/[._-]+/g," "))&&!/\bpart\s+[1-9]\b/i.test(r.title||"")))return false;
+ return true;
+}
 function suppressExactDuplicates(rows){
- const hidden=new Set(),review=[];
+ const hidden=new Set(),review=[],nextGroups=new Map(),nextAliases=new Map();
  for(const candidates of duplicateCandidates(rows)){
-  const groups=[];for(const row of [...candidates].sort(qualityCompare)){const group=groups.find(g=>g.every(other=>compatibleQuality(row,other)));if(group)group.push(row);else groups.push([row]);}
-  for(const copies of groups){if(copies.length<2)continue;review.push(copies);for(const row of copies.slice(1))hidden.add(row.id);}
+  const groups=[];for(const row of [...candidates].sort(qualityCompare)){const group=groups.find(g=>g.every(other=>row.kind==="movie"?sameMovieIdentity(row,other)||compatibleQuality(row,other):compatibleQuality(row,other)));if(group)group.push(row);else groups.push([row]);}
+  for(const copies of groups){if(copies.length<2)continue;review.push(copies);nextGroups.set(copies[0].id,copies);for(const row of copies){nextAliases.set(row.id,copies[0].id);if(row!==copies[0])hidden.add(row.id);}}
  }
- duplicateReview=review;
+ duplicateReview=review;versionGroups=nextGroups;versionRepresentative=nextAliases;window.DKCollections?.setVersionGroups?.(review);
  return rows.filter(r=>!hidden.has(r.id));
 }
 const historyStamp=r=>Math.max(0,...["lastPlayed","watchedChangedAt","watchResetAt","sequenceStartedAt","continueSelectedAt"].map(k=>Number(r[k])||0));
 async function handoffDuplicateHistory(){
- for(const group of duplicateReview){const target=group[0],source=group.reduce((best,r)=>historyStamp(r)>historyStamp(best)?r:best,target);
+ for(const group of duplicateReview){const target=group[0],source=group.filter(r=>r===target||compatibleQuality(target,r)).reduce((best,r)=>historyStamp(r)>historyStamp(best)?r:best,target);
   if(source!==target&&historyStamp(source)>historyStamp(target)){try{const updated=await store.inheritDuplicateHistory(target,source);if(updated)Object.assign(target,updated);}catch(_){}}
  }
 }
@@ -610,7 +623,7 @@ async function showMediaDuplicates(force=false){
  const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list"),close=create("button","btn","Close");
  close.type="button";close.onclick=()=>dialog.close();
  const hidden=duplicateReview.reduce((n,g)=>n+g.length-1,0);
- const notice=create("p","helper",hidden+" alternate copies excluded from display. Highest measured resolution is preferred; matching identity, edition and runtime are required for different encodings. Original files remain on disk. Different editions and uncertain matches stay visible."+(duplicateFailures?" Some files could not be verified.":""));
+ const notice=create("p","helper",hidden+" alternate copies excluded from display. One card per matching movie identity; alternate cuts and encodes remain selectable. Measured resolution or filename estimate ranks versions. TV duplicates still require compatible evidence. Original files remain on disk. Conflicting identities stay separate."+(duplicateFailures?" Some files could not be verified.":""));
  const refresh=create("button","btn small","Verify again");refresh.type="button";refresh.onclick=()=>{dialog.close();duplicatePassKey="";void verifyDuplicates(true);};
  dialog.append(create("h2",null,"Automatic Duplicate Manager"),notice,list,refresh,close);
  for(const group of duplicateReview.slice(0,300)){
@@ -834,6 +847,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   if(row.kind==="movie"&&window.DKCollections){const version=window.DKCollections.edition(row);if(version)detail.textContent=[row.year,editionName(version)].filter(Boolean).join(" · ");}
   if(row.classificationReview||row.kind==="tv"&&!Number(row.episode)&&!series){detail.textContent=[detail.textContent,say("Check classification","Проверить категорию")].filter(Boolean).join(" · ");}
   card.append(box,title,detail);
+  if(!series&&versionsFor(row).length>1)detail.textContent=[detail.textContent,versionsFor(row).length+" versions"].filter(Boolean).join(" · ");
   if(cinema&&libraryViews[cardViewKey(row,resume,next,series)]==="list"&&!resume&&!next){
    const facts=listCardFacts(row,series);
    if(facts.length){
@@ -881,15 +895,18 @@ function createCard(row,{resume=false,series=false,next=false}={}){
     showContextMenu(catalogueItem(row.id)||row,event.clientX,event.clientY,resume,false,next);
   });
   let detailClickTimer=null;
-  card.addEventListener("click",event=>{
+  const playCard=()=>{const latest=catalogueItem(row.id)||row;if(!series){void openVideo(latest);return;}const episodes=seriesRows(latest).filter(r=>!r.missing&&!r.unavailable&&!r.userHidden&&Number(r.episode)>0).sort((a,b)=>(Number(a.season)||0)-(Number(b.season)||0)||Number(a.episode)-Number(b.episode));const resume=episodes.filter(needsContinue).sort((a,b)=>(Number(b.lastPlayed)||0)-(Number(a.lastPlayed)||0))[0];const pick=resume||episodes.find(r=>!r.completed)||episodes[0];if(pick)void openVideo(pick);else status("No playable episodes available.");};
+  const openCard=()=>{
     if(series){
       homePage=null;mode="tv";collectionFilter={kind:"",value:"",query:"",saved:false};
       selectedSeries=seriesIdentity(row);
       selectedSeason=null;
       visibleCount=72;
       void render().then(recordNavigation);
-    }else {const latest=catalogueItem(row.id)||row;if(resume||next)void openVideo(latest);else if(event.detail===0)void showMovieDetails(latest,false);else{clearTimeout(detailClickTimer);if(event.detail>1){void openVideo(latest);return;}detailClickTimer=setTimeout(()=>{if(card.isConnected)void showMovieDetails(catalogueItem(row.id)||row,false);},420);}}
-  });
+    }else {const latest=catalogueItem(row.id)||row;if(resume||next)void openVideo(latest);else void showMovieDetails(latest,false);}
+  };
+  card.addEventListener("click",event=>{if(event.target.closest(".dk-favorite-star"))return;if(resume||next||event.detail===0){openCard();return;}clearTimeout(detailClickTimer);if(event.detail>1)return;detailClickTimer=setTimeout(()=>{if(card.isConnected)openCard();},550);});
+  card.addEventListener("dblclick",event=>{if(resume||next||event.target.closest(".dk-favorite-star"))return;event.preventDefault();clearTimeout(detailClickTimer);playCard();});
   // Artwork requests are on-demand and bounded; never fetch every poster
   // or hold all image data in memory when a 25,000-file library opens.
   const scene=resume||next;
@@ -1436,6 +1453,8 @@ function mediaDetailActions(dialog,row){
  const play=cinemaButton(row.kind==="tv"?"Play Episode":"Play Movie",row.kind==="tv"?"Воспроизвести серию":"Воспроизвести фильм",()=>{dialog.close();void openVideo(row);},"btn primary dk-detail-play");
  const back=cinemaButton(row.kind==="tv"?"Back to Episodes":"Back to Movies",row.kind==="tv"?"Назад к сериям":"Назад к фильмам",()=>dialog.close());
  play.disabled=!!(row.missing||row.unavailable);actions.append(play);
+ const copies=versionsFor(row);let chosenVersion=row;
+ if(copies.length>1){const label=create("label","dk-version-picker","Available versions"),select=create("select","select");select.setAttribute("aria-label","Choose playback version");for(const [i,copy] of copies.entries()){const q=evidenceFor(copy).quality,res=estimatedResolution(copy),o=create("option",null,[i===0?"Best / default":"Version "+(i+1),res?res+"p"+(q?"":" (estimated)"):"Resolution unknown",q?.videoBitrate?(q.videoBitrate/1000000).toFixed(2)+" Mbps":"",window.DKCollections?.edition(copy)||"",copy.filename].filter(Boolean).join(" · "));o.value=copy.id;select.append(o);}select.value=row.id;select.onchange=()=>{chosenVersion=copies.find(r=>r.id===select.value)||row;};label.append(select);actions.append(label);const playVersion=create("button","btn primary","Play selected version");playVersion.type="button";playVersion.onclick=()=>{dialog.close();void openVideo(chosenVersion);};actions.append(playVersion);}
  if(nativeBridge?.queueLibraryItem){const queue=cinemaButton("Add to Queue","Добавить в очередь",async()=>{
    queue.disabled=true;try{const result=await nativeBridge.queueLibraryItem(row.id);if(!dialog.open)return;if(!["added","already"].includes(result?.state))throw Error("Queue unavailable");message.textContent=result.state==="already"?say("Already in queue.","Уже в очереди."):say("Added to queue.","Добавлено в очередь.");}
    catch(_){if(dialog.open)message.textContent=say("Could not add to queue.","Не удалось добавить в очередь.");}finally{queue.disabled=!!(row.missing||row.unavailable);}
@@ -2695,8 +2714,11 @@ async function chooseFolder(kind=mode){
         "Не удалось добавить папку.",true);
   }
 }
+function auditFields(row,details,hasArt,series=false){const missing=[];if(!hasArt)missing.push("Artwork");if(!(series?details?.description:details?.description||row.episodeDescription))missing.push("Description");if(row.kind==="movie"||series){if(!Array.isArray(details?.genres)||!details.genres.length)missing.push("Genres");if(!Array.isArray(details?.cast)||!details.cast.length&&!details?.people?.length)missing.push("Cast");if(!(series?cinemaYear(row):row.year))missing.push("Year");}if(!series&&row.classificationReview)missing.push("Classification");return missing;}
+async function metadataAuditTasks(rows,cancel=()=>false){const tasks=[],seen=new Set();for(const row of rows){if(row.missing||row.unavailable||row.userHidden||!connectedLibraryItem(row)||store.excludedDiscovery(row)||!cinemaEligible(row))continue;tasks.push({row,series:false,id:artId(row),field:"metadataScanAt"});if(row.kind==="tv"){const id=artId(row,true);if(!seen.has(id)){seen.add(id);tasks.push({row,series:true,id,field:"seriesMetadataScanAt"});}}}const result=[];for(let i=0;i<tasks.length&&!cancel();i+=128){const batch=tasks.slice(i,i+128),present=await store.artworkPresenceBatch(batch.map(t=>t.id));for(let k=0;k<batch.length;k++){const t=batch[k],details=t.series?seriesMetadata.get(seriesIdentity(t.row))?.details:t.row.kind==="movie"?t.row.movieDetails:t.row.episodeDetails;const missing=auditFields(t.row,details,present[k],t.series);if(missing.length)result.push({...t,missing});}await uiYield();}return result;}
+async function showMetadataAudit(){if(scanning||maintaining){status("Stop the current maintenance operation first.");return;}const {dialog,message,close}=localEditDialog("Metadata completeness audit");const list=create("div","dk-metadata-audit-list"),repair=create("button","btn primary","Repair missing metadata and artwork");repair.type="button";repair.disabled=true;dialog.append(message,list,repair,close);dialog.showModal();try{await loadCatalogue();const rows=await store.entries();const tasks=await metadataAuditTasks(rows,()=>!dialog.open);if(!dialog.open)return;const counts={};for(const t of tasks)for(const field of t.missing)counts[field]=(counts[field]||0)+1;message.textContent=tasks.length+" incomplete media/series records · "+Object.entries(counts).map(([k,v])=>k+": "+v).join(" · ");for(const t of tasks.slice(0,200)){const entry=create("div");entry.append(create("strong",null,t.series?displaySeriesName(t.row):mediaName(t.row)),create("p","helper",t.missing.join(", ")));list.append(entry);}if(tasks.length>200)list.append(create("p","helper","Showing first 200 records. Repair covers the full audit."));repair.disabled=!tasks.length;repair.onclick=()=>{dialog.close();void libraryMaintenance("repair-missing");};}catch(e){if(dialog.open)message.textContent="Audit failed: "+String(e.message||e);}}
 async function libraryMaintenance(action,selection=null,full=false){
-  if(maintaining){if(action==="refresh"&&!selection)refreshCancelled=true;return;}
+  if(maintaining){if((action==="refresh"||action==="repair-missing")&&!selection)refreshCancelled=true;return;}
   if(scanning)return;
   maintaining=true;refreshCancelled=false;
   const send=value=>nativeBridge.setMaintenanceStatus({action,...value}).catch(()=>{});
@@ -2721,6 +2743,8 @@ async function libraryMaintenance(action,selection=null,full=false){
       flushMaintenanceCatalogue();await render();
       status("Empty Trash: "+removed+" deleted-file records removed. "+uncertain+" uncertain paths retained.",
         "Корзина очищена: удалено записей "+removed+". Сохранено непроверенных путей: "+uncertain+".");
+    }else if(action==="repair-missing"){
+      if(!navigator.onLine)throw Error("Internet required");await loadCatalogue();const tasks=await metadataAuditTasks(await store.entries(),()=>refreshCancelled);let last=0;result={busy:false,...await runMetadataJournal("repair-missing",tasks,()=>refreshCancelled,(done,total)=>{if(done===total||Date.now()-last>500){last=Date.now();status("Repairing missing metadata: "+done+" / "+total);void send({busy:true,done,total});}},{verify:true})};flushMaintenanceCatalogue();await render();status(result.paused?"Metadata repair paused.":"Missing metadata repair completed; provider gaps may remain.");
     }else if(action==="refresh"){
       if(!navigator.onLine){status("Internet unavailable. Your saved library, artwork and viewing history are unchanged.","Интернет недоступен. Сохранённая медиатека, обложки и история просмотра не изменены.",true);return;}
       // Explicit full-library refresh: one item at a time, with a stop
@@ -4181,7 +4205,7 @@ function syncCinema(){
 let collectionBrowseId=null,collectionFetchAt=0,collectionFetchBusy=false,collectionFetchError=false;
 function collectionRows(group){
  ensureCatalogueIndex();
- const members=new Set(group.members);
+ const members=new Set(group.members.map(preferredId));
  return [...members].map(catalogueItem).filter(r=>r&&r.kind==="movie"&&cinemaEligible(r)).sort((a,b)=>(Number(a.year)||9999)-(Number(b.year)||9999)||nameSort(a.title,b.title)||rowById.get(a.id)-rowById.get(b.id));
 }
 async function refreshAutomaticCollections(force=false){
@@ -4293,7 +4317,8 @@ function renderCollections(){
  let toolbar=$("dkBoxSetTools");
  if(!toolbar){toolbar=create("div","dk-boxset-tools");toolbar.id="dkBoxSetTools";list.before(toolbar);}
  toolbar.hidden=false;toolbar.replaceChildren();
- const allGroups=api.groups().map(g=>({...g,rows:collectionRows(g)})).filter(g=>g.rows.length).sort((a,b)=>nameSort(a.name,b.name));
+ const favoriteRows=[...all.filter(r=>r.kind==="movie"&&api.has(r)),...uniqueSeries(all.filter(r=>r.kind==="tv"&&api.has(r,"series"))),...all.filter(r=>r.kind==="tv"&&api.has(r,"episode"))].filter(cinemaEligible);const favoriteGroup={name:"Favorites",favorite:true,rows:favoriteRows,members:favoriteRows.map(r=>r.id)};
+ const allGroups=[favoriteGroup,...api.groups().filter(g=>seriesKey(g.name)!=="favorites").map(g=>({...g,rows:collectionRows(g)})).filter(g=>g.rows.length).sort((a,b)=>nameSort(a.name,b.name))];
  const q=seriesKey(homeFilters.query);const predicate=makeCinemaPredicate({query:homeFilters.query});
  const groups=allGroups.filter(g=>!q||seriesKey(g.name).includes(q)||g.rows.some(predicate));
  const chosen=allGroups.find(g=>seriesKey(g.name)===collectionBrowseId);
@@ -4305,21 +4330,22 @@ function renderCollections(){
   toolbar.prepend(cinemaButton("All Collections","Все коллекции",()=>{collectionBrowseId=null;void render();}));
   if(chosen.description)toolbar.append(create("p","helper",chosen.description));
   $("collectionTitle").textContent=api.displayName(chosen.name);
-  const matching=chosen.rows.filter(predicate);$("collectionCount").textContent=matching.length+" movies";
-  virtualGrid(list,matching,row=>createCard(row),row=>artId(row));if(!matching.length)list.append(create("p","helper","No matching movies."));
+  const matching=chosen.rows.filter(predicate);$("collectionCount").textContent=matching.length+(chosen.favorite?" favorites":" movies");
+  virtualGrid(list,matching,row=>createCard(row,{series:!!(chosen.favorite&&row.kind==="tv"&&api.has(row,"series")&&!api.has(row,"episode"))}),row=>artId(row,!!(chosen.favorite&&row.kind==="tv"&&api.has(row,"series")&&!api.has(row,"episode"))));if(!matching.length)list.append(create("p","helper",chosen.favorite?"No matching favorites.":"No matching movies."));
  }else{
   collectionBrowseId=null;$("collectionTitle").textContent=say("Your Collections","Ваши коллекции");$("collectionCount").textContent=say(groups.length+" collections",groups.length+" коллекций");
   const epoch=renderEpoch;
-  virtualGrid(list,groups,group=>{
+  const makeGroupCard=group=>{
    const card=create("button","library-card dk-boxset-card");card.type="button";
    const box=collectionCover(group);card.append(box,create("span","library-card-title",api.displayName(group.name)),create("span","library-card-detail",say(group.rows.length+" movies",group.rows.length+" фильмов")));
    card.addEventListener("click",()=>{collectionBrowseId=seriesKey(group.name);void render();});
    card.addEventListener("contextmenu",event=>{event.preventDefault();void collectionArtworkDialog(group);});
    card.addEventListener("keydown",event=>{if(event.key==="ContextMenu"||event.shiftKey&&event.key==="F10"){event.preventDefault();void collectionArtworkDialog(group);}});
    card.title=say("Open collection · Right-click for artwork","Открыть коллекцию · Правая кнопка для выбора обложки");
-   void paintCollectionArt(box,group,epoch);
+   if(!group.favorite)void paintCollectionArt(box,group,epoch);else card.querySelector(".dk-collection-cover-mark").textContent="★";
    return card;
-  });
+  };
+  for(const [label,items] of [["Favorites",groups.filter(g=>g.favorite)],["Automatic Collections",groups.filter(g=>!g.favorite&&g.automatic)],["My Collections",groups.filter(g=>!g.favorite&&!g.automatic)]]){const section=create("details","dk-collection-category");section.open=true;section.append(create("summary",null,label+" ("+items.length+")"));const grid=create("div","library-posters dk-collection-category-grid");section.append(grid);list.append(section);if(items.length){virtualGrid(grid,items,makeGroupCard);section.addEventListener("toggle",()=>{if(section.open)window.dispatchEvent(new Event("resize"));});}else grid.append(create("p","helper","No collections in this section."));}
   if(!groups.length)list.append(create("p","helper",q?"No matching collections.":say("No collections yet. Add films from the same series or refresh their metadata.","Коллекций пока нет. Добавьте фильмы одной серии или обновите их метаданные.")));
  }
  if(collectionFetchError)toolbar.append(create("p","helper",say("Server collections unavailable. Local and saved collections remain accessible.","Коллекции сервера недоступны. Локальные и сохранённые коллекции доступны.")));
@@ -4355,7 +4381,7 @@ async function addToMyTV(row,wholeSeries){
 function connect(){
   setupCollectionTools();
   $("addToMyTV")?.addEventListener("click",()=>{const row=contextRow,series=contextSeries;hideContextMenu();void addToMyTV(row,series);});
-  window.addEventListener("dk-favorites-changed",()=>{if(homePage==="watch")void render();else refreshFavoriteStars();});
+  window.addEventListener("dk-favorites-changed",()=>{if(homePage==="watch"||homePage==="collections")void render();else refreshFavoriteStars();});
   for(const [id,scope,action] of [["seriesDetails","series",showTVDetails],["seasonDetails","season",showTVDetails],["editSeriesDetails","series",editHierarchyDialog],["editSeasonDetails","season",editHierarchyDialog],["seasonArtwork","season",chooseArtworkDialog]]){
     $(id)?.addEventListener("click",()=>{const row=tvRepresentative(scope);if(row)void action(row,scope);});
   }
@@ -4727,6 +4753,7 @@ function connect(){
       if(id==="extensions"&&nativeBridge.luaExtension)toolButton(say("Add-ons Manager","Менеджер дополнений"),()=>{dlg.close();window.DKOpenForeignAddons?.((url,name)=>nativeBridge.luaExtension("addons-play",{url,name}));});
       if(id==="maintenance"){
         toolButton("Duplicate Manager",()=>{dlg.close();void showMediaDuplicates(true);});
+        toolButton("Metadata Completeness Audit",()=>{dlg.close();void showMetadataAudit();});
         toolButton("Refresh Metadata",()=>{dlg.close();void libraryMaintenance("refresh");});
         toolButton("Full Metadata Refresh",()=>{dlg.close();void libraryMaintenance("refresh",null,true);});
         const autoLabel=create("label","helper"),autoToggle=create("input");autoToggle.type="checkbox";autoToggle.checked=autoScanEnabled;

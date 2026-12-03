@@ -2297,3 +2297,7 @@ html.dk-standalone .screen.dk-radio-playing>.dk-radio-display{padding:8px 10px 1
 html.dk-standalone .screen.dk-radio-playing .dk-radio-face{width:min(700px,91%);max-height:100%;box-sizing:border-box;padding:clamp(8px,1.5vw,18px);gap:clamp(6px,1vw,15px);}
 html.dk-standalone .screen.dk-radio-playing .dk-radio-viz-slot{height:clamp(30px,7vh,70px);}
 html.dk-standalone .screen.dk-radio-playing .dk-radio-identity{gap:4px;}
+
+/* All application menu triggers use the same selected-state palette. */
+html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]),html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"]:not([aria-expanded="true"]){background:#233f65!important;color:#fff!important;border-color:#597391!important;border-image:none!important;box-shadow:none!important;}
+html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[aria-expanded="true"],html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[data-menu="settings"][aria-expanded="true"],html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger.dk-settings-selected{background:#f5f7fb!important;color:#17243b!important;border-color:#fff!important;border-image:none!important;box-shadow:none!important;}

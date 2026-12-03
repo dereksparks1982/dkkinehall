@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Movie versions and collections:** one card for compatible movie identities, preferred resolution by native probe or labelled filename estimate, selectable alternate cuts/encodes, expanded offline franchise matching, Favorites and automatic/custom collection sections. Maintenance includes a missing metadata/artwork audit and targeted repair.
+
 - **Player and radio controls:** Playback notices are anchored at the upper right of the screen. My Radio keeps the normal transport controls accessible and uses an automatic live spectrum visualization, with wheel volume. Movie/episode cards offer double-click playback alongside single-click details. Missing person images can fall back to approved remote images for verified Jellyfin credits.
 
 - **Integrated search:** Home, Movies, TV Shows, Favorites and Collections have page-level search, with Home search below Discover. Active library notices precede content, and Live TV, Radio and DVR have their own search fields.
@@ -55,7 +57,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.102.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.103.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

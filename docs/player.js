@@ -10107,6 +10107,7 @@
       trigger.addEventListener("mouseenter",()=>{if(active&&active!==row)openMenu(row);});
       group.append(trigger,panel);menu.append(group);
     });
+    settingsDetails?.addEventListener("toggle",()=>menu.querySelector('[data-menu="settings"]')?.classList.toggle("dk-settings-selected",settingsDetails.open));
     window.addEventListener("resize",()=>closeMenu());
     document.addEventListener("pointerdown",event=>{if(active&&!menu.contains(event.target))closeMenu();},true);
     document.addEventListener("focusin",event=>{if(active&&!menu.contains(event.target))closeMenu();});

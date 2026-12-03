@@ -1933,3 +1933,5 @@ html.dk-standalone body:has(.library-shell) #libraryStatus #dkHomeScanStop{flex:
 html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.library-status:not(.dk-cinema-idle):not(:empty){display:block!important;flex:0 0 auto;margin:0 0 6px!important;}
 html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.dk-home-scan-stop{display:flex!important;}
 #dkCinemaFilters [hidden],#dkCinemaFilters[hidden]{display:none!important;}
+
+.dk-version-picker{display:grid;gap:5px;width:100%;min-width:0;font-weight:700}.dk-version-picker select{max-width:100%;min-width:0}.dk-collection-category{grid-column:1/-1;min-width:0;border-bottom:1px solid #647fa9;padding:8px 0}.dk-collection-category>summary{font-size:1.1rem;font-weight:750;cursor:pointer;margin-bottom:12px}.dk-collection-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.dk-metadata-audit-list{max-height:50vh;overflow:auto}.dk-metadata-audit-list>div{padding:8px;border-bottom:1px solid #647fa9;overflow-wrap:anywhere}

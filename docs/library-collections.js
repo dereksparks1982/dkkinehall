@@ -4,18 +4,20 @@
 if(!window.DKLibraryBridge?.internalPages)return;
 const key="dk-kinehall.library.watchlist.v1",norm=s=>String(s??"").normalize("NFKC").trim().toLocaleLowerCase();
 const words=v=>Array.isArray(v)?v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):[];
-let saved=new Set();
+let saved=new Set(),versionIds=new Map();
+function setVersionGroups(groups){versionIds=new Map();for(const g of groups||[]){const ids=g.filter(r=>r.kind==="movie").map(r=>r.id);for(const id of ids)versionIds.set(id,ids);}}
+const favoriteKeys=(row,scope)=>row.kind==="movie"?(versionIds.get(row.id)||[row.id]).map(x=>"movie:"+x):[id(row,scope)];
 function reloadFavorites(){try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))saved=new Set(v.filter(x=>typeof x==="string"));}catch(_){}}
 reloadFavorites();
 const seriesId=r=>"series:"+norm(r.series||r.title);
 const id=(r,scope)=>r.kind==="tv"?(scope==="episode"?"episode:"+r.id:seriesId(r)):"movie:"+r.id;
 function toggle(row,scope){
  if(!row?.id)return false;
- reloadFavorites();const k=id(row,scope),next=new Set(saved);
- if(next.has(k))next.delete(k);else next.add(k);
+ reloadFavorites();const keys=favoriteKeys(row,scope),next=new Set(saved);
+ if(keys.some(k=>next.has(k)))for(const k of keys)next.delete(k);else for(const k of keys)next.add(k);
  try{localStorage.setItem(key,JSON.stringify([...next]));saved=next;window.dispatchEvent(new Event("dk-favorites-changed"));return true;}catch(_){return false;}
 }
-const has=(row,scope)=>saved.has(id(row,scope));
+const has=(row,scope)=>favoriteKeys(row,scope).some(k=>saved.has(k));
 window.addEventListener("storage",event=>{if(event.key===key){reloadFavorites();window.dispatchEvent(new Event("dk-favorites-changed"));}});
 const customKey="dk-kinehall.library.collections.v1";
 let custom={groups:[],editions:{}};
@@ -35,6 +37,12 @@ const manualGroups=()=>custom.groups.map(g=>({name:g.name,members:[...g.members]
 // Exact title/year identities provide offline collections even before a server
 // has indexed the library. Provider collection metadata adds other franchises.
 const franchiseRows=[
+ ["Fast & Furious Collection","Fast & Furious Collection",[["The Fast and the Furious",2001],["2 Fast 2 Furious",2003],["The Fast and the Furious Tokyo Drift",2006],["Fast & Furious",2009],["Fast Five",2011],["Fast & Furious 6",2013],["Furious 7",2015],["The Fate of the Furious",2017],["Fast & Furious Presents Hobbs & Shaw",2019],["Hobbs & Shaw",2019],["F9",2021],["F9 The Fast Saga",2021],["Fast X",2023]]],
+ ["Rocky / Creed Collection","Rocky / Creed Collection",[["Rocky",1976],["Rocky II",1979],["Rocky III",1982],["Rocky IV",1985],["Rocky V",1990],["Rocky Balboa",2006],["Creed",2015],["Creed II",2018],["Creed III",2023]]],
+ ["Indiana Jones Collection","Indiana Jones Collection",[["Raiders of the Lost Ark",1981],["Indiana Jones and the Raiders of the Lost Ark",1981],["Indiana Jones and the Temple of Doom",1984],["Indiana Jones and the Last Crusade",1989],["Indiana Jones and the Kingdom of the Crystal Skull",2008],["Indiana Jones and the Dial of Destiny",2023]]],
+ ["Alien Collection","Alien Collection",[["Alien",1979],["Aliens",1986],["Alien 3",1992],["Alien Resurrection",1997],["Prometheus",2012],["Alien Covenant",2017],["Alien Romulus",2024]]],
+ ["Terminator Collection","Terminator Collection",[["The Terminator",1984],["Terminator 2 Judgment Day",1991],["Terminator 3 Rise of the Machines",2003],["Terminator Salvation",2009],["Terminator Genisys",2015],["Terminator Dark Fate",2019]]],
+ ["Back to the Future Collection","Back to the Future Collection",[["Back to the Future",1985],["Back to the Future Part II",1989],["Back to the Future Part III",1990]]],
  ["James Bond Collection","Коллекция Джеймса Бонда",[
  ["Dr No",1962],["From Russia with Love",1963],["Goldfinger",1964],["Thunderball",1965],["Casino Royale",1967],["You Only Live Twice",1967],["On Her Majesty's Secret Service",1969],["Diamonds Are Forever",1971],["Live and Let Die",1973],["The Man with the Golden Gun",1974],["The Spy Who Loved Me",1977],["Moonraker",1979],["For Your Eyes Only",1981],["Octopussy",1983],["Never Say Never Again",1983],["A View to a Kill",1985],["The Living Daylights",1987],["Licence to Kill",1989],["License to Kill",1989],["GoldenEye",1995],["Tomorrow Never Dies",1997],["The World Is Not Enough",1999],["Die Another Day",2002],["Casino Royale",2006],["Quantum of Solace",2008],["Skyfall",2012],["Spectre",2015],["No Time to Die",2021]]],
  ["Jurassic Park Collection","Коллекция Парка юрского периода",[["Jurassic Park",1993],["The Lost World Jurassic Park",1997],["Jurassic Park III",2001],["Jurassic World",2015],["Jurassic World Fallen Kingdom",2018],["Jurassic World Dominion",2022],["Jurassic World Rebirth",2025]]],
@@ -43,11 +51,13 @@ const franchiseRows=[
  ["The Lord of the Rings Collection","Коллекция Властелина колец",[["The Lord of the Rings The Fellowship of the Ring",2001],["The Lord of the Rings The Two Towers",2002],["The Lord of the Rings The Return of the King",2003]]],
  ["The Godfather Collection","Коллекция Крёстного отца",[["The Godfather",1972],["The Godfather Part II",1974],["The Godfather Part III",1990]]]
 ];
-const identityNorm=value=>window.DKMediaMetadata?.normalize(value)||norm(value).replace(/[^a-z0-9]+/g," ").trim();
+const identityNorm=value=>{const s=String(value||"").replace(/&/g," and ");return window.DKMediaMetadata?.normalize(s)||norm(s).replace(/[^a-z0-9]+/g," ").trim();};
 const franchiseIdentity=new Map(franchiseRows.flatMap(([name,,films])=>films.map(([title,year])=>[identityNorm(title)+":"+year,name])));
 const canonicalName=value=>{
  const name=String(value||"").trim().slice(0,180),n=identityNorm(name);
  if(["james bond","007","007 collection","james bond 007","james bond collection","007 james bond collection"].includes(n))return "James Bond Collection";
+ if(["fast and furious","the fast and the furious collection","the fast and furious collection","fast and furious collection","fast saga collection"].includes(n))return "Fast & Furious Collection";
+ if(["rocky collection","creed collection","rocky and creed collection"].includes(n))return "Rocky / Creed Collection";
  return franchiseRows.find(([en,ru])=>[identityNorm(en),identityNorm(ru)].includes(n))?.[0]||name;
 };
 function displayName(name){return document.documentElement.lang==="ru"?franchiseRows.find(([en])=>canonicalName(name)===en)?.[1]||name:name;}
@@ -105,7 +115,7 @@ function setEdition(row,value){
 }
 function movieIdentity(row){
  if(row.kind!=="movie")return "";
- const title=norm(row.title).replace(/\b(?:director(?:'s|s)? cut|extended (?:cut|edition)|theatrical (?:cut|edition)|unrated (?:cut|edition)|special edition)\b/g,"").replace(/\s+/g," ").trim();
+ const title=identityNorm(String(row.title||"").replace(/\b(?:director(?:[’']s|s)? cut|extended (?:cut|edition|version)|theatrical (?:cut|edition|version)|unrated (?:cut|edition)|special edition|remastered|restored)\b/gi,""));
  const year=Number(row.year);
  return title&&Number.isInteger(year)&&year>=1880&&year<=2100?title+" ("+year+")":"";
 }
@@ -150,5 +160,5 @@ function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){
 const radioHas=id=>radioIds().has(id);
 function radioToggle(id){if(!/^[a-f0-9]{16}$/.test(id))return false;const ids=radioIds();if(ids.has(id))ids.delete(id);else ids.add(id);try{localStorage.setItem(radioKey,JSON.stringify([...ids]));window.dispatchEvent(new Event("dk-radio-favorites-changed"));return true;}catch(_){return false;}}
 window.addEventListener("storage",e=>{if(e.key===radioKey)window.dispatchEvent(new Event("dk-radio-favorites-changed"));});
-window.DKCollections=Object.freeze({radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+window.DKCollections=Object.freeze({setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

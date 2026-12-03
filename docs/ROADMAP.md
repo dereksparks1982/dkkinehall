@@ -1,3 +1,9 @@
+# 1.77.0 directional poster lookahead (2026-12-02)
+
+- Prefetch stored artwork beyond mounted cards in the current scroll direction (up to eight further rows, three behind, maximum 48 IDs per nearby grid window). Read low-priority batches of eight only when mounted reads are not queued; no speculative network retrieval for unmounted cards.
+- Remember recent disk-cache misses for 30 seconds in a bounded 2,048-key cache; invalidate on artwork changes. Fill mounted blank posters when metadata refresh writes their artwork without rebuilding the grid or clearing existing images.
+- Syntax, directional window, cache-miss expiry/eviction and prefetch scheduling fixtures checked. No installed latency or Electron runtime acceptance. Cached posters may still require disk/decode time following a large scrollbar jump; unavailable artwork requires retrieval. No library limits, schema changes, dependencies or local update.
+
 # 1.76.0 poster continuity and incremental grids (2026-12-02)
 
 - Reuse poster object URLs across cards while the original Blob is retained in the bounded LRU cache. Reference-count visible images independently so cache eviction never revokes a URL still displayed by a card. Release disconnected cards after replacement instead of invalidating every poster before asynchronous filtering completes.

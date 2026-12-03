@@ -37,6 +37,13 @@ async function runSourceChecks(home,indexer){
  const scheduler=compile(home,"function canAutoScan(","function setAutoScan","canAutoScan");
  const base={enabled:true,visible:true,busy:false,sources:4,now:100,next:100};
  check(scheduler(base),"Automatic due");for(const patch of [{enabled:false},{visible:false},{busy:true},{sources:0},{next:101}])check(!scheduler({...base,...patch}),"Automatic gate");
+ const prefs=compile(home,"function automaticScanPreference(","let autoScanEnabled","automaticScanPreference");
+ check(prefs(null)&&prefs("1")&&!prefs("0"),"Automatic default and explicit opt-out");
+ const connected=compile(home,"function anyConnectedSource(","function newlyConnectedSource","anyConnectedSource");
+ check(connected([{id:"a"},{id:"b"}],new Map([["a",false],["b",true]]))&&!connected([{id:"a"}],new Map([["a",false]])),"Connected drive independent of offline drive");
+ const reconnected=compile(home,"function newlyConnectedSource(","function requestAutomaticScan","newlyConnectedSource");
+ check(reconnected(new Map([["a",false]]),new Map([["a",true]]))&&!reconnected(new Map([["a",true]]),new Map([["a",true]])),"Drive reconnection triggers");
+ check(!due({complete:true,at:1,now:99999999999,missingOnly:true})&&due({complete:false,now:1,missingOnly:true}),"Automatic missing-only metadata");
  const timers=[];const make=new Function("setTimeout","clearTimeout",extract(home,"function createScanPreview(","const AUTO_SCAN_KEY")+";return createScanPreview")((fn)=>{timers.push(fn);return timers.length;},()=>{});
  let release,started;const entering=new Promise(r=>{started=r});let writes=0;const queue=make({save:async batch=>{writes++;check(batch.preview&&!batch.complete,"Preview additive");if(writes===1){started();await new Promise(r=>{release=r;});}return {added:batch.items.length};},publish:async()=>{},scopeRoots:["/media"],batchSize:2});
  queue.add([{id:"a"},{id:"b"}]);timers.shift()();await entering;queue.add([{id:"a"},{id:"c"}]);const finishing=queue.finish();release();const end=await finishing;

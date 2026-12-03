@@ -71,6 +71,7 @@ async function refreshSourceConnectivity(){
  if(!Array.isArray(statuses))return false;
  const next=new Map(statuses.filter(s=>typeof s?.id==="string"&&typeof s.connected==="boolean").map(s=>[s.id,s.connected]));
  const changed=next.size!==sourceConnectivity.size||[...next].some(([id,value])=>sourceConnectivity.get(id)!==value);
+ if(newlyConnectedSource(sourceConnectivity,next))requestAutomaticScan();
  sourceConnectivity=next;if(changed)invalidateCatalogue();return changed;
 }
 function connectedLibraryItem(row){
@@ -2087,13 +2088,13 @@ async function renderCatalogue(){
     if(heading)heading.textContent=say("No movies or TV shows discovered yet",
       "Фильмы и сериалы пока не найдены");
     if(info)info.textContent=say(
-      "Assign Movies and TV Shows folders, then select Scan Library. Only those folders will be searched.",
+      "Assign Movies and TV Shows folders. Automatic scanning checks those folders unless disabled.",
       "Выберите папки фильмов и сериалов, затем запустите проверку. Поиск выполняется только в выбранных папках.");
   }
   virtualGrid(list,cards,row=>createCard(row,{series:tv&&!selectedSeries}),row=>artId(row,tv&&!selectedSeries));
   const more=$("loadMoreLibrary");more.hidden=true;more.onclick=null;
   $("folderSummary").textContent=nativeBridge?
-    say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка"):
+    scanFolderSummary():
     folders.length?
       say("Saved local folders: ","Сохранённые локальные папки: ")+
         folders.map(folder=>folder.name).join(" · "):
@@ -2226,12 +2227,13 @@ function scanFingerprint(row){return {id:row.id,nativePath:row.nativePath,root:r
 function scanChanged(row,prior){
  return !prior||prior.missing||prior.unavailable||prior.nativePath!==row.nativePath||prior.size!==row.size||prior.modified!==row.modified||prior.fileNode!==row.fileNode||prior.volumeIdentity!==row.volumeIdentity||prior.kind!==row.kind||prior.series!==row.series||prior.season!==row.season||prior.episode!==row.episode;
 }
-function scanMetadataDue({changed,complete,at,now,full=false}){
+function scanMetadataDue({changed,complete,at,now,full=false,missingOnly=false}){
  if(full||changed)return true;
+ if(missingOnly&&complete)return false;
  if(!Number.isFinite(at)||at<=0)return !complete;
  return now-at>=(complete?SCAN_STALE_MS:SCAN_RETRY_MS);
 }
-async function planScanMetadata(rows,prior,{full=false,now=Date.now(),isCancelled=()=>false}={}){
+async function planScanMetadata(rows,prior,{full=false,missingOnly=false,now=Date.now(),isCancelled=()=>false}={}){
  const tasks=[],series=new Set();
  for(const row of rows){
   tasks.push({row,series:false,id:artId(row),field:"metadataScanAt",changed:scanChanged(row,prior?.get(row.id)),verified:row.kind==="movie"?!!row.movieMetadataVerified:!!row.metadataVerified});
@@ -2243,7 +2245,7 @@ async function planScanMetadata(rows,prior,{full=false,now=Date.now(),isCancelle
  const due=[];
  for(let i=0;i<tasks.length&&!isCancelled();i+=128){
   const batch=tasks.slice(i,i+128),present=await store.artworkPresenceBatch(batch.map(t=>t.id));
-  for(let j=0;j<batch.length;j++){const t=batch[j];if(scanMetadataDue({changed:t.changed,complete:t.verified&&present[j],at:t.row[t.field],now,full}))due.push(t);}
+  for(let j=0;j<batch.length;j++){const t=batch[j];if(scanMetadataDue({changed:t.changed,complete:t.verified&&present[j],at:t.row[t.field],now,full,missingOnly}))due.push(t);}
   await uiYield();
  }
  return isCancelled()?[]:due;
@@ -2268,7 +2270,7 @@ async function runMetadataJournal(key,tasks,isCancelled,onProgress,{verify=false
     await findArtwork(row,artId(row,task.series),task.series,true);
     await store.recordScanAttempt(row,task.field,Date.now());
    }
-  }else if(current&&!current.missing&&!current.userHidden&&!connectedLibraryItem(current)){break;}
+  }else if(key!=="automatic"&&current&&!current.missing&&!current.userHidden&&!connectedLibraryItem(current)){break;}
   // Advance only after the attempt is committed. A crash can repeat at
   // most the in-flight attempt; no completed prefix is replayed.
   done++;await store.advanceScanJournal(key,job.token,done);
@@ -2311,14 +2313,20 @@ function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}
  };
 }
 
-const AUTO_SCAN_KEY="dk-kinehall.library.auto-scan.v1",AUTO_SCAN_INTERVAL=15*60*1000;
-let autoScanEnabled=false,autoScanNext=0,autoScanChecking=false,autoScanRunning=false;
-try{autoScanEnabled=localStorage.getItem(AUTO_SCAN_KEY)==="1";}catch(_){}
+const AUTO_SCAN_KEY="dk-kinehall.library.auto-scan.v2",AUTO_SCAN_INTERVAL=15*60*1000;
+function automaticScanPreference(saved){return saved!=="0";}
+let autoScanEnabled=true,autoScanNext=0,autoScanChecking=false,autoScanRunning=false;
+try{autoScanEnabled=automaticScanPreference(localStorage.getItem(AUTO_SCAN_KEY));}catch(_){}
+function scanFolderSummary(){return "Assigned folders: "+assignedSources.length+" · "+(autoScanEnabled?"Automatic scans on":"Automatic scans off");}
+function anyConnectedSource(sources,connectivity){return sources.some(s=>connectivity.get(s.id)===true);}
+function newlyConnectedSource(previous,next){return [...next].some(([id,connected])=>connected&&previous.get(id)!==true);}
+function requestAutomaticScan(){if(autoScanEnabled)autoScanNext=Math.min(autoScanNext,Date.now()+1000);}
 function canAutoScan({enabled,visible,busy,sources,now,next}){
  return enabled&&visible&&!busy&&sources>0&&now>=next;
 }
 function setAutoScan(value){
- autoScanEnabled=!!value;autoScanNext=Date.now()+60000;
+ autoScanEnabled=!!value;autoScanNext=Date.now()+1000;
+ if($("folderSummary"))$("folderSummary").textContent=scanFolderSummary();
  try{localStorage.setItem(AUTO_SCAN_KEY,autoScanEnabled?"1":"0");}catch(_){}
  if(!autoScanEnabled&&autoScanRunning&&scanning)void scan(true);
 }
@@ -2327,9 +2335,8 @@ async function automaticLibraryTick(){
  autoScanChecking=true;
  try{
   await refreshSourceConnectivity();
-  if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden||!assignedSources.length||assignedSources.some(s=>sourceConnectivity.get(s.id)!==true))return;
-  // Do not resume a manually paused metadata job without the owner's action.
-  for(const key of ["all","movie","tv","refresh","full-refresh"])if(await store.hasScanJournal(key)){autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;return;}
+  if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden||!anyConnectedSource(assignedSources,sourceConnectivity))return;
+  // A paused manual metadata job must not block new-file detection.
   if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden)return;
   autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;
   await scan(true,null,false,true);
@@ -2398,8 +2405,8 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
       const merged=cancelled||!(full||counts.added||counts.updated||counts.missing)?0:await store.reconcileNative();
       // Publish the filesystem catalog before optional online enrichment.
       if(!cancelled&&(full||counts.added||counts.updated||counts.missing||merged)){flushMaintenanceCatalogue();await render();}
-      if(!cancelled&&manual&&navigator.onLine&&(!automatic||counts.added||counts.updated||await store.hasScanJournal("automatic"))){
-        const eligibleRows=()=>store.entries().then(rows=>rows.filter(row=>row.source==="native"&&selectedRoots.has(row.nativeRoot)&&!store.excludedDiscovery(row)&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived));
+      if(!cancelled&&manual&&navigator.onLine){
+        const eligibleRows=()=>store.entries().then(rows=>rows.filter(row=>row.source==="native"&&selectedRoots.has(row.nativeRoot)&&!store.excludedDiscovery(row)&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived&&connectedLibraryItem(row)));
         const candidates=(await eligibleRows()).filter(row=>!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&
           (full||row.categoryPending||scanChanged(row,prior.get(row.id)))&&
           (row.kind==="tv"&&!Number(row.episode)||row.kind==="movie"&&window.DKMediaMetadata?.parseFilename(row.filename)?.type==="episode"));
@@ -2413,7 +2420,7 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
           status("Preparing library metadata…");
           const metadataRows=await eligibleRows();
           const journalKey=automatic?"automatic":scopeKind||"all";
-          const tasks=await store.hasScanJournal(journalKey)?[]:await planScanMetadata(automatic?metadataRows.filter(row=>scanChanged(row,prior.get(row.id))):metadataRows,prior,{isCancelled:()=>controller.signal.aborted});
+          const tasks=await store.hasScanJournal(journalKey)?[]:await planScanMetadata(metadataRows,prior,{missingOnly:automatic,isCancelled:()=>controller.signal.aborted});
           let lastMetadataProgress=0;
           await runMetadataJournal(automatic?"automatic":scopeKind||"all",tasks,()=>controller.signal.aborted,(done,total)=>{if(done===total||Date.now()-lastMetadataProgress>=500){lastMetadataProgress=Date.now();status("Refreshing metadata: "+done+" / "+total);}});
         }
@@ -2496,7 +2503,7 @@ async function clearCollection(kind){
  try{
   await store.resetNativeLibrary(kind,true);
   selectedSeries=null;selectedSeason=null;visibleCount=72;artAttempted.clear();titleAttempted.clear();
-  flushMaintenanceCatalogue();await render();status(name+" cleared. Files and assigned folders unchanged. Scan when ready.");
+  flushMaintenanceCatalogue();await render();status(name+" cleared. Files and assigned folders unchanged. Automatic scanning will restore them if enabled.");
  }catch(error){status("Could not clear "+name+": "+error.message,undefined,true);}
  finally{maintaining=false;if(maintenanceCatalogueDirty){flushMaintenanceCatalogue();void render();}syncScanButton();}
 }
@@ -2547,12 +2554,12 @@ async function openLibraryManagement(){
    localStorage.setItem("dk-kinehall.library-reset.v1",JSON.stringify({kind,ids:removed.map(r=>r.id),time:Date.now()}));
   }catch(_){}}
   selectedSeries=null;selectedSeason=null;visibleCount=72;artAttempted.clear();titleAttempted.clear();
-  feedback.textContent=say("Library cleared. Files and folder assignments unchanged. Scan when ready.","Медиатека очищена. Файлы и выбранные папки не изменены. Запустите проверку при необходимости.");
+  feedback.textContent=say("Library cleared. Files and folder assignments unchanged. Automatic scanning will restore them if enabled.","Медиатека очищена. Файлы и выбранные папки не изменены. Запустите проверку при необходимости.");
  };
  let preserve=true;
  function draw(){
   body.replaceChildren();
-  body.append(create("p","helper",say("Device-wide discovery disabled. Only assigned folders are scanned, on request.","Поиск по всему устройству отключён. Проверяются только выбранные папки по запросу.")));
+  body.append(create("p","helper",say("Only assigned folders are scanned. Automatic detection is enabled by default.","Поиск по всему устройству отключён. Проверяются только выбранные папки по запросу.")));
   const history=create("button","btn","Scan History"),last=create("button","btn","View Last Scan");history.type=last.type="button";history.onclick=()=>{dlg.close();openScanHistory();};last.onclick=()=>{dlg.close();openScanHistory(true);};body.append(last,history);
   const keep=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=preserve;check.addEventListener("change",()=>{preserve=check.checked;});keep.append(check,create("span",null,say("Keep viewing history when clearing","Сохранять историю просмотров при очистке")));body.append(keep);
   for(const [kind,en,ru] of [["movie","Movies","Фильмы"],["tv","TV Shows","Сериалы"]]){
@@ -2564,7 +2571,7 @@ async function openLibraryManagement(){
    }
    const scanButton=create("button","btn dk-scan",kind==="movie"?"Scan Movies":"Scan TV");scanButton.type="button";scanButton.disabled=!rows.length;
    scanButton.addEventListener("click",()=>{if(busy||scanning||maintaining||recoveringFile)return;dlg.close();void scan(true,kind);});
-   group.append(button("+ Add Folder","+ Добавить папку",async()=>{assignedSources=await nativeBridge.addLibrarySource(kind,lang());await store.applyNativeScope(assignedSources);},"dk-source-brown"),scanButton,button(kind==="movie"?"Clear Movies":"Clear TV Shows",kind==="movie"?"Очистить фильмы":"Очистить сериалы",()=>reset(kind,preserve),"dk-source-red"));body.append(group);
+   group.append(button("+ Add Folder","+ Добавить папку",async()=>{assignedSources=await nativeBridge.addLibrarySource(kind,lang());await store.applyNativeScope(assignedSources);requestAutomaticScan();},"dk-source-brown"),scanButton,button(kind==="movie"?"Clear Movies":"Clear TV Shows",kind==="movie"?"Очистить фильмы":"Очистить сериалы",()=>reset(kind,preserve),"dk-source-red"));body.append(group);
   }
   body.append(button("Reset Entire Library","Очистить всю медиатеку",()=>reset("all",preserve),"dk-source-red"));
 
@@ -4180,7 +4187,7 @@ async function renderHome(epoch){
  if(home){const next=$("libraryUpNext"),first=next.firstElementChild?.dataset.libraryId,scroll=next.scrollLeft;next.replaceChildren();paintLibraryUpNext();if(first&&next.firstElementChild?.dataset.libraryId===first)next.scrollLeft=scroll;}
  if(home)applyHomeShelfFolds();
  if(!scanning&&!maintaining)status("Library loaded from local cache.","Медиатека загружена из локального хранилища.");
- $("folderSummary").textContent=say("Assigned folders: "+assignedSources.length+" · Manual scans only","Выбранные папки: "+assignedSources.length+" · Только ручная проверка");
+ $("folderSummary").textContent=scanFolderSummary();
 }
 
 async function addToMyTV(row,wholeSeries){
@@ -4568,7 +4575,7 @@ function connect(){
         toolButton("Full Metadata Refresh",()=>{dlg.close();void libraryMaintenance("refresh",null,true);});
         const autoLabel=create("label","helper"),autoToggle=create("input");autoToggle.type="checkbox";autoToggle.checked=autoScanEnabled;
         autoToggle.onchange=()=>{setAutoScan(autoToggle.checked);status(autoScanEnabled?"Automatic media detection enabled (15-minute incremental checks).":"Automatic media detection disabled.");};
-        autoLabel.append(autoToggle,document.createTextNode(" Automatically detect new media (every 15 minutes)"));extra.append(autoLabel);extra.hidden=false;
+        autoLabel.append(autoToggle,document.createTextNode(" Automatically detect new media and missing metadata (every 15 minutes)"));extra.append(autoLabel);extra.hidden=false;
         toolButton("Restart Metadata Refresh",async()=>{if(scanning||maintaining)return;if(!confirm("Discard saved metadata refresh progress? Existing metadata will be kept."))return;for(const key of ["movie","tv","all","refresh","full-refresh","automatic"]){const job=await store.loadScanJournal(key);if(job)await store.advanceScanJournal(key,job.token,job.cursor,true);}status("Saved metadata refresh checkpoints cleared.");dlg.close();});
         if(nativeBridge.requestMaintenance)toolButton(say("Empty Trash","Очистить корзину"),()=>{dlg.close();void nativeBridge.requestMaintenance("trash",lang());});
       }
@@ -4731,13 +4738,13 @@ function connect(){
   }
   void (async()=>{if(nativeBridge?.librarySources){assignedSources=await nativeBridge.librarySources();await store.applyNativeScope(assignedSources);if(nativeBridge.sourceStatuses)await refreshSourceConnectivity();}await render();})().then(()=>{
     recordNavigation();
-    if(nativeBridge?.internalPages){autoScanNext=Date.now()+60000;setInterval(()=>void automaticLibraryTick(),30000);}
+    if(nativeBridge?.internalPages){autoScanNext=Date.now()+1000;setTimeout(()=>void automaticLibraryTick(),1000);setInterval(()=>void automaticLibraryTick(),30000);window.addEventListener("focus",()=>void automaticLibraryTick());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void automaticLibraryTick();});}
     if(nativeBridge?.sourceStatuses){
      let checking=false;
      const poll=async()=>{
       if(checking||document.hidden)return;
       checking=true;
-      try{if(await refreshSourceConnectivity())await render();}catch(_){}
+      try{if(await refreshSourceConnectivity()){await render();void automaticLibraryTick();}}catch(_){}
       finally{checking=false;}
      };
      window.addEventListener("focus",()=>void poll());

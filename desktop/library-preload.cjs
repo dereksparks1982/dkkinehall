@@ -79,6 +79,7 @@ const nativeLibrary=Object.freeze({
   recordNavigation:value=>libIpc.invoke("dk-library:record-navigation",value),
   navigateHistory:direction=>libIpc.invoke("dk-library:navigate-history",Number(direction)),
   onRestoreNavigation:callback=>subscribe("dk-library:restore-navigation",callback),
+  onNavigationCommand:callback=>subscribe("dk-library:navigation-command",callback),
   requestMaintenance:(action,language)=>libIpc.invoke("dk-library:maintenance-request",String(action),String(language)),
   setMaintenanceStatus:value=>libIpc.invoke("dk-library:maintenance-status",value),
   onMaintenanceRequest:callback=>subscribe("dk-library:maintenance-request",callback),

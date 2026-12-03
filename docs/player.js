@@ -3006,12 +3006,21 @@
       footer.replaceChildren(left,right);
     }
     const bridge=window.DKLibraryBridge;
-    let lastSideButton=0;
+    let lastSideButton=-Infinity,lastSideDirection=0;
+    const navigateLocal=direction=>{
+      if(lastSideDirection===direction&&performance.now()-lastSideButton<180)return;
+      lastSideDirection=direction;lastSideButton=performance.now();
+      const modal=[...document.querySelectorAll("dialog[open]")].pop();
+      if(modal){if(direction<0)modal.close();return;}
+      if(settingsDetails?.open){if(direction<0)settingsDetails.open=false;return;}
+      if(document.body.classList.contains("dk-metro-more-open")){if(direction<0)byId("dkMetroMore")?.click();return;}
+      void bridge.navigateHistory?.(direction).catch(()=>{});
+    };
+    bridge.onNavigationCommand?.(navigateLocal);
     const navigateMouse=event=>{
       if(event.button!==3&&event.button!==4)return;
       event.preventDefault();event.stopImmediatePropagation();
-      if(event.type==="auxclick"&&performance.now()-lastSideButton<450)return;
-      lastSideButton=performance.now();void bridge.navigateHistory?.(event.button===3?-1:1).catch(()=>{});
+      navigateLocal(event.button===3?-1:1);
     };
     window.addEventListener("mouseup",navigateMouse,true);window.addEventListener("auxclick",navigateMouse,true);
   }

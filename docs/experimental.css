@@ -90,3 +90,9 @@
 #dkExperimental.dk-metro .dk-exp-live{font-size:19px;font-weight:600}
 #dkExperimental.dk-metro [data-compact="true"] .dk-exp-icon svg{width:27px;height:27px}
 #dkExperimental.dk-metro [data-compact="true"] .dk-exp-label{font-size:10px}
+
+#dkExperimental.dk-home-tiles.dk-metro{padding:8px clamp(12px,2vw,28px) 12px!important;gap:6px!important}
+#dkExperimental.dk-metro .dk-metro-head{padding:0 3px;min-height:29px}
+#dkExperimental.dk-metro .dk-metro-head h1{font-size:24px;line-height:1.2}
+#dkExperimental.dk-metro .dk-metro-clock{font-size:16px}
+#dkExperimental.dk-metro .dk-metro-grid{padding-top:2px}

@@ -1,3 +1,10 @@
+## 1.121.0: Quiet scanning and navigation
+
+- Hide routine scan progress by default; diagnostic banner toggle and Stop Scan remain accessible. Errors retained.
+- Compact Home heading and spacing; tile dimensions unchanged.
+- Fix native history sanitization dropping the Start route; canonical route keys, saved scroll state, menu-first Back and unified mouse/window command handling.
+- Correct native window title version. Source checks passed; Electron navigation acceptance pending.
+
 ## 1.120.0: Metro player colour and sound
 
 - Colour-coded upper app bar with solid icons; Home respects its configured colour.

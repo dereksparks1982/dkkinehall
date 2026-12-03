@@ -316,6 +316,18 @@ const localizedRecord=record=>({...record,title:localized(record,"title",record?
 const localizedSearch=record=>["en","ru"].map(code=>record?.localizations?.[code]?.title).filter(Boolean);
 const displaySeriesName=row=>{const edition=seriesEdition(row),title=localized(seriesMetadata.get(edition.key),"title",edition.title);return edition.year&&!String(title).endsWith("("+edition.year+")")?title+" ("+edition.year+")":title;};
 let libraryNoticeTimer=null,libraryNoticeFadeTimer=null;
+const scanDebugKey="dk-kinehall.scan-debug.v1";
+let scanDebug=false;try{scanDebug=localStorage.getItem(scanDebugKey)==="on";}catch(_){}
+let lastScanMessage="";
+function syncScanVisibility(){
+ const node=$("libraryStatus");if(!node)return;
+ node.classList.toggle("dk-scan-quiet",!scanDebug&&node.classList.contains("dk-scan-background")&&!node.classList.contains("error"));
+ const live=$("dkDiagnosticScanMessage"),stop=$("dkDiagnosticStopScan");
+ if(live)live.textContent=(scanning||metadataRepairActive)?lastScanMessage||"Library operation running…":lastScanMessage||"Idle";
+ if(stop){stop.disabled=!(scanning||metadataRepairActive)||!!controller?.signal.aborted||metadataRepairActive&&refreshCancelled;stop.textContent=metadataRepairActive?"Stop Repair":"Stop Scan";}
+}
+function setScanDebug(value){scanDebug=!!value;try{localStorage.setItem(scanDebugKey,scanDebug?"on":"off");}catch(_){}syncScanVisibility();}
+
 const status=(en,ru=null,error=false)=>{
   const node=$("libraryStatus");if(!node)return;
   clearTimeout(libraryNoticeTimer);clearTimeout(libraryNoticeFadeTimer);
@@ -326,6 +338,9 @@ const status=(en,ru=null,error=false)=>{
   node.classList.toggle("error",error);
   node.classList.toggle("dk-status-active",active);
   node.classList.toggle("dk-status-operation",operation);
+  const scanMessage=operation||/^(Loading saved library|Loading library|Checking local media|Checking assigned folders|Library loaded from local cache|Library scan|Metadata refresh|Automatic scan)/i.test(en)||((scanning||metadataRepairActive)&&!error);
+  node.classList.toggle("dk-scan-background",scanMessage&&!error);
+  if(scanMessage)lastScanMessage=en;
   node.classList.toggle("dk-cinema-idle",en==="Library loaded from local cache."&&!error);
   // Only show a determinate bar when the operation reports a known total.
   const ratio=active?/([\d,]+)\s*\/\s*([\d,]+)/.exec(en):null;
@@ -1731,15 +1746,15 @@ function switchMode(value){
   void render().then(recordNavigation);
 }
 let restoringNavigation=false,lastLibraryRoute=null;
-const navView=()=>({mode,series:selectedSeries,season:selectedSeason,homePage,collectionBrowseId,live:!!cinema?.main.classList.contains("dk-live-active"),radio:!!window.DKLiveTV?.isRadio?.(),dvr:!!cinema?.main.classList.contains("dk-dvr-active"),homeFilters:{...homeFilters},collectionFilter:{...collectionFilter},watchedFilter,visibleCount,scroll:window.scrollY});
-const routeKey=v=>JSON.stringify([v.mode,v.series,v.season,v.homePage,v.collectionBrowseId,v.live,v.radio,v.dvr]);
+const navView=()=>({mode,series:selectedSeries,season:selectedSeason,homePage,collectionBrowseId,live:!!cinema?.main.classList.contains("dk-live-active"),radio:!!window.DKLiveTV?.isRadio?.(),dvr:!!cinema?.main.classList.contains("dk-dvr-active"),homeFilters:{...homeFilters},collectionFilter:{...collectionFilter},watchedFilter,visibleCount,scroll:window.scrollY,mainScroll:cinema?.main.scrollTop||0,homeScroll:$("dkExperimental")?.querySelector(".dk-metro-grid")?.scrollTop||0});
+const routeKey=v=>JSON.stringify(v.dvr?["dvr"]:v.live?[v.radio?"radio":"live"]:v.homePage?[v.homePage,v.homePage==="collections"?v.collectionBrowseId||null:null]:[v.mode,v.mode==="tv"?v.series||null:null,v.mode==="tv"&&v.series?v.season??null:null]);
 const navStates=new Map();
 function recordNavigation(){
  if(restoringNavigation||!nativeBridge?.recordNavigation)return;
  const view=navView(),key=routeKey(view);
  if(lastLibraryRoute!==key){
   const remembered=navStates.get(key);
-  view.scroll=remembered?.scroll||0;
+  view.scroll=remembered?.scroll||0;view.mainScroll=remembered?.mainScroll||0;view.homeScroll=remembered?.homeScroll||0;
   lastLibraryRoute=key;
  } 
  navStates.set(key,view);
@@ -2311,7 +2326,7 @@ function showScanIssues(errors){
 }
 function syncHomeScanStop(){
  const node=$("libraryStatus");if(!node)return;
- let button=$("dkHomeScanStop");const show=(scanning||metadataRepairActive)&&!$("dkStudio")?.open;
+ syncScanVisibility();let button=$("dkHomeScanStop");const show=scanDebug&&(scanning||metadataRepairActive)&&!$("dkStudio")?.open;
  if(!show){button?.remove();node.classList.remove("dk-home-scan-stop");return;}
  if(!button){button=create("button","btn","Stop Scan");button.id="dkHomeScanStop";button.type="button";button.onclick=()=>{if(scanning)void scan(true);else if(metadataRepairActive){refreshCancelled=true;button.disabled=true;}};node.append(button);}
  node.classList.add("dk-home-scan-stop");button.textContent=metadataRepairActive?"Stop Repair":"Stop Scan";button.disabled=metadataRepairActive?refreshCancelled:!!controller?.signal.aborted;
@@ -4687,26 +4702,33 @@ function connect(){
     nativeBridge.onRestoreNavigation?.(value=>{
       restoringNavigation=true;
       $("dkStudio")?.close();
-      const local=navStates.get(routeKey(value)),v=local||value;
+      const v=value;
       mode=v.mode;homePage=v.homePage??null;selectedSeries=v.series;selectedSeason=v.season;collectionBrowseId=v.collectionBrowseId||null;
       homeFilters={...homeFilters,...v.homeFilters};collectionFilter={kind:"",value:"",query:"",saved:false,...v.collectionFilter};watchedFilter=v.watchedFilter||"";visibleCount=v.visibleCount||72;
       if(v.dvr){window.DKLiveTV?.close();window.DKDVR?.open();}
       else{window.DKDVR?.close();if(v.live)window.DKLiveTV?.open(v.radio?"radio":"tv");else window.DKLiveTV?.close();}
       lastLibraryRoute=routeKey(v);
-      void render().finally(()=>{window.scrollTo(0,v.scroll||0);restoringNavigation=false;});
+      void render().finally(()=>{requestAnimationFrame(()=>{window.scrollTo(0,v.scroll||0);if(cinema?.main)cinema.main.scrollTop=v.mainScroll||0;const grid=$("dkExperimental")?.querySelector(".dk-metro-grid");if(grid)grid.scrollTop=v.homeScroll||0;navStates.set(lastLibraryRoute,navView());restoringNavigation=false;});});
     });
-    let lastMouse=0;
+    let lastMouse=-Infinity,lastDirection=0;
+    const navigateLocal=async(direction)=>{
+      if(lastDirection===direction&&performance.now()-lastMouse<180)return;
+      lastDirection=direction;lastMouse=performance.now();
+      if(restoringNavigation)return;
+      const modal=[...document.querySelectorAll("dialog[open]")].pop();
+      if(modal){if(direction<0){if(typeof modal.dkNavigateBack==="function")modal.dkNavigateBack();else modal.close();}return;}
+      await nativeBridge.recordNavigation(navView()).catch(()=>{});
+      await nativeBridge.navigateHistory(direction).catch(()=>{});
+    };
+    nativeBridge.onNavigationCommand?.(direction=>void navigateLocal(direction));
     const sideButton=event=>{
       if(event.button!==3&&event.button!==4)return;
       event.preventDefault();event.stopImmediatePropagation();
-      if(event.type==="auxclick"&&performance.now()-lastMouse<450)return;
-      lastMouse=performance.now();
-      if(event.button===3){const modal=[...document.querySelectorAll("dialog[open]")].pop();if(modal){modal.close();return;}}
-      void nativeBridge.navigateHistory(event.button===3?-1:1).catch(()=>{});
+      void navigateLocal(event.button===3?-1:1);
     };
     window.addEventListener("mouseup",sideButton,true);
     window.addEventListener("auxclick",sideButton,true);
-    window.addEventListener("scroll",()=>{if(!restoringNavigation&&lastLibraryRoute){const view=navStates.get(lastLibraryRoute);if(view)view.scroll=window.scrollY;}},{passive:true});
+    window.addEventListener("scroll",()=>{if(!restoringNavigation&&lastLibraryRoute){const view=navStates.get(lastLibraryRoute);if(view){view.scroll=window.scrollY;view.mainScroll=cinema?.main.scrollTop||0;view.homeScroll=$("dkExperimental")?.querySelector(".dk-metro-grid")?.scrollTop||0;}}},{passive:true,capture:true});
   }
   if(nativeBridge?.internalPages&&nativeBridge.liveTvLineup&&nativeBridge.openMediaTool){
     const tv=create("button","btn primary","Live TV");tv.type="button";tv.id="libraryLiveTV";
@@ -4779,7 +4801,10 @@ function connect(){
     const viewText=cinemaButton("View Report Text","Показать текст отчёта",()=>{diagnostics.hidden=!diagnostics.hidden;});
     const notice=create("p","helper");notice.setAttribute("role","status");
     reportActions.append(refreshReport,exportReport,exportText,copyReport,viewText);
-    diagnosticPanel.append(diagnosticsTitle,diagnosticNote,reportActions,history,totals,facts,checks,notice,diagnostics);
+    const scanDebugLabel=create("label","dk-collection-membership"),scanDebugInput=create("input");scanDebugInput.type="checkbox";scanDebugInput.checked=scanDebug;scanDebugInput.id="dkShowScanProgress";scanDebugInput.addEventListener("change",()=>{setScanDebug(scanDebugInput.checked);syncHomeScanStop();});scanDebugLabel.append(scanDebugInput,create("span",null,"Show scan progress banner"));
+    const scanState=create("p","helper",lastScanMessage||"Idle");scanState.id="dkDiagnosticScanMessage";const stopScan=cinemaButton("Stop Scan","Stop Scan",()=>{if(scanning)void scan(true);else if(metadataRepairActive){refreshCancelled=true;syncHomeScanStop();}});stopScan.id="dkDiagnosticStopScan";stopScan.disabled=true;
+    const scanHistory=cinemaButton("Scan History","Scan History",()=>openScanHistory(true));
+    diagnosticPanel.append(diagnosticsTitle,diagnosticNote,scanDebugLabel,scanState,stopScan,scanHistory,reportActions,history,totals,facts,checks,notice,diagnostics);
     let report=null,reportEpoch=0,reports=[];
     const historyKey="dk-kinehall.server.diagnostics.history.v1";
     try{const data=JSON.parse(localStorage.getItem(historyKey)||"[]");if(Array.isArray(data))reports=data.filter(x=>x?.schema===1&&Array.isArray(x.checks)&&x.facts&&x.totals).slice(0,10);}catch(_){}
@@ -4839,6 +4864,7 @@ function connect(){
     }
     async function copyDiagnostic(){if(!report)return;try{await navigator.clipboard.writeText(textReport(report));notice.textContent=say("Report copied.","Отчёт скопирован.");}catch(_){diagnostics.hidden=false;notice.textContent=say("Clipboard unavailable. Select report text or export it.","Буфер обмена недоступен. Выделите текст отчёта или сохраните его.");}}
     function enterDiagnostics(){
+     scanDebugInput.checked=scanDebug;syncScanVisibility();
      diagnosticsTitle.textContent=say("Diagnostic Centre","Центр диагностики");drawHistory();
      if(reports.length)drawReport(reports[0]);else for(const b of [exportReport,exportText,copyReport,viewText])b.disabled=true;
      refreshReport.disabled=false;void updateReport();
@@ -4934,7 +4960,8 @@ function connect(){
       if(id==="library-hotkeys"){body.hidden=true;extra.append(libraryShortcutPanel());extra.hidden=false;}
       body.scrollTop=0;window.DKLocale?.apply();
     };
-    back.addEventListener("click",()=>chooseCategory(parents[selectedCategory]||null));
+    dlg.dkNavigateBack=()=>{if(selectedCategory)chooseCategory(parents[selectedCategory]||null);else dlg.close();};
+    back.addEventListener("click",dlg.dkNavigateBack);
     for(const [key,en,ru] of categories){const btn=create("button","btn",say(en,ru));btn.type="button";btn.addEventListener("click",()=>chooseCategory(key));nav.append(btn);categoryButtons.set(key,btn);}
     chooseCategory(null);
     const setFeedback=message=>{feedback.textContent=message;window.DKLocale?.apply();};

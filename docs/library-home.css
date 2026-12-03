@@ -1963,3 +1963,8 @@ html.dk-standalone .library-shell.dk-cinema.dk-start-shell{grid-template-columns
 html.dk-standalone .library-shell.dk-cinema.dk-start-shell>#dkCinemaSidebar,html.dk-standalone .library-shell.dk-cinema.dk-start-shell>.topbar{display:none!important}
 html.dk-standalone .library-shell.dk-cinema.dk-start-shell>main.dk-start-active{grid-column:1!important;grid-row:1!important;width:100%!important;max-width:none!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden!important;}
 html.dk-standalone main.dk-start-active>#libraryStatus.dk-cinema-idle{display:none!important}
+
+/* Normal library operation is silent; errors are never hidden by this rule. */
+@layer dk-metro-controls {
+ html.dk-standalone #libraryStatus.library-status.dk-scan-quiet:not(.error){display:none!important;margin:0!important;padding:0!important;min-height:0!important}
+}

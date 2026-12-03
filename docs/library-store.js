@@ -328,6 +328,17 @@ async function workerProbe(token,action){
 async function folderEntries(folderId){
   return operation("entries","readonly",s=>s.index("folderId").getAll(folderId));
 }
+// One readonly transaction for a bounded set of keys.
+async function readKeys(table,ids){
+ if(!ids.length)return [];
+ const db=await open();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(table,"readonly"),object=tx.objectStore(table),rows=new Array(ids.length);
+  ids.forEach((id,i)=>{const req=object.get(id);req.onsuccess=()=>{rows[i]=req.result;};});
+  tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error||Error("Catalogue batch read failed"));
+ });
+}
+
 async function item(id){return get("entries",id);}
 function yieldControl(){return new Promise(resolve=>setTimeout(resolve,0));}
 async function checkReadPermission(folder,allowPrompt=false){
@@ -536,15 +547,24 @@ function repairCachedFeature(row){
  return {...row,...feature,featureClassification:feature,manualMatch:null,manualFields:null,localizations:null,jellyfinIdentity:null,
   movieMetadataVerified:false,movieDetails:null,movieProvider:null,metadataVerified:false,episodeDetails:null,episodeDescription:null};
 }
+function scopePatch(original,sources){
+ const row=original.source==="native"&&!original.userHidden&&!original.resetArchived?repairCachedFeature(original):original,excluded=!sourceFor(row,sources);
+ return row!==original||!!row.scopeExcluded!==excluded?{...row,scopeExcluded:excluded}:null;
+}
 async function applyNativeScope(sources){
  if(!Array.isArray(sources))throw Error("Invalid library sources");
+ const rows=await list("entries"),ids=[];
+ for(let i=0;i<rows.length;i++){if(scopePatch(rows[i],sources))ids.push(rows[i].id);if(i&&i%512===0)await yieldControl();}
+ if(!ids.length)return 0;
  const db=await open();let count=0;
- await new Promise((resolve,reject)=>{
-  const tx=db.transaction("entries","readwrite"),req=tx.objectStore("entries").openCursor();
-  req.onsuccess=()=>{const cursor=req.result;if(!cursor)return;const original=cursor.value,row=original.source==="native"&&!original.userHidden&&!original.resetArchived?repairCachedFeature(original):original,excluded=!sourceFor(row,sources);
-   if(row!==original||!!row.scopeExcluded!==excluded){cursor.update({...row,scopeExcluded:excluded});count++;}cursor.continue();};
-  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not apply library folders"));
- });
+ for(let i=0;i<ids.length;i+=80){
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries");
+   for(const id of ids.slice(i,i+80)){const req=table.get(id);req.onsuccess=()=>{if(!req.result)return;const patch=scopePatch(req.result,sources);if(patch){table.put(patch);count++;}};}
+   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Could not apply library folders"));
+  });
+  if(i+80<ids.length)await yieldControl();
+ }
  if(count)changed({entries:true,native:true});return count;
 }
 async function resetNativeLibrary(kind,keepHistory){
@@ -574,7 +594,7 @@ async function ingestNative(scan){
   // Preview batches read only their IDs, never the full catalogue. A
   // preview is additive: no absence/rejection reconciliation until final.
   const preview=scan.preview===true;
-  const existing=(preview?await Promise.all(scan.items.map(file=>file?.id?item(file.id):null)):await entries()).filter(row=>row&&row.source==="native"&&
+  const existing=(preview?await readKeys("entries",[...new Set(scan.items.map(file=>file?.id).filter(id=>typeof id==="string"))]):await entries()).filter(row=>row&&row.source==="native"&&
     (!scopeRoots||scopeRoots.some(root=>row.nativeRoot===root||
       typeof row.nativePath==="string"&&row.nativePath.startsWith(root+"/"))));
   const old=new Map(existing.map(row=>[row.id,row]));
@@ -1134,10 +1154,11 @@ async function savePersonCache(id,kind,name,value){
 const scanJournalKeys=new Set(["movie","tv","all","refresh","full-refresh","automatic"]);
 const scanJournalKey=key=>{if(!scanJournalKeys.has(key))throw Error("Invalid scan journal key");return "dk-scan-journal:v1:"+key;};
 async function loadScanJournal(key){
- const id=scanJournalKey(key),[manifest,progress]=await Promise.all([get("art",id),get("art",id+":cursor")]);
+ const id=scanJournalKey(key),[manifest,progress]=await readKeys("art",[id,id+":cursor"]);
  if(!manifest||!Array.isArray(manifest.tasks)||typeof manifest.token!=="string")return null;
  return {...manifest,cursor:progress?.token===manifest.token?Math.max(0,Math.min(manifest.tasks.length,Math.trunc(progress.cursor)||0)):0};
 }
+async function hasScanJournal(key){return !!await operation("art","readonly",table=>table.getKey(scanJournalKey(key)));}
 async function beginScanJournal(key,tasks){
  const id=scanJournalKey(key),token=Date.now()+"-"+Math.random().toString(36).slice(2);
  const manifest={id,token,started:Date.now(),tasks};
@@ -1146,8 +1167,8 @@ async function beginScanJournal(key,tasks){
 async function advanceScanJournal(key,token,cursor,finished=false){
  const id=scanJournalKey(key),db=await open();
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction("art","readwrite"),table=tx.objectStore("art"),req=table.get(id);
-  req.onsuccess=()=>{const job=req.result;if(job?.token!==token)return;if(finished){table.delete(id);table.delete(id+":cursor");}else table.put({id:id+":cursor",token,cursor});};
+  const tx=db.transaction("art","readwrite"),table=tx.objectStore("art"),req=table.get(id+":cursor");
+  req.onsuccess=()=>{const job=req.result;if(job?.token!==token)return;if(finished){table.delete(id);table.delete(id+":cursor");}else table.put({id:id+":cursor",token,cursor:Math.max(job.cursor||0,cursor)});};
   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Scan checkpoint failed"));
  });
 }
@@ -1207,7 +1228,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,loadScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

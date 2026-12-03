@@ -2329,7 +2329,7 @@ async function automaticLibraryTick(){
   await refreshSourceConnectivity();
   if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden||!assignedSources.length||assignedSources.some(s=>sourceConnectivity.get(s.id)!==true))return;
   // Do not resume a manually paused metadata job without the owner's action.
-  for(const key of ["all","movie","tv","refresh","full-refresh"])if(await store.loadScanJournal(key)){autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;return;}
+  for(const key of ["all","movie","tv","refresh","full-refresh"])if(await store.hasScanJournal(key)){autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;return;}
   if(!autoScanEnabled||scanning||maintaining||recoveringFile||document.hidden)return;
   autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;
   await scan(true,null,false,true);
@@ -2391,13 +2391,14 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
       // unseen records missing after an interrupted or errored scan.
       let cancelled=!!discovered.cancelled||controller.signal.aborted;
       if(!cancelled)status("Saving library catalogue…","Сохранение медиатеки…");
-      const counts=await store.ingestNative(cancelled?{...discovered,complete:false}:discovered);
+      const {sources:_alreadyApplied,...finalDiscovery}=discovered;
+      const counts=await store.ingestNative(cancelled?{...finalDiscovery,complete:false}:finalDiscovery);
       counts.added+=streamed.added;counts.updated+=streamed.updated;
       if(!cancelled)status("Reconciling library records…","Сверка записей медиатеки…");
       const merged=cancelled||!(full||counts.added||counts.updated||counts.missing)?0:await store.reconcileNative();
       // Publish the filesystem catalog before optional online enrichment.
       if(!cancelled&&(full||counts.added||counts.updated||counts.missing||merged)){flushMaintenanceCatalogue();await render();}
-      if(!cancelled&&manual&&navigator.onLine&&(!automatic||counts.added||counts.updated||await store.loadScanJournal("automatic"))){
+      if(!cancelled&&manual&&navigator.onLine&&(!automatic||counts.added||counts.updated||await store.hasScanJournal("automatic"))){
         const eligibleRows=()=>store.entries().then(rows=>rows.filter(row=>row.source==="native"&&selectedRoots.has(row.nativeRoot)&&!store.excludedDiscovery(row)&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived));
         const candidates=(await eligibleRows()).filter(row=>!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&
           (full||scanChanged(row,prior.get(row.id)))&&
@@ -2411,7 +2412,8 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
         if(!controller.signal.aborted){
           status("Preparing library metadata…");
           const metadataRows=await eligibleRows();
-          const tasks=await planScanMetadata(automatic?metadataRows.filter(row=>scanChanged(row,prior.get(row.id))):metadataRows,prior,{isCancelled:()=>controller.signal.aborted});
+          const journalKey=automatic?"automatic":scopeKind||"all";
+          const tasks=await store.hasScanJournal(journalKey)?[]:await planScanMetadata(automatic?metadataRows.filter(row=>scanChanged(row,prior.get(row.id))):metadataRows,prior,{isCancelled:()=>controller.signal.aborted});
           let lastMetadataProgress=0;
           await runMetadataJournal(automatic?"automatic":scopeKind||"all",tasks,()=>controller.signal.aborted,(done,total)=>{if(done===total||Date.now()-lastMetadataProgress>=500){lastMetadataProgress=Date.now();status("Refreshing metadata: "+done+" / "+total);}});
         }
@@ -2630,7 +2632,8 @@ async function libraryMaintenance(action,selection=null,full=false){
       // Explicit full-library refresh: one item at a time, with a stop
       // command. Retain existing metadata/art when providers fail.
       artworkFinder?.clear();artAttempted.clear();titleAttempted.clear();
-      const entries=(await store.entries()).filter(row=>!row.userHidden&&!store.excludedDiscovery?.(row));
+      const resuming=!selection&&await store.hasScanJournal(full?"full-refresh":"refresh");
+      const entries=resuming?[]:(await store.entries()).filter(row=>!row.userHidden&&!store.excludedDiscovery?.(row));
       const rows=selection?entries.filter(row=>selection.series?row.kind==="tv"&&seriesKey(row.series)===seriesKey(selection.row.series):row.id===selection.row.id):entries.filter(row=>!row.missing);
       // Keep each show's episodes together so the provider's bounded cache
       // can serve the whole series without downloading the episode list again.

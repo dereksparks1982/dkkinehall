@@ -1,3 +1,7 @@
+# DK Kinehall 1.89.0 local metadata and artwork sidecars
+
+Add explicit per-movie/episode NFO and artwork import/export through the existing context menu. Import uses bounded XML with DTD/entities rejected, protects imported fields, preserves other values and history; export writes new same-basename NFO or poster sidecars with native confirmation and exclusive creation. Reuse native assigned-folder checks and existing artwork cache. Series/season NFO, batch or automatic NFO import, and wider Kodi tags remain future work. Owner-authorized; no installed tests or local update performed.
+
 # DK Kinehall 1.88.0 native media folder monitoring
 
 Add an opt-out native worker watcher on assigned mounted roots, recursive when supported by Node/Linux with root-only fallback and periodic incremental checks retained. Coalesce file changes (12 seconds quiet, at most 60 seconds during continuous changes), refresh mounted roots every 15 seconds, and schedule incremental scans including while the Player view is active. Watchers stop on opt-out or exit. Existing scan/metadata/cancellation safeguards and source scope remain. No new dependencies, no media-file writes. Watch delivery depends on filesystem/runtime support; moved-file history uses existing reconciliation, not a new guaranteed move tracker. Runtime tests left to owner. Owner-authorized build; no local update.

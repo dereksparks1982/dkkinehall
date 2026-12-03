@@ -1161,6 +1161,7 @@ function configureContextActions(row,fromContinue=false,seriesOnly=false,fromNex
   $("fixMatch").hidden=!["movie","tv"].includes(row.kind);
   $("fixMatch").disabled=false;
   $("editLocalMetadata").hidden=false; $("editLocalMetadata").disabled=false;
+  $("localSidecar").hidden=seriesOnly||!nativeBridge.sidecarMetadata||row.source!=="native";$("localSidecar").disabled=!!(scanning||maintaining||row.missing||row.unavailable);
   $("chooseArtwork").hidden=false; $("chooseArtwork").disabled=false;
   $("chooseBackground").hidden=row.kind!=="movie"&&!seriesOnly; $("chooseBackground").disabled=false; $("chooseBackground").textContent=say("Choose Background","Выбрать фон");
   $("reclassifyMedia").hidden=seriesOnly; $("reclassifyMedia").disabled=scanning||maintaining;
@@ -2852,6 +2853,38 @@ function metadataEditor(form,record,initialLocks,includeYear){
   return {title:fields.title.value.trim(),year:fields.year?.value||null,description:detailValues.description,details:detailValues,localizations:Object.fromEntries(Object.entries(translations).map(([code,fields])=>[code,{title:fields.title.value,description:fields.description.value}])),locks:Object.fromEntries(Object.entries(locks).map(([key,n])=>[key,n.checked]))};
  };
 }
+function parseLocalNfo(source,kind){
+ if(typeof source!=="string"||source.length>262144||/<!\s*(DOCTYPE|ENTITY)/i.test(source))throw Error("Unsupported NFO document");
+ const doc=new DOMParser().parseFromString(source,"application/xml"),root=doc.documentElement;
+ if(doc.querySelector("parsererror")||root.localName!==(kind==="movie"?"movie":"episodedetails"))throw Error("NFO media type or XML is invalid");
+ const values=tag=>Array.from(root.children).filter(n=>n.localName===tag).map(n=>n.textContent.trim()).filter(Boolean);
+ const one=tag=>values(tag)[0]||"";
+ const result={title:one("title").slice(0,180),year:Number(one("year"))||null,details:{}};
+ for(const [key,tag] of [["description","plot"],["originalTitle","originaltitle"],["releaseDate","premiered"],["officialRating","mpaa"],["rating","rating"]]){const v=one(tag);if(v)result.details[key]=v;}
+ for(const [key,tag] of [["genres","genre"],["studios","studio"],["countries","country"]]){const v=values(tag);if(v.length)result.details[key]=v.join(", ");}
+ if(!result.title)throw Error("NFO has no title");return result;
+}
+function serializeLocalNfo(row){
+ const doc=document.implementation.createDocument("",row.kind==="movie"?"movie":"episodedetails",null),root=doc.documentElement;
+ const add=(tag,value)=>{if(value===undefined||value===null||value==="")return;const n=doc.createElement(tag);n.textContent=String(value);root.append(n);};
+ const d=row.kind==="movie"?row.movieDetails||{}:{...row.episodeDetails,description:row.episodeDescription||row.episodeDetails?.description};
+ add("title",row.kind==="movie"?row.title:row.episodeTitle||row.title);add("year",row.year);if(row.kind==="tv"){add("showtitle",row.series);add("season",row.season);add("episode",row.episode);}
+ for(const [key,tag] of [["description","plot"],["originalTitle","originaltitle"],["releaseDate","premiered"],["officialRating","mpaa"],["rating","rating"]])add(tag,d[key]);
+ for(const [key,tag] of [["genres","genre"],["studios","studio"],["countries","country"]])for(const v of Array.isArray(d[key])?d[key]:String(d[key]||"").split(","))add(tag,String(v).trim());
+ return '<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(doc)+"\n";
+}
+async function localSidecarDialog(){
+ const selected=contextRow,series=contextSeries;hideContextMenu();if(!selected||series||!nativeBridge?.sidecarMetadata||scanning||maintaining)return;
+ const {dialog,message,close}=localEditDialog("Local Metadata & Artwork");
+ dialog.append(create("p","helper","Import same-name .nfo metadata or local poster artwork. Export creates new files beside the video and never overwrites existing files."));
+ const buttons=[];
+ const add=(label,action)=>{const b=create("button","btn",label);b.type="button";b.onclick=async()=>{buttons.forEach(x=>x.disabled=true);try{if(scanning||maintaining)throw Error("Stop the current maintenance operation first.");const row=await store.item(selected.id);if(!row||row.missing||row.unavailable)throw Error("Media unavailable");message.textContent=await action(row)||"Cancelled."; }catch(e){message.textContent=e.code==="EEXIST"?"Sidecar already exists. Nothing was overwritten.":String(e.message||e);}finally{buttons.forEach(x=>x.disabled=false);}};buttons.push(b);dialog.append(b);};
+ add("Import NFO",async row=>{const source=await nativeBridge.sidecarMetadata(row.id,row.nativePath,"read");if(!source)return "No same-name NFO found.";const data=parseLocalNfo(source,row.kind);if(!confirm("Import and lock the NFO fields for "+data.title+"?"))return null;const old=row.kind==="movie"?row.movieDetails||{}:{...row.episodeDetails,description:row.episodeDescription||row.episodeDetails?.description};const fields={...old,...data.details};for(const k of ["genres","studios","countries","alternativeTitles"])if(Array.isArray(fields[k]))fields[k]=fields[k].join(", ");const locks={...row.manualFields,title:true,...(row.kind==="movie"&&data.year?{year:true}:{}),...Object.fromEntries(Object.keys(data.details).map(k=>[k,true]))};if(!await store.editLocalMetadata(row.id,{title:data.title,year:data.year||row.year,description:fields.description,details:fields,locks}))throw Error("Could not save NFO metadata");await render();return "NFO imported; imported fields protected.";});
+ add("Import Local Artwork",async row=>{const picture=await nativeBridge.localCover(row.id,row.nativePath,false,row.kind);if(!picture?.bytes)return "No supported local artwork found.";if(!confirm("Use this local artwork as the protected poster?"))return null;const blob=new Blob([picture.bytes],{type:picture.mime});if(!await store.saveArtwork(artId(row),blob,"Local sidecar",true))throw Error("Could not save artwork");return "Local artwork imported.";});
+ add("Export NFO",async row=>{const name=await nativeBridge.sidecarMetadata(row.id,row.nativePath,"write-nfo",serializeLocalNfo(row));return name?"Created "+name:null;});
+ add("Export Artwork",async row=>{const art=await store.artwork(artId(row));if(!art?.blob)return "No cached artwork to export.";const name=await nativeBridge.sidecarMetadata(row.id,row.nativePath,"write-art",{mime:art.blob.type,bytes:new Uint8Array(await art.blob.arrayBuffer())});return name?"Created "+name:null;});
+ dialog.append(close,message);dialog.showModal();
+}
 async function editMetadataDialog(){
  const row=contextRow,series=contextSeries;hideContextMenu();if(!row)return;
  if(series){await editHierarchyDialog(row,"series");return;}
@@ -4214,6 +4247,7 @@ function connect(){
   $("refreshMovieMetadata").addEventListener("click",()=>void refreshSelection());
   $("fixMatch").addEventListener("click",()=>void showFixMatch());
   $("editLocalMetadata").addEventListener("click",()=>void editMetadataDialog());
+  $("localSidecar").addEventListener("click",()=>void localSidecarDialog());
   $("chooseArtwork").addEventListener("click",()=>void chooseArtworkDialog());
   $("chooseBackground").addEventListener("click",()=>void chooseArtworkDialog(null,null,true));
   $("seriesBackground").addEventListener("click",()=>{const row=tvRepresentative("series");if(row)void chooseArtworkDialog(row,"series",true);});

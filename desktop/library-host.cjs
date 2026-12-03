@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.88.0";
+const VERSION="1.89.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -6929,6 +6929,28 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:read-range",(event,id,filePath,start,end)=>{
     if(!onlyPlayer(event))throw Error("Native media access rejected");
     return readPlayableRange(id,filePath,start,end);
+  });
+  ipcMain.handle("dk-library:sidecar-metadata",async(event,id,filePath,action,payload)=>{
+    if(!allowed(event)||!["read","write-nfo","write-art"].includes(action))throw Error("Metadata sidecar request rejected");
+    const {target}=await native.checkVideo(id,filePath);
+    const source=getLibrarySources().find(s=>inSource(s.path,target));
+    if(!source||!sourceMounted(source)||await fs.promises.realpath(target)!==target)throw Error("Media folder unavailable");
+    const base=target.slice(0,-path.extname(target).length);
+    if(action==="read"){
+      let handle;try{handle=await fs.promises.open(base+".nfo",fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);const stat=await handle.stat();if(!stat.isFile()||stat.size>256*1024)throw Error("Unsupported NFO file");const bytes=Buffer.alloc(256*1024+1);const {bytesRead}=await handle.read(bytes,0,bytes.length,0);if(bytesRead>256*1024)throw Error("NFO exceeds size limit");return bytes.subarray(0,bytesRead).toString("utf8");}catch(e){if(e.code==="ENOENT")return null;throw e;}finally{await handle?.close();}
+    }
+    let dest,bytes;
+    if(action==="write-nfo"){
+      if(typeof payload!=="string"||Buffer.byteLength(payload)>256*1024||!/^(<\?xml[^>]*\?>\s*)?<(movie|episodedetails)(?:\s|>)/.test(payload)||/<!\s*(DOCTYPE|ENTITY)/i.test(payload))throw Error("Invalid NFO export");
+      dest=base+".nfo";bytes=Buffer.from(payload,"utf8");
+    }else{
+      const mime=payload?.mime,ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}[mime];
+      if(!ext||!(payload.bytes instanceof Uint8Array)||!payload.bytes.length||payload.bytes.length>3*1024*1024)throw Error("Invalid artwork export");
+      bytes=Buffer.from(payload.bytes);const valid=ext===".jpg"?bytes[0]===255&&bytes[1]===216:ext===".png"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP";if(!valid)throw Error("Artwork format mismatch");dest=base+"-poster"+ext;
+    }
+    const confirm=await dialog.showMessageBox(home,{type:"question",buttons:["Export","Cancel"],defaultId:1,cancelId:1,message:"Write a new sidecar file?",detail:dest+"\nExisting files will not be overwritten."});if(confirm.response!==0)return null;
+    if(!sourceMounted(source)||await fs.promises.realpath(target)!==target)throw Error("Media folder changed");
+    await fs.promises.writeFile(dest,bytes,{flag:"wx",mode:0o644});return path.basename(dest);
   });
   ipcMain.handle("dk-library:local-cover",(event,id,filePath,series,kind)=>{
     if(!allowed(event))throw Error("Local artwork request rejected");

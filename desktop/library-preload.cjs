@@ -192,6 +192,7 @@ const nativeLibrary=Object.freeze({
     String(id),String(filePath)),
   readRange:(id,filePath,start,end)=>libIpc.invoke("dk-library:read-range",
     String(id),String(filePath),Number(start),Number(end)),
+  sidecarMetadata:(id,filePath,action,payload=null)=>libIpc.invoke("dk-library:sidecar-metadata",String(id),String(filePath),String(action),payload),
   localCover:(id,filePath,series,kind)=>libIpc.invoke("dk-library:local-cover",
     String(id),String(filePath),Boolean(series),String(kind)),
   playbackAvailability:(id,filePath)=>libIpc.invoke("dk-library:playback-availability",String(id),String(filePath)),

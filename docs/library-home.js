@@ -56,13 +56,13 @@ let all=[],folders=[],assignedSources=[],visibleCount=72,renderEpoch=0;
 let catalogueRevision=0,catalogueLoaded=-1,catalogueLoad=null,indexSource=null,rowById=new Map(),seriesIndex=new Map(),kindIndex=new Map();
 let facetRevision=0;
 function invalidateCatalogue(){catalogueRevision++;facetRevision++;}
-function ensureCatalogueIndex(){if(indexSource===all)return;const ids=new Map(),groups=new Map(),kinds=new Map();for(let i=0;i<all.length;i++){const row=all[i];ids.set(row.id,i);if(!kinds.has(row.kind))kinds.set(row.kind,[]);kinds.get(row.kind).push(row);if(row.kind==='tv'){const key=seriesKey(row.series);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}}rowById=ids;seriesIndex=groups;kindIndex=kinds;indexSource=all;}
+function ensureCatalogueIndex(){if(indexSource===all)return;const ids=new Map(),groups=new Map(),kinds=new Map();for(let i=0;i<all.length;i++){const row=all[i];ids.set(row.id,i);if(!kinds.has(row.kind))kinds.set(row.kind,[]);kinds.get(row.kind).push(row);if(row.kind==='tv'){const key=seriesIdentity(row);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}}rowById=ids;seriesIndex=groups;kindIndex=kinds;indexSource=all;}
 function catalogueKind(kind){ensureCatalogueIndex();return kindIndex.get(kind)||[];}
 function catalogueSeries(series){ensureCatalogueIndex();return seriesIndex.get(seriesKey(series))||[];}
 function catalogueItem(id){ensureCatalogueIndex();const i=rowById.get(id);return i===undefined?null:all[i];}
-function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||old.series!==row.series){all[i]=row;indexSource=null;}else Object.assign(old,row);facetRevision++;return true;}
+function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||seriesIdentity(old)!==seriesIdentity(row)){all[i]=row;indexSource=null;}else Object.assign(old,row);facetRevision++;return true;}
 const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=rows;ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
+async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;ensureCatalogueIndex();window.DKCollections?.rebuildLocal(all);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
 // Only filter the visible catalog. Preserve records, art and resume data.
 let sourceConnectivity=new Map();
 async function refreshSourceConnectivity(){
@@ -314,7 +314,7 @@ const say=(english,russian)=>window.DKLocale?.pair(english,russian)??(lang()==="
 const localized=(record,field,fallback="")=>record?.localizations?.[lang()]?.[field]||fallback;
 const localizedRecord=record=>({...record,title:localized(record,"title",record?.title),details:{...record?.details,description:localized(record,"description",record?.details?.description)}});
 const localizedSearch=record=>["en","ru"].map(code=>record?.localizations?.[code]?.title).filter(Boolean);
-const displaySeriesName=row=>localized(seriesMetadata.get(seriesKey(row.series)),"title",row.series||row.title);
+const displaySeriesName=row=>{const edition=seriesEdition(row),title=localized(seriesMetadata.get(edition.key),"title",edition.title);return edition.year&&!String(title).endsWith("("+edition.year+")")?title+" ("+edition.year+")":title;};
 let libraryNoticeTimer=null,libraryNoticeFadeTimer=null;
 const status=(en,ru=null,error=false)=>{
   const node=$("libraryStatus");if(!node)return;
@@ -353,6 +353,18 @@ const status=(en,ru=null,error=false)=>{
 const titleCollator=new Intl.Collator(undefined,{numeric:true,sensitivity:"base"});
 const nameSort=(a,b)=>titleCollator.compare(String(a),String(b));
 const seriesKey=value=>window.DKMediaMetadata?.normalize(value)||String(value||"").trim().toLowerCase();
+function seriesEdition(row){
+ const raw=String(row.series||row.title||"").trim(),parts=String(row.relative||row.nativePath||"").split("/").slice(0,-1),parsed=window.DKMediaMetadata?.parseFilename(row.filename);
+ const title=raw.replace(/\s*[([]((?:19|20)\d{2})[)\]]\s*$/,"").replace(/\s+(?:19|20)\d{2}$/,"").trim()||raw;
+ const suffix=v=>{const m=/[\s._-]+[([]?((?:19|20)\d{2})[)\]]?$/.exec(String(v||"").trim());return m?Number(m[1]):0;};
+ const folder=parts.map(v=>v.replace(/[._]+/g," ")).find(v=>suffix(v)&&seriesKey(v.replace(/[\s._-]+[([]?(?:19|20)\d{2}[)\]]?$/,""))===seriesKey(title));
+ const year=Number(parsed?.type==="episode"&&parsed.year)||suffix(folder)||suffix(raw)||Number(row.manualFields?.year&&row.year)||Number(row.year)||0;
+ const provider=String(row.manualMatch?.providerIds?.Tvmaze||"");
+ const label=title+(year>=1900&&year<=2099?" ("+year+")":!year&&/^\d+$/.test(provider)?" [TVmaze "+provider+"]":"");
+ return {title,year:year>=1900&&year<=2099?year:0,label,key:seriesKey(label),provider:/^\d+$/.test(provider)?provider:""};
+}
+const seriesIdentity=row=>seriesEdition(row).key;
+const seriesLabel=row=>seriesEdition(row).label;
 const formatCode=row=>Number(row.episode)>0?"S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0"):say("Unnumbered","Без номера");
 const sequenceMovie=row=>{
  if(row.kind!=="movie"||row.manualMatch||row.manualClassification||row.manualFields?.title)return null;
@@ -366,10 +378,10 @@ const staleSequenceResult=(row,result)=>{
  const title=norm(result.title);
  return title===norm(seq.raw.title)||title===norm(seq.raw.title+" "+(seq.clean.year||""))||title===norm(row.filename.replace(/\.[^.]+$/,""));
 };
-const metadataFilename=row=>sequenceMovie(row)?row.filename:row.manualClassification||row.verifiedClassification?(row.kind==="movie"?row.title.replace(/[:]/g,"")+(row.year?" ("+row.year+")":"")+".mkv":row.series+"."+formatCode(row)+".mkv"):row.kind==="movie"&&(row.featureClassification||store.knownFeatureSpecial(row.filename,row.relative))?row.title.replace(/[:]/g,"")+" ("+row.year+").mkv":row.kind==="movie"&&Number(row.year)===1974&&
+const metadataFilename=row=>sequenceMovie(row)?row.filename:row.manualClassification||row.verifiedClassification?(row.kind==="movie"?row.title.replace(/[:]/g,"")+(row.year?" ("+row.year+")":"")+".mkv":seriesLabel(row)+"."+formatCode(row)+".mkv"):row.kind==="movie"&&(row.featureClassification||store.knownFeatureSpecial(row.filename,row.relative))?row.title.replace(/[:]/g,"")+" ("+row.year+").mkv":row.kind==="movie"&&Number(row.year)===1974&&
   seriesKey(row.title)==="the man with the golden gun"?"The Man with the Golden Gun (1974).mkv":row.kind==="tv"&&
   window.DKMediaMetadata?.parseFilename?.(row.filename)?.type!=="episode"?
-  Number(row.episode)>0?row.series+".S"+String(row.season).padStart(2,"0")+
+  Number(row.episode)>0?seriesLabel(row)+".S"+String(row.season).padStart(2,"0")+
     "E"+String(row.episode).padStart(2,"0")+
     row.filename.slice(row.filename.lastIndexOf(".")):row.filename:
   row.filename;
@@ -380,7 +392,7 @@ const mediaName=row=>row.kind==="tv"?
 // Series posters and episode stills are DIFFERENT artwork records. The
 // previous shared TV key made every episode display the series poster.
 const artId=(row,series=false)=>row.kind==="tv"&&series?
-  "tv-series:"+String(row.series||"").normalize("NFKC").toLowerCase():
+  "tv-series:"+seriesIdentity(row):
   row.id;
 // Disconnected cards can be reclaimed after a replacement render commits.
 const cleanImageUrls=()=>posterUrls.sweep();
@@ -440,7 +452,7 @@ function coverShell(){
   shell.append(fallback);
   return shell;
 }
-function seriesRows(row){ensureCatalogueIndex();return seriesIndex.get(seriesKey(row.series))||[];}
+function seriesRows(row){ensureCatalogueIndex();return seriesIndex.get(seriesIdentity(row))||[];}
 function historyBucket(row){return row.completed?"watched":currentProgress(row)>2?"progress":"unwatched";}
 function paintWatchedCard(card,row,series=false){
   const box=card.querySelector(".library-poster");
@@ -480,65 +492,78 @@ function paintWatchedCard(card,row,series=false){
     if(detail)detail.textContent=say(count+" of "+rows.length+" watched","Просмотрено "+count+" из "+rows.length);
   }
 }
-// Catalogue matches are possible duplicates, never automatic deletions.
-let lastDuplicateNotice="";
-async function showMediaDuplicates(force=false){
- if(scanning&&force||maintaining&&force){status("Stop the current library operation first.","Stop the current library operation first.",true);return;}
- const rows=(await store.entries()).filter(x=>x.source==="native"&&!x.missing&&!x.unavailable&&!store.excludedDiscovery(x));
+// Exact duplicate suppression is a reversible display policy. Source rows and history remain intact.
+let duplicateReview=[],duplicateVerifying=false,duplicateTimer=null,duplicatePassKey="",duplicateFailures=0;
+const evidenceStamp=r=>JSON.stringify([r.nativePath,r.size,r.modified,r.fileNode||null,r.volumeIdentity||null]);
+const evidenceFor=r=>r.duplicateEvidence?.stamp===evidenceStamp(r)?r.duplicateEvidence:{};
+const duplicateIdentity=r=>r.kind==="tv"?JSON.stringify(["tv",seriesIdentity(r),Number(r.season)||0,Number(r.episode)||0,seriesEdition(r).provider||""]):JSON.stringify(["movie",seriesKey(r.title),Number(r.year)||0]);
+function duplicateCandidates(rows){
  const groups=new Map();
- for(const row of rows){
-   const title=seriesKey(row.kind==="tv"?row.series:row.title);
-   if(!title)continue;
-   const episode=seriesKey(row.episodeTitle);
-   const code=Number(row.episode)>0?String(row.season)+":"+row.episode:"";
-   const keys=row.kind==="tv"?[...(code?["tv:"+title+":"+code]:[]),...(episode?["title:"+title+":"+episode]:[])]:["movie:"+title+":"+(row.year||"")];
-   for(const key of keys){if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+ for(const r of rows){if(r.source!=="native"||r.missing||r.unavailable||!r.nativePath||!Number.isSafeInteger(r.size)||r.size<1||store.excludedDiscovery(r)||!connectedLibraryItem(r))continue;
+  const key=JSON.stringify([duplicateIdentity(r),r.size]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
  }
- const matches=[],seen=new Set();
- for(const group of groups.values()){
-   const distinct=[...new Map(group.map(x=>[x.nativePath,x])).values()];
-   if(distinct.length<2)continue;
-   const key=distinct.map(x=>x.id).sort().join("|");if(seen.has(key))continue;seen.add(key);matches.push(distinct);
+ return [...groups.values()].filter(g=>g.length>1);
+}
+function suppressExactDuplicates(rows){
+ const hidden=new Set(),review=[];
+ for(const candidates of duplicateCandidates(rows)){
+  const groups=new Map();for(const r of candidates){const hash=evidenceFor(r).full;if(!/^[a-f0-9]{64}$/.test(hash||""))continue;if(!groups.has(hash))groups.set(hash,[]);groups.get(hash).push(r);}
+  for(const copies of groups.values()){if(copies.length<2)continue;copies.sort((a,b)=>Number(!!b.manualMatch||!!b.manualFields)-Number(!!a.manualMatch||!!a.manualFields)||Number(!!b.completed)-Number(!!a.completed)||Number(b.lastPlayed||0)-Number(a.lastPlayed||0)||Number(b.position||0)-Number(a.position||0)||String(a.nativePath).localeCompare(String(b.nativePath)));review.push(copies);for(const row of copies.slice(1))hidden.add(row.id);}
  }
- if(!matches.length){if(force)status("No possible duplicates found.","No possible duplicates found.");return;}
- const signature=[...seen].sort().join("\n");if(!force&&signature===lastDuplicateNotice)return;lastDuplicateNotice=signature;
- const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list");
- const close=create("button","btn","Close");close.type="button";close.onclick=()=>dialog.close();
- const notice=create("p","helper",matches.length+" possible duplicate groups. Matching titles or sizes do not prove identical content. Select files individually.");
- const message=create("p","helper");message.setAttribute("role","status");
- dialog.append(create("h2",null,"Duplicate Manager"),notice,list,message,close);
- const resolved=new Set(),removed=new Set(),kept=new Set();let busy=false;
- const paint=()=>{
-  list.replaceChildren();
-  for(const group of matches){
-   const remaining=group.filter(row=>!removed.has(row.id));if(remaining.length<2||resolved.has(group))continue;
-   const section=create("section","dk-duplicate-group"),first=remaining[0];
-   section.append(create("strong",null,first.kind==="tv"?first.series+" · "+formatCode(first)+" · "+(first.episodeTitle||""):first.title));
-   for(const row of remaining){
-    const entry=create("div","dk-duplicate-copy"),facts=create("p","helper",Math.round(row.size/1048576)+" MB · "+String(row.filename||row.nativePath).split(".").pop().toUpperCase());
-    if(kept.has(row.id))entry.classList.add("dk-duplicate-kept");entry.append(create("p",null,row.nativePath),facts);
-    const controls=create("div","dk-duplicate-actions");
-    const action=(label,fn)=>{const b=create("button","btn small",label);b.type="button";b.onclick=fn;controls.append(b);return b;};
-    action("Play",()=>{if(!busy){dialog.close();void openVideo(row);}});
-    action("Show in Folder",async()=>{try{await nativeBridge.showInFolder(row.id,row.nativePath);}catch(e){message.textContent=String(e.message||e);}});
-    action("File Information",async()=>{try{const info=await nativeBridge.fileInfo(row.id,row.nativePath);const v=info?.streams?.find(x=>x.codec_type==="video");facts.textContent+=v?.width&&v?.height?" · "+v.width+" × "+v.height+" · "+(v.codec_name||""):" · Resolution unavailable";}catch(e){message.textContent=String(e.message||e);}});
-    action("Keep",()=>{message.textContent="Keeping this copy. Select other copies individually or Keep All / Skip.";kept.add(row.id);entry.classList.add("dk-duplicate-kept");trash.disabled=true;});
-    const trash=action("Move to Trash",async()=>{
-     if(busy||entry.classList.contains("dk-duplicate-kept"))return;
-     busy=true;for(const b of list.querySelectorAll("button"))b.disabled=true;
-     try{const result=await nativeBridge.deleteVideo(row.id,row.nativePath,true);if(result?.deleted){removed.add(row.id);await store.removeEntry(row.id);await render();message.textContent="Selected copy moved to Trash.";}}
-     catch(e){message.textContent="Could not trash file: "+String(e.message||e);}
-     finally{busy=false;if(dialog.open)paint();}
-    });trash.classList.add("dk-duplicate-trash");trash.disabled=kept.has(row.id);entry.append(controls);section.append(entry);
-   }
-   for(const label of ["Keep All","Skip Group"]){const b=create("button","btn small",label);b.type="button";b.onclick=()=>{if(!busy){resolved.add(group);paint();}};section.append(b);}
-   list.append(section);
+ duplicateReview=review;
+ return rows.filter(r=>!hidden.has(r.id));
+}
+function scheduleDuplicateVerification(){
+ if(!nativeBridge?.duplicateHash||duplicateVerifying||duplicateTimer)return;
+ duplicateTimer=setTimeout(()=>{duplicateTimer=null;if(scanning||maintaining){scheduleDuplicateVerification();return;}if(document.hidden)return;void verifyDuplicates();},1500);
+}
+async function verifyDuplicates(force=false){
+ if(duplicateVerifying||!nativeBridge?.duplicateHash)return;
+ duplicateVerifying=true;let saved=0,failed=0;
+ try{
+  const groups=duplicateCandidates(await store.entries());
+  const key=JSON.stringify(groups.map(g=>g.map(r=>[r.id,evidenceStamp(r),duplicateIdentity(r)])));
+  if(!force&&key===duplicatePassKey)return;
+  const getHash=async(r,stage)=>{
+   const cached=evidenceFor(r)[stage];if(/^[a-f0-9]{64}$/.test(cached||""))return cached;
+   if(scanning||maintaining||document.hidden)return null;
+   try{const result=await nativeBridge.duplicateHash({id:r.id,nativePath:r.nativePath,size:r.size,modified:r.modified},stage);
+    if(await store.recordDuplicateEvidence(r,result)){r.duplicateEvidence={...evidenceFor(r),stamp:evidenceStamp(r),[stage]:result.hash};saved++;return result.hash;}
+   }catch(_){failed++;}
+   return null;
+  };
+  let interrupted=false;
+  for(const group of groups){
+   if(scanning||maintaining||document.hidden){interrupted=true;break;}
+   const samples=new Map();
+   for(const row of group){const hash=await getHash(row,"sample");if(hash){if(!samples.has(hash))samples.set(hash,[]);samples.get(hash).push(row);}}
+   for(const matches of samples.values())if(matches.length>1)for(const row of matches){if(scanning||maintaining||document.hidden){interrupted=true;break;}await getHash(row,"full");await new Promise(resolve=>setTimeout(resolve,50));}
+   await uiYield();
   }
-  if(!list.children.length)list.append(create("p","helper","No remaining groups in this review."));
- };
- paint();
+  duplicateFailures=failed;if(!interrupted)duplicatePassKey=key;
+ }catch(_){duplicateFailures=failed+1;}
+ finally{duplicateVerifying=false;if(saved){invalidateCatalogue();if(!scanning&&!maintaining&&!document.hidden)void render();}if(scanning||maintaining)scheduleDuplicateVerification();}
+}
+async function showMediaDuplicates(force=false){
+ if(!force){scheduleDuplicateVerification();return;}
+ if(scanning||maintaining){status("Stop the current library operation first.");return;}
+ const rows=(await store.entries()).filter(r=>!store.excludedDiscovery(r)&&connectedLibraryItem(r));
+ suppressExactDuplicates(rows);
+ const dialog=create("dialog","dk-collection-dialog dk-duplicate-dialog"),list=create("div","dk-duplicate-list"),close=create("button","btn","Close");
+ close.type="button";close.onclick=()=>dialog.close();
+ const hidden=duplicateReview.reduce((n,g)=>n+g.length-1,0);
+ const notice=create("p","helper",hidden+" verified identical copies excluded from display. Original files and history remain on disk. Different editions and uncertain matches stay visible."+(duplicateFailures?" Some files could not be verified.":""));
+ const refresh=create("button","btn small","Verify again");refresh.type="button";refresh.onclick=()=>{dialog.close();duplicatePassKey="";void verifyDuplicates(true);};
+ dialog.append(create("h2",null,"Automatic Duplicate Manager"),notice,list,refresh,close);
+ for(const group of duplicateReview.slice(0,300)){
+  const section=create("section","dk-duplicate-group"),first=group[0];section.append(create("strong",null,first.kind==="tv"?seriesLabel(first)+" · "+formatCode(first):first.title+(first.year?" ("+first.year+")":"")));
+  for(let i=0;i<group.length;i++){const row=group[i],entry=create("div","dk-duplicate-copy");entry.append(create("p",null,(i===0?"Shown: ":"Identical copy: ")+row.nativePath));const show=create("button","btn small","Show in Folder");show.type="button";show.onclick=()=>void nativeBridge.showInFolder(row.id,row.nativePath).catch(e=>{notice.textContent=String(e.message||e);});entry.append(show);section.append(entry);}list.append(section);
+ }
+ if(!duplicateReview.length)list.append(create("p","helper",duplicateVerifying?"Verification is running.":"No byte-verified duplicate groups yet."));
+ if(duplicateReview.length>300)list.append(create("p","helper","Showing first 300 verified groups."));
  document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleDuplicateVerification();});
 function refreshSeasonWatched(){
   const count=$("seasonWatchedCount");
   if(!count||!selectedSeries)return;
@@ -800,7 +825,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   card.addEventListener("click",()=>{
     if(series){
       homePage=null;mode="tv";collectionFilter={kind:"",value:"",query:"",saved:false};
-      selectedSeries=row.series;
+      selectedSeries=seriesIdentity(row);
       selectedSeason=null;
       visibleCount=72;
       void render().then(recordNavigation);
@@ -972,7 +997,7 @@ async function findArtwork(row,id,series=false,force=false){
   try{
     const excluded=[];
     for(let attempt=0;attempt<(row.kind==="movie"&&nativeBridge?3:1);attempt++){
-    const result=series&&row.kind==="tv"?await artworkFinder.series(row.series||row.title,{id:latest?.manualMatch?.providerIds?.Tvmaze}):attempt===0&&movieResult?movieResult:await artworkFinder.find(metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
+    const result=series&&row.kind==="tv"?await artworkFinder.series(seriesEdition(row).title,{id:latest?.manualMatch?.providerIds?.Tvmaze,year:seriesEdition(row).year||undefined}):attempt===0&&movieResult?movieResult:await artworkFinder.find(metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
     if(series&&row.kind==="tv"&&result?.title)await store.saveHierarchyMetadata(id,{title:result.title,year:result.year,details:result.details,provider:result.provider,providerIds:result.providerIds});
     if(result?.provider)excluded.push(result.provider);
     else if(!result)break;
@@ -1736,7 +1761,7 @@ function nextRecommendations(rows,groups,normalize,identity,progress){
  const tv=new Map(),byId=new Map(rows.map(r=>[r.id,r])),result=new Map();
  const eligible=rows.filter(r=>!r.userHidden&&!r.resetArchived&&!r.scopeExcluded&&!/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(r.filename||""));
  const eligibleIds=new Set(eligible.map(r=>r.id));
- for(const row of eligible){if(row.kind!=="tv"||!row.series||!Number.isInteger(Number(row.season))||Number(row.season)<1||!Number.isInteger(Number(row.episode))||Number(row.episode)<1)continue;const k=normalize(row.series);if(!k)continue;if(!tv.has(k))tv.set(k,[]);tv.get(k).push(row);}
+ for(const row of eligible){if(row.kind!=="tv"||!row.series||!Number.isInteger(Number(row.season))||Number(row.season)<1||!Number.isInteger(Number(row.episode))||Number(row.episode)<1)continue;const k=seriesIdentity(row);if(!k)continue;if(!tv.has(k))tv.set(k,[]);tv.get(k).push(row);}
  const year=r=>{const y=Number(r.year);return Number.isInteger(y)&&y>=1880&&y<=2100?y:0;};
  const filmOrder=(a,b)=>year(a)-year(b)||String(a.movieDetails?.releaseDate||"").localeCompare(String(b.movieDetails?.releaseDate||""))||String(a.title||"").localeCompare(String(b.title||""))||String(a.id).localeCompare(String(b.id));
  const episodeOrder=(a,b)=>Number(a.season)-Number(b.season)||Number(a.episode)-Number(b.episode)||String(a.id).localeCompare(String(b.id));
@@ -2049,7 +2074,7 @@ async function renderCatalogue(){
       opt.selected=n===selectedSeason;
       return opt;
     }));
-    $("seriesTitle").textContent=selectedSeries;
+    $("seriesTitle").textContent=scoped.length?displaySeriesName(scoped[0]):selectedSeries;
     $("tvMetadataActions").hidden=!nativeBridge;
     $("seriesBackground").textContent=say("Series Background","Фон сериала");
     void displayHierarchy();
@@ -2063,7 +2088,7 @@ async function renderCatalogue(){
   }else if(tv){
     const series=new Map();
     for(const row of active){
-      const key=seriesKey(row.series||row.title);
+      const key=seriesIdentity(row);
       if(!series.has(key))series.set(key,row);
       else if(!series.get(key).missing&&!row.missing)continue;
       else if(series.get(key).missing&&!row.missing)series.set(key,row);
@@ -2240,7 +2265,7 @@ async function planScanMetadata(rows,prior,{full=false,missingOnly=false,now=Dat
   tasks.push({row,series:false,id:artId(row),field:"metadataScanAt",changed:scanChanged(row,prior?.get(row.id)),verified:row.kind==="movie"?!!row.movieMetadataVerified:!!row.metadataVerified});
   if(row.kind==="tv"){
    const id=artId(row,true);
-   if(!series.has(id)){series.add(id);tasks.push({row,series:true,id,field:"seriesMetadataScanAt",changed:!prior?.has(row.id),verified:!!seriesMetadata.get(seriesKey(row.series))});}
+   if(!series.has(id)){series.add(id);tasks.push({row,series:true,id,field:"seriesMetadataScanAt",changed:!prior?.has(row.id),verified:!!seriesMetadata.get(seriesIdentity(row))});}
   }
  }
  const due=[];
@@ -2431,7 +2456,7 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
       cancelled=cancelled||controller.signal.aborted;
       if(full||counts.added||counts.updated||counts.missing||merged||maintenanceCatalogueDirty){flushMaintenanceCatalogue();await render();}
       else scheduleHistoryRefresh();
-      if(!cancelled&&!automatic&&(full||counts.added||counts.updated))await showMediaDuplicates();
+      if(!cancelled)scheduleDuplicateVerification();
       const errors=Array.isArray(discovered.errors)?discovered.errors:[];
       saveScanReport({...counts,scope:scopeKind||"all",full,automatic,reused:discovered.reused||0,inspected:discovered.inspected||0,merged,cancelled,partial:!!discovered.partial,errors});
       showScanIssues(errors);
@@ -2644,7 +2669,7 @@ async function libraryMaintenance(action,selection=null,full=false){
       artworkFinder?.clear();artAttempted.clear();titleAttempted.clear();
       const resuming=!selection&&await store.hasScanJournal(full?"full-refresh":"refresh");
       const entries=resuming?[]:(await store.entries()).filter(row=>!row.userHidden&&!store.excludedDiscovery?.(row));
-      const rows=selection?entries.filter(row=>selection.series?row.kind==="tv"&&seriesKey(row.series)===seriesKey(selection.row.series):row.id===selection.row.id):entries.filter(row=>!row.missing);
+      const rows=selection?entries.filter(row=>selection.series?row.kind==="tv"&&seriesIdentity(row)===seriesIdentity(selection.row):row.id===selection.row.id):entries.filter(row=>!row.missing);
       // Keep each show's episodes together so the provider's bounded cache
       // can serve the whole series without downloading the episode list again.
       rows.sort((a,b)=>nameSort(a.kind,b.kind)||nameSort(a.kind==="tv"?a.series:a.title,b.kind==="tv"?b.series:b.title)||(Number(a.season)||0)-(Number(b.season)||0)||(Number(a.episode)||0)-(Number(b.episode)||0));
@@ -2736,7 +2761,7 @@ async function showFixMatch(){
   const message=create("p","helper",say("Search the metadata engine and choose the correct title. For TV, this changes the entire series.","Найдите правильное название. Для телесериала изменяется весь сериал."));
   message.setAttribute("role","status");
   const results=create("div","dk-fix-match-results");let busy=false;
-  async function directSeriesChoices(){if(row.kind!=="tv"||!artworkFinder?.searchSeries)return;const choices=await artworkFinder.searchSeries(name.value.trim(),year.value);for(const choice of choices){const b=create("button","btn",choice.title+(choice.year?" ("+choice.year+")":"")+" · TVmaze");b.type="button";b.onclick=async()=>{if(busy)return;setBusy(true);try{const entries=(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesKey(row.series)&&x.nativeRoot===row.nativeRoot);for(const entry of entries)await store.updateMetadata(entry.id,{manualMatch:{providerIds:choice.providerIds,title:choice.title,year:choice.year}});await store.saveHierarchyMetadata(artId(row,true),choice,true);dialog.close();await refreshSingleMetadata(row,true);}catch(e){message.textContent="Could not save match: "+String(e.message||e);setBusy(false);}};results.append(b);}}
+  async function directSeriesChoices(){if(row.kind!=="tv"||!artworkFinder?.searchSeries)return;const choices=await artworkFinder.searchSeries(name.value.trim(),year.value);for(const choice of choices){const b=create("button","btn",choice.title+(choice.year?" ("+choice.year+")":"")+" · TVmaze");b.type="button";b.onclick=async()=>{if(busy)return;setBusy(true);try{const entries=(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesIdentity(row)&&x.nativeRoot===row.nativeRoot);for(const entry of entries)await store.updateMetadata(entry.id,{manualMatch:{providerIds:choice.providerIds,title:choice.title,year:choice.year}});await store.saveHierarchyMetadata(artId(row,true),choice,true);dialog.close();await refreshSingleMetadata(row,true);}catch(e){message.textContent="Could not save match: "+String(e.message||e);setBusy(false);}};results.append(b);}}
   const params={id:row.id,path:row.nativePath,type:row.kind==="movie"?"Movie":"Series"};
   const setBusy=value=>{busy=value;search.disabled=value;close.disabled=value;name.disabled=value;year.disabled=value;for(const button of results.querySelectorAll("button"))button.disabled=value;};
   close.addEventListener("click",()=>{if(!busy)dialog.close();});
@@ -2755,7 +2780,7 @@ async function showFixMatch(){
           try{
             const applied=await jfCall("apply",{...params,ticket:choice.ticket});
             if(!applied.applied)throw Error("Match not applied");
-            const rows=row.kind==="movie"?[row]:(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesKey(row.series)&&x.nativeRoot===row.nativeRoot);
+            const rows=row.kind==="movie"?[row]:(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesIdentity(row)&&x.nativeRoot===row.nativeRoot);
             for(const entry of rows){
               await store.updateMetadata(entry.id,{manualMatch:{providerIds:applied.providerIds,title:choice.name,year:choice.year}});
               artAttempted.delete(artId(entry));titleAttempted.delete(entry.id);
@@ -2992,7 +3017,7 @@ async function chooseArtworkDialog(target=null,scope=null,backdropOnly=false){
   const current=await store.artwork(id);if(dialog.open&&current?.blob&&!blob)select(current.blob);
 }
 
-const hierarchyKey=(row,scope)=>scope==="season"?"tv-season:"+String(row.series||"").normalize("NFKC").toLowerCase()+":"+row.season:artId(row,true);
+const hierarchyKey=(row,scope)=>scope==="season"?"tv-season:"+seriesIdentity(row)+":"+row.season:artId(row,true);
 const tvRepresentative=(scope)=>catalogueSeries(selectedSeries).find(row=>!row.missing&&!row.unavailable&&(scope!=="season"||row.season===selectedSeason));
 async function tvRecord(row,scope,force=false){
   const latest=await store.item(row.id)||row;
@@ -3079,18 +3104,18 @@ async function displayHierarchy(){
 
 /* Cinema Home: existing catalog, playback, metadata and history; no new database. */
 const cinemaTitle=r=>r.kind==="tv"?displaySeriesName(r):localized(r,"title",r.title);
-const cinemaDetails=r=>r.kind==="tv"?(seriesMetadata.get(seriesKey(r.series))?.details||r.episodeDetails||{}):(r.movieDetails||{});
+const cinemaDetails=r=>r.kind==="tv"?(seriesMetadata.get(seriesIdentity(r))?.details||r.episodeDetails||{}):(r.movieDetails||{});
 const cinemaGenres=r=>Array.isArray(cinemaDetails(r).genres)?cinemaDetails(r).genres.filter(g=>typeof g==="string"&&g.trim()):[];
-const cinemaYear=r=>Number(r.kind==="tv"?(seriesMetadata.get(seriesKey(r.series))?.year||r.year):r.year)||0;
+const cinemaYear=r=>Number(r.kind==="tv"?(seriesEdition(r).year||seriesMetadata.get(seriesIdentity(r))?.year||r.year):r.year)||0;
 const cinemaRating=r=>{const v=cinemaDetails(r).rating;return /^\d+(?:\.\d+)?(?:\s*\/\s*10)?$/.test(String(v||"").trim())?parseFloat(v):0;};
 const cinemaEligible=r=>!/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(r.filename||"");
 function uniqueSeries(rows){
- const result=new Map();for(const row of rows){const k=seriesKey(row.series||row.title);if(!result.has(k)||result.get(k).missing&&!row.missing)result.set(k,row);}return [...result.values()];
+ const result=new Map();for(const row of rows){const k=seriesIdentity(row);if(!result.has(k)||result.get(k).missing&&!row.missing)result.set(k,row);}return [...result.values()];
 }
 async function readSeriesMetadata(){
  const rows=uniqueSeries(all.filter(r=>r.kind==="tv")),next=new Map();
  const records=await store.hierarchyMetadataBatch(rows.map(r=>hierarchyKey(r,"series")));
- for(let i=0;i<rows.length;i++){const v=records[i]?.record;if(v)next.set(seriesKey(rows[i].series),v);}
+ for(let i=0;i<rows.length;i++){const v=records[i]?.record;if(v)next.set(seriesIdentity(rows[i]),v);}
  seriesMetadata=next;facetRevision++;
 }
 function makeCinemaPredicate(f){
@@ -3103,7 +3128,7 @@ function makeCinemaPredicate(f){
   if(f.genre&&!cinemaGenres(r).some(g=>seriesKey(g)===genre))return false;
   if(!q)return true;
   const d=cinemaDetails(r);
-  return [cinemaTitle(r),r.title,r.series,r.episodeTitle,...localizedSearch(r),...localizedSearch(seriesMetadata.get(seriesKey(r.series))),d.originalTitle,...(Array.isArray(d.alternativeTitles)?d.alternativeTitles:[]),...cinemaGenres(r),...(Array.isArray(d.cast)?d.cast:[])].some(x=>seriesKey(x).includes(q));
+  return [cinemaTitle(r),r.title,r.series,r.episodeTitle,...localizedSearch(r),...localizedSearch(seriesMetadata.get(seriesIdentity(r))),d.originalTitle,...(Array.isArray(d.alternativeTitles)?d.alternativeTitles:[]),...cinemaGenres(r),...(Array.isArray(d.cast)?d.cast:[])].some(x=>seriesKey(x).includes(q));
  };
 }
 // Yield between slices, abandoning obsolete searches as soon as a new
@@ -3219,7 +3244,7 @@ function profile(){
  const scores=new Map(),seen=new Set();
  for(const r of all){
   if(!cinemaEligible(r)||(!r.completed&&currentProgress(r)<10)||!cinemaGenres(r).length)continue;
-  const id=r.kind==="tv"?"series:"+seriesKey(r.series):r.id;if(seen.has(id))continue;seen.add(id);
+  const id=r.kind==="tv"?"series:"+seriesIdentity(r):r.id;if(seen.has(id))continue;seen.add(id);
   for(const g of cinemaGenres(r)){const k=seriesKey(g);scores.set(k,(scores.get(k)||0)+(r.completed?2:1));}
  }
  return {scores,learned:seen.size>=3};

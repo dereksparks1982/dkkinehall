@@ -7,7 +7,7 @@
  if(typeof module==="object"&&module.exports){module.exports=api;return;}
  // Use the exact production parser and database transactions in a dedicated
  // Blob worker. Verify shared IndexedDB before dispatching any writes.
- const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","beginScanJournal","advanceScanJournal","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
+ const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","recordDuplicateEvidence","beginScanJournal","advanceScanJournal","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
  let starting=null,worker=null,sequence=0,prepared=null,workerState="not-started";
  const pending=new Map();
  function workerProgram(){
@@ -699,6 +699,7 @@ async function reconcileNative(){
 }
 // Only match unique candidates; size and modification time must agree.
 function relocationMatches(old,row){
+ if(old.kind==="tv"&&row.kind==="tv"&&old.year&&row.year&&Number(old.year)!==Number(row.year))return false;
  if(old.kind!==row.kind||old.id===row.id||row.source!=="native"||row.missing||row.unavailable||row.userHidden||excludedDiscovery(row)||old.size!==row.size||!Number.isFinite(old.modified)||!Number.isFinite(row.modified)||Math.abs(old.modified-row.modified)>1)return false;
  if(old.fileNode&&row.fileNode&&old.fileNode===row.fileNode&&old.volumeIdentity===row.volumeIdentity)return true;
  if(old.filename===row.filename)return true;
@@ -1174,6 +1175,17 @@ async function advanceScanJournal(key,token,cursor,finished=false){
  });
 }
 
+async function recordDuplicateEvidence(snapshot,evidence){
+ if(!snapshot?.id||!evidence||!["sample","full"].includes(evidence.stage)||!/^[a-f0-9]{64}$/.test(evidence.hash))return false;
+ const db=await open();let saved=false;
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),req=table.get(snapshot.id);
+  req.onsuccess=()=>{const r=req.result;if(!r||r.missing||r.unavailable||excludedDiscovery(r)||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified||r.fileNode!==snapshot.fileNode||r.volumeIdentity!==snapshot.volumeIdentity)return;
+   const stamp=JSON.stringify([r.nativePath,r.size,r.modified,r.fileNode||null,r.volumeIdentity||null]),old=r.duplicateEvidence?.stamp===stamp?r.duplicateEvidence:{stamp};
+   table.put({...r,duplicateEvidence:{...old,[evidence.stage]:evidence.hash}});saved=true;};
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Duplicate evidence save failed"));
+ });return saved;
+}
 async function recordScanAttempt(snapshot,field,at){
  if(!["categoryScanAt","metadataScanAt","seriesMetadataScanAt"].includes(field)||!Number.isFinite(at)||!snapshot?.id)return false;
  const db=await open();let saved=false;
@@ -1229,7 +1241,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,recordDuplicateEvidence,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.95.0";
+const VERSION="1.96.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -6975,6 +6975,26 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:check-catalog-paths",(event,rows)=>{
     if(!allowed(event))throw Error("Catalog status request rejected");
     return native.checkCatalogPaths(rows);
+  });
+  let duplicateHashBusy=false;
+  ipcMain.handle("dk-library:duplicate-hash",async(event,row,stage)=>{
+   if(!allowed(event)||duplicateHashBusy||!["sample","full"].includes(stage)||!row||!Number.isSafeInteger(row.size)||!Number.isFinite(row.modified))throw Error("Duplicate verification unavailable");
+   duplicateHashBusy=true;let handle;
+   try{
+    const {target,stat}=await native.checkVideo(row.id,row.nativePath);
+    const source=getLibrarySources().find(s=>inSource(s.path,target));
+    if(!source||!sourceMounted(source)||stat.size!==row.size||Math.abs(stat.mtimeMs-row.modified)>1||await fs.promises.realpath(target)!==target)throw Error("File changed or source unavailable");
+    handle=await fs.promises.open(target,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+    const before=await handle.stat();
+    const same=(a,b)=>a.size===b.size&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs&&a.ino===b.ino&&a.dev===b.dev;
+    if(!before.isFile()||!same(before,stat))throw Error("File changed before verification");
+    const hash=require("node:crypto").createHash("sha256"),buf=Buffer.allocUnsafe(stage==="sample"?65536:262144);
+    const offsets=stage==="sample"?[...new Set([0,Math.max(0,Math.floor(before.size/2)-32768),Math.max(0,before.size-buf.length)])]:null;
+    if(offsets){for(const offset of offsets){const length=Math.min(buf.length,before.size-offset),{bytesRead}=await handle.read(buf,0,length,offset);if(bytesRead!==length)throw Error("File changed during verification");hash.update(buf.subarray(0,bytesRead));}}
+    else{for(let offset=0;offset<before.size;){if(home?.isDestroyed()||!sourceMounted(source))throw Error("Verification interrupted");const length=Math.min(buf.length,before.size-offset),{bytesRead}=await handle.read(buf,0,length,offset);if(bytesRead!==length)throw Error("File changed during verification");hash.update(buf.subarray(0,bytesRead));offset+=bytesRead;if(offset%8388608===0)await new Promise(resolve=>setTimeout(resolve,5));}}
+    const after=await handle.stat(),current=await fs.promises.stat(target);if(!same(before,after)||!same(before,current)||!sourceMounted(source))throw Error("File changed during verification");
+    return {stage,hash:hash.digest("hex")};
+   }finally{try{await handle?.close();}finally{duplicateHashBusy=false;}}
   });
   let fileInfoBusy=false;
   ipcMain.handle("dk-library:file-info",async(event,id,filePath)=>{

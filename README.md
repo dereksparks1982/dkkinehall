@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Automatic duplicates:** Keep separate TV productions by series year (including years in filenames or show folders). Same-identity, same-size copies are checked by sampled and then complete SHA-256 hashes; only byte-identical copies are suppressed from the displayed library. No automatic deletion. Different encodings, uncertain matches and original files are retained.
+
 - **Precision navigation:** Additional configurable short, medium and long seek intervals (3, 30 and 300 seconds by default), optional individual hotkeys and playback speed choices from 0.25× to 3× where supported. Existing 10-second transport controls remain unchanged.
 
 - **Unified TV guide:** All Channels combines loaded antenna, IPTV and My TV stations, with source selection, 60-channel pages, current-programme highlights, per-page guide coverage and direct recording for supported IPTV programmes.
@@ -49,7 +51,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.95.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.96.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

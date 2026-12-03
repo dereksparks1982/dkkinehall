@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.116.0:** Named Home groups, larger varied tiles, solid white pictograms, direct resizing and group movement; Library always opens the Library rather than a movie. Metro default palette and flatter controls across desktop routes, optional player queue and More menu, direct Library/Picture/Audio/Record app bar. Compact TV controls, My TV management dialog and new original broadcast wordmarks. Old flat tile coordinates are re-seeded for groups; known old default colours change. Visual acceptance is pending.
+
 - **Metro Home (1.115.0):** Full-window Start dashboard without a sidebar. Drag tiles directly; resize from the lower-right corner. Preferred coordinates are preserved while displaced tiles reflow; right-click for colours, reset, lock and pin/unpin; Ctrl+Z undoes layout changes. Live media tiles share Discover details and open the exact displayed title. Original shelves remain Library. Radio schedules use a station-specific absolute UTC phase. Player controls use graphite, silver and amber accents.
 
 - **Roadmap: MySpace-style Home themes:** a user-authored HTML/CSS template editor, preview, import/export, scoped styles and a sandboxed renderer with no native bridge or filesystem access. Safe reset and recovery must remain available. This is planned, not implemented.

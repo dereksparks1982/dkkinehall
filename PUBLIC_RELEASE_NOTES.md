@@ -1,3 +1,10 @@
+## 1.116.0 — Metro visual refresh
+
+- Library tile always navigates to Library; media tiles retain exact displayed-title actions.
+- Named Home groups, larger tiles, solid pictograms, Metro colour identities and optional player controls.
+- Compact Live TV and redesigned My TV marks. Existing playback and broadcast engines retained.
+- Source-level validation only; Electron visual acceptance pending.
+
 ## 1.115.0 — Metro Home and radio continuity
 
 - Full-window Home, persistent tile drag/resize, collision reflow and direct media details.

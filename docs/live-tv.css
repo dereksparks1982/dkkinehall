@@ -248,3 +248,20 @@ html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:0 0 auto;margin:0 auto
 #liveTvPanel.dk-radio-page>.dk-live-grid:not(.dk-classic-active):not(.dk-live-list) .dk-live-art{aspect-ratio:4/3!important}
 @media(max-width:850px){#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list>.dk-radio-card{grid-template-columns:minmax(180px,1fr) auto!important}#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-programs{display:none!important}}
 @media(max-width:560px){#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list>.dk-radio-card{grid-template-columns:minmax(0,1fr)!important}#liveTvPanel.dk-radio-page>.dk-live-grid.dk-live-list .dk-live-card-actions{justify-content:flex-end}}
+
+#liveTvPanel:not(.dk-radio-page)>.dk-live-toolbar{padding:3px 6px!important;margin:0!important;background:transparent!important}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-toolbar>h2{display:none}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-toolbar>.dk-live-tiles{display:flex;flex-wrap:wrap;gap:4px}
+#liveTvPanel:not(.dk-radio-page) .dk-live-toolbar .dk-live-tile{min-height:30px!important;height:30px!important;flex:1 1 auto!important;padding:3px 7px!important;font-size:12px!important;white-space:nowrap}
+#liveTvPanel:not(.dk-radio-page) .dk-live-toolbar .dk-live-icon{display:none}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-page-search{gap:5px;align-items:center;padding:4px 6px}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-page-search #dkLiveSearch{min-height:32px;height:32px;padding:4px 8px}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-workspace:not(:empty){max-height:23%;padding:3px 6px;gap:5px}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-workspace:empty{display:none!important}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-guidebar{padding:4px 6px!important;gap:4px!important}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-guidebar>h2{font-size:16px!important}
+#liveTvPanel:not(.dk-radio-page)>.dk-live-guidebar .dk-live-small{min-height:30px!important;padding:4px 7px!important;font-size:12px!important}
+#liveTvPanel:not(.dk-radio-page) .dk-guide-pager:has(button:first-child:disabled):has(button:last-child:disabled){display:none}
+.dk-tv-settings-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0}
+.dk-tv-settings-actions .dk-guide-coverage{flex-basis:100%}
+#liveTvPanel:not(.dk-radio-page) .dk-live-card .dk-live-art:has(svg){aspect-ratio:5/3!important;height:auto!important;background:transparent!important}

@@ -9,3 +9,5 @@ for(const cols of [4,6,12]){const seen=new Set();for(const r of pack(expanded,co
 console.log("Metro grid collision and restoration PASS");
 
 const layout=defaults();layout.priority="tabMovies";Object.assign(layout.groups[0].tiles[1],{x:3,y:2,w:5,h:2});const restored=normalize(JSON.parse(JSON.stringify(layout)));assert.equal(restored.priority,"tabMovies");assert.equal(restored.groups[0].tiles[1].w,5);assert.equal(restored.groups[0].tiles[1].x,3);
+
+const {migrate,palette,glyphs}=require("../experimental.js");const legacy=defaults();legacy.groups[0].tiles[0].color="#315c91";legacy.groups[0].tiles[0].x=17;legacy.groups[0].tiles[0].w=5;const migrated=migrate(legacy);assert.equal(migrated.groups[0].tiles[0].color,palette.dkNavLibrary);assert.equal(migrated.groups[0].tiles[0].x,undefined);assert.equal(migrated.groups[0].tiles[0].w,5);assert(migrated.groups.length>=4);assert(Object.keys(glyphs).length>=18);

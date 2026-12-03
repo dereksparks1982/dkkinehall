@@ -75,3 +75,18 @@
 .dk-metro-menu button,.dk-metro-menu label{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:31px;padding:6px 9px!important;border:0!important;border-radius:0!important;background:#202630!important;color:white!important;font-size:14px!important;font-weight:600!important;text-align:left;box-shadow:none!important}
 .dk-metro-menu button:hover{background:#435b7e!important}
 .dk-metro-menu input[type="color"]{width:42px;height:24px;padding:0}
+
+/* Separate Metro Start groups; never shrink tiles to fit viewport height. */
+#dkExperimental.dk-metro[data-theme="app"]{background:#1d1b20!important}
+#dkExperimental.dk-metro .dk-metro-grid{grid-template-columns:repeat(var(--groups,2),minmax(0,1fr));grid-auto-rows:max-content;align-items:start;gap:28px 38px;overflow-y:auto;overflow-x:hidden;padding:8px 5px 22px}
+#dkExperimental.dk-metro .dk-metro-group{min-width:0;min-height:95px;align-self:start}
+#dkExperimental.dk-metro .dk-metro-group-name{font-size:24px;font-weight:300;margin:0 0 10px;color:white}
+#dkExperimental.dk-metro .dk-metro-group-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:var(--unit,76px);gap:6px;min-height:var(--unit,76px);align-content:start}
+#dkExperimental.dk-metro button.dk-metro-tile:not(.dk-metro-art){background:var(--tile)!important;background-image:none!important}
+#dkExperimental.dk-metro button.dk-metro-tile::before{display:none}
+#dkExperimental.dk-metro .dk-exp-icon svg{width:clamp(30px,4.5vw,65px);height:clamp(30px,4.5vw,65px);color:white}
+#dkExperimental.dk-metro .dk-metro-art .dk-exp-icon{opacity:0!important}
+#dkExperimental.dk-metro .dk-exp-label{font-size:16px;font-weight:400}
+#dkExperimental.dk-metro .dk-exp-live{font-size:19px;font-weight:600}
+#dkExperimental.dk-metro [data-compact="true"] .dk-exp-icon svg{width:27px;height:27px}
+#dkExperimental.dk-metro [data-compact="true"] .dk-exp-label{font-size:10px}

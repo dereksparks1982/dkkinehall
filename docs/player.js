@@ -10190,6 +10190,13 @@
       items[target].focus();
     },true);
     menu.hidden=false;window.DKLocale?.apply();
+    const more=byId("dkMetroMore"),queue=byId("dkMetroQueue"),open=byId("dkMetroOpen"),appbar=document.querySelector(".dk-metro-player-actions");
+    const setMore=value=>{document.body.classList.toggle("dk-metro-more-open",value);more?.setAttribute("aria-expanded",String(value));if(!value)closeMenu();};
+    more?.addEventListener("click",()=>setMore(!document.body.classList.contains("dk-metro-more-open")));open?.addEventListener("click",()=>void openLocalFiles("open"));
+    queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));});
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
+    appbar?.addEventListener("click",event=>{const action=event.target.closest("button[data-action]")?.dataset.action;if(action==="library")byId("returnToLibrary")?.click();else if(action==="picture"||action==="audio")settings(action);else if(action==="record")byId("recordVideo")?.click();});
+    const recording=byId("recordVideo"),recordTile=appbar?.querySelector('[data-action="record"]');if(recording&&recordTile){const sync=()=>{recordTile.disabled=recording.disabled;recordTile.setAttribute("aria-pressed",recording.getAttribute("aria-pressed")||"false");};new MutationObserver(sync).observe(recording,{attributes:true,attributeFilter:["disabled","aria-pressed"]});sync();}
   }
   // Local remote controls invoke the existing playback handlers, so queue,
   // resume, decoder and transport behavior stay shared with the UI.

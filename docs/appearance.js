@@ -1,8 +1,9 @@
 (()=>{"use strict";
 const key="dk-kinehall.appearance.v1",soundKey="dk-kinehall.startup-chime.v1",navKey="dk-kinehall.home-button.v1";
-const themes={sapphire:"Midnight Sapphire",obsidian:"Obsidian",emerald:"Emerald Noir",violet:"Imperial Violet"};
+const themes={metro:"Metro (Windows 8 inspired)",sapphire:"Midnight Sapphire",obsidian:"Obsidian",emerald:"Emerald Noir",violet:"Imperial Violet"};
 const read=(k,f)=>{try{return localStorage.getItem(k)||f;}catch(_){return f;}},write=(k,v)=>{try{localStorage.setItem(k,v);}catch(_){}};
-const theme=()=>Object.hasOwn(themes,read(key,"sapphire"))?read(key,"sapphire"):"sapphire";
+const migration="dk-kinehall.metro-default.v1";if(read(migration,"")!=="yes"){write(key,"metro");write(migration,"yes");}
+const theme=()=>Object.hasOwn(themes,read(key,"metro"))?read(key,"metro"):"metro";
 const nav=()=>{try{const p=JSON.parse(read(navKey,"{}"));return {color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"",size:["small","medium","large"].includes(p.size)?p.size:"medium"};}catch(_){return {color:"",size:"medium"};}};
 function apply(){const r=document.documentElement;r.dataset.dkAppearance=theme();const n=nav();r.dataset.dkHomeSize=n.size;if(n.color){r.style.setProperty("--dk-home-custom",n.color);const rgb=[1,3,5].map(i=>parseInt(n.color.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);r.style.setProperty("--dk-home-ink",.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.179?"#101722":"#ffffff");}else{r.style.removeProperty("--dk-home-custom");r.style.removeProperty("--dk-home-ink");}}
 const soundEnabled=()=>read(soundKey,"on")!=="off";let played=false,playing=false;

@@ -118,3 +118,16 @@ html.dk-standalone #liveTvPanel .dk-classic-cell{overflow-wrap:normal;word-break
 #liveTvPanel .dk-radio-classic .dk-classic-number,#liveTvPanel .dk-radio-classic .dk-classic-station-name{font-size:16px}
 #liveTvPanel .dk-radio-classic .dk-classic-cell{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px}
 @container(max-width:850px){#liveTvPanel .dk-radio-classic .dk-classic-row,#liveTvPanel .dk-radio-classic .dk-classic-times{--dk-station-column:clamp(170px,39%,280px)}#liveTvPanel .dk-radio-classic .dk-classic-top{flex-wrap:wrap}#liveTvPanel .dk-radio-classic .dk-classic-details{flex:1 1 100%}}
+
+#liveTvPanel:not(.dk-radio-page) .dk-classic-top{display:flex;flex-wrap:wrap;min-height:0;padding:6px 10px;gap:5px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-details{display:flex;align-items:center;gap:8px;flex:1 1 430px;min-width:0}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-copy{gap:1px;flex:1;min-width:0}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-channel-label{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-programme-title{font-size:19px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-programme-time,#liveTvPanel:not(.dk-radio-page) .dk-classic-description{font-size:12px;max-height:1.3em;overflow:hidden}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-actions,#liveTvPanel:not(.dk-radio-page) .dk-classic-nav{margin:0;gap:4px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-button{font-size:12px;padding:5px 8px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-date,#liveTvPanel:not(.dk-radio-page) .dk-classic-hour{font-size:14px;padding:7px 5px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-row{--dk-guide-row:96px;--dk-guide-logo-w:120px;--dk-guide-logo-h:72px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-logo:has(svg){border-radius:0;background:transparent}
+@container(max-width:680px){#liveTvPanel:not(.dk-radio-page) .dk-classic-row{--dk-guide-logo-w:76px;--dk-guide-logo-h:48px;--dk-guide-row:88px}#liveTvPanel:not(.dk-radio-page) .dk-classic-details{flex-wrap:wrap}}

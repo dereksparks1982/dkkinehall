@@ -7,7 +7,7 @@
  if(typeof module==="object"&&module.exports){module.exports=api;return;}
  // Use the exact production parser and database transactions in a dedicated
  // Blob worker. Verify shared IndexedDB before dispatching any writes.
- const operations=new Set(["prepareNativeCatalogue","applyNativeScope","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
+ const operations=new Set(["prepareNativeCatalogue","applyNativeScope","recordScanAttempt","ingestNative","reconcileNative","resetNativeLibrary","emptyTrash","updateMetadata","applyVerifiedClassification","saveHierarchyMetadata","saveArtwork","removeArtwork","savePersonCache","reclassifyNative","editLocalMetadata","relocateNative"]);
  let starting=null,worker=null,sequence=0,prepared=null,workerState="not-started";
  const pending=new Map();
  function workerProgram(){
@@ -585,10 +585,11 @@ async function ingestNative(scan){
        !file.nativePath.startsWith("/")||
        !Number.isFinite(file.size)||!Number.isFinite(file.modified))
       continue;
+    const previous=old.get(file.id);
+    if(file.reusedVerification&&previous&&!previous.missing&&!previous.unavailable&&!previous.libraryExcluded&&!previous.resetArchived&&!previous.scopeExcluded&&previous.nativePath===file.nativePath&&previous.nativeRoot===file.root&&previous.size===file.size&&previous.modified===file.modified&&previous.fileNode===file.fileNode&&previous.volumeIdentity===file.volumeIdentity&&previous.sourceId===(file.sourceId||null)){seen.add(file.id);continue;}
     let info=classifyAssigned(file);
     if(!info)continue;
     seen.add(file.id);
-    const previous=old.get(file.id);
     if(previous?.userHidden)continue;
     if(previous?.manualClassification)info={...previous.manualClassification};
     else if(previous?.verifiedClassification&&previous.size===file.size&&previous.modified===file.modified)info={...previous.verifiedClassification};
@@ -1124,6 +1125,28 @@ async function savePersonCache(id,kind,name,value){
  });
  return true;
 }
+// Store scan attempt times on the existing record, without rewriting any
+// playback or manually edited fields. Stale fingerprints cannot mark a new file.
+async function recordScanAttempt(snapshot,field,at){
+ if(!["categoryScanAt","metadataScanAt","seriesMetadataScanAt"].includes(field)||!Number.isFinite(at)||!snapshot?.id)return false;
+ const db=await open();let saved=false;
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),req=table.get(snapshot.id);
+  req.onsuccess=()=>{const r=req.result;if(!r||r.userHidden||r.missing||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified)return;table.put({...r,[field]:at});saved=true;};
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Scan timestamp save failed"));
+ });
+ return saved;
+}
+async function artworkPresenceBatch(ids){
+ if(!Array.isArray(ids)||!ids.length)return [];
+ const db=await open();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction("art","readonly"),table=tx.objectStore("art"),rows=new Array(ids.length);
+  for(let i=0;i<ids.length;i++){const req=table.getKey(ids[i]);req.onsuccess=()=>{rows[i]=req.result!==undefined;};}
+  tx.oncomplete=()=>resolve(rows);tx.onabort=()=>reject(tx.error||Error("Artwork presence read failed"));
+ });
+}
+
 async function artwork(id){return get("art",id);}
 // Read only the requested nearby posters in one readonly transaction.
 // Never load the complete artwork store into memory.
@@ -1159,7 +1182,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
-  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,artwork,artworkBatch,saveArtwork,removeArtwork,onChange,
+  checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS
 });
 });

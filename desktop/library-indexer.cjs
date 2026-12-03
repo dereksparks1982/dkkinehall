@@ -151,12 +151,16 @@ async function checkCatalogPaths(rows){
   }
   return results;
 }
-async function discover({manual=false,signal,onProgress=()=>{},testRoots=null,probe=null}={}){
+function sameVerifiedFile(prior,file){
+ return !!prior&&prior.id===file.id&&prior.nativePath===file.nativePath&&prior.root===file.root&&prior.size===file.size&&prior.modified===file.modified&&!!file.fileNode&&prior.fileNode===file.fileNode&&!!file.volumeIdentity&&prior.volumeIdentity===file.volumeIdentity;
+}
+async function discover({manual=false,full=false,known=[],signal,onProgress=()=>{},testRoots=null,probe=null}={}){
+ const previous=new Map(Array.isArray(known)?known.filter(r=>r&&typeof r.id==="string").map(r=>[r.id,r]):[]);
   // Neither automatic nor manual native scans have an arbitrary duration,
   // directory depth, file count or visited-entry limit. Cancel explicitly.
   const start=Date.now(),roots=Array.isArray(testRoots)?testRoots:rootPath(),
     items=[],rejected=[],errors=[];
-  let visits=0,folders=0,lastProgress=0;
+  let visits=0,folders=0,lastProgress=0,reused=0,inspected=0;
   let mounts;try{mounts=await mountedPaths();}catch(_){mounts=[];}
   const visitedDirs=new Set(),visitedPaths=new Set(),seenFiles=new Set();
   const record=(file,operation,error)=>errors.push({path:file,operation,
@@ -164,7 +168,7 @@ async function discover({manual=false,signal,onProgress=()=>{},testRoots=null,pr
   const progress=async(folder,force=false)=>{
     if(!force&&Date.now()-lastProgress<450)return;
     lastProgress=Date.now();
-    onProgress({folder,visits,found:items.length,folders,skipped:errors.length});
+    onProgress({folder,visits,found:items.length,folders,skipped:errors.length,reused,inspected});
     await new Promise(resolve=>setImmediate(resolve));
   };
   // Iterative depth-first traversal, without following directory symlinks.
@@ -201,17 +205,18 @@ async function discover({manual=false,signal,onProgress=()=>{},testRoots=null,pr
           try{
             const stat=await fsp.stat(filePath);
             if(!stat.isFile())continue;
-            const valid=await inspectCandidate(filePath,stat,signal,probe);
-            const after=await fsp.stat(filePath);if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs){record(filePath,"inspect-video",{code:"FILE_CHANGING"});continue;}
-            if(signal?.aborted)break;
             const id=fileIdentity(filePath);
+            const file={id,nativePath:filePath,root,size:stat.size,modified:stat.mtimeMs,fileNode:stat.ino?String(stat.dev)+":"+String(stat.ino):null,volumeIdentity:mountFor(mounts,filePath)?.identity||null};
+            const unchanged=!full&&!excludedPath(filePath)&&sameVerifiedFile(previous.get(id),file);
+            let valid;
+            if(unchanged){valid=true;reused++;}
+            else{inspected++;valid=await inspectCandidate(filePath,stat,signal,probe,full||previous.has(id));const after=await fsp.stat(filePath);if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs||after.ino!==stat.ino||after.dev!==stat.dev){record(filePath,"inspect-video",{code:"FILE_CHANGING"});continue;}}
+            if(signal?.aborted)break;
             if(seenFiles.has(id))continue;
             seenFiles.add(id);
             if(valid===false){rejected.push(id);continue;}
             if(valid===null){record(filePath,"inspect-video",{code:"UNVERIFIED_VIDEO"});continue;}
-            items.push({id,nativePath:filePath,filename:entry.name,
-              relative:path.relative(root,filePath).split(path.sep).join("/"),
-              size:stat.size,modified:stat.mtimeMs,fileNode:stat.ino?String(stat.dev)+":"+String(stat.ino):null,root,volumeIdentity:mountFor(mounts,filePath)?.identity||null});
+            items.push({...file,filename:entry.name,relative:path.relative(root,filePath).split(path.sep).join("/"),reusedVerification:unchanged});
           }catch(error){if(!signal?.aborted)record(filePath,"inspect-video",error);}
         }
       }catch(error){if(!signal?.aborted)record(dir,"read-directory",error);}
@@ -222,7 +227,7 @@ async function discover({manual=false,signal,onProgress=()=>{},testRoots=null,pr
   await progress("",true);
   return {items,roots,rejected,complete:!cancelled&&errors.length===0,
     partial:cancelled||errors.length>0,cancelled,errors,
-    found:items.length,visits,folders,skipped:errors.length,elapsedMs:Date.now()-start};
+    found:items.length,visits,folders,skipped:errors.length,reused,inspected,elapsedMs:Date.now()-start};
 }
 // Retry precisely one failed video, without walking its containing directory.
 async function retryScanVideo(filePath,root,probe){

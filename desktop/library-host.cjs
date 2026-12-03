@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.79.0";
+const VERSION="1.80.0";
 let nativeScanWorkerState="not-started";
 // Native folder chooser is the only discovery configuration. Empty means
 // no scanning, never a fallback to home or attached drives.
@@ -6759,7 +6759,7 @@ function install(originalWindow,originalPlayer){
   // cache off Electron's main event loop. Cancellation is cooperative so
   // discovered files survive a stopped scan just as before.
   let scanWorker=null,scanWorkerJob=null,scanWorkerSequence=0;
-  function backgroundDiscover(roots,manual,signal,onProgress){
+  function backgroundDiscover(roots,manual,signal,onProgress,full=false,known=[]){
    if(scanWorkerJob)return Promise.reject(Error("Library scanner already running"));
    if(!scanWorker){
     const {Worker}=require("node:worker_threads");
@@ -6772,7 +6772,7 @@ function install(originalWindow,originalPlayer){
       if(m.type==="cancel"){controller?.abort();return;}
       if(m.type!=="scan"||controller)return;
       controller=new AbortController();
-      try{const result=await native.discover({testRoots:m.roots,manual:m.manual,signal:controller.signal,probe:workerData.probeAvailable?probeLibraryVideo:null,onProgress:p=>parentPort.postMessage({id:m.id,progress:p})});parentPort.postMessage({id:m.id,result});}
+      try{const result=await native.discover({testRoots:m.roots,manual:m.manual,full:m.full,known:m.known,signal:controller.signal,probe:workerData.probeAvailable?probeLibraryVideo:null,onProgress:p=>parentPort.postMessage({id:m.id,progress:p})});parentPort.postMessage({id:m.id,result});}
       catch(e){parentPort.postMessage({id:m.id,error:String(e.message||e)});}
       finally{controller=null;}
      });`;
@@ -6788,7 +6788,7 @@ function install(originalWindow,originalPlayer){
     const abort=()=>{try{w.postMessage({type:"cancel",id});}catch(_){}};
     const finish=(error,result)=>{signal?.removeEventListener("abort",abort);if(error)reject(error);else resolve(result);};
     scanWorkerJob={id,finish,onProgress};nativeScanWorkerState="scanning";
-    try{w.postMessage({type:"scan",id,roots,manual});signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)abort();}
+    try{w.postMessage({type:"scan",id,roots,manual,full,known});signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)abort();}
     catch(e){scanWorkerJob=null;nativeScanWorkerState="failed";w.unref();finish(e);}
    });
   }
@@ -6815,7 +6815,7 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||scanPromise)throw Error("Library source request rejected");
     return saveLibrarySources(getLibrarySources().filter(r=>r.id!==id));
   });
-  ipcMain.handle("dk-library:discover",async(event,manual=false,kind=null)=>{
+  ipcMain.handle("dk-library:discover",async(event,manual=false,kind=null,full=false,known=[])=>{
     if(!allowed(event)||kind!==null&&kind!=="movie"&&kind!=="tv")throw Error("Native discovery rejected");
     if(scanPromise)return scanPromise;
     const sources=getLibrarySources().slice();
@@ -6828,9 +6828,13 @@ function install(originalWindow,originalPlayer){
         try{if(await fs.promises.realpath(source.path)!==source.path)throw Error("Folder changed");roots.push(source.path);}
         catch(_){errors.push({path:source.path,operation:"open-directory",code:"SOURCE_UNAVAILABLE"});}
       }
+      const rootSet=new Set(roots);
+      // Fingerprints are optimisation hints only. The worker still walks
+      // assigned roots, checks regular files and compares current stat data.
+      const hints=full||!Array.isArray(known)?[]:known.filter(r=>r&&rootSet.has(r.root)&&typeof r.nativePath==="string"&&r.nativePath.length<=4096&&typeof r.id==="string"&&Number.isFinite(r.size)&&Number.isFinite(r.modified));
       const result=await backgroundDiscover(roots,Boolean(manual),scanController.signal,p=>{
         if(home&&!home.isDestroyed())home.webContents.send("dk-library:scan-progress",p);
-      });
+      },full===true,hints);
       const byRoot=new Map(selected.map(source=>[source.path,source]));
       result.items=result.items.filter(file=>byRoot.has(file.root)).map(file=>({...file,category:byRoot.get(file.root).kind,sourceId:byRoot.get(file.root).id}));
       // Persist the complete folder registry; reconcile missing files only

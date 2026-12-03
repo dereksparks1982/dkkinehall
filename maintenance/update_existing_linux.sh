@@ -135,6 +135,19 @@ if [[ ! -f "$WORK/repo/maintenance/sync_original_runtime.py" ]]; then
   exit 1
 fi
 
+echo "Checking source layout and player packaging invariants..."
+python3 - "$WORK/repo" <<'PYTHON'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "maintenance"))
+from library_bundle import LibraryBundle
+from sync_original_runtime import verify_player_settings
+LibraryBundle(root)
+verify_player_settings((root / "docs" / "index.html").read_bytes())
+print("Source packaging checks passed.")
+PYTHON
+
 echo "Preparing verified Live TV channel artwork..."
 python3 "$WORK/repo/maintenance/install_live_tv_artwork.py" "$WORK/repo/docs" "$APP/docs"
 

@@ -1,3 +1,11 @@
+## 1.117.0 — Installation and catalogue repair
+
+- Fixed the exact Live TV CSS aspect-ratio violation that caused 1.116.0 to roll back; the portrait card invariant remains in force.
+- Added packaging preflight before installed resources change.
+- Scoped Metro colour/shape precedence over legacy blue controls.
+- Repair existing Farouk Omar identities automatically, including unchanged indexed files, while preserving manual overrides and playback history.
+- Source-level validation; local runtime installation and full visual acceptance pending.
+
 ## 1.116.0 — Metro visual refresh
 
 - Library tile always navigates to Library; media tiles retain exact displayed-title actions.

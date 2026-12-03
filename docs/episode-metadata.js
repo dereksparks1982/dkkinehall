@@ -40,12 +40,16 @@
      .replace(/\s+/g," ").trim().slice(0,170);
  }
  function knownSeriesEpisode(name,relative=""){
-   const text=cleanTitle(name),norm=normalize(text),path=normalize(relative);
-   const match=/^(?:episode |ep )?0*(\d{1,2}) farouk omar(?: |$)/.exec(norm)||/^farouk omar (?:episode |ep )?0*(\d{1,2})(?: |$)/.exec(norm);
-   if(match&&Number(match[1])>=1&&Number(match[1])<=31)return {type:"episode",series:"Farouk Omar",season:1,episode:Number(match[1]),year:2012};
-   const numbered=/^(?:episode |ep )?0*(\d{1,2})(?: |$)/.exec(norm);
-   if(numbered&&/\bfarouk omar\b/.test(path)&&Number(numbered[1])>=1&&Number(numbered[1])<=31)return {type:"episode",series:"Farouk Omar",season:1,episode:Number(numbered[1]),year:2012};
-   return null;
+   const raw=String(name||"").split(/[\\/]/).pop(),norm=normalize(cleanTitle(raw));
+   const alias="(?:farouk omar|omar farouk|faruq umar|umar farouk|farouk umar|omar al farouk|umar al faruq)";
+   const seriesFolder=String(relative||"").split(/[\\/]/).slice(0,-1).some(part=>new RegExp("^"+alias+"(?: 2012)?$").test(normalize(part)));
+   const code="(?:s0*1\\s*e\\s*0*(\\d{1,2})|season 0*1 (?:episode|ep|e)\\s*0*(\\d{1,2})|1\\s*x\\s*0*(\\d{1,2})|(?:episode|ep|e)?\\s*0*(\\d{1,2}))";
+   const match=new RegExp("^"+alias+"(?: 2012)? "+code+"(?= |$)").exec(norm)
+     ||new RegExp("^"+code+" "+alias+"(?: |$)").exec(norm)
+     ||(seriesFolder?new RegExp("^"+code+"(?= |$)").exec(norm):null);
+   if(!match)return null;
+   const episode=Number(match.slice(1).find(v=>v!==undefined));
+   return Number.isInteger(episode)&&episode>=1&&episode<=31?{type:"episode",series:"Farouk Omar",season:1,episode,year:2012}:null;
  }
  function parseFilename(name,{keepSequence=false}={}){
    const known=knownSeriesEpisode(name);if(known)return known;

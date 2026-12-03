@@ -276,17 +276,34 @@ function goldenGunIdentity(row){
   return parsed?.type==="movie"&&parsed.year===1974&&norm(parsed.title)==="the man with the golden gun"||
     Number(row.year)===1974&&["the with the golden gun","the man with the golden gun"].includes(norm(row.title));
 }
+// Correct already-indexed episodes without changing stable IDs or playback history.
+function repairKnownEpisode(row){
+ if(!row||row.userHidden||row.manualClassification||row.manualMatch||row.manualFields)return row;
+ const known=globalThis.DKMediaMetadata?.knownSeriesEpisode?.(row.filename,row.nativePath||row.relative);
+ if(!known)return row;
+ if(row.kind==="tv"&&row.title===known.series&&row.series===known.series&&Number(row.season)===known.season&&Number(row.episode)===known.episode&&Number(row.year)===known.year&&(!row.verifiedClassification||row.verifiedClassification.series===known.series&&Number(row.verifiedClassification.season)===known.season&&Number(row.verifiedClassification.episode)===known.episode))return row;
+ return {...row,kind:"tv",title:known.series,series:known.series,season:known.season,episode:known.episode,year:known.year,episodeTitle:"",
+   verifiedClassification:null,classificationProvider:null,classificationReview:false,featureClassification:null,jellyfinIdentity:null,localizations:null,
+   metadataVerified:false,episodeDetails:null,episodeDescription:null,movieMetadataVerified:false,movieDetails:null,movieProvider:null,
+   categoryPending:true,categoryScanAt:0,metadataScanAt:0,seriesMetadataScanAt:0};
+}
 async function repairGoldenGun(){
   if(goldenGunRepair)return goldenGunRepair;
   goldenGunRepair=(async()=>{
     const db=await open();
     await new Promise((resolve,reject)=>{
       const tx=db.transaction(["entries","art"],"readwrite"),entries=tx.objectStore("entries"),art=tx.objectStore("art");
-      const request=entries.index("kind").openCursor(IDBKeyRange.only("movie"));
+      const request=entries.openCursor();
       request.onsuccess=()=>{
         const cursor=request.result;if(!cursor)return;
-        const row=cursor.value;
-        if(!row.userHidden&&goldenGunIdentity(row)&&(row.title!=="The Man with the Golden Gun"||Number(row.year)!==1974)){
+        const row=cursor.value,corrected=repairKnownEpisode(row);
+        if(corrected!==row){
+          cursor.update(corrected);
+          const cached=art.get(row.id);
+          cached.onsuccess=()=>{if(cached.result&&!cached.result.manual&&!/^Local(?:\s|$)/i.test(String(cached.result.credit||"")))art.delete(row.id);};
+          cursor.continue();return;
+        }
+        if(row.kind==="movie"&&!row.userHidden&&goldenGunIdentity(row)&&(row.title!=="The Man with the Golden Gun"||Number(row.year)!==1974)){
           cursor.update({...row,title:"The Man with the Golden Gun",year:1974,
             movieMetadataVerified:false,movieDetails:null,movieProvider:null});
           // Only invalidate this row's old provider artwork. Local covers
@@ -296,7 +313,7 @@ async function repairGoldenGun(){
             if(cached.result&&!/^Local(?:\s|$)/i.test(String(cached.result.credit||"")))art.delete(row.id);
           };
         }
-        else if(!row.userHidden&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.sequenceRepairV2){
+        else if(row.kind==="movie"&&!row.userHidden&&!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.sequenceRepairV2){
           const parser=globalThis.DKMediaMetadata,parsed=parser?.parseFilename(row.filename),original=parser?.parseFilename(row.filename,{keepSequence:true});
           if(parsed?.type==="movie"&&original?.type==="movie"&&parser.normalize(parsed.title)!==parser.normalize(original.title)&&(parser.normalize(row.title)===parser.normalize(original.title)||parser.normalize(row.title)===parser.normalize(row.filename.replace(/\.[^.]+$/,""))||parser.normalize(row.title)===parser.normalize(original.title+" "+(parsed.year||"")))){
             cursor.update({...row,title:parsed.title,year:parsed.year||row.year,movieMetadataVerified:false,movieDetails:null,movieProvider:null,verifiedClassification:null,jellyfinIdentity:null,sequenceRepairV2:true});
@@ -608,8 +625,8 @@ async function ingestNative(scan){
        !file.nativePath.startsWith("/")||
        !Number.isFinite(file.size)||!Number.isFinite(file.modified))
       continue;
-    const previous=old.get(file.id);
-    if(file.reusedVerification&&previous&&!previous.missing&&!previous.unavailable&&!previous.libraryExcluded&&!previous.resetArchived&&!previous.scopeExcluded&&previous.nativePath===file.nativePath&&previous.nativeRoot===file.root&&previous.size===file.size&&previous.modified===file.modified&&previous.fileNode===file.fileNode&&previous.volumeIdentity===file.volumeIdentity&&previous.sourceId===(file.sourceId||null)){seen.add(file.id);continue;}
+    let previous=old.get(file.id);const corrected=repairKnownEpisode(previous),repaired=corrected!==previous;previous=corrected;
+    if(!repaired&&file.reusedVerification&&previous&&!previous.missing&&!previous.unavailable&&!previous.libraryExcluded&&!previous.resetArchived&&!previous.scopeExcluded&&previous.nativePath===file.nativePath&&previous.nativeRoot===file.root&&previous.size===file.size&&previous.modified===file.modified&&previous.fileNode===file.fileNode&&previous.volumeIdentity===file.volumeIdentity&&previous.sourceId===(file.sourceId||null)){seen.add(file.id);continue;}
     let info=classifyAssigned(file);
     if(!info)continue;
     seen.add(file.id);
@@ -628,7 +645,7 @@ async function ingestNative(scan){
     const sameClass=previous&&previous.kind===info.kind&&previous.series===info.series&&
       previous.season===info.season&&previous.episode===info.episode&&
       !staleMovie&&(validMovie||previous.title===info.title)&&(!info.year||Number(previous.year)===Number(info.year));
-    if(sameClass&&previous.size===file.size&&previous.modified===file.modified&&!previous.missing&&!previous.unavailable&&!previous.libraryExcluded&&!previous.resetArchived&&!previous.scopeExcluded&&previous.sourceId===(file.sourceId||null)&&previous.fileNode===(file.fileNode||null)&&previous.volumeIdentity===(file.volumeIdentity||null))continue;
+    if(!repaired&&sameClass&&previous.size===file.size&&previous.modified===file.modified&&!previous.missing&&!previous.unavailable&&!previous.libraryExcluded&&!previous.resetArchived&&!previous.scopeExcluded&&previous.sourceId===(file.sourceId||null)&&previous.fileNode===(file.fileNode||null)&&previous.volumeIdentity===(file.volumeIdentity||null))continue;
     changes.push({...previous,...info,
       // A verified metadata provider title survives unchanged film contents.
       episodeTitle:previous?.kind===info.kind&&previous?.metadataVerified?
@@ -1261,7 +1278,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
   changed({artwork:true,id});
   return true;
 }
-return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,
+return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,repairKnownEpisode,
   folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
   checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,recordDuplicateEvidence,inheritDuplicateHistory,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,

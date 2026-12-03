@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.117.0:** Fixed the Live TV portrait-card packaging rejection without removing the invariant. The updater checks source layout and player settings before modifying installed resources. Metro controls override the legacy blue and rounded button skin through a scoped CSS cascade layer. Farouk Omar (2012) numbered files are grouped under one series, season 1, and existing incorrect catalogue identities are repaired in place; manual overrides and playback history are preserved. No physical media renamed.
+
 - **Metro 1.116.0:** Named Home groups, larger varied tiles, solid white pictograms, direct resizing and group movement; Library always opens the Library rather than a movie. Metro default palette and flatter controls across desktop routes, optional player queue and More menu, direct Library/Picture/Audio/Record app bar. Compact TV controls, My TV management dialog and new original broadcast wordmarks. Old flat tile coordinates are re-seeded for groups; known old default colours change. Visual acceptance is pending.
 
 - **Metro Home (1.115.0):** Full-window Start dashboard without a sidebar. Drag tiles directly; resize from the lower-right corner. Preferred coordinates are preserved while displaced tiles reflow; right-click for colours, reset, lock and pin/unpin; Ctrl+Z undoes layout changes. Live media tiles share Discover details and open the exact displayed title. Original shelves remain Library. Radio schedules use a station-specific absolute UTC phase. Player controls use graphite, silver and amber accents.

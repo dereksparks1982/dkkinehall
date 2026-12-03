@@ -498,7 +498,7 @@ html.dk-standalone body .dk-cinema .topbar select#languageSelect.language-select
 /* Approved faceted button artwork, Library and all Library dialogs.
    Keep posters, their invisible click targets, status badges and artwork
    selectors outside this theme. Preserve the current control geometry. */
-html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-cinema-view-all,.dk-online-art-card,.dk-person-card,.dk-collection-cover,.dk-sidebar-server,#dkSidebarServer,#jellyfinPower)){
+html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.dk-exp-tile,.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-cinema-view-all,.dk-online-art-card,.dk-person-card,.dk-collection-cover,.dk-sidebar-server,#dkSidebarServer,#jellyfinPower)){
   background-image:none!important;
   background-color:transparent!important;
   background-size:100% 100%!important;

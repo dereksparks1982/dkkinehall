@@ -214,3 +214,11 @@ for(const [filename,title,year] of [
 ])assert.deepEqual(meta.parseFilename(filename),{type:"movie",title,year},filename);
 assert.equal(meta.parseFilename("14.Octopussy.1983.mkv",{keepSequence:true}).title,"14 Octopussy");
 
+
+for(const [name,relative,episode] of [["01 - Farouk Omar.mp4","",1],["Farouk Omar (2012) - Episode 12.mkv","",12],["Omar Farouk S01E31.mp4","",31],["Episode 09.mp4","TV/Farouk Omar (2012)/Episode 09.mp4",9],["Farouk Omar 1x07.mkv","",7],["Farouk Omar Season 1 Episode 15.mp4","",15]])assert.deepEqual(meta.knownSeriesEpisode(name,relative),{type:"episode",series:"Farouk Omar",season:1,episode,year:2012});
+assert.equal(meta.knownSeriesEpisode("Farouk Omar 32.mp4"),null);
+assert.equal(meta.knownSeriesEpisode("2012.mp4","TV/Farouk Omar/2012.mp4"),null);
+assert.equal(meta.knownSeriesEpisode("01.mp4","TV/Other/01.mp4"),null);
+const repairStore117=require("../library-store.js");globalThis.DKMediaMetadata=meta;
+const stale117={id:"unchanged-file-id",kind:"tv",title:"Episode 09",series:"Episode 09",season:0,episode:0,year:null,filename:"Episode 09.mp4",nativePath:"/TV/Farouk Omar/Episode 09.mp4",position:321,completed:false,verifiedClassification:{kind:"tv",series:"Episode 09",season:0,episode:0},metadataVerified:true};
+const fixed117=repairStore117.repairKnownEpisode(stale117);assert.equal(fixed117.series,"Farouk Omar");assert.equal(fixed117.season,1);assert.equal(fixed117.episode,9);assert.equal(fixed117.position,321);assert.equal(fixed117.id,stale117.id);assert.equal(fixed117.verifiedClassification,null);assert.equal(repairStore117.repairKnownEpisode(fixed117),fixed117);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the approved faceted DK icon for the existing Chromium player.
+"""Register the approved gold Metro DK icon for the existing Chromium player.
 
 Creates a Linux application launcher; never replaces or rebuilds the ELF.
 """
@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 # New identity bypasses GNOME's cached black-corner icon.
-DESKTOP_ID = "dk-kinehall-faceted.desktop"
-OLD_DESKTOP_IDS = ("dk-kinehall.desktop", "dk-kinehall-approved.desktop")
-APP_ICON_NAME = "dk-kinehall-faceted-transparent-v1"
+DESKTOP_ID = "dk-kinehall-metro-gold.desktop"
+OLD_DESKTOP_IDS = ("dk-kinehall.desktop", "dk-kinehall-approved.desktop", "dk-kinehall-faceted.desktop")
+APP_ICON_NAME = "dk-kinehall-metro-gold-v1"
 
 def optional(*args):
     try:
@@ -67,7 +67,7 @@ def pin_to_dock():
         print("GNOME favorites not modified because format is unknown.")
         return
     # Migrate the old dock favorite in place, preserving the user's order.
-    # Changing the desktop ID forces GNOME to resolve the NEW transparent icon
+    # Changing the desktop ID forces GNOME to resolve the NEW gold Metro icon
     # instead of recycling the old opaque icon texture from its cache.
     revised = []
     for entry in favorites:
@@ -78,7 +78,7 @@ def pin_to_dock():
     if DESKTOP_ID not in revised:
         revised.append(DESKTOP_ID)
     if revised == favorites:
-        print("DK Kinehall already pinned using the transparent icon.")
+        print("DK Kinehall already pinned using the gold Metro icon.")
         return
     updated = optional("gsettings", "set", "org.gnome.shell", "favorite-apps", repr(revised))
     if updated and updated.returncode == 0:
@@ -91,7 +91,7 @@ def install(app_dir):
     binary = app_dir / "DK Kinehall"
     icons = app_dir / "docs" / "icons"
     source_icon = icons / "dk-media-player-512.png"
-    if not binary.is_file() or not source_icon.is_file() or source_icon.stat().st_size < 16000:
+    if not binary.is_file() or not source_icon.is_file() or source_icon.read_bytes()[:24] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x02\x00\x00\x00\x02\x00":
         raise SystemExit("Existing DK Kinehall executable or approved icon is missing.")
     home = Path.home()
     for size in (16, 24, 32, 48, 64, 96, 128, 192, 256, 512):

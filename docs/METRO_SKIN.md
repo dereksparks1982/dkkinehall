@@ -1,12 +1,12 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.122.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon assets copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.123.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
-- Flat square-edged charcoal surfaces, strong solid section colours, white pictograms, light headings. Home title 24px, clock right, routine scan notices hidden by default.
+- Flat square-edged charcoal surfaces, strong solid section colours, white pictograms, light headings. Home title 24px, editable section labels and Add section control, no clock, routine scan notices hidden by default.
 - Palette: Library blue #0078c6, Movies magenta #a20075, TV teal #008577, Live TV green #398500, Radio orange #c94b16, DVR crimson #b91d1d, Studio purple #6a00ad, Favorites gold #9b7100, Settings graphite #565656, Server green #387449. Home button may use custom colour.
-- Player: upper and lower four-column bars, 46px height, 3px gaps, centred 28px pictograms with native tooltips and accessible labels. Top actions Open files, Up Next, More, Home; bottom Library, Picture, Audio, Record. Optional queue, advanced flyouts, video-first layout, top-centre volume notice, teal seek and gold chapters.
+- Player: upper and lower four-column bars, 46px height, 3px gaps, centred horizontal icon and label pairs with native tooltips and accessible labels. Top actions Open files, Up Next, More, Home; bottom Library, Picture, Audio, Record. Optional queue, advanced flyouts, video-first layout, top-centre volume notice, teal seek and gold chapters.
 - Sound: original three-note startup sequence, third note (440 Hz, 95 ms) default feedback, legacy flashlight alternative. Compact TV guide and broadcast wordmarks.
 - Utility tiles Settings and Server match Live TV (2×2), status lamp uses ready/scan green, off/unavailable red, transitions amber.
 
@@ -14,4 +14,9 @@ Current baseline: 1.122.0. Original Windows 8/8.1-inspired implementation; no Mi
 appearance.js/css: theme and role colours; experimental.js/css: Home geometry and live tiles; index.html/player.js/playback-settings-layer.js: app bars, controls and anchors; library-home.js: routing and media actions; live-tv.js/css and classic-guide.css: broadcast interface; button-sound.js: feedback.
 
 ## Skin pack roadmap
-Extract scoped style tokens, original SVG glyphs, layout defaults, chime preferences and documentation into a versioned skin manifest; separate visual presentation from navigation, playback, catalogue and diagnostic logic. Provide preview, import/export, validation, fallback and reset. Preserve existing alternate themes. Future user HTML/CSS customisation must be isolated from privileged desktop APIs. New original Metro application icon pending owner design approval. No standalone skin bundle yet.
+Extract scoped style tokens, original SVG glyphs, layout defaults, chime preferences and documentation into a versioned skin manifest; separate visual presentation from navigation, playback, catalogue and diagnostic logic. Provide preview, import/export, validation, fallback and reset. Preserve existing alternate themes. Future user HTML/CSS customisation must be isolated from privileged desktop APIs. Owner selected the gold four-pane play icon, rebuilt as a flat vector-derived PNG/ICO family. No standalone skin bundle yet.
+
+
+## 1.123.0
+Customisable Metro sidebar tiles with shared collision packing, saved sizes/positions/colours, width resizing, locks and reset; editable Home section headings, no Clock tile or header clock; live Radio station artwork and exact-station tuning; horizontal player labels and redundant Metro Record hidden; approved yellow application icon.
+Sidebar reuses Start pack(); independent local storage, original navigation nodes and server light, compact single-column collapse retained. Group removal preserves shortcuts. Radio uses existing station IDs, excludes off-air/empty stations and does not autoplay during artwork rotation. Yellow watched corners and progress bars unchanged. Native verification pending.

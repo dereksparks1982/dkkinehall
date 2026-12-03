@@ -119,17 +119,52 @@ class Art:
             output.append(row)
         return png(w,h,output)
 
+
+# Owner-approved flat gold Metro tile, vector reconstruction of the selected
+# four-pane/play artwork (reference canvas 1248 x 1248). No external assets.
+GOLD=(255,196,0,255)
+WHITE=(255,255,255,255)
+PANES=(
+ ((177,387),(563,313),(563,606),(177,606)),
+ ((606,306),(1073,213),(1073,606),(606,606)),
+ ((177,643),(563,643),(563,973),(177,903)),
+ ((606,643),(1073,643),(1073,1058),(606,980)),
+)
+PLAY=((738,695),(962,819),(738,940))
+def metro_icon(n):
+    # Scanline supersampling gives clean edges at small launcher sizes.
+    k=4; scale=n*k/1248
+    def spans(poly,y):
+        cross=[]
+        for (x0,y0),(x1,y1) in zip(poly,poly[1:]+poly[:1]):
+            if min(y0,y1)<=y<max(y0,y1):
+                cross.append((x0+(y-y0)*(x1-x0)/(y1-y0))*scale)
+        cross.sort()
+        return [(max(0,math.ceil(a-.5)),min(n*k,math.ceil(b-.5))) for a,b in zip(cross[::2],cross[1::2])]
+    rows=[]
+    for y in range(n):
+        coverage=[0]*n
+        for sub in range(k):
+            sy=(y*k+sub+.5)/scale
+            for poly,sign in [(p,1) for p in PANES]+[(PLAY,-1)]:
+                for left,right in spans(poly,sy):
+                    for x in range(left//k,(right+k-1)//k):
+                        if 0<=x<n: coverage[x]+=sign*max(0,min(right,(x+1)*k)-max(left,x*k))
+        row=bytearray()
+        for c in coverage:
+            c=max(0,min(k*k,c));row.extend(round(a+(b-a)*c/(k*k)) for a,b in zip(GOLD,WHITE))
+        rows.append(row)
+    return png(n,n,rows)
+
 def stage(source,docs):
     source=Path(source)/"assets/images"; docs=Path(docs)
     icons=docs/"icons"; buttons=docs/"images"/"faceted-buttons"
     icons.mkdir(parents=True,exist_ok=True); buttons.mkdir(parents=True,exist_ok=True)
-    art=Art(source/MASTERS["icon"])
-    if art.w!=art.h: raise ValueError("Approved app icon must be square")
     sizes=set(SIZES)
     for file in icons.glob("*.png"):
         m=re.fullmatch(r"(?:dk-media-player|favicon|apple-touch-icon|icon)[-_](\d+)\.png",file.name)
         if m and 8<=int(m[1])<=1024: sizes.add(int(m[1]))
-    variants={n:art.render(n,n) for n in sorted(sizes)}
+    variants={n:metro_icon(n) for n in sorted(sizes)}
     for n,data in variants.items():
         (icons/f"dk-media-player-{n}.png").write_bytes(data)
         for prefix in ("favicon","apple-touch-icon","icon"):
@@ -149,7 +184,7 @@ def stage(source,docs):
         art=Art(source/MASTERS[color],button=True)
         (buttons/f"{color}.png").write_bytes(art.render(480,144,button=True))
         (buttons/f"{color}-square.png").write_bytes(art.render(144,144,button=True,square=True))
-    print("Approved glass artwork staged: original faceted app icon, ICO and six smooth button textures.")
+    print("Approved gold Metro icon, ICO and six existing button textures staged.")
 
 if __name__=="__main__":
     if len(sys.argv)!=3: raise SystemExit("Usage: stage_faceted_art.py SOURCE_ROOT DOCS")

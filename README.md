@@ -10,6 +10,8 @@
 
 ## Features
 
+- **Metro 1.123.0:** Customisable Metro sidebar tiles with shared collision packing, saved sizes/positions/colours, width resizing, locks and reset; editable Home section headings, no Clock tile or header clock; live Radio station artwork and exact-station tuning; horizontal player labels and redundant Metro Record hidden; approved yellow application icon. See [Metro skin design record](docs/METRO_SKIN.md). Native visual and playback acceptance pending.
+
 - **Metro 1.122.0:** Eight player-facing app-bar tiles now use centred icon-only controls with tooltips and accessible labels; Home Settings and Server default to the Live TV tile size; Continue Watching tile actions dismiss, mark watched or restart the displayed item. See [Metro skin design record](docs/METRO_SKIN.md) for design history and future skin-pack extraction.
 
 - **Metro 1.121.0:** Scan progress hidden by default, with a persistent Show scan progress banner option and Stop Scan in Settings → Tools → Server → Diagnostic Centre. Scan errors remain visible. Home title is 24px with reduced padding. Back/Forward distinguishes the Start dashboard from Library, normalises routes, restores scroll state, and handles open settings before navigating between pages. Native title version corrected.
@@ -87,7 +89,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.114.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.123.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

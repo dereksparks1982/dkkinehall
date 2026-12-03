@@ -4149,6 +4149,7 @@ function setupCinema(){
   server.replaceChildren(lamp,label);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));bottom.append(server);
   if(jfLast)paintJellyfinState(jfLast);
  }
+ window.DKMetroSidebar?.attach({shell,side,nav,bottom,pack:window.DKExperimental?.pack});
  tabs.hidden=true;
  // Keep the application-wide footer outside the sidebar.
  const footer=shell.querySelector(".dk-branded-footer");if(footer){footer.classList.add("dk-cinema-window-footer");shell.append(footer);}
@@ -4297,6 +4298,7 @@ function cinemaFacets(){
  * A tile publishes its artwork and exact selection as one immutable pair. */
 let metroPools=null,metroPoolTime=0,metroPoolSource=null,metroOutsideTurn=0;
 async function metroMedia(id,exclude=[],previous){
+ if(id==="libraryRadio")return await window.DKLiveTV?.metroRadioTile(previous);
  if(!metroPools||metroPoolSource!==all||Date.now()-metroPoolTime>60000){
   const rows=all.filter(r=>cinemaEligible(r)&&!r.missing&&!r.unavailable&&!r.userHidden);
   const movies=rows.filter(r=>r.kind==="movie"),tv=uniqueSeries(rows.filter(r=>r.kind==="tv"));
@@ -4339,7 +4341,7 @@ function syncCinema(){
  const n=cinema,recordings=n.main.classList.contains("dk-dvr-active"),live=n.main.classList.contains("dk-live-active")||recordings,home=homePage==="home",watch=homePage==="watch",collections=homePage==="collections",studioOpen=Boolean($("dkStudio")?.open);
  const start=homePage==="start"&&!live&&!studioOpen;
  n.main.classList.toggle("dk-start-active",start);n.shell.classList.toggle("dk-start-shell",start);
- if(start&&!$("dkExperimental")&&window.DKExperimental)window.DKExperimental.open({mount:n.main,launch:id=>id==="dkNavStudio"?openStudio("video"):$(id)?.click(),getLive:()=>({dkSidebarServer:jfLast?.state||"Unknown"}),getMedia:metroMedia,openMedia:openDiscoverDetails,mediaAction:metroMediaAction});
+ if(start&&!$("dkExperimental")&&window.DKExperimental)window.DKExperimental.open({mount:n.main,launch:id=>id==="dkNavStudio"?openStudio("video"):$(id)?.click(),getLive:()=>({dkSidebarServer:jfLast?.state||"Unknown"}),getMedia:metroMedia,openMedia:selection=>selection?.radioStationId?void window.DKLiveTV?.playMetroRadio(selection):openDiscoverDetails(selection),mediaAction:metroMediaAction});
  if(!start)$("dkExperimental")?.dkDispose?.();
  n.shell.classList.toggle("dk-cinema-home",home&&!live&&!studioOpen);n.shell.classList.toggle("dk-cinema-watch",watch&&!live&&!studioOpen);
  n.syncViewSwitches();

@@ -1,0 +1,30 @@
+
+/* Metro only: preserve legacy/collapsed navigation and share Start grid geometry. */
+.dk-sidebar-grid{display:contents}
+.dk-sidebar-tile-grip,.dk-sidebar-width-grip{display:none}
+@media(min-width:621px){
+ html.dk-standalone[data-dk-appearance="metro"] .library-shell.dk-cinema.dk-sidebar-custom:not(.dk-cinema-collapsed):not(.dk-start-shell){--dk-sidebar-width:clamp(170px, var(--dk-sidebar-custom-width), min(520px,calc(100vw - 350px)))!important}
+}
+html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid{display:grid;grid-template-columns:repeat(var(--sidebar-cols,3),minmax(0,1fr));grid-auto-rows:var(--sidebar-cell,57px);gap:3px;align-content:start;flex:0 0 auto;width:100%;min-width:0}
+html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active :is(.dk-cinema-nav,.dk-cinema-bottom){display:contents}
+html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-nav-divider{display:none}
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button:is(.dk-cinema-nav-button,#dkSidebarServer){
+  position:relative;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:5px 9px!important;gap:7px!important;display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center!important;overflow:hidden;
+  border:2px solid transparent!important;border-radius:0!important;background:var(--dk-sidebar-tile-color,var(--metro-role,#565656))!important;color:var(--dk-sidebar-tile-ink,#fff)!important;box-shadow:none!important;
+ }
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button#dkNavHome{background:var(--dk-sidebar-tile-color,var(--dk-home-custom,var(--metro-role,#0078c6)))!important;color:var(--dk-sidebar-tile-ink,var(--dk-home-ink,#fff))!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button:is(.dk-cinema-nav-button,#dkSidebarServer):is([aria-current="page"],:hover,:focus-visible,.dk-sidebar-dragging){border-color:#fff!important;outline:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-tall="true"]{flex-direction:column!important;justify-content:center!important;text-align:center}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-compact="true"]{padding:2px!important;justify-content:center!important;gap:0!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-compact="true"] .dk-cinema-nav-label{display:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button .dk-cinema-nav-label{color:inherit!important;font-size:clamp(12px,calc(15px / var(--dk-nav-zoom,1)),18px)!important;flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button{touch-action:none}
+#dkCinemaSidebar.dk-sidebar-tiles-active:not(.dk-sidebar-edit-locked) .dk-sidebar-grid button[data-sidebar-locked="false"] .dk-sidebar-tile-grip{display:block;position:absolute;bottom:0;right:0;width:19px;height:19px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 55%,#fff9 56%,#fff9 62%,transparent 63%,transparent 72%,#fff9 73%,#fff9 79%,transparent 80%);opacity:.2}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button:is(:hover,:focus-visible,.dk-sidebar-dragging) .dk-sidebar-tile-grip{opacity:1}
+#dkCinemaSidebar.dk-sidebar-tiles-active:not(.dk-sidebar-edit-locked) .dk-sidebar-width-grip{display:block;position:absolute;right:0;top:0;width:7px;height:100%;z-index:10;cursor:ew-resize;touch-action:none}
+.dk-sidebar-width-grip:is(:hover,:focus-visible){background:#ffc107}
+.dk-sidebar-tile-menu{position:fixed;z-index:10000;display:grid;gap:3px;min-width:180px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;background:#252329;color:white;border:1px solid #777;padding:5px;box-shadow:0 4px 18px #0009}
+.dk-sidebar-tile-menu button,.dk-sidebar-tile-menu label{display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:14px!important;min-height:32px;padding:5px 8px;gap:8px}

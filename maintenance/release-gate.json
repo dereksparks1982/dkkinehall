@@ -3,7 +3,7 @@
   "release_ready": true,
   "release_commit": null,
   "bundled_codec_package_sha256": null,
-  "approved_icons_unchanged": true,
+  "approved_icons_unchanged": false,
   "acceptance": {
     "codec_bundle_verified": false,
     "broad_video_formats_verified": false,
@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Icon-only Metro player bars, utility tile dimensions and Continue Watching actions; native visual acceptance pending.",
+  "reason": "Owner-selected gold Metro icon, custom sidebar, Home groups and radio tile, horizontal player labels; native visual/playback acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.122.0",
+  "development_version": "1.123.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

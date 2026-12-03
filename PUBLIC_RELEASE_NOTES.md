@@ -1,3 +1,9 @@
+## 1.123.0: Gold Metro and custom layouts
+
+- Customisable Metro sidebar tiles with shared collision packing, saved sizes/positions/colours, width resizing, locks and reset; editable Home section headings, no Clock tile or header clock; live Radio station artwork and exact-station tuning; horizontal player labels and redundant Metro Record hidden; approved yellow application icon.
+- Home and sidebar preferences remain independent; legacy skin controls are retained. Removed groups move their tiles to another section.
+- Native Ubuntu visual and radio playback acceptance pending.
+
 ## 1.122.0: Metro finishing details
 
 - Icon-only upper and lower player app bars, unchanged actions, colours and dimensions; tooltips and accessible labels retained.

@@ -102,3 +102,13 @@
 #dkExperimental .dk-metro-tile[data-server-state="ready"] .dk-exp-live::before,#dkExperimental .dk-metro-tile[data-server-state="scanning"] .dk-exp-live::before,#dkExperimental .dk-metro-tile[data-server-state="external"] .dk-exp-live::before{background:#56ed74}
 #dkExperimental .dk-metro-tile[data-server-state="off"] .dk-exp-live::before,#dkExperimental .dk-metro-tile[data-server-state="unavailable"] .dk-exp-live::before{background:#ff4545}
 #dkExperimental .dk-metro-tile:is([data-server-state="starting"],[data-server-state="stopping"]) .dk-exp-live::before{background:#ffc14c}
+
+/* Editable section labels and station artwork. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental .dk-metro-section-label{display:inline-flex!important;align-items:center;justify-content:flex-start;background:transparent!important;border:0!important;color:inherit!important;box-shadow:none!important;font:inherit!important;padding:0 4px!important;min-height:0!important;text-align:left!important;cursor:pointer}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental .dk-metro-section-label:is(:hover,:focus-visible){outline:1px solid #fff!important;outline-offset:3px!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental .dk-metro-add-section{min-height:28px!important;padding:4px 12px!important;font-size:13px!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-tile.dk-metro-radio-art{background-image:linear-gradient(0deg,#000c,transparent 45%),var(--art,none)!important;background-size:100% 100%,contain!important;background-position:center!important;background-repeat:no-repeat!important}
+}
+
+.dk-metro-section-editor{width:min(380px,90vw);padding:20px;color:#fff;background:#252329;border:1px solid #777}.dk-metro-section-editor form{display:grid;gap:14px}.dk-metro-section-editor h2{margin:0;font-size:22px}.dk-metro-section-editor input{box-sizing:border-box;width:100%;min-height:38px;padding:7px;font-size:16px}.dk-metro-section-actions{display:flex;justify-content:flex-end;gap:8px}

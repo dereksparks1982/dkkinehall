@@ -1,3 +1,8 @@
+## 1.126.0: Optional Home row extension
+
+- Preserve the 1.125.0 Home layout, styles, tile dimensions and section placement by default. Allow deliberate drag or resize beyond six units into unoccupied adjacent screen space, preserving existing track sizes. Save explicit section extensions; on smaller windows, temporarily constrain them without discarding saved widths. Occupied neighboring sections are not moved or overlapped.
+- No change to Home CSS or default section geometry. Native visual acceptance pending.
+
 ## 1.125.0: Home layout rollback
 
 - Restore the 1.123.0 Home screen layout and tile sizing exactly; retain editable sections, live Radio, yellow icon, mixed sidebar tiles and secondary workspace styling.

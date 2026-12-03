@@ -1,6 +1,6 @@
 # DK Kinehall Metro skin design record
 
-Current baseline: 1.125.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
+Current baseline: 1.126.0. Original Windows 8/8.1-inspired implementation; no Microsoft icon asset files copied. Preserve this as a built-in skin and later export a versioned skin pack.
 
 ## Visual contract
 - Full-window Home, no sidebar; named groups, mixed tile dimensions, live artwork and exact-title click actions, direct drag/corner resize and collision reflow.
@@ -30,3 +30,8 @@ Home sections stack vertically with independent expandable horizontal tracks and
 ## 1.125.0
 Restore the 1.123.0 Home screen layout and tile sizing exactly; retain editable sections, live Radio, yellow icon, mixed sidebar tiles and secondary workspace styling.
 The full-width stacked section experiment from 1.124.0 is no longer active. Home uses the prior responsive group geometry. Native visual acceptance pending.
+
+
+## 1.126.0
+Preserve the 1.125.0 Home layout, styles, tile dimensions and section placement by default. Allow deliberate drag or resize beyond six units into unoccupied adjacent screen space, preserving existing track sizes. Save explicit section extensions; on smaller windows, temporarily constrain them without discarding saved widths. Occupied neighboring sections are not moved or overlapped.
+The extension retains the original six-unit group's width and CSS, extending only its internal grid by the original cell width and gap. There is no forced full-width or stacked layout, and no horizontal scrolling. Native visual acceptance pending.

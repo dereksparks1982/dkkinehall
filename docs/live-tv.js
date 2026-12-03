@@ -26,6 +26,10 @@ if(typeof selectedState!=="string"||!builtin?.states?.[selectedState])selectedSt
 let virtualRows=[],virtualPrograms=new Map(),virtualState=null,virtualList=null,radioRefreshBusy=false;const virtualPending=new Map();
 let tuner=[],localChannels=[],broadcastPrograms=new Map(),atscRunning=false,atscCancelled=false,programs=new Map(),xmlNames=new Map(),logoFiles=[],mode="us",country="",active=false,busy=false,panel=null,notice=null,workspace=null,grid=null,heading=null,search=null,serial=0;
 let guideMode=["grid","cards","list"].includes(read("dk-kinehall.live.guide-mode.v1","grid"))?read("dk-kinehall.live.guide-mode.v1","grid"):"grid",guideShift=0,guideSelected=null;
+const PAGE_SIZE=60;
+let guidePage=0,guidePageKey="",guidePageRows=[],guidePager=null,guideSource=null,guideCoverage=null,allSource="all",allAntennaPending=false;
+const sourceType=row=>row.kind==="virtual"?(row.radio?"Radio":"My TV"):["atsc","tuner"].includes(row.kind)?"Antenna":"IPTV";
+const stationSort=(a,b)=>{const n=r=>{const m=/^(\d+)(?:\.(\d+))?$/.exec(String(r.number||""));return m?Number(m[1])*10000+Number(m[2]||0):Infinity;};return (a.radio&&b.radio?Number(!!a.offAir)-Number(!!b.offAir):0)||n(a)-n(b)||String(a.name||"").localeCompare(String(b.name||""),undefined,{numeric:true});};
 const aliases=[
 ["pbs kids","pbs_kids"],["ion plus","ion_plus"],["daystar espanol","daystar_espanol"],["one america news plus","oan_plus"],["oan plus","oan_plus"],["my network tv","mynetworktv"],["great american","great_american"],["family channel","family_channel"],["hasbro legends","hasbro_legends"],["moviesphere gold","moviesphere_gold"],["the nest","the_nest"],["true crime","true_crime"],["weather nation","weathernation"],["court tv","courttv"],["start tv","starttv"],["shop lc","shoplc"],["me tv","metv"],["catchy tv","catchy"],["the 365","365blk"],["action channel","action_channel"],["silver spur","silverspur"]
 ];
@@ -182,7 +186,8 @@ async function play(row){
 }
 function render(){
  if(!grid)return;
- if(active&&mode!=="radio")write("dk-kinehall.live.last-local.v1",mode==="virtual"?"virtual":"us");
+ const oldScroll=grid.querySelector(".dk-classic-rows")?.scrollTop??grid.scrollTop;
+ if(active&&mode!=="radio")write("dk-kinehall.live.last-local.v1",mode==="virtual"?"virtual":mode==="all"?"all":"us");
  const query=normalize(search?.value),all=["all","world"].includes(mode)?[...tuner,...localChannels,...virtualRows.filter(r=>!r.radio),...(builtin?.merge?.([...builtinRows.free,...builtinRows.us,...builtinRows.state,...imported,...directory])||[])].map(enriched):[];
  let rows=mode==="recent"?recent.map(enriched):mode==="saved"?saved.map(enriched):
  mode==="us"?[...builtinRows.us,...builtinRows.state,...builtinRows.free.filter(x=>enriched(x).country==="US")].map(enriched):
@@ -193,6 +198,8 @@ function render(){
  rows=[...new Map(rows.map(x=>[entryKey(x),x])).values()];
  // Count the loaded source/network before search, category, availability or rendering caps.
  const total=rows.length;
+ if(guideSource){guideSource.hidden=mode!=="all";guideSource.value=allSource;}
+ if(mode==="all"&&allSource!=="all")rows=rows.filter(x=>sourceType(x)===allSource);
  syncFilters(rows);
  if(categoryFilter)rows=rows.filter(x=>x.categories?.includes(categoryFilter)||x.group===categoryFilter);
  if(languageFilter)rows=rows.filter(x=>x.languages?.includes(languageFilter));
@@ -206,6 +213,12 @@ function render(){
  else heading.textContent+=" ("+total.toLocaleString("en-US")+")";
  const candidates=rows;logoObserver?.disconnect();checkObserver?.disconnect();logoGeneration++;logoQueue=[];checkQueue=[];
  if(availableOnly){rows=rows.filter(x=>x.kind==="atsc"||x.kind==="tuner"||x.kind==="virtual"||["working","reachable"].includes(checks.get(x.url)?.state));for(const row of candidates.slice(0,60))if(row.kind==="url"&&!checks.has(row.url))enqueueCheck(row.url,null); }
+ const pageKey=JSON.stringify([mode,country,query,categoryFilter,languageFilter,availableOnly,mode==="all"?allSource:"",mode==="radio"?radioNetworkFilter:""]);
+ const changedPage=pageKey!==guidePageKey;if(changedPage){guidePage=0;guideSelected=null;guidePageKey=pageKey;}
+ rows.sort(stationSort);const filtered=rows.length,pages=Math.max(1,Math.ceil(filtered/PAGE_SIZE));guidePage=Math.min(guidePage,pages-1);
+ rows=rows.slice(guidePage*PAGE_SIZE,(guidePage+1)*PAGE_SIZE);guidePageRows=rows;
+ if(guidePager){guidePager.hidden=!filtered;const [prev,label,next]=guidePager.children;prev.disabled=guidePage===0;next.disabled=guidePage>=pages-1;label.textContent=filtered?(guidePage*PAGE_SIZE+1)+"–"+Math.min((guidePage+1)*PAGE_SIZE,filtered)+" of "+filtered:"0 channels";}
+ if(guideCoverage){const now=Date.now()/1000;const covered=rows.filter(row=>programRows(row).some(p=>p.start<=now&&p.end>now)).length;const off=rows.filter(row=>row.offAir).length;guideCoverage.textContent=rows.length?covered+" / "+rows.length+" with current listings"+(off?" · "+off+" Off Air":""):"";}
  grid.replaceChildren();
  grid.classList.toggle("dk-classic-active",guideMode==="grid");
  grid.classList.toggle("dk-live-list",guideMode==="list");
@@ -214,7 +227,8 @@ function render(){
  if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?(!virtualState?"Loading your saved My TV channels…":query?"No matching My TV channels.":"Create a channel from your indexed movies and shows."):mode==="radio"?(radioNetworkFilter==="@amfm"?"Choose an AM/FM receiver above.":radioNetworkFilter==="@favorites"?"No favorite radio stations yet.":"No stations in this network yet."):mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
  if(guideMode==="grid"&&window.DKClassicGuide){
   window.DKClassicGuide.render({grid,rows,programmes:programRows,attachLogo,play,schedule:showSchedule,
-   key:entryKey,isSaved,
+   key:entryKey,isSaved,sourceLabel:sourceType,
+   record:(row,event)=>void recordRow(row,event),
    wiki:row=>radioWiki(row)?()=>openRadioWiki(row):null,
    save:row=>{if(row.radio){window.DKCollections?.radioToggle(row.id);if(radioNetworkFilter==="@favorites"){render();paintVirtualList();}return;}saved=read(keys.saved,[]);if(!Array.isArray(saved))saved=[];const id=entryKey(row),removing=isSaved(row);
     if(!removing&&saved.length>=3000){report("Saved channel limit reached.","Достигнут предел избранных каналов.");return;}
@@ -224,15 +238,15 @@ function render(){
    },
    offset:guideShift,selection:guideSelected,onSelect:value=>{guideSelected=value;},translate:tr,
    onShift:hours=>{guideShift=hours===0?0:Math.max(-48,Math.min(336,guideShift+hours));render();}
-  });return;
+  });const scroller=grid.querySelector(".dk-classic-rows");if(scroller)scroller.scrollTop=changedPage?0:oldScroll;return;
  }
  const frag=document.createDocumentFragment();
- for(const row of rows.slice(0,250)){
+ for(const row of rows){
   const card=el("article","dk-live-card"),identity=el("div","dk-live-identity"),art=el("div","dk-live-art"),name=el("div","dk-live-name");
   attachLogo(art,row);
   const channelTitle=el("strong","dk-live-channel-title",row.name);channelTitle.title=row.name;name.append(channelTitle);
   const location=row.kind==="virtual"?(row.guidePending?"Checking media":row.offAir?"Off Air":row.network||"My TV"):row.region&&builtin?.states?.[row.region]?flag("US")+" "+builtin.states[row.region]:row.country?flag(row.country)+" "+countryLabel(row.country):row.kind==="url"?tr("Country unknown","Страна неизвестна"):tr("Local tuner","Местный тюнер");
-  const locationText=[row.number,location].filter(Boolean).join(" · ");
+  const locationText=[sourceType(row),row.number,location].filter(Boolean).join(" · ");
   const countryLine=el("small","dk-live-country",locationText);countryLine.title=locationText;name.append(countryLine);
   const details=[(row.categories||[]).map(categoryName).join(", "),(row.languages||[]).map(languageName).join(", ")].filter(Boolean).join(" · ");
   if(details){const detailLine=el("small","dk-live-details",details);detailLine.title=details;name.append(detailLine);}
@@ -247,7 +261,7 @@ function render(){
   card.append(identity,info,actions);frag.append(card);
  }
  grid.append(frag);
- if(rows.length>250)grid.append(el("p","dk-live-muted",tr("Showing the first 250 channels. Use search to narrow the guide.","Показаны первые 250 каналов. Используйте поиск.")));
+ grid.scrollTop=changedPage?0:oldScroll;
 }
 function paintCheck(node,result){if(!node)return;const state=result?.state||"unknown";const labels={working:["Played successfully","Воспроизведён успешно"],reachable:["Server responds; playback unverified","Сервер отвечает; воспроизведение не проверено"],denied:["Access denied","Доступ отклонён"],offline:["Unavailable","Недоступен"],unknown:["Not verified","Не проверен"]};node.textContent=tr(...(labels[state]||labels.unknown));node.dataset.state=state;}
 function enqueueCheck(url,node,force=false){
@@ -394,7 +408,19 @@ function pumpLogos(){
 }
 function clearWork(){workspace.replaceChildren();virtualList=null;radioTabs=null;radioHardware=null;}
 function makeInput(type,en,russian){const input=el("input","dk-live-input");input.type=type;input.placeholder=tr(en,russian);input.setAttribute("aria-label",tr(en,russian));return input;}
-function showAll(){mode="all";country="";render();}
+async function loadAllAntenna(){
+ if(allAntennaPending||atscRunning||busy||!bridge.liveTvLocalTuners||!bridge.liveTvAtscRun)return;
+ allAntennaPending=true;const rev=serial;
+ try{const [devices,ready]=await Promise.all([bridge.liveTvLocalTuners(),bridge.liveTvAtscStatus?.()]);if(!ready)return;
+ for(const d of devices.filter(x=>x.accessible).slice(0,8)){
+  if(!epoch(rev)||mode!=="all"||atscRunning||busy)break;
+  const device="adapter"+d.adapter+"/frontend"+d.frontend;
+  try{const data=await bridge.liveTvAtscRun("cached",device);if(!epoch(rev)||mode!=="all")break;if(Array.isArray(data?.channels)&&data.channels.length)storeAtscData(device,data);}catch(_){}
+ }
+ if(epoch(rev)&&mode==="all"){render();void autoGuide();}
+ }catch(_){}finally{allAntennaPending=false;}
+}
+function showAll(){if(busy)return;mode="all";country="";categoryFilter="";languageFilter="";search.value="";guideSelected=null;guideShift=0;syncTabs();if(virtualState?.scope!=="tv"){virtualState=null;virtualRows=[];virtualPrograms=new Map();}render();void restoreGuide();void ensureBuiltins();void loadVirtual();void loadAllAntenna();}
 async function loadLineup(value){
  if(busy)return;const rev=serial;setBusy(true);report("Loading tuner channels…","Загрузка каналов тюнера…");
  try{const rows=await bridge.liveTvLineup(value.trim());if(!epoch(rev))return;host=value.trim();write(keys.host,host);tuner=rows.map(x=>({...x,kind:"tuner",host}));mode="antenna";render();report(tuner.length?"Channels loaded.":"No compatible channels found.",tuner.length?"Каналы загружены.":"Совместимые каналы не найдены.");}
@@ -601,14 +627,7 @@ const localBroadcastGuideSources=[
 const regionalGuides=Object.fromEntries(Object.entries({US:"US2",GB:"UK1",CA:"CA2",AU:"AU1",NZ:"NZ1",IE:"IE1",DE:"DE1",FR:"FR1",ES:"ES1",IT:"IT1",BE:"BE2",AT:"AT1",CH:"CH1",PT:"PT1",DK:"DK1",SE:"SE1",FI:"FI1",GR:"GR1",RO:"RO1",CZ:"CZ1",HU:"HU1",HR:"HR1",RS:"RS1",BA:"BA1",BG:"BG1",JP:"JP1",KR:"KR1",IN:"IN1",SG:"SG1",HK:"HK1",ID:"ID1",AE:"AE1",IL:"IL1",SA:"SA2",UA:"UA1",AR:"AR1",BR:"BR1",CL:"CL1",CO:"CO1",CR:"CR1",LT:"LT1",LV:"LV1",LU:"LU1",MX:"MX1",MY:"MY1",NG:"NG1",NL:"NL1",NO:"NO1",PA:"PA1",PE:"PE1",PH:"PH2",PL:"PL1",MT:"MT1",KZ:"KZ1",MN:"MN1"}).map(([country,tag])=>[country,"https://epgshare01.online/epgshare01/epg_ripper_"+tag+".xml.gz"]));
 
 function guideTargetRows(){
- const current=mode==="antenna"?[...tuner,...localChannels]:
-   mode==="world"?directory.filter(x=>!country||x.country===country):
-   mode==="us"?[...builtinRows.state,...builtinRows.us,...builtinRows.free.filter(x=>x.country==="US")]:
-   mode==="free"?[...builtinRows.free,...builtinRows.us]:
-   mode==="saved"?saved:mode==="mine"?imported:
-   [...localChannels,...imported,...directory,...builtinRows.us,...builtinRows.free];
- const query=normalize(search?.value),rows=[...new Map([...current,...(mode==="antenna"?[]:saved)].filter(x=>x&&x.kind!=="virtual").map(x=>[entryKey(x),x])).values()];
- return (query?rows.filter(r=>normalize([r.name,r.number,r.guideId].join(" ")).includes(query)):rows).sort((a,b)=>(Number(a.number)||Infinity)-(Number(b.number)||Infinity)||String(a.name).localeCompare(String(b.name))).slice(0,250);
+ return guidePageRows.filter(x=>x&&x.kind!=="virtual");
 }
 function guideTargetNames(){
  const names=[];
@@ -630,7 +649,7 @@ async function fetchGuide(value,manual=false){
  guideLast.set(stamp,Date.now());while(guideLast.size>128)guideLast.delete(guideLast.keys().next().value);
  guideLoading=true;const rev=serial,atMode=mode,atCountry=country;report("Loading free programme guide…","Загрузка бесплатной телепрограммы…");
  try{
-  const local=mode==="antenna"&&localChannels.length>0;
+  const local=guideTargetRows().some(row=>row.kind==="atsc");
   // Always extract only the services shown by this guide. Large worldwide
   // XMLTV feeds can exceed IPC/memory limits if downloaded wholesale.
   const data=await bridge.liveTvResource(url,"guide",names);if(!epoch(rev)||!tvActive()||mode!==atMode||country!==atCountry)return false;
@@ -656,13 +675,13 @@ async function autoGuide(force=false){
  const counts=new Map();for(const raw of target){const r=enriched(raw);if(r.country)counts.set(r.country,(counts.get(r.country)||0)+1);}
  const chosen=mode==="us"?"US":country||(mode==="world"?directoryCountry:"");
  const top=chosen?[chosen]:[...counts].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(x=>regionalGuides[x]).slice(0,3);
- const localGuide=mode==="antenna"&&localChannels.length>0;
+ const localGuide=target.some(row=>row.kind==="atsc");
  const localSources=isWichitaAntenna()?["https://vcicio.github.io/US-EPG/states/KS.xml.gz",...localBroadcastGuideSources]:localBroadcastGuideSources;
  const freeSources=["https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/FreeTV_guide.xml.gz","https://i.mjh.nz/PlutoTV/us.xml.gz","https://i.mjh.nz/SamsungTVPlus/us.xml.gz","https://i.mjh.nz/Plex/us.xml.gz"],usSources=["https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.xml.gz"];
- const urls=localGuide?[...new Set([...localSources,...usSources,...guideSources])]:[...new Set([...guideSources,...(top.includes("US")||mode==="free"?[...freeSources,...usSources]:[]),...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,10);
+ const urls=localGuide?[...new Set([...localSources,...usSources,...guideSources,...(mode==="all"?freeSources:[]),...top.map(x=>regionalGuides[x]).filter(Boolean)])].slice(0,10):[...new Set([...guideSources,...(top.includes("US")||mode==="free"?[...freeSources,...usSources]:[]),...top.map(x=>regionalGuides[x])].filter(Boolean))].slice(0,10);
  if(!urls.length){if(force)report("Select a supported country or enter a free XMLTV guide URL.","Выберите поддерживаемую страну или введите адрес бесплатной телепрограммы.");return;}
- const rev=serial,atMode=mode,atCountry=country;for(const url of urls){if(!epoch(rev)||!tvActive()||mode!==atMode||country!==atCountry)break;await fetchGuide(url,force);if(guideTargetRows().every(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)))break;}
- if(epoch(rev)&&tvActive()&&mode===atMode&&country===atCountry){const rows=guideTargetRows(),covered=rows.filter(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)).length;report("Programme guide: "+covered+" of "+rows.length+" selected channels have current or upcoming listings."+ (covered<rows.length?" Unmatched listings are unavailable.":""),"Programme guide refreshed.");}
+ const rev=serial,atMode=mode,atCountry=country,atPage=guidePage,atKey=guidePageKey;for(const url of urls){if(!epoch(rev)||!tvActive()||mode!==atMode||country!==atCountry||guidePage!==atPage||guidePageKey!==atKey)break;await fetchGuide(url,force);if(guideTargetRows().every(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)))break;}
+ if(epoch(rev)&&tvActive()&&mode===atMode&&country===atCountry&&guidePage===atPage&&guidePageKey===atKey){const rows=guideTargetRows(),covered=rows.filter(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)).length;report("Programme guide: "+covered+" of "+rows.length+" selected channels have current or upcoming listings."+ (covered<rows.length?" Unmatched listings are unavailable.":""),"Programme guide refreshed.");}
 
 }
 async function remotePlaylist(value,worldMode,chosen=""){
@@ -729,6 +748,7 @@ function refreshChannels(){
  else if(mode==="antenna")scanTuners();
  else if(mode==="mine")importPlaylist();
  else if(["virtual","radio"].includes(mode))void loadVirtual();
+ else if(mode==="all"){void loadVirtual();void loadAllAntenna();void ensureBuiltins();void autoGuide(true);}
  else{checks.clear();void (async()=>{const rev=serial;for(const id of ["us","state","free"]){if(!epoch(rev)||!tvActive())return;if(id!=="state"||selectedState)await loadBuiltin(id,true);}if(epoch(rev)&&tvActive())void enrichCatalog();})();}
 }
 
@@ -755,10 +775,10 @@ async function loadVirtual(){
  const scope=mode==="radio"?"radio":"tv",rev=serial,atMode=mode;
  if(virtualPending.has(scope))return virtualPending.get(scope);
  const pending=(async()=>{try{
-  if(atMode==="virtual"){
+  if(atMode==="virtual"||atMode==="all"){
    const lineup=await bridge.virtualTV("tv-lineup");if(!epoch(rev)||mode!==atMode)return;
    if(!virtualState||virtualState.scope!=="tv"||virtualState.guidePending){virtualState=lineup;virtualRows=lineup.rows;virtualPrograms=new Map();render();paintVirtualList();}
-   report("Checking local media and preparing the My TV guide…","Checking local media and preparing the My TV guide…");
+   if(atMode==="virtual")report("Checking local media and preparing the My TV guide…","Checking local media and preparing the My TV guide…");
   }
   const state=await bridge.virtualTV("status",scope);
   if(!epoch(rev)||mode!==atMode)return;
@@ -932,7 +952,11 @@ function init(){
   cardsChoice=button("Channel Cards","Карточки",()=>{guideMode="cards";write("dk-kinehall.live.guide-mode.v1",guideMode);render();}),
   listChoice=button("Channel List","Channel List",()=>{guideMode="list";write("dk-kinehall.live.guide-mode.v1",guideMode);render();});
  gridChoice.classList.add("dk-guide-view-mode");cardsChoice.classList.add("dk-guide-view-mode");listChoice.classList.add("dk-guide-view-mode");gridChoice.dataset.guideView="grid";cardsChoice.dataset.guideView="cards";listChoice.dataset.guideView="list";
- guideBar.append(heading,gridChoice,cardsChoice,listChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),button("Refresh Guide","Refresh Guide",()=>void autoGuide(true)),cat,lang,availabilityLabel,search);
+ guideSource=el("select","dk-live-input");guideSource.setAttribute("aria-label","Channel source");for(const [id,label] of [["all","All sources"],["Antenna","Antenna"],["IPTV","IPTV"],["My TV","My TV"]]){const o=el("option","",label);o.value=id;guideSource.append(o);}
+ guideSource.addEventListener("change",()=>{allSource=guideSource.value;categoryFilter="";languageFilter="";render();void autoGuide();});
+ guidePager=el("div","dk-guide-pager");const turnPage=delta=>{guidePage=Math.max(0,guidePage+delta);guideSelected=null;const old=grid.querySelector(".dk-classic-rows");if(old)old.scrollTop=0;grid.scrollTop=0;render();if(tvActive())void autoGuide();};
+ guidePager.append(button("◀ Previous","Previous",()=>turnPage(-1)),el("span",""),button("Next ▶","Next",()=>turnPage(1)));guideCoverage=el("span","dk-live-muted dk-guide-coverage");
+ guideBar.append(heading,gridChoice,cardsChoice,listChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),button("Refresh Guide","Refresh Guide",()=>{if(mode==="virtual"||mode==="radio")void loadVirtual();else if(mode==="all"){void loadVirtual();void autoGuide(true);}else void autoGuide(true);}),cat,lang,availabilityLabel,search,guideSource,guidePager,guideCoverage);
  grid=el("div","dk-live-grid");panel.append(top,workspace,notice,guideBar,grid);
  $("libraryStatus").after(panel);
  fetch("./assets/channel_logos/manifest.json").then(r=>r.json()).then(m=>{logoFiles=m.files.map(x=>x.name);if(active)render();}).catch(()=>{});
@@ -952,10 +976,10 @@ function open(page="tv"){
  syncTabs();
  if(page==="radio"){showVirtual(true);}else if(read("dk-kinehall.live.last-local.v1","us")==="virtual"){showVirtual(false);}else{
   const rev=serial;startupTimer=setTimeout(async()=>{startupTimer=null;if(!epoch(rev)||!tvActive())return;await restoreGuide();if(epoch(rev)&&tvActive())void ensureBuiltins();},250);
-  if(mode==="radio"||mode==="virtual")mode="us";syncTabs();if(mode==="us")showUS();else if(mode==="antenna")scanTuners();else render();
+  if(mode==="radio"||mode==="virtual")mode="us";if(read("dk-kinehall.live.last-local.v1","us")==="all")mode="all";syncTabs();if(mode==="us")showUS();else if(mode==="antenna")scanTuners();else if(mode==="all"||read("dk-kinehall.live.last-local.v1","us")==="all")showAll();else render();
  }
  clearInterval(guideRefreshTimer);
- guideRefreshTimer=setInterval(()=>{if(active){render();if(mode==="virtual")void loadVirtual();else if(mode!=="radio")void autoGuide();}},5*60*1000);
+ guideRefreshTimer=setInterval(()=>{if(active){render();if(mode==="virtual"||mode==="all")void loadVirtual();if(mode!=="radio"&&mode!=="virtual")void autoGuide();}},5*60*1000);
 }
 
 function close(){if(!active)return;clearTimeout(startupTimer);startupTimer=null;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");$("libraryRadio")?.setAttribute("aria-selected","false");panel.classList.remove("dk-radio-page");}

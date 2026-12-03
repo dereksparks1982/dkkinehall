@@ -38,11 +38,11 @@
   function choose(row,event,cell){
    details.replaceChildren();
    const description=element("div","dk-classic-copy"),controls=element("div","dk-classic-actions");
-   description.append(element("small","dk-classic-channel-label",[row.number,row.name].filter(Boolean).join(" · ")),
+   description.append(element("small","dk-classic-channel-label",[o.sourceLabel?.(row),row.number,row.name].filter(Boolean).join(" · ")),
     element("strong","dk-classic-programme-title",row.guidePending?"Checking local media…":row.offAir?"Off Air":event?.title||row.name),
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
    if(event?.desc)description.append(element("p","dk-classic-description",event.desc));
-   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));
+   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>Date.now()/1000&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
@@ -50,18 +50,18 @@
    focused?.classList.remove("dk-classic-focused");focused=cell;focused?.classList.add("dk-classic-focused");
    onSelect({key:key(row),start:event?.start??null});
   }
-  const sorted=[...rows].sort((a,b)=>(a.radio&&b.radio?Number(!!a.offAir)-Number(!!b.offAir):0)||number(a)-number(b)||String(a.name||"").localeCompare(String(b.name||""),undefined,{numeric:true})).slice(0,250);
+  const sorted=rows;
   let initialRow=null,initialEvent=null,initialCell=null;
   for(const row of sorted){
    const rowKey=key(row),line=element("div","dk-classic-row"+(row.kind==="virtual"?" dk-classic-local":"")+(row.offAir?" dk-classic-off-air":""));
    const station=btn("",()=>choose(row,null,station),"dk-classic-station");
    const logo=element("span","dk-classic-logo");attachLogo(logo,row);
-   station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",row.name));
+   station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",row.name+" · "+(o.sourceLabel?.(row)||"TV")));
    station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>play(row));
    const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
    for(const part of segments(events,from,to)){
     const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
-    cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";
+    cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";if(event&&event.start<=Date.now()/1000&&event.end>Date.now()/1000)cell.classList.add("dk-classic-now");
     cell.title=row.offAir?"Off Air — no matching media":event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
     cell.addEventListener("dblclick",()=>play(row));
     cell.addEventListener("keydown",e=>{if(e.key==="Enter"&&cell.classList.contains("dk-classic-focused")){e.preventDefault();play(row);}});
@@ -78,7 +78,7 @@
   }
   root.append(head,slots,list);grid.append(root);
   if(initialRow)choose(initialRow,initialEvent,initialCell);
-  if(rows.length>250)grid.append(element("p","dk-live-muted",t("Showing first 250 channels. Use search to narrow the guide.","Показаны первые 250 каналов. Уточните поиск.")));
+  
  }
  return Object.freeze({segments,render});
 });

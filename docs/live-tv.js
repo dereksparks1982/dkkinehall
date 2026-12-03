@@ -942,7 +942,7 @@ function init(){
  const top=el("div","dk-live-toolbar"),title=el("h2","",tr("Live TV","Прямой эфир")),tiles=el("div","dk-live-tiles");
  tiles.append(makeTile("us","U.S. TV","ТВ США",showUS),makeTile("free","Free TV","Бесплатное ТВ",showFree),makeTile("world","World TV","Мировое телевидение",world),makeTile("scan","Antenna TV","Эфирное ТВ",scanTuners),makeTile("saved","Saved Channels","Избранные каналы",showSaved),makeTile("mine","Imported Channels","Мои каналы",showMine),makeTile("virtual","My TV","My TV",()=>showVirtual(false)));
  top.append(title,tiles);workspace=el("div","dk-live-workspace");notice=el("p","dk-live-notice");notice.setAttribute("role","status");
- const guideBar=el("div","dk-live-guidebar");heading=el("h2","",tr("Channel Guide","Телепрограмма"));search=makeInput("search","Search channels","Поиск каналов");search.addEventListener("input",render);let guideSearchTimer;search.addEventListener("input",()=>{clearTimeout(guideSearchTimer);if(tvActive())guideSearchTimer=setTimeout(()=>{if(tvActive())void autoGuide();},750);});
+ const guideBar=el("div","dk-live-guidebar");heading=el("h2","",tr("Channel Guide","Телепрограмма"));search=makeInput("search","Search channels","Поиск каналов");search.id="dkLiveSearch";search.addEventListener("input",render);let guideSearchTimer;search.addEventListener("input",()=>{clearTimeout(guideSearchTimer);if(tvActive())guideSearchTimer=setTimeout(()=>{if(tvActive())void autoGuide();},750);});
  const cat=el("select","dk-live-input"),lang=el("select","dk-live-input");filters={cat,lang};
  cat.setAttribute("aria-label",tr("Category","Категория"));lang.setAttribute("aria-label",tr("Language","Язык"));
  cat.addEventListener("change",()=>{categoryFilter=cat.value;render();});lang.addEventListener("change",()=>{languageFilter=lang.value;render();});
@@ -956,8 +956,8 @@ function init(){
  guideSource.addEventListener("change",()=>{allSource=guideSource.value;categoryFilter="";languageFilter="";render();void autoGuide();});
  guidePager=el("div","dk-guide-pager");const turnPage=delta=>{guidePage=Math.max(0,guidePage+delta);guideSelected=null;const old=grid.querySelector(".dk-classic-rows");if(old)old.scrollTop=0;grid.scrollTop=0;render();if(tvActive())void autoGuide();};
  guidePager.append(button("◀ Previous","Previous",()=>turnPage(-1)),el("span",""),button("Next ▶","Next",()=>turnPage(1)));guideCoverage=el("span","dk-live-muted dk-guide-coverage");
- guideBar.append(heading,gridChoice,cardsChoice,listChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),button("Refresh Guide","Refresh Guide",()=>{if(mode==="virtual"||mode==="radio")void loadVirtual();else if(mode==="all"){void loadVirtual();void autoGuide(true);}else void autoGuide(true);}),cat,lang,availabilityLabel,search,guideSource,guidePager,guideCoverage);
- grid=el("div","dk-live-grid");panel.append(top,workspace,notice,guideBar,grid);
+ guideBar.append(heading,gridChoice,cardsChoice,listChoice,button("All Channels","Все каналы",()=>{clearWork();showAll();}),button("Recent Channels","Недавние каналы",()=>{clearWork();mode="recent";render();}),button("Import TV Guide","Импорт телепрограммы",importGuide),button("Refresh Channels","Обновить каналы",refreshChannels),button("Refresh Guide","Refresh Guide",()=>{if(mode==="virtual"||mode==="radio")void loadVirtual();else if(mode==="all"){void loadVirtual();void autoGuide(true);}else void autoGuide(true);}),cat,lang,availabilityLabel,guideSource,guidePager,guideCoverage);
+ const searchRow=el("div","dk-live-page-search");searchRow.append(search);grid=el("div","dk-live-grid");panel.append(notice,searchRow,top,workspace,guideBar,grid);
  $("libraryStatus").after(panel);
  fetch("./assets/channel_logos/manifest.json").then(r=>r.json()).then(m=>{logoFiles=m.files.map(x=>x.name);if(active)render();}).catch(()=>{});
  // File URLs may not support fetch in Chromium; the embedded manifest fallback
@@ -967,7 +967,7 @@ function init(){
  setInterval(()=>{if(active&&(programs.size||broadcastPrograms.size))render();},60000);
  setInterval(()=>void refreshRadioFolders(),10000);
 }
-function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected",String(mode!=="radio"));$("libraryRadio")?.setAttribute("aria-selected",String(mode==="radio"));panel?.classList.toggle("dk-radio-page",mode==="radio");}
+function syncTabs(){if(!active)return;for(const id of ["tabMovies","tabTV"])$(id)?.setAttribute("aria-selected","false");$("libraryLiveTV")?.setAttribute("aria-selected",String(mode!=="radio"));$("libraryRadio")?.setAttribute("aria-selected",String(mode==="radio"));panel?.classList.toggle("dk-radio-page",mode==="radio");if(search){search.placeholder=mode==="radio"?"Search stations":"Search channels";search.setAttribute("aria-label",search.placeholder);}}
 function open(page="tv"){
  window.DKDVR?.close();
  init();active=true;serial++;panel.hidden=false;panel.parentElement.classList.add("dk-live-active");

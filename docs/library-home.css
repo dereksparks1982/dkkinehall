@@ -1666,7 +1666,7 @@ html.dk-standalone .library-shell.dk-cinema>main:is(.dk-dvr-active,.dk-studio-ac
  width:100%;max-width:none;overflow:hidden;
  margin:0;padding:0 clamp(5px,.7vw,10px) 4px!important;
 }
-html.dk-standalone .library-shell.dk-cinema>main.dk-dvr-active>:not(#dkDvrCenter),
+html.dk-standalone .library-shell.dk-cinema>main.dk-dvr-active>:not(#dkDvrCenter,#libraryStatus),
 html.dk-standalone .library-shell.dk-cinema>main.dk-studio-active>:not(#dkStudio){
  display:none!important;
 }
@@ -1901,7 +1901,7 @@ html.dk-standalone .dk-scan-history{width:min(960px,calc(100vw - 30px));max-heig
 /* Same flush workspace as Studio and DVR. */
 html.dk-standalone .library-shell.dk-cinema:has(>main.dk-live-active){box-sizing:border-box;height:calc(100dvh / var(--dk-library-zoom,1));min-height:0;grid-template-rows:minmax(0,1fr)!important;overflow:hidden;}
 html.dk-standalone .library-shell.dk-cinema>main.dk-live-active{box-sizing:border-box;display:flex;flex-direction:column;grid-column:2;grid-row:1!important;min-width:0;min-height:0;width:100%;max-width:none;overflow:hidden;margin:0!important;padding:0!important;}
-html.dk-standalone .library-shell.dk-cinema>main.dk-live-active>:not(#liveTvPanel){display:none!important;}
+html.dk-standalone .library-shell.dk-cinema>main.dk-live-active>:not(#liveTvPanel,#libraryStatus){display:none!important;}
 html.dk-standalone body:has(main.dk-live-active){overflow:hidden;}
 
 /* Persistent library total directly below the scan notice, not the hidden top bar. */
@@ -1928,3 +1928,8 @@ html.dk-standalone body:has(.library-shell) #libraryStatus #dkHomeScanStop{flex:
 
 /* Studio timeline playhead and non-destructive fade inspector. */
 #dkStudio .dk-studio-playhead{position:absolute;top:4px;bottom:0;width:2px;background:#f5cf55;z-index:4;pointer-events:none}#dkStudio .dk-studio-ruler{cursor:crosshair}#dkStudio .dk-studio-snap{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:650}#dkStudio .dk-studio-snap input[type=number]{width:7em}#dkStudio .dk-studio-fade-fields{display:grid;gap:6px;border-top:1px solid #647fa9;padding-top:8px}#dkStudio .dk-studio-fade-fields h4{margin:0}
+
+/* Shared library notifications precede page content; inactive notices consume no space. */
+html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.library-status:not(.dk-cinema-idle):not(:empty){display:block!important;flex:0 0 auto;margin:0 0 6px!important;}
+html.dk-standalone main:is(.dk-live-active,.dk-dvr-active)>#libraryStatus.dk-home-scan-stop{display:flex!important;}
+#dkCinemaFilters [hidden],#dkCinemaFilters[hidden]{display:none!important;}

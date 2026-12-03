@@ -25,7 +25,7 @@
  const sizeKey="dk-kinehall.dvr-centre-size.v1";
  let address=null,quality=null,refreshTimer=null,loading=false,acting=false,requestId=0,error="";
  let downloads=null,tv=null,jobs=[],chosen=null,filter="all",tab="general",sortKey="added",sortDirection=-1;
- let detailHeight=250,trackers=new Map(),previewLinks=new Map(),pendingStreamWatch=null;
+ let detailHeight=250,trackers=new Map(),previewLinks=new Map(),pendingStreamWatch=null,transferQuery="";
  const active=()=>panel&&!panel.hidden;
  // Shared by the Reset button and open(). Keeping this at module scope
  // prevents the ReferenceError caused by defining it only inside init().
@@ -74,7 +74,7 @@
  const rank={scheduled:1,queued:2,"getting-metadata":3,checking:3,downloading:4,recording:5,seeding:6,paused:7,complete:8,failed:9,cancelled:10,interrupted:11,missed:12};
  const numberValue=(job,key)=>key==="added"?Number(job.added)||0:key==="progress"?Number(job.progress)||0:key==="eta"?Number.isFinite(job.eta)?Number(job.eta):Infinity:key==="total"?Number(job.total)||0:key==="speed"?Number(job.speed)||0:key==="uploadSpeed"?Number(job.uploadSpeed)||0:key==="peers"?Number(job.peers)||0:0;
  function ordered(){
-  const list=jobs.filter(job=>matches(job,filter));
+  const q=transferQuery.trim().toLowerCase();const list=jobs.filter(job=>matches(job,filter)&&(!q||[job.name,job.label,job.kind,job.state,job.output].some(v=>String(v||"").toLowerCase().includes(q))));
   list.sort((a,b)=>{
    let diff=0;
    if(["name","label","kind","state"].includes(sortKey)){
@@ -242,7 +242,8 @@
   main.append(area,splitter,inspector);workspace.append(sidebar,main);
   footer=el("footer","dk-dvr-footer");
   notice=el("p","dk-dvr-alert");notice.hidden=true;notice.setAttribute("role","alert");
-  panel.append(headline,tools,controls,notice,workspace,footer,sizeReset,sizeGrip);
+  const searchRow=el("div","dk-dvr-page-search"),transferSearch=el("input","dk-dvr-address");transferSearch.type="search";transferSearch.id="dkDvrSearch";transferSearch.placeholder="Search transfers";transferSearch.setAttribute("aria-label","Search transfers");transferSearch.addEventListener("input",()=>{transferQuery=transferSearch.value;if(!ordered().some(job=>byId(job)===chosen)){chosen=null;paintInspector();}paintTable();});searchRow.append(transferSearch);
+  panel.append(notice,searchRow,headline,tools,controls,workspace,footer,sizeReset,sizeGrip);
   $("libraryStatus").after(panel);
   resetWindowSize();
   panel.addEventListener("keydown",event=>{
@@ -292,7 +293,7 @@
   if(!tbody)return;
   const scroll=tbody.closest(".dk-dvr-table-area"),top=scroll?.scrollTop||0,left=scroll?.scrollLeft||0;
   tbody.replaceChildren();const rows=ordered();
-  empty.hidden=rows.length>0;empty.textContent=jobs.length?"No DVR jobs in this category.":"No DVR jobs yet. Add a URL, magnet, torrent, or schedule from the TV Guide.";
+  empty.hidden=rows.length>0;empty.textContent=jobs.length?(transferQuery.trim()?"No matching transfers.":"No DVR jobs in this category."):"No DVR jobs yet. Add a URL, magnet, torrent, or schedule from the TV Guide.";
   for(const job of rows.slice(0,500)){
    const row=el("tr","dk-dvr-row");row.tabIndex=0;row.dataset.job=byId(job);row.setAttribute("aria-selected",String(chosen===byId(job)));
    row.addEventListener("click",()=>{if(chosen!==byId(job)){chosen=byId(job);tab="general";trackers.clear();paintTable();paintInspector();}});

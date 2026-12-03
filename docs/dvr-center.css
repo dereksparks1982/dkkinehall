@@ -1,6 +1,6 @@
 /* DK Kinehall DVR Centre: original, compact classic desktop transfer manager.
    Keep native yt-dlp / P2P / TV DVR engines and existing Player separate. */
-html.dk-standalone main.dk-dvr-active > :is(#libraryStatus,#continueSection,.library-section,#folderSummary,#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
+html.dk-standalone main.dk-dvr-active > :is(#continueSection,.library-section,#folderSummary,#dkCinemaHero,#dkCinemaFilters,#dkCinemaShelves){display:none!important}
 .dk-dvr-center[hidden]{display:none!important}
 .dk-dvr-center{
  --dk-dvr-inspector-height:250px;
@@ -376,3 +376,5 @@ html.dk-standalone .dk-dvr-center button.dk-dvr-size-grip{width:40px;min-width:4
  html.dk-standalone .dk-dvr-center .dk-dvr-group.dk-dvr-button{font-size:14px}
  html.dk-standalone .dk-dvr-center .dk-dvr-heading span{display:none}
 }
+
+#dkDvrCenter>.dk-dvr-page-search{display:flex;flex:none;min-width:0;padding:6px 10px;}#dkDvrSearch{width:100%;min-width:0;box-sizing:border-box;}

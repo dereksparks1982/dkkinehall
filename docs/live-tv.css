@@ -1,6 +1,6 @@
 /* Approved six-tile standalone Live TV layout. */
 .dk-live-panel[hidden]{display:none!important}
-html.dk-standalone main.dk-live-active > :is(#libraryStatus,#continueSection,.library-section,#folderSummary){display:none!important}
+html.dk-standalone main.dk-live-active > :is(#continueSection,.library-section,#folderSummary){display:none!important}
 .dk-live-panel{margin:18px 0;color:#fff}
 .dk-live-toolbar{background:#211b17;border-radius:12px;padding:12px}
 .dk-live-panel h2{margin:0 0 12px;color:#f5f7fb;font-size:1.2rem}
@@ -214,3 +214,5 @@ html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:0 0 auto;margin:0 auto
 #liveTvPanel>.dk-live-grid:not(.dk-classic-active):not(.dk-live-list) .dk-live-card-actions{grid-template-rows:none;grid-auto-rows:minmax(40px,auto);}
 #liveTvPanel>.dk-live-grid.dk-live-list>.dk-live-card{width:100%;flex:0 0 auto;align-self:stretch;}
 #liveTvPanel>.dk-live-grid>.dk-live-muted{grid-column:1/-1;flex:none;}
+
+#liveTvPanel>.dk-live-page-search{flex:none;padding:6px;display:flex;min-width:0;}#dkLiveSearch{width:100%;min-width:0;box-sizing:border-box;}#liveTvPanel>.dk-live-notice:empty{display:none!important;}

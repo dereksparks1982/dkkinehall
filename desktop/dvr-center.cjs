@@ -7,7 +7,7 @@ const os=require("node:os");
 const {spawn,spawnSync}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
 const rss=require("./dvr-rss.cjs");
-const activeStates=new Set(["queued","downloading","seeding","getting-metadata"]);
+const activeStates=new Set(["queued","downloading","seeding","getting-metadata","checking"]);
 const validMagnet=value=>{
  if(typeof value!=="string"||value.length>8192||/[\x00-\x1f\x7f]/.test(value))return false;
  try{const u=new URL(value);return u.protocol==="magnet:"&&u.searchParams.getAll("xt").some(x=>/^urn:(btih|btmh):[a-z0-9]+$/i.test(x));}catch(_){return false;}
@@ -60,11 +60,11 @@ class PeerProcess{
     if(row.ok)pending.resolve(row);else pending.reject(Error(cleanError(row.error||"P2P operation failed")));
    }
   });
-  this.child.stderr.on("data",()=>{});
+  this.child.stderr.on("data",chunk=>{this.stderr=cleanError((this.stderr||"")+chunk.toString().slice(-450));});
   this.child.on("error",error=>{this.error=cleanError(error.message);});
   this.child.on("close",()=>{
    this.closed=true;
-   for(const item of this.pending.values()){clearTimeout(item.timer);item.reject(Error(this.error||"P2P helper stopped"));}
+   for(const item of this.pending.values()){clearTimeout(item.timer);item.reject(Error(this.error||this.stderr||"P2P helper stopped"));}
    this.pending.clear();onEnd(this);
   });
  }
@@ -265,7 +265,7 @@ class DVRCenter{
   if(!kind)throw Error("Enter a supported video URL, magnet link or torrent file");
   const streamOnly=kind==="p2p"&&options?.streamOnly===true;
   const notBefore=scheduledTime(options.notBefore);
-  if(streamOnly&&notBefore>Date.now())throw Error("Temporary streams cannot be scheduled");
+  if(streamOnly&&(notBefore>Date.now()||options.startPaused===true))throw Error("Temporary streams cannot be scheduled or started paused");
   const playlist=kind==="youtube"?playlistURL(url,options.includePlaylist===true):"";
   if(playlist)url=playlist;
   const previous=this.jobs.find(j=>(j.url===url||(playlist&&playlistURL(j.url)===playlist))&&Boolean(j.streamOnly)===streamOnly&&
@@ -276,10 +276,10 @@ class DVRCenter{
   if(previous)return previous.id;
   if(this.jobs.length>=700)throw Error("DVR list full; remove older jobs");
   const job={id:randomBytes(12).toString("hex"),kind,url,quality:["best","1080","720","480"].includes(options.quality)?options.quality:"best",
-   state:notBefore>Date.now()?"scheduled":"queued",notBefore,retryCount:0,playlist:!!playlist,progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":playlist?"YouTube playlist":"Online video",
+   state:kind==="p2p"&&options.startPaused===true?"paused":notBefore>Date.now()?"scheduled":"queued",notBefore:options.startPaused===true&&kind==="p2p"?0:notBefore,retryCount:0,playlist:!!playlist,progress:0,speed:0,peers:0,name:options.torrentFile?path.basename(url):kind==="p2p"?"Magnet transfer":playlist?"YouTube playlist":"Online video",
    added:Date.now(),streamOnly,manualSpeedLimits:{down:0,up:0},label:kind==="p2p"?cleanTorrentLabel(String(options.label||"")):"",
    output:"",error:"",files:[],total:0,downloaded:0};
-  if(streamOnly)this.streamDestination(job);else this.destination();
+  if(streamOnly)this.streamDestination(job);else{const folder=this.destination();if(kind==="p2p")job.saveFolder=folder;}
   this.jobs.push(job);this.changed();this.pump();return job.id;
  }
  async pickTorrent(options={}){
@@ -287,7 +287,7 @@ class DVRCenter{
   if(answer.canceled||!answer.filePaths?.[0])return null;
   const file=fs.realpathSync(answer.filePaths[0]),stat=fs.statSync(file);
   if(!stat.isFile()||stat.size>8*1024*1024||!file.toLowerCase().endsWith(".torrent"))throw Error("Invalid torrent file");
-  return this.add(file,{torrentFile:true,streamOnly:options?.streamOnly===true,notBefore:options.notBefore});
+  return this.add(file,{torrentFile:true,streamOnly:options?.streamOnly===true,notBefore:options.notBefore,startPaused:options.startPaused===true});
  }
  async selectFolder(){
   const answer=await this.dialog.showOpenDialog(this.home,{properties:["openDirectory","createDirectory"]});
@@ -354,15 +354,18 @@ class DVRCenter{
   });
  }
  async launchP2P(job,bin){
-  const folder=job.streamOnly?this.streamDestination(job):this.destination();
+  let folder;
+  if(job.streamOnly)folder=this.streamDestination(job);
+  else if(job.saveFolder){if(!path.isAbsolute(job.saveFolder)||path.parse(job.saveFolder).root===job.saveFolder||!fs.existsSync(job.saveFolder)||fs.realpathSync(job.saveFolder)!==job.saveFolder||!fs.statSync(job.saveFolder).isDirectory())throw Error("Original torrent destination unavailable; reconnect its drive");folder=job.saveFolder;}
+  else folder=this.destination();
   const network={...this.network};const used=new Set([...this.peers.values()].map(p=>p.networkSlot));let slot=0;while(used.has(slot))slot++;
   const peer=new PeerProcess(bin,job,this.base,()=>{
    if(job.streamOnly&&(!this.peers.has(job.id)||this.peers.get(job.id)===peer))this.clearStreamCache(job.id);
    this.bandwidthApplied.delete(job.id);
    if(this.peers.get(job.id)!==peer)return;
    this.peers.delete(job.id);clearInterval(peer.timer);
-   if(!this.stopping&&["downloading","getting-metadata","seeding"].includes(job.state)){
-    job.state="failed";job.error="P2P helper stopped";this.changed();this.pump();
+   if(!this.stopping&&["downloading","getting-metadata","seeding","checking"].includes(job.state)){
+    job.state="failed";job.error=peer.error||peer.stderr||"P2P helper stopped";this.changed();this.pump();
    }
   });
   peer.networkSlot=slot;this.peers.set(job.id,peer);
@@ -372,23 +375,30 @@ class DVRCenter{
    if(custom)await peer.request("network",network.connections,network.port?network.port+slot:0,network.dht?1:0,network.lsd?1:0,network.proxyHost,network.proxyPort);
    const restored=!job.streamOnly&&fs.existsSync(peer.resumeFile);
    let result;
-   if(restored){try{result=await peer.request("restore");}catch(_){result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);}}
+   if(restored){try{result=await peer.request("restore");}catch(e){if(job.saveFolder)throw Error("Saved torrent could not be restored: "+e.message);result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);}if(result.ok)await peer.request("resume");}
    else result=await peer.request(job.url.startsWith("magnet:")?"start-magnet":"start-torrent",job.url,folder);
    if(!result.ok)throw Error(result.error||"Could not start P2P");
    job.state="downloading";this.changed();this.applyBandwidth(job);
+   let polling=false;
    const timer=setInterval(async()=>{
     if(peer.closed){clearInterval(timer);return;}
+    if(polling||peer.releasing)return;polling=true;
     try{
-     const row=await peer.request("status");const st=row.status||{};
+     const row=await peer.request("status");if(this.peers.get(job.id)!==peer||peer.releasing)return;const st=row.status||{};
      job.name=String(st.name||job.name).slice(0,200);job.progress=Math.max(0,Math.min(100,Number(st.progress||0)*100));
      job.downloaded=Number(st.downloaded)||0;job.total=Number(st.total)||0;job.speed=Number(st.download_rate)||0;
      job.uploadSpeed=Number(st.upload_rate)||0;job.ratio=Number(st.share_ratio)||0;job.peers=Number(st.peers)||0;
      job.seeds=Number(st.seeds)||0;
-     if(job.state!=="paused")job.state=st.paused?"paused":st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
+     job.engineState=String(st.state||"").slice(0,80);job.totalUploaded=Number(st.total_uploaded)||0;job.totalDownloaded=Number(st.total_downloaded)||0;job.knownPeers=Number(st.known_peers)||0;job.knownSeeds=Number(st.known_seeds)||0;job.trackerCount=Number(st.tracker_count)||0;job.hasIncoming=typeof st.has_incoming==="boolean"?st.has_incoming:null;
+     job.eta=job.speed>0&&job.total>job.downloaded?Math.ceil((job.total-job.downloaded)/job.speed):null;
+     if(!job.streamOnly&&typeof st.save_path==="string"&&path.isAbsolute(st.save_path)&&st.save_path!==path.parse(st.save_path).root){job.saveFolder=st.save_path;}
+     if(row.settings){job.seedRules={ratio:Number(row.settings.seed_ratio_limit)||0,minutes:Number(row.settings.seed_time_limit_minutes)||0};}
+     if(job.state!=="paused")job.state=st.paused?"paused":/^Checking/.test(job.engineState)?"checking":st.seeding?"seeding":st.metadata_ready?"downloading":"getting-metadata";
      if(st.error)job.error=cleanError(st.error);
      if(Array.isArray(row.files))job.files=row.files.slice(0,300);
      this.recordSpeed(job);this.changed();
-    }catch(e){job.error=cleanError(e.message);}
+     if(st.paused&&!job.streamOnly){peer.releasing=true;try{await peer.request("quit");}catch(e){job.error=cleanError(e.message);peer.shutdown();}finally{clearInterval(timer);if(this.peers.get(job.id)===peer)this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);job.speed=0;job.uploadSpeed=0;this.changed();this.pump();}}
+    }catch(e){if(this.peers.get(job.id)===peer){job.error=cleanError(e.message);this.changed();}}finally{polling=false;}
    },2500);
    timer.unref?.();peer.timer=timer;
   }catch(e){
@@ -459,7 +469,7 @@ class DVRCenter{
    job.state="cancelled";this.jobs=this.jobs.filter(j=>j!==job);this.speedHistory.delete(job.id);this.changed();this.pump();return this.list();
   }
   if(action==="pause"){
-   if(peer){await peer.request("pause");await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);job.state="paused";job.speed=0;}
+   if(peer){if(peer.releasing)throw Error("Transfer is already stopping");peer.releasing=true;try{await peer.request("pause");job.state="paused";await peer.request("quit");clearInterval(peer.timer);this.peers.delete(job.id);this.bandwidthApplied.delete(job.id);job.speed=0;job.uploadSpeed=0;}finally{peer.releasing=false;}}
    else if(job.streamOnly&&job.state==="queued"){job.state="paused";this.clearStreamCache(job.id);}
    else if(child){job.state="paused";child.kill("SIGINT");}
    else if(["queued","scheduled"].includes(job.state))job.state="paused";
@@ -467,7 +477,7 @@ class DVRCenter{
    this.changed();this.pump();return this.list();
   }
   if(["resume","retry"].includes(action)){
-   if(peer&&!peer.closed){await peer.request("resume");job.state="downloading";job.error="";this.changed();return this.list();}
+   if(peer&&!peer.closed){if(peer.releasing)throw Error("Transfer is still stopping; try again");await peer.request("resume");job.state="downloading";job.error="";this.changed();return this.list();}
    if(child)throw Error("Download is already active");
    if(!["paused","failed","cancelled","queued","scheduled","downloading"].includes(job.state))throw Error("Job cannot be restarted");
    job.state="queued";job.notBefore=0;job.retryCount=0;job.error="";this.changed();this.pump();return this.list();
@@ -495,7 +505,7 @@ class DVRCenter{
    job.manualSpeedLimits={down,up};this.bandwidthApplied.delete(job.id);
    this.applyBandwidth(job);this.changed();return this.list();
   }
-  if(action==="seed-rules")args=[Math.max(0,Number(value.ratio)||0),Math.max(0,Math.trunc(Number(value.minutes)||0))];
+  if(action==="seed-rules"){const ratio=Number(value.ratio),minutes=Number(value.minutes);if(!Number.isFinite(ratio)||ratio<0||ratio>10000||!Number.isInteger(minutes)||minutes<0||minutes>1000000)throw Error("Invalid seed limits");args=[ratio,minutes];}
   if(action==="tracker-add"||action==="tracker-remove"){
    if(!validTrackerURL(value?.url))throw Error("Use a valid HTTP, HTTPS or UDP tracker URL");
    args=[value.url];
@@ -503,13 +513,15 @@ class DVRCenter{
   const response=await peer.request(map[action],...args);
   if(action==="tracker-add"||action==="tracker-remove")return peer.request("trackers");
   if(action==="select-file")job.selectedFileIndex=args[0];
+  if(action==="seed-rules")job.seedRules={ratio:args[0],minutes:args[1]};
+  if(action==="file-priority"){const file=job.files?.find(f=>f.index===args[0]);if(file)file.priority=args[1];}
   if(action==="trackers"||action==="stream-start")return response;
   this.changed();return this.list();
  }
  close(){
   this.stopping=true;clearInterval(this.tickTimer);clearInterval(this.rssTimer);
   for(const [id,child] of this.processes){child.kill("SIGINT");const job=this.jobs.find(j=>j.id===id);if(job?.state==="downloading")job.state="queued";}
-  for(const [id,peer] of this.peers){clearInterval(peer.timer);peer.shutdown();const job=this.jobs.find(j=>j.id===id);if(job&&["downloading","getting-metadata","seeding"].includes(job.state))job.state="queued";}
+  for(const [id,peer] of this.peers){clearInterval(peer.timer);peer.shutdown();const job=this.jobs.find(j=>j.id===id);if(job&&["downloading","getting-metadata","seeding","checking"].includes(job.state))job.state="queued";}
   this.save();
  }
 }

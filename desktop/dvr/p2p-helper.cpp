@@ -47,7 +47,7 @@ static std::string files(const std::vector<P2PFileInfo>& list){
  std::ostringstream o;o<<'[';bool first=true;
  for(const auto& f:list){if(!first)o<<',';first=false;o<<"{\"index\":"<<f.index
  <<",\"path\":"<<quote(f.path)<<",\"size\":"<<f.size
- <<",\"video\":"<<(f.video?"true":"false")<<"}";}o<<']';return o.str();
+ <<",\"priority\":"<<f.priority<<",\"video\":"<<(f.video?"true":"false")<<"}";}o<<']';return o.str();
 }
 static std::string trackers(const std::vector<P2PTrackerInfo>& list){
  std::ostringstream o;o<<'[';bool first=true;

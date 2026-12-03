@@ -12,6 +12,7 @@ struct P2PFileInfo {
     std::string path;
     std::uint64_t size = 0;
     bool video = false;
+    int priority = -1;
 };
 
 struct P2PTrackerInfo {

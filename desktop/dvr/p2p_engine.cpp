@@ -519,9 +519,9 @@ P2PStatus P2PEngine::status() const {
         out.upload_rate = st.upload_payload_rate;
         out.download_limit = impl_->handle.download_limit();
         out.upload_limit = impl_->handle.upload_limit();
-        out.total_uploaded = st.total_upload;
-        out.total_downloaded = st.total_download;
-        out.share_ratio = st.total_download > 0 ? static_cast<double>(st.total_upload) / static_cast<double>(st.total_download) : 0.0;
+        out.share_ratio = st.all_time_download > 0 ? static_cast<double>(st.all_time_upload) / static_cast<double>(st.all_time_download) : 0.0;
+        out.total_uploaded = st.all_time_upload;
+        out.total_downloaded = st.all_time_download;
         out.peers = st.num_peers;
         out.seeds = st.num_seeds;
         out.known_peers = st.list_peers;
@@ -604,6 +604,7 @@ std::vector<P2PFileInfo> P2PEngine::files() const {
             item.path = storage.file_path(lt::file_index_t(i));
             item.size = static_cast<std::uint64_t>(storage.file_size(lt::file_index_t(i)));
             item.video = is_video_path(item.path);
+            item.priority = static_cast<int>(impl_->handle.file_priority(lt::file_index_t(i)));
             out.push_back(item);
         }
     } catch (const std::exception&) {}

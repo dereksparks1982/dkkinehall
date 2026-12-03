@@ -86,7 +86,7 @@ def register_magnet(install):
     desktop=Path.home()/".local/share/applications/dk-kinehall-magnet.desktop"
     desktop.parent.mkdir(parents=True,exist_ok=True)
     def quote(value):return '"'+str(value).replace('\\','\\\\').replace('"','\\"')+'"'
-    desktop.write_text("[Desktop Entry]\nType=Application\nName=DK Kinehall DVR\nExec="+quote(app)+" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/magnet;application/x-bittorrent;\nCategories=AudioVideo;\n")
+    desktop.write_text("[Desktop Entry]\nType=Application\nName=DK Kinehall DVR\nExec="+quote(app)+" %u\nIcon=dk-kinehall-faceted-transparent-v1\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/magnet;application/x-bittorrent;\nCategories=AudioVideo;\n")
     tool=shutil.which("xdg-mime")
     if tool:
         try:

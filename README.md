@@ -43,7 +43,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current development version: 1.84.0.** A production-ready release is not yet certified.
+**Current development version: 1.85.0.** A production-ready release is not yet certified.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 
@@ -68,3 +68,7 @@ Free for personal and business use. DK Softworks' original software may not be s
 ### Radio receivers
 
 The Radio sidebar contains My Radio and an AM/FM hardware receiver panel. Native FM uses a Linux V4L2 radio device, `v4l2-ctl`, matching Hauppauge/cx231xx ALSA capture and `arecord`. An optional compatible RTL-SDR receiver uses `rtl_fm` for FM or AM; medium-wave AM requires a receiver capable of that band. These optional hardware tools are detected, not silently installed. A DVB-only television frontend is not a radio receiver. Hardware reception is not yet certified on installed systems.
+
+### Library performance regression checks
+
+From the project checkout, run `node maintenance/test-library-performance.cjs`. This uses temporary synthetic video fixtures, not your media library. Installed playback and scrolling acceptance is separate.

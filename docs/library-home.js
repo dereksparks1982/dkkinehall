@@ -2246,13 +2246,13 @@ async function planScanMetadata(rows,prior,{full=false,now=Date.now(),isCancelle
   for(let j=0;j<batch.length;j++){const t=batch[j];if(scanMetadataDue({changed:t.changed,complete:t.verified&&present[j],at:t.row[t.field],now,full}))due.push(t);}
   await uiYield();
  }
- return due;
+ return isCancelled()?[]:due;
 }
 function journalTask(task){return {id:task.row.id,series:!!task.series,field:task.field,artId:task.id,size:task.row.size,modified:task.row.modified,nativePath:task.row.nativePath||null};}
 function sameJournalFile(task,row){return !!row&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived&&row.size===task.size&&row.modified===task.modified&&(row.nativePath||null)===task.nativePath;}
 async function runMetadataJournal(key,tasks,isCancelled,onProgress,{verify=false}={}){
  let job=await store.loadScanJournal(key);
- if(!job&&tasks.length)job=await store.beginScanJournal(key,tasks.map(journalTask));
+ if(!job&&tasks.length&&!isCancelled())job=await store.beginScanJournal(key,tasks.map(journalTask));
  if(!job)return {done:0,total:0,paused:false};
  let done=job.cursor;const total=job.tasks.length;
  onProgress(done,total);
@@ -2281,7 +2281,7 @@ async function runMetadataJournal(key,tasks,isCancelled,onProgress,{verify=false
 // Serialize preview writes. Coalesce small progress packets and publish
 // at most once per interval, avoiding a renderer rebuild per video.
 function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}){
- const pending=new Map(),committed=new Set();
+ const pending=new Map(),committed=new Set(),inFlight=new Set();
  const totals={added:0,updated:0};let timer=null,running=null,closed=false,failed=false,lastPublish=0;
  function schedule(){if(closed||failed||timer!==null||running||!pending.size)return;timer=setTimeout(()=>{timer=null;void drain(false);},interval);}
  async function drain(final){
@@ -2291,13 +2291,13 @@ function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}
    let dirty=false;
    do{
     const items=[...pending.values()].slice(0,batchSize);
-    for(const file of items)pending.delete(file.id);
+    for(const file of items){pending.delete(file.id);inFlight.add(file.id);}
     try{
      const result=await save({items,scopeRoots,preview:true,complete:false});
-     for(const file of items)committed.add(file.id);
+     for(const file of items){inFlight.delete(file.id);committed.add(file.id);}
      totals.added+=result.added||0;totals.updated+=result.updated||0;
      dirty=dirty||!!(result.added||result.updated);
-    }catch(_){failed=true;pending.clear();break;}
+    }catch(_){failed=true;pending.clear();inFlight.clear();break;}
    }while(final&&pending.size);
    if(dirty&&(!closed||final)&&Date.now()-lastPublish>=interval){
     lastPublish=Date.now();try{await publish();}catch(_){}
@@ -2306,7 +2306,7 @@ function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}
   try{await running;}finally{running=null;schedule();}
  }
  return {
-  add(items){if(closed||failed||!Array.isArray(items))return;for(const file of items)if(file?.id&&!committed.has(file.id))pending.set(file.id,file);schedule();},
+  add(items){if(closed||failed||!Array.isArray(items))return;for(const file of items)if(file?.id&&!committed.has(file.id)&&!inFlight.has(file.id))pending.set(file.id,file);schedule();},
   async finish(){closed=true;if(timer!==null){clearTimeout(timer);timer=null;}await drain(true);return {...totals,committed,failed};},
  };
 }
@@ -2401,7 +2401,7 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
       if(!cancelled&&manual&&navigator.onLine&&(!automatic||counts.added||counts.updated||await store.hasScanJournal("automatic"))){
         const eligibleRows=()=>store.entries().then(rows=>rows.filter(row=>row.source==="native"&&selectedRoots.has(row.nativeRoot)&&!store.excludedDiscovery(row)&&!row.missing&&!row.unavailable&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived));
         const candidates=(await eligibleRows()).filter(row=>!row.manualClassification&&!row.manualMatch&&!row.manualFields&&!row.verifiedClassification&&
-          (full||scanChanged(row,prior.get(row.id)))&&
+          (full||row.categoryPending||scanChanged(row,prior.get(row.id)))&&
           (row.kind==="tv"&&!Number(row.episode)||row.kind==="movie"&&window.DKMediaMetadata?.parseFilename(row.filename)?.type==="episode"));
         let lastCategoryProgress=0;
         for(let i=0;i<candidates.length&&!controller.signal.aborted&&navigator.onLine;i++){

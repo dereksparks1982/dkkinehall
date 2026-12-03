@@ -640,6 +640,7 @@ async function ingestNative(scan){
       movieDetails:validMovie?previous.movieDetails:null,
       movieProvider:validMovie?previous.movieProvider:null,
       metadataVerified:previous?.kind===info.kind&&Boolean(previous?.metadataVerified),
+      categoryPending:!!previous?.categoryPending||!previous||previous.nativePath!==file.nativePath||previous.size!==file.size||previous.modified!==file.modified||previous.fileNode!==(file.fileNode||null)||previous.volumeIdentity!==(file.volumeIdentity||null),
       id:file.id,source:"native",nativePath:file.nativePath,
       nativeRoot:file.root,sourceId:file.sourceId||null,volumeIdentity:file.volumeIdentity||null,filename:file.filename,relative:file.relative,
       size:file.size,modified:file.modified,fileNode:file.fileNode||null,missing:false,unavailable:false,libraryExcluded:false,scopeExcluded:false,resetArchived:false,
@@ -1178,7 +1179,7 @@ async function recordScanAttempt(snapshot,field,at){
  const db=await open();let saved=false;
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),req=table.get(snapshot.id);
-  req.onsuccess=()=>{const r=req.result;if(!r||r.userHidden||r.missing||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified)return;table.put({...r,[field]:at});saved=true;};
+  req.onsuccess=()=>{const r=req.result;if(!r||r.userHidden||r.missing||r.nativePath!==snapshot.nativePath||r.size!==snapshot.size||r.modified!==snapshot.modified)return;table.put({...r,[field]:at,...(field==="categoryScanAt"?{categoryPending:false}:{})});saved=true;};
   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error("Scan timestamp save failed"));
  });
  return saved;

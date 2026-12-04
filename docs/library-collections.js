@@ -160,5 +160,17 @@ function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){
 const radioHas=id=>radioIds().has(id);
 function radioToggle(id){if(!/^[a-f0-9]{16}$/.test(id))return false;const ids=radioIds();if(ids.has(id))ids.delete(id);else ids.add(id);try{localStorage.setItem(radioKey,JSON.stringify([...ids]));window.dispatchEvent(new Event("dk-radio-favorites-changed"));return true;}catch(_){return false;}}
 window.addEventListener("storage",e=>{if(e.key===radioKey)window.dispatchEvent(new Event("dk-radio-favorites-changed"));});
-window.DKCollections=Object.freeze({setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+const ratingsKey="dk-kinehall.library.personal-ratings.v1";
+function readRatings(){try{const r=JSON.parse(localStorage.getItem(ratingsKey)||"{}");return r&&typeof r==="object"&&!Array.isArray(r)?r:{};}catch(_){return {};}}
+function ratingKey(row){if(!row?.id)return "";return row.kind==="movie"?"film:"+(movieIdentity(row)||row.id):"episode:"+row.id;}
+function personalRating(row){const key=ratingKey(row),n=Number(readRatings()[key]);return Number.isInteger(n)&&n>=1&&n<=5?n:0;}
+function setPersonalRating(row,value){const key=ratingKey(row);if(!key||!Number.isInteger(value)||value<0||value>5)return false;const next=readRatings();if(value)next[key]=value;else delete next[key];try{localStorage.setItem(ratingsKey,JSON.stringify(next));return true;}catch(_){return false;}}
+function relatedMovies(row,rows,limit=8){
+ if(!row||row.kind!=="movie")return [];
+ const d=row.movieDetails||{},key=movieIdentity(row)||row.id,groupsFor=new Set(groupNames(row)),groupMembers=new Set(groups().filter(g=>groupsFor.has(g.name)).flatMap(g=>g.members)),names=a=>new Set(words(a).map(identityNorm)),cast=names(d.cast),directors=names(d.directors),genres=names(d.genres),year=Number(row.year)||0;
+ const overlaps=(a,b)=>[...a].filter(v=>b.has(v)).length,unique=new Map();
+ for(const r of rows||[]){if(!r||r.kind!=="movie"||r.id===row.id||r.userHidden||r.scopeExcluded||r.resetArchived||r.missing||r.unavailable)continue;const id=movieIdentity(r)||r.id;if(id===key)continue;const rd=r.movieDetails||{},sharedCast=overlaps(cast,names(rd.cast)),sharedDirectors=overlaps(directors,names(rd.directors)),sharedGenres=overlaps(genres,names(rd.genres)),sameCollection=groupMembers.has(r.id);const score=(sameCollection?20:0)+Math.min(3,sharedCast)*4+sharedDirectors*5+Math.min(3,sharedGenres)*2;if(!score)continue;const ry=Number(r.year)||0,reason=sameCollection?"Same collection":sharedDirectors?"Same director":sharedCast?"Shared cast":"Shared genres";const match={row:r,score:score+(year&&ry&&Math.abs(year-ry)<=10?1:0),reason};if(!unique.has(id)||unique.get(id).score<match.score)unique.set(id,match);}
+ return [...unique.values()].sort((a,b)=>b.score-a.score||String(a.row.title).localeCompare(String(b.row.title))).slice(0,Math.max(1,Math.min(24,Number(limit)||8)));
+}
+window.DKCollections=Object.freeze({personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

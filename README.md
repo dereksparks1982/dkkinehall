@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.164.0:** Plex-inspired local movie detail features: personal five-star ratings with clear/reset, version-aware rating identity, on-demand related movies based on shared local collection membership, director, cast and genres; no external recommendations or network requests. No Home layout changes. Native acceptance pending.
+
 - **1.163.0:** Movie-card Watch Trailer context action, poster remains visible until an eligible direct trailer actually plays, muted direct hover trailers, manual trailer playback with audio and verified YouTube link fallback. Parallel trailer identity/Apple lookup and classic-film spelling normalization. Disabled unreliable local-file YouTube iframe playback pending compliant desktop client identity configuration; YouTube-only titles do not autoplay on hover. No Home layout changes. Native acceptance pending.
 
 - **1.162.0:** Owner-requested Home tile and layout locking: persistent global lock per layout, individual lock protection for move/resize/reset/unpin, layout edit actions hidden while locked. Preserve existing tile geometry and notification rules. Correct common Abbott and Costello spelling variations in movie lookup without changing source filenames. Native acceptance pending.
@@ -181,7 +183,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.163.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.164.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

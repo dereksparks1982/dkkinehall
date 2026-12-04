@@ -1986,3 +1986,6 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 .dk-movie-watch-options{margin:12px 0}.dk-movie-watch-options summary{cursor:pointer;font-weight:bold}
 
 .dk-cinema-trailer-hover.dk-trailer-playing{visibility:visible}
+
+/* Library movie details only; no dashboard styling. */
+.dk-personal-movie-panel,.dk-related-movies{margin:12px 0}.dk-personal-rating{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.dk-personal-rating [data-rating]{color:#ffc400;font-size:20px;min-width:32px}.dk-related-movie-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}.dk-related-movie{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal}.dk-related-movie .helper{margin:4px 0 0}

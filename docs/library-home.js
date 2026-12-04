@@ -1677,6 +1677,21 @@ function mediaDetailActions(dialog,row){
  }
  return actions;
 }
+function personalMoviePanel(row){
+ const api=window.DKCollections,section=create("section","dk-personal-movie-panel");if(!api?.personalRating)return section;
+ const heading=create("h3",null,"Your rating"),line=create("div","dk-personal-rating"),note=create("span","helper");line.setAttribute("role","group");line.setAttribute("aria-label","Your personal movie rating");
+ const refresh=()=>{const value=api.personalRating(row);for(const b of line.querySelectorAll("[data-rating]")){const n=Number(b.dataset.rating);b.textContent=n<=value?"★":"☆";b.setAttribute("aria-pressed",String(n===value));}note.textContent=value?value+" / 5":"Not rated";};
+ for(let n=1;n<=5;n++){const b=create("button","btn small","☆");b.type="button";b.dataset.rating=String(n);b.setAttribute("aria-label","Rate "+n+" out of 5");b.onclick=()=>{if(api.setPersonalRating(row,n))refresh();};line.append(b);}
+ const clear=create("button","btn small","Clear");clear.type="button";clear.onclick=()=>{if(api.setPersonalRating(row,0))refresh();};line.append(clear,note);section.append(heading,line);refresh();return section;
+}
+function relatedMoviePanel(dialog,row){
+ const section=create("details","dk-related-movies"),summary=create("summary",null,"Related movies in your library");section.append(summary);
+ section.addEventListener("toggle",()=>{if(!section.open||section.dataset.loaded)return;section.dataset.loaded="1";const rows=window.DKCollections?.relatedMovies?.(row,all,8)||[];
+ if(!rows.length){section.append(create("p","helper","No matching local movies yet."));return;}
+ const list=create("div","dk-related-movie-list");
+ for(const entry of rows){const movie=entry.row,button=create("button","btn dk-related-movie"),title=create("strong",null,movie.title+(movie.year?" ("+movie.year+")":"")),reason=create("span","helper",entry.reason);button.type="button";button.append(title,reason);button.onclick=()=>void showMovieDetails(catalogueItem(movie.id)||movie,false);list.append(button);}section.append(list);
+ });return section;
+}
 function displayMovieDetails(row){
   const d=$("movieDetailsDialog");
   const data=row.movieDetails||{};
@@ -1690,6 +1705,7 @@ function displayMovieDetails(row){
   $("movieDetailsTitle").textContent=localized(row,"title",row.title)+(row.year?" ("+row.year+")":"");
   $("movieDetailsDescription").textContent=localized(row,"description",data.description)||say("No description available.","Описание недоступно.");
   const list=$("movieDetailsFields");list.replaceChildren();
+  if(changed||!d.querySelector(".dk-personal-movie-panel")){d.querySelector(".dk-personal-movie-panel")?.remove();d.querySelector(".dk-related-movies")?.remove();list.after(personalMoviePanel(row),relatedMoviePanel(d,row));}
   const add=(label,value)=>{if(value){list.append(create("dt",null,label),create("dd",null,value));}};
   const addLinks=(label,kind,values)=>{
     if(!window.DKCollections||!Array.isArray(values)||!values.length){add(label,values?.join(", "));return;}

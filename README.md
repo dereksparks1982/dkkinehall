@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.134.0:** Six Home layout presets (All-in-One, Classic Metro, Media Dashboard, Uniform Grid, Compact List and Custom Layout), independent saved profiles, fit-to-window, spacing, preset and factory resets. Windows and Library have explicit routes. Radio uses the audio decode path, distinct buffering text and white selection/green confirmed-playing highlights. Native visual and playback acceptance pending.
+
 - **1.133.0:** Home layout editing is explicit, with a visible full reset, individual tile reset, undo, floating pointer previews and animated grid displacement. Continue Watching resumes directly; Up Next retains its information card. Radio has a persistent Home autoplay preference, on by default. Native visual and playback acceptance pending.
 
 - **1.132.0:** Public application name is now DK Media Window, formerly DK Kinehall; the approved gold icon, Windows workspace, existing installation/executable, repository, application IDs and data remain compatible. Each rotating tile owns an independent timer: most 24–48 seconds, Discover 35–60 seconds, Continue Watching 10 seconds in shelf order, live television 90 seconds of playback, Player snapshots 4 seconds. Small previous/next controls appear on hover or keyboard focus, with bounded history and no layout changes. Live TV can revisit recent channels; Player remains a live snapshot rather than a slideshow. Native visual/playback acceptance pending.

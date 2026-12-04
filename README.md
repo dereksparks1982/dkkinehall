@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.162.0:** Owner-requested Home tile and layout locking: persistent global lock per layout, individual lock protection for move/resize/reset/unpin, layout edit actions hidden while locked. Preserve existing tile geometry and notification rules. Correct common Abbott and Costello spelling variations in movie lookup without changing source filenames. Native acceptance pending.
+
 - **1.161.1 rollback:** Restores v1.159.0 sources before the Chromecast expansion. Scan notifications including errors and inline scan issues are hidden unless enabled in the Diagnostic Centre. Scan history retained. No saved tile layout changes. Native acceptance pending.
 
 - **1.159.0:** DVR Centre responsiveness and fault tolerance: update transfer rows in place, preserve selection and reduce table rebuilds, continue showing last known data if one status service fails, refresh transfer progress while editing inspector settings, coalesce burst notifications, and retry a forced refresh after an in-flight request. Native acceptance pending; transfer engines and recording files unchanged.
@@ -177,7 +179,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.161.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.162.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

@@ -32,7 +32,7 @@
    return String(value||"").normalize("NFKD")
      .replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ")
      .replace(/['’]/g,"").replace(/[^a-zA-Z0-9\u0400-\u04ff]+/g," ")
-     .toLowerCase().replace(/\s+/g," ").trim();
+     .toLowerCase().replace(/\s+/g," ").trim().replace(/\babbot{1,2}\s+and\s+costell?o\b/g,"abbott and costello");
  }
  function cleanTitle(name){
    return String(name||"").replace(/[\\/]/g," ").replace(/\.(?:mp4|m4v|mov|mkv|avi|webm|ogv|ts|mts|m2ts|mpeg|mpg|m2v|mxf|vob|wmv|asf|flv|f4v|3gp|3g2|dv|divx|rm|rmvb|mpv|nut)$/i,"")
@@ -100,6 +100,7 @@
    const year=trailing?Number(trailing[2]):leading?Number(leading[1]):null;
    // Exact known title; repair the legacy missing-word alias only for 1974.
    // Never remove individual words from a movie title as release tags.
+   title=title.replace(/\bAbbot{1,2}\s*(?:and|&)\s*Costell?o\b/gi,"Abbott and Costello");
    const normalized=normalize(title);
    if((!year||year===1974)&&normalized==="the man with the golden gun"||
       year===1974&&normalized==="the with the golden gun")

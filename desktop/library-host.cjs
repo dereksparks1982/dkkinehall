@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.149.0";
+const VERSION="1.150.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1282,6 +1282,7 @@ function serveAtsc(req,res,entry,token){
 
 async function serveNetwork(req,res){
   if((req.url||"").startsWith("/metro-preview/"))return serveMetroPreview(req,res);
+  if((req.url||"").startsWith("/metro-tile/"))return serveMetroTile(req,res);
   if((req.url||"").startsWith("/voiceover/"))return serveVoiceover(req,res);
   if(serveBuffer(req,res))return;
   const root=/^\/media\/([a-f0-9]{48})(?:\.m3u8|\.webm)?$/.exec(req.url||"");
@@ -1878,7 +1879,24 @@ function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
 // One muted, low-resolution preview, isolated from Player and recording state.
 let metroPreview=null,metroPreviewEpoch=0;
-function previewAudio(p,on){if(!p)return false;if(on){if(!installedWindow())return true;if(!p.duck){p.duck={contents:player.webContents,muted:player.webContents.isAudioMuted()};player.webContents.setAudioMuted(true);}}else if(p.duck){try{if(!p.duck.contents.isDestroyed())p.duck.contents.setAudioMuted(p.duck.muted);}catch(_){}p.duck=null;}return true;}
+let previewDuck=null;
+function previewAudio(p,on){if(!p)return false;
+ if(on){if(previewDuck?.owner===p)return true;if(previewDuck)previewAudio(previewDuck.owner,false);if(!installedWindow())return true;const contents=player.webContents;previewDuck={owner:p,contents,muted:contents.isAudioMuted()};contents.setAudioMuted(true);return true;}
+ if(previewDuck?.owner===p){const old=previewDuck;previewDuck=null;try{if(!old.contents.isDestroyed())old.contents.setAudioMuted(old.muted);}catch(_){}}
+ return true;
+}
+const metroTileGrants=new Map();
+function closeMetroTile(token){const p=metroTileGrants.get(token);if(!p)return false;metroTileGrants.delete(token);previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGTERM");}catch(_){}p.response?.destroy();if(p.grant)dropTVGrant(p.grant.token);return true;}
+function serveMetroTile(req,res){
+ const token=/^\/metro-tile\/([a-f0-9]{48})$/.exec(req.url||"")?.[1],p=token&&metroTileGrants.get(token);
+ if(!p||!["GET","HEAD"].includes(req.method)||p.child)return res.writeHead(404).end();
+ const headers={"Content-Type":p.radio?"audio/webm":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"none"};
+ if(req.method==="HEAD")return res.writeHead(200,headers).end();
+ const args=p.radio?["-protocol_whitelist","http,tcp","-rw_timeout","12000000","-i",p.grant.src,"-map","0:a:0","-vn","-c:a","libopus","-b:a","96k"]:["-protocol_whitelist","file","-ss",String(p.position),"-re","-i",p.target,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-g","15","-b:v","500k","-c:a","libopus","-b:a","64k"];
+ let child;try{child=spawn(tvDecoder(),["-nostdin","-hide_banner","-loglevel","error",...args,"-ac","2","-f","webm","-live","1","-cluster_time_limit","500","-flush_packets","1","pipe:1"],{env:tvCodecEnv(),shell:false,stdio:["ignore","pipe","pipe"]});}catch(_){res.writeHead(503).end();closeMetroTile(token);return;}
+ p.child=child;p.response=res;res.writeHead(200,headers);child.stderr.resume();child.stdout.pipe(res);
+ child.once("error",()=>closeMetroTile(token));child.once("close",()=>{if(metroTileGrants.get(token)===p){p.response=null;closeMetroTile(token);}});res.once("close",()=>closeMetroTile(token));
+}
 function stopMetroPreview(){
  metroPreviewEpoch++;const p=metroPreview;metroPreview=null;if(!p)return;
  previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGKILL");}catch(_){}p.response?.destroy();dropTVGrant(p.grant.token);
@@ -1902,7 +1920,7 @@ function dropTVGrant(token){
  if(e?.torrentJobId&&dvrDownloads)
   void dvrDownloads.handle("remove",{id:e.torrentJobId}).catch(()=>{});
 }
-function stopTVJobs(){stopMetroPreview();endAtscRecording(null,"Kinehall closing");dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
+function stopTVJobs(){for(const token of metroTileGrants.keys())closeMetroTile(token);stopMetroPreview();endAtscRecording(null,"Kinehall closing");dvrStopping=true;clearInterval(dvrTimer);dvrTimer=null;if(dvrChild)try{dvrChild.kill("SIGINT");}catch(_){}stopBuffer();}
 function newDVRJob(row){
  const s=getDVR(),url=tvURL(row?.url),start=Number(row?.start),end=Number(row?.end),now=Date.now()/1000;
  if(!s.folder||!url||!Number.isFinite(start)||!Number.isFinite(end)||end<=Math.max(now,start)||end-start>8*3600||start>now+30*86400)throw Error("Invalid recording schedule or no destination");
@@ -5747,7 +5765,7 @@ function showPage(page,remember=true){
    for(const [token,entry] of networkGrants)
     if(entry.torrentJobId)dropTVGrant(token);
   }
-  if(page==="player"){stopMetroPreview();stopTVBackground();}
+  if(page==="player"){for(const token of metroTileGrants.keys())closeMetroTile(token);stopMetroPreview();stopTVBackground();}
   if(remember)recordNavigation(page);
   if(installedWindow()){
     resizePlayer();
@@ -6408,10 +6426,30 @@ function install(originalWindow,originalPlayer){
     const work=(async()=>{await radioAcquire();let art="";const asset=radioAsset(c);if(asset){try{art=await directRadioArt(asset);}catch(_){}}if(art){radioWikiCache.set(c.id,{at:Date.now(),art});return radioWikiCached(c);}try{const url=new URL("https://"+info.host+"/api.php");url.search=new URLSearchParams({action:"query",format:"json",redirects:"1",prop:"pageimages",piprop:"thumbnail|name",pithumbsize:"320",titles:info.title}).toString();const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);try{const {reply}=await followStream(url.href,null,{signal:ctl.signal,timeout:8000});if(reply.statusCode!==200){reply.destroy();throw Error("Wiki unavailable");}const result=JSON.parse((await boundedBody(reply,256*1024)).toString("utf8"));const page=Object.values(result.query?.pages||{})[0],src=page?.thumbnail?.source;if(!src||!page.pageimage)throw Error("No station artwork");const imageURL=new URL(src);if(imageURL.protocol!=="https:"||!["static.wikia.nocookie.net","static.wikia.com","vignette.wikia.nocookie.net"].includes(imageURL.hostname))throw Error("Unexpected image host");const data=await liveResource(imageURL.href,"logo");if(!/^image\/(png|jpeg|webp|gif)$/.test(data.mime))throw Error("Unsupported artwork");if(data.mime==="image/webp"&&data.base64.length<390000){const bytes=Buffer.from(data.base64,"base64");if(bytes.length>=16&&bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP"){art="data:image/webp;base64,"+data.base64;}}if(!art){let image=nativeImage.createFromBuffer(Buffer.from(data.base64,"base64"));if(image.isEmpty())throw Error("Invalid artwork");const size=image.getSize(),ratio=Math.min(1,256/Math.max(size.width,size.height));image=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio))});const png=image.toPNG();if(png.length>290000)throw Error("Artwork too large");art="data:image/png;base64,"+png.toString("base64");}}finally{clearTimeout(timer);}}catch(_){}radioWikiCache.set(c.id,{at:Date.now(),art});while(radioWikiCache.size>128)radioWikiCache.delete(radioWikiCache.keys().next().value);return radioWikiCached(c);})().finally(()=>{radioRelease();radioWikiPending.delete(c.id);});radioWikiPending.set(c.id,work);return work;};
   virtualTV.startRadioMonitor();
   app.once("before-quit",()=>virtualTV.close());
+  ipcMain.handle("dk-library:metro-tile-media",async(event,action,row)=>{
+    if(!allowed(event))throw Error("Tile media request rejected");
+    if(action==="close")return closeMetroTile(row?.token);
+    if(action==="audio"){const p=metroTileGrants.get(row?.token);return activePage==="library"&&!!p&&previewAudio(p,row.on===true);}
+    if(activePage!=="library"||!["resume","radio"].includes(action))throw Error("Tile preview unavailable");
+    for(const [token,p] of metroTileGrants)if(p.kind===action)closeMetroTile(token);
+    const token=randomBytes(24).toString("hex"),port=await startNetworkProxy();let p={kind:action,radio:action==="radio",timer:null};
+    if(action==="resume"){
+      const checked=await native.checkVideo(String(row?.id||""),String(row?.path||""));p.target=checked.target;p.position=Math.max(0,Math.min(86400,Number(row?.position)||0));
+    }else{
+      const channel=virtualTV.channels.find(c=>c.id===row?.id&&c.kind==="radio");if(!channel)throw Error("Unknown radio station");
+      const station=await virtualTV.tuningRow(channel);if(!station.count||station.offAir)throw Error("Radio station off air");
+      const grantToken=randomBytes(24).toString("hex");networkGrants.set(grantToken,{virtual:station.url,virtualId:station.id,clients:new Set()});p.grant={token:grantToken,src:"http://127.0.0.1:"+port+"/media/"+grantToken};
+    }
+    if(activePage!=="library"){if(p.grant)dropTVGrant(p.grant.token);throw Error("Tile preview cancelled");}
+    for(const [old,x] of metroTileGrants)if(x.kind===action)closeMetroTile(old);
+    p.timer=setTimeout(()=>closeMetroTile(token),action==="radio"?10*60*1000:6*60*60*1000);p.timer.unref?.();metroTileGrants.set(token,p);
+    return {token,src:"http://127.0.0.1:"+port+"/metro-tile/"+token,offset:p.position||0};
+  });
   ipcMain.handle("dk-live-tv:metro-preview",async(event,action,row)=>{
     if(!allowed(event))throw Error("Preview request rejected");
     if(action==="stop"){stopMetroPreview();return true;}
     if(action==="audio"){if(activePage!=="library"||row?.token!==metroPreview?.token)return false;return previewAudio(metroPreview,row.on===true);}
+    if(action==="programme"){if(activePage!=="library"||row?.token!==metroPreview?.token)return null;return virtualTV.currentProgramme(metroPreview.grant.token); }
     if(action!=="start"||activePage!=="library")throw Error("Preview unavailable");
     stopMetroPreview();const epoch=metroPreviewEpoch;let grant=null;
     try{

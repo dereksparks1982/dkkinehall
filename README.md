@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.150.0:** Continue Watching dashboard tile plays the selected indexed video from saved progress, records actual decoded playback time, and saves before opening the Player. Radio tiles audition the displayed station on hover. Local My TV previews and Player ask after 60 seconds of observed playback whether to add the indexed programme to Continue Watching. Up Next unchanged. Native media, audio and progress acceptance pending; Player live video remains a snapshot preview at this stage.
+
 - **1.149.0:** My TV fast WebM now shares one encoder per channel with a bounded keyframe-aligned join buffer and a 15-second idle handover grace. Clicking a live preview opens the full Player; the ordinary guide navigation remains available. Selected-station tuning reuses the published schedule rather than generating every guide entry. Upcoming duration checks reuse the existing probe queue. Native playback, latency and exact continuity require acceptance testing; original-codec direct copy and full next-programme prefetch remain pending.
 
 - **1.148.0:** Fill Window uses independent horizontal and vertical tile sizing; proportional and manual sizing remain selectable without rearranging saved layouts. Live TV tile hover audio fades in, temporarily mutes the main player and restores it on exit. My TV gets a single-pass VP8/Opus WebM fast route for preview and Player with existing MPEG-TS compatibility fallback, and reuses valid scheduled programme data for tuning. Local performance and playback acceptance pending. Shared encoder handover, original codec direct-copy and seamless next-programme prefetch remain future work.

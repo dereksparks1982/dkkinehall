@@ -21,6 +21,7 @@ const nativeLibrary=Object.freeze({
   guidePlayer:bounds=>libIpc.invoke("dk-live-tv:guide-player",bounds),
   metroStopPlaying:()=>libIpc.invoke("dk-library:metro-stop-playing"),
   metroTVPreview:(action,row=null)=>libIpc.invoke("dk-live-tv:metro-preview",String(action),row),
+  metroTileMedia:(action,row=null)=>libIpc.invoke("dk-library:metro-tile-media",String(action),row),
   radioWheel:(action,value=null)=>libIpc.invoke("dk-live-tv:radio-wheel",String(action),value),
   liveTvLocalTuners:()=>libIpc.invoke("dk-live-tv:local-tuners"),
   liveTvAtscStatus:()=>libIpc.invoke("dk-live-tv:atsc-status"),

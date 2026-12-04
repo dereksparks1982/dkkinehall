@@ -1,0 +1,8 @@
+
+.dk-resume-preview-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111;pointer-events:none;z-index:0}
+.dk-resume-preview-video:not(video){display:none}
+.dk-resume-preview-playing>.dk-exp-icon{opacity:0}
+.dk-resume-preview-playing>.dk-metro-copy{position:relative;z-index:2}
+.dk-live-resume-prompt{position:fixed;z-index:2147483640;top:16px;left:50%;transform:translateX(-50%);max-width:min(92vw,580px);display:flex;align-items:center;gap:10px;padding:12px;background:#242424;color:white;border:1px solid #d8c846;box-shadow:0 5px 20px #0009;font:600 14px sans-serif}
+.dk-live-resume-prompt button{padding:6px 12px;white-space:nowrap;color:#fff;background:#343434;border:1px solid #777;cursor:pointer}
+.dk-live-resume-prompt button:first-of-type{background:#236bba}

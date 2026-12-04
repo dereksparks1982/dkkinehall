@@ -1,3 +1,7 @@
+## 1.150.0: Interactive media tiles and TV viewing history
+
+- Continue Watching tile playback with real progress, radio station hover audio, My TV 60-second opt-in prompt. Up Next unchanged. Native acceptance pending; continuous Player tile video not yet implemented.
+
 ## 1.149.0: Shared My TV channel streams
 
 - One fast WebM producer per active channel, bounded keyframe-aligned joins, idle handover grace, full Player tile navigation and targeted schedule lookup. Native verification pending; original-codec Direct Play and full prefetch remain pending.

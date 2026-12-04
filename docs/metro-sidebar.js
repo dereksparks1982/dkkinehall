@@ -136,7 +136,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;
   const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="dkNavLibrary"||id==="showPlayer")return;
   if(id==="libraryLiveTV"&&preview?.ready){const row=preview.row;e.preventDefault();e.stopImmediatePropagation();stopPreview();void window.DKLiveTV?.playMetroTV(row);return;}
-  const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();openMedia(item.selection,id);}
+  const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();if(id==="libraryRadio")void window.DKMetroMediaPreview.open(b,()=>openMedia(item.selection,id));else openMedia(item.selection,id);}
  },true);
  side.addEventListener("contextmenu",e=>{if(!e.target.closest("button"))openMenu(e,null);});
  document.addEventListener("pointerdown",e=>{if(menu&&!menu.contains(e.target))close();},true);
@@ -156,7 +156,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  const delay=id=>id==="showPlayer"?4000:window.DKExperimental?.intervalFor?.(id)||30000;
  function clearFace(id){
   const b=byId.get(id),old=faces.get(id);if(old?.url)URL.revokeObjectURL(old.url);
-  old?.node?.remove();old?.caption?.remove();faces.delete(id);syncFavorite(id);b?.classList.remove("dk-sidebar-live-face","dk-sidebar-live-radio");
+  void window.DKMetroMediaPreview?.clear(b);old?.node?.remove();old?.caption?.remove();faces.delete(id);syncFavorite(id);b?.classList.remove("dk-sidebar-live-face","dk-sidebar-live-radio");
   if(b){const label=b.querySelector(".dk-cinema-nav-label")?.textContent||id;b.title=label;b.setAttribute("aria-label",label);}
  }
  function setFace(id,item){
@@ -165,7 +165,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   let url="";if(item.blob instanceof Blob){url=URL.createObjectURL(item.blob);art.className="dk-sidebar-live-art";art.alt="";art.draggable=false;art.src=url;b.prepend(art);}
   b.append(caption);b.classList.add("dk-sidebar-live-face");b.classList.toggle("dk-sidebar-live-radio",id==="libraryRadio"||item.selection.radio===true);
   b.title=(b.querySelector(".dk-cinema-nav-label")?.textContent||id)+" · "+caption.textContent;b.setAttribute("aria-label",b.title);
-  faces.set(id,{item,url,node:url?art:null,caption});syncArrows(id);syncFavorite(id);
+  faces.set(id,{item,url,node:url?art:null,caption});window.DKMetroMediaPreview?.attach(b,id,item);syncArrows(id);syncFavorite(id);
  }
  function syncArrows(id){
   const a=arrows.get(id);if(!a)return;const h=histories.get(id),available=id==="libraryLiveTV"?previewIndex>0:!!h&&h.index>0;

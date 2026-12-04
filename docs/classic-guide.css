@@ -131,3 +131,9 @@ html.dk-standalone #liveTvPanel .dk-classic-cell{overflow-wrap:normal;word-break
 #liveTvPanel:not(.dk-radio-page) .dk-classic-row{--dk-guide-row:96px;--dk-guide-logo-w:120px;--dk-guide-logo-h:72px}
 #liveTvPanel:not(.dk-radio-page) .dk-classic-logo:has(svg){border-radius:0;background:transparent}
 @container(max-width:680px){#liveTvPanel:not(.dk-radio-page) .dk-classic-row{--dk-guide-logo-w:76px;--dk-guide-logo-h:48px;--dk-guide-row:88px}#liveTvPanel:not(.dk-radio-page) .dk-classic-details{flex-wrap:wrap}}
+
+/* Full-row selection and a distinct live playback marker. */
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected{position:relative;outline:3px solid #fff!important;outline-offset:-3px;z-index:1}
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected :is(.dk-classic-station,.dk-classic-cell){background:#50545d!important;color:white!important}
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected .dk-classic-focused{box-shadow:inset 0 0 0 2px #fff!important;background:#656b75!important}
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-playing .dk-classic-station{box-shadow:inset 5px 0 #56e98b!important}

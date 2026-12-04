@@ -339,12 +339,17 @@ function seedHash(value){
 // Extend all channels in chronological order, avoiding overlap with any
 // already scheduled matching programme, including a different file copy.
 // If a channel has no conflict-free choice, keep it on air rather than stall.
-function radioPlan(channel,pool,start,end,hash,keyFn){
+function radioPlan(channel,pool,start,end,hash,keyFn,previous=[],now=start){
  const ranks=new Map((channel.rotation?.ids||[]).map((id,i)=>[id,i]));
  const order=pool.filter(x=>Number.isFinite(x.seconds)&&x.seconds>0).map(item=>({item,hash:hash(channel.id+":"+item.path)})).sort((a,b)=>channel.rotation?.order==="sequential"?((ranks.get(a.item.id)??Infinity)-(ranks.get(b.item.id)??Infinity)||String(a.item.series||a.item.title).localeCompare(String(b.item.series||b.item.title))||(a.item.season||0)-(b.item.season||0)||(a.item.episode||0)-(b.item.episode||0)||(a.item.year||0)-(b.item.year||0)||a.hash-b.hash):a.hash-b.hash||a.item.path.localeCompare(b.item.path)).map(x=>x.item);
  const total=order.reduce((n,x)=>n+Math.ceil(x.seconds),0);if(!total)return [];
- // A stable station-specific phase against UTC: no process-start anchor.
- let offset=((Math.floor(start)+hash(channel.id))%total+total)%total,at=Math.floor(start),i=0;
+ // A stable station-specific UTC phase for a new station. On subsequent
+ // schedules preserve the current broadcast's original start through duration
+ // corrections and inventory changes instead of rephasing by the new total.
+ const anchor=Array.isArray(previous)?previous.find(row=>row.start<=now&&now<row.end):null;
+ const anchorIndex=anchor?order.findIndex(item=>item.path===anchor.path&&item.mtime===anchor.mtime):-1;
+ const phase=anchorIndex>=0?order.slice(0,anchorIndex).reduce((n,item)=>n+Math.ceil(item.seconds),0)+Math.floor(start)-anchor.start:Math.floor(start)+hash(channel.id);
+ let offset=((phase%total)+total)%total,at=Math.floor(start),i=0;
  while(offset>=Math.ceil(order[i].seconds)){offset-=Math.ceil(order[i].seconds);i++;}
  at-=offset;const rows=[];
  while(at<end&&rows.length<60000){const item=order[i],finish=at+Math.ceil(item.seconds);rows.push({path:item.path,mtime:item.mtime,start:at,end:finish,key:keyFn(item),estimated:!!item.estimated});at=finish;i=(i+1)%order.length;}
@@ -804,7 +809,7 @@ class VirtualTV{
   // Keep enough history for the guide, plus a stable future schedule.
   const start=Math.floor(now/3600)*3600-2*3600,end=Math.floor(now/3600)*3600+26*3600;
   const plans=planSchedules(channels.filter(c=>c.kind!=="radio"),pools,this.schedules,start,end);
-  for(const c of channels.filter(c=>c.kind==="radio"))plans[c.id]=radioPlan(c,pools.get(c.id)||[],start,end,seedHash,programmeKey);
+  for(const c of channels.filter(c=>c.kind==="radio"))plans[c.id]=radioPlan(c,pools.get(c.id)||[],start,end,seedHash,programmeKey,this.schedules[c.id]||[],now);
   const next=Object.fromEntries(this.channels.map(c=>[c.id,plans[c.id]??this.schedules[c.id]??[]]));
   const before=JSON.stringify(this.schedules),after=JSON.stringify(next);
   this.schedules=next;

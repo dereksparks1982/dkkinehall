@@ -128,6 +128,7 @@ const nativeLibrary=Object.freeze({
   cancelTranslation:()=>libIpc.invoke("dk-library:cancel-translation"),
   onTranslationProgress:callback=>subscribe("dk-library:translation-progress",callback),
   jellyfinPower:enabled=>libIpc.invoke("dk-library:jellyfin-power",enabled===true),
+  openCinemaLink:url=>libIpc.invoke("dk-library:cinema-link",String(url)),
   metadataRequest:(url,kind)=>libIpc.invoke("dk-library:metadata-request",String(url),String(kind)),
   onLibrarySelection:callback=>subscribe("dk-library:selection",callback),
   requestScan:()=>libIpc.invoke("dk-library:request-scan"),

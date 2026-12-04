@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.151.0";
+const VERSION="1.152.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -3884,6 +3884,7 @@ async function metadataRequest(raw,kind){
   const json=kind==="json"&&(
     approvedCinemetaCatalog(url)||
     (h==="v3-cinemeta.strem.io"&&/^\/meta\/(?:movie|series)\/tt\d{6,11}\.json$/.test(url.pathname)&&!url.search)||
+    (h==="watchhub-us.strem.io"&&!url.search&&!url.hash&&/^\/stream\/(?:movie\/tt\d{7,10}|series\/tt\d{7,10}:\d{1,3}:\d{1,4})\.json$/.test(url.pathname))||
     (h==="itunes.apple.com"&&url.pathname==="/search")||
     (h==="api.tvmaze.com"&&(/^\/search\/shows$/.test(url.pathname)||/^\/shows\/\d+(?:\/episodes)?$/.test(url.pathname))));
   const archiveImage=u=>["https://upload.wikimedia.org/wikipedia/commons/2/29/Burlesque_on_Carmen_poster.jpg","https://artworks.thetvdb.com/banners/movies/97060/posters/97060.jpg"].includes(u.href);
@@ -6989,6 +6990,13 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:viewer-preview",(event,action)=>{if(!allowed(event)||activePage!=="library")throw Error("Viewer request rejected");return viewerPreview(action);});
   ipcMain.handle("dk-library:viewer-catalog",(event,rows)=>{if(!allowed(event))throw Error("Viewer catalog request rejected");return viewerPublish(rows);});
   ipcMain.handle("dk-library:jellyfin-power",(event,enabled)=>{if(!allowed(event))throw Error("Server control rejected");return jfSetPower(enabled);});
+  ipcMain.handle("dk-library:cinema-link",async(event,raw)=>{
+    if(!allowed(event)||activePage!=="library"||typeof raw!=="string"||raw.length>4096)throw Error("Cinema link rejected");
+    const url=new URL(raw);
+    const domains=["justwatch.com","youtube.com","youtu.be","netflix.com","disneyplus.com","paramountplus.com","amazon.com","primevideo.com","hulu.com","max.com","hbomax.com","apple.com","peacocktv.com","tubitv.com","pluto.tv","roku.com","starz.com","britbox.com","mubi.com","crunchyroll.com","fandango.com","vudu.com","google.com","microsoft.com","plex.tv","amcplus.com","kanopy.com","hoopladigital.com","criterionchannel.com","shudder.com","sundancenow.com","acorn.tv","rakuten.tv","imdb.com","wikipedia.org","archive.org","loc.gov","fubo.tv","sling.com","philo.com"];
+    if(url.protocol!=="https:"||url.username||url.password||url.port||!domains.some(d=>url.hostname===d||url.hostname.endsWith("."+d)))throw Error("Cinema destination rejected");
+    await shell.openExternal(url.href);return true;
+  });
   ipcMain.handle("dk-library:metadata-request",(event,url,kind)=>{
     if(!allowed(event)&&!(onlyPlayer(event)&&kind==="json"&&(url==="dk-jellyfin://catalog/status"||/^https:\/\/(?:v3-cinemeta\.strem\.io|cinemeta-catalogs\.strem\.io|api\.tvmaze\.com)\//.test(url))))throw Error("Metadata request rejected");
     return metadataRequest(url,kind);

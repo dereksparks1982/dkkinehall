@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.152.1";
+const VERSION="1.152.2";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1329,7 +1329,14 @@ async function serveNetwork(req,res){
     const fast=(req.url||"").endsWith(".webm")&&!!entry.virtualId;const target=new URL(entry.virtual);if(fast)target.searchParams.set("format","webm");
     const upstream=netHTTP.request(target,{method:req.method,agent:false,headers:{"X-DK-Virtual-Token":token}},reply=>{
       if(reply.statusCode!==200){entry.failure=reply.statusCode===404||reply.statusCode===410?"offline":"upstream";reply.destroy();return fail(502);}
-      res.writeHead(200,{"Content-Type":fast?(virtualTV.channels.find(c=>c.id===entry.virtualId)?.kind==="radio"?"audio/webm":"video/webm"):"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+      // The owned virtual-TV server already knows the actual encoded format.
+      // Never consult install()-scoped channel state from this HTTP callback.
+      if(res.destroyed||res.writableEnded){reply.destroy();return;}
+      const mime=String(reply.headers?.["content-type"]||"").split(";")[0].trim().toLowerCase();
+      if(fast&&mime!=="audio/webm"&&mime!=="video/webm"){
+        entry.failure="upstream";reply.destroy();return fail(502);
+      }
+      res.writeHead(200,{"Content-Type":fast?mime:"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
       if(req.method==="HEAD"){reply.destroy();return res.end();}
       entry.failure=null;reply.on("error",()=>res.destroy());reply.on("aborted",()=>res.destroy());reply.pipe(res);
     });

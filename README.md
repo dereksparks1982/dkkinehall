@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.152.2:** Fix the Electron main-process ReferenceError in the radio/My TV WebM proxy. The proxy uses the owned upstream server's validated audio/video WebM content type rather than accessing a channel object outside its lexical scope. Legacy MPEG-TS fallback is unchanged; invalid WebM MIME returns 502 and disconnected clients are ignored. HTTP callback regression fixtures cover radio, TV, HEAD, legacy stream, invalid MIME and closed response; native radio acceptance pending.
+
 - **1.152.1:** Restore the movie poster if a direct hover preview fails without a YouTube fallback. Try the official WatchHub endpoint when its US-specific endpoint is unavailable; distinguish the requested US region from network-based fallback. Live endpoint and native acceptance pending.
 
 - **1.152.0:** Cinema Previews: two-second muted movie/series card hover, one active preview, title/year or IMDb identity matching, bounded metadata cache, and Watch Trailer in movie/series and Discover details. Apple direct previews when matched, Cinemeta YouTube trailer fallback. Ways to Watch uses US WatchHub title-specific external offers, labels provider-reported availability and separates JustWatch search; generic service shortcuts removed from results. Native browser opening uses an HTTPS provider allowlist. Series availability is first-episode only. Online provider and native playback acceptance pending; missing or embedding-restricted trailers can remain unavailable.
@@ -149,7 +151,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.152.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.152.2.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

@@ -1333,7 +1333,7 @@
     updateOrderButtons();
   };
   const updateTime = () => {
-    const live=current()?.networkTransport==="virtual";if(live){const p=current().programme,at=Date.now()/1000,length=p?Math.max(0,p.end-p.start):0,position=p?Math.max(0,Math.min(length,at-p.start)):0;byId("currentTime").textContent=p?time(position):"LIVE";byId("duration").textContent=p?(p.estimated?"~":"")+time(length):"LIVE";byId("seek").disabled=true;byId("rewind10").disabled=true;byId("forward10").disabled=true;byId("seek").value=length?String(Math.round(1000*position/length)):"0";chapterMarkers.replaceChildren();return;}
+    const live=current()?.networkTransport==="virtual";if(live){const p=current().programme,at=Date.now()/1000,length=p?Math.max(0,p.end-p.start):0,position=p?Math.max(0,Math.min(length,at-p.start)):0;byId("currentTime").textContent=p?time(position):"LIVE";byId("duration").textContent=p?(p.estimated?"~":"")+time(length):"LIVE";byId("seek").disabled=true;byId("rewind10").disabled=true;byId("forward10").disabled=true;byId("seek").value=length?String(Math.round(1000*position/length)):"0";chapterMarkers.replaceChildren();syncChapterThumb();return;}
     const length = playbackDuration();
     const position = scrubTarget?.item===current()&&scrubTarget.epoch===current()?.playbackEpoch?scrubTarget.at:validSeek(pendingSeek)?pendingSeek.at:playbackSeconds();
     const seekable = Number.isFinite(length) && length > 0;
@@ -1362,7 +1362,7 @@
   chapterMarkers.setAttribute("role","group");
   chapterMarkers.setAttribute("aria-label",window.DKLocale?.t("Chapters")||"Chapters");
   let chapterMarkerSignature="",chapterMarkerItem=null;
-  function syncChapterThumb(){if(!chapterMarkers.isConnected)return;const seek=byId("seek"),width=chapterMarkers.clientWidth;if(!width)return;const fraction=Number(seek.value)/Number(seek.max||1000);for(const marker of chapterMarkers.children){const at=parseFloat(marker.style.left)/100;marker.classList.toggle("dk-marker-under-thumb",Math.abs(at-fraction)*width<12);}}
+  function syncChapterThumb(){const seek=byId("seek"),fraction=Math.max(0,Math.min(1,Number(seek.value)/Number(seek.max||1000)));seek.style.setProperty("--dk-seek-progress",(fraction*100)+"%");if(!chapterMarkers.isConnected)return;const width=chapterMarkers.clientWidth;if(!width)return;for(const marker of chapterMarkers.children){const at=parseFloat(marker.style.left)/100;marker.classList.toggle("dk-marker-under-thumb",Math.abs(at-fraction)*width<12);}}
   byId("seek").addEventListener("input",syncChapterThumb);
   if(typeof ResizeObserver==="function"){const observer=new ResizeObserver(syncChapterThumb);observer.observe(byId("seek"));}
   if(standaloneChapters){

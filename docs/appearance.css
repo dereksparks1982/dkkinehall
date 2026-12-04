@@ -321,3 +321,20 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
 
 /* Selected live channel in card/list guides, independent of the guide layout. */
 html.dk-standalone[data-dk-appearance="metro"] .dk-live-card.dk-metro-tuned{outline:2px solid #ffc400!important;outline-offset:-2px}
+
+/* Gold-and-white DK Media Window identity, independent of the old flag palette. */
+html.dk-standalone[data-dk-appearance="metro"] .brandname .dk-brand-red{color:#ffc400!important;text-shadow:none!important}
+html.dk-standalone[data-dk-appearance="metro"] .brandname :is(.dk-brand-white,.dk-brand-blue){color:#fff!important;text-shadow:none!important}
+html.dk-standalone[data-dk-appearance="metro"] .dk-branded-footer,html.dk-standalone[data-dk-appearance="metro"] .dk-branded-footer a{color:#fff!important;text-shadow:none!important}
+html.dk-standalone[data-dk-appearance="metro"] .dk-branded-footer a.dk-repo-link{color:#fff!important}
+/* Collapse the app bars and title strip into the player, without changing video fit. */
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body:has(#page-player) .shell>.topbar,
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player .dk-metro-player-actions,
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) #page-player .now-playing,
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body:has(#page-player) .shell>.footer{max-height:96px;opacity:1;transition:max-height .28s ease,opacity .2s ease,padding .28s ease;}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden:has(#page-player) .shell>.topbar,
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden #page-player .dk-metro-player-actions,
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden #page-player .now-playing,
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden:has(#page-player) .shell>.footer{max-height:0!important;min-height:0!important;opacity:0!important;visibility:hidden;overflow:hidden!important;pointer-events:none!important;padding-block:0!important;margin-block:0!important;border:0!important;transition:visibility 0s linear .28s,max-height .28s ease,opacity .2s ease,padding .28s ease}
+html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden:has(#page-player)>.shell{gap:0!important}
+@media(prefers-reduced-motion:reduce){html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar,html.dk-standalone[data-dk-appearance="metro"] #page-player :is(.dk-metro-player-actions,.now-playing),html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.footer{transition:none!important}}

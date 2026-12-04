@@ -18,7 +18,7 @@ html.dk-standalone[data-dk-appearance] .dk-radio-face{background:linear-gradient
 /* Graphite cinema controls, retaining the transport state and record colours. */
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls{background:linear-gradient(0deg,#12151cec,#21252bbd,transparent)!important;}
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls #seek{accent-color:#e4ad48!important;}
-html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#e4ad48!important;}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#fff!important;}
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls :is(#previous,#next,#stop,#subtitleToggle){background:#dce0e6!important;color:#232932!important;border-color:#939da9!important;}
 html.dk-standalone[data-dk-appearance] body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]){background:#393f48!important;border-color:#7c8796!important;}
 
@@ -88,8 +88,8 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .control
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .transport #playPause.icon-btn:not(.is-playing){background:#008577!important;color:white!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .transport #playPause.icon-btn.is-playing{background:#008577!important;color:#ff5555!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted{color:#ff5555!important}
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls :is(#seek,#volume){accent-color:#00a5a5!important}
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#e4ad48!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #volume{accent-color:#00a5a5!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#fff!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .buttons-row>#recordVideo{background:#b91d1d!important;border-radius:0!important;border:0!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media):not(.dk-metro-more-open) .screen .controls :is(#dkRepeatToggle,#dkShuffleToggle,#chapters,#floatPlayer,#theaterMode){display:none!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .now-playing{background:#18181c!important;color:white!important;border:0!important;border-radius:0!important}
@@ -122,8 +122,8 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .volume-
  html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #playPause{background:#008577!important;color:white!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #playPause.is-playing,html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #mute.is-muted{color:#ff5555!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #recordVideo{background:#b91d1d!important;color:white!important;border-radius:0!important;border:0!important}
- html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls :is(#seek,#volume){accent-color:#00a5a5!important}
- html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#e4ad48!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #volume{accent-color:#00a5a5!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls .dk-chapter-marker::after{background:#fff!important}
  html.dk-standalone[data-dk-appearance="metro"] .dk-metro-player-actions button{background:var(--role)!important;border-radius:0!important;border:0!important;border-image:none!important;box-shadow:none!important;color:white!important}
  html.dk-standalone[data-dk-appearance="metro"] :is(.library-card,.dk-live-card,.dk-virtual-network-row,.dk-radio-face,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-header,.dk-dvr-workspace){border-radius:0!important;box-shadow:none!important}
  html.dk-standalone[data-dk-appearance="metro"] :is(.library-card,.dk-live-card,.dk-radio-face,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-header){background-color:#302d35!important;border-color:#55515a!important}
@@ -338,3 +338,12 @@ html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.
 html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden:has(#page-player) .shell>.footer{max-height:0!important;min-height:0!important;opacity:0!important;visibility:hidden;overflow:hidden!important;pointer-events:none!important;padding-block:0!important;margin-block:0!important;border:0!important;transition:visibility 0s linear .28s,max-height .28s ease,opacity .2s ease,padding .28s ease}
 html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.dk-cinematic-menus-hidden:has(#page-player)>.shell{gap:0!important}
 @media(prefers-reduced-motion:reduce){html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar,html.dk-standalone[data-dk-appearance="metro"] #page-player :is(.dk-metro-player-actions,.now-playing),html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.footer{transition:none!important}}
+
+/* Dedicated Metro seek colours; leave volume untouched. */
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek{accent-color:#ffc400!important;appearance:none;-webkit-appearance:none;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;height:17px;--dk-seek-progress:0%}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,#ffc400 0%,#ffc400 var(--dk-seek-progress),#555 var(--dk-seek-progress),#555 100%)}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:#ffc400;margin-top:-5px;box-shadow:none}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-track{height:6px;border-radius:3px;background:#555}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-progress{height:6px;border-radius:3px;background:#ffc400}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#ffc400}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker::after,html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker:is(:hover,:focus-visible)::after{width:2px;height:6px;background:#fff!important;box-shadow:none!important}

@@ -4150,7 +4150,7 @@ function setupCinema(){
   server.replaceChildren(lamp,label);server.setAttribute("aria-haspopup","dialog");server.setAttribute("aria-label",say("Server Settings","Настройки сервера"));bottom.append(server);
   if(jfLast)paintJellyfinState(jfLast);
  }
- window.DKMetroSidebar?.attach({shell,side,nav,bottom,pack:window.DKExperimental?.pack});
+ window.DKMetroSidebar?.attach({shell,side,nav,bottom,pack:window.DKExperimental?.pack,getMedia:metroMedia,openMedia:(selection,tileId)=>selection?.radioStationId?void window.DKLiveTV?.playMetroRadio(selection):openDiscoverDetails(selection)});
  tabs.hidden=true;
  // Keep the application-wide footer outside the sidebar.
  const footer=shell.querySelector(".dk-branded-footer");if(footer){footer.classList.add("dk-cinema-window-footer");shell.append(footer);}

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.160.0";
+const VERSION="1.160.1";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -415,7 +415,29 @@ function googleDNS(b){
  if(cl===1&&ttl){if(type===12){const t=name(p);if(t.end<=end)rows.push({name:a.name,type,target:t.name});}else if(type===33&&size>=7){const t=name(p+6);if(t.end<=end)rows.push({name:a.name,type,port:b.readUInt16BE(p+4),target:t.name});}else if(type===1&&size===4)rows.push({name:a.name,type,ip:[...b.subarray(p,end)].join(".")});else if(type===16){let k=p,fn="";while(k<end){const l=b[k++];if(k+l>end)throw Error();const v=b.toString("utf8",k,k+l);if(v.startsWith("fn="))fn=v.slice(3,183);k+=l;}rows.push({name:a.name,type,fn});}}p=end;}return rows;}catch(_){return [];}
 }
 function discoverGoogle(){
- return new Promise(resolve=>{const service="_googlecast._tcp.local",sock=netUDP.createSocket("udp4"),found=new Map();let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);try{sock.close();}catch(_){}resolve([...found.values()]);};const timer=setTimeout(finish,3500);sock.on("error",finish);sock.on("message",(data,remote)=>{if(done||found.size>=32||remote.port!==5353||!privateIPv4(remote.address))return;const rows=googleDNS(data);for(const ptr of rows.filter(x=>x.type===12&&x.name===service)){const srv=rows.find(x=>x.type===33&&x.name===ptr.target&&x.port===8009);if(!srv||!rows.some(x=>x.type===1&&x.name===srv.target&&x.ip===remote.address))continue;const fn=rows.find(x=>x.type===16&&x.name===ptr.target)?.fn;found.set(remote.address,{id:randomBytes(18).toString("hex"),host:remote.address,kind:"googlecast",name:fn||"Google Cast"});}});sock.bind(0,()=>{if(done)return;const h=Buffer.alloc(12);h.writeUInt16BE(1,4);const labels=service.split(".").map(x=>Buffer.concat([Buffer.from([x.length]),Buffer.from(x)]));sock.send(Buffer.concat([h,...labels,Buffer.from([0,0,12,128,1])]),5353,"224.0.0.251",e=>{if(e)finish();});});});
+ return new Promise(resolve=>{
+  const service="_googlecast._tcp.local",sock=netUDP.createSocket("udp4"),found=new Map(),records=new Map();let done=false,retry=null;
+  const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(retry);try{sock.close();}catch(_){}resolve([...found.values()]);};
+  const timer=setTimeout(finish,4500);sock.on("error",finish);
+  sock.on("message",(data,remote)=>{
+   if(done||found.size>=32||remote.port!==5353||!privateIPv4(remote.address)||data.length>65535)return;
+   const rows=googleDNS(data);if(!rows.length)return;
+   if(!records.has(remote.address)&&records.size>=64)return;
+   const seen=records.get(remote.address)||new Map();records.set(remote.address,seen);
+   for(const row of rows){const key=[row.name,row.type,row.target||row.ip||""].join("|");if(seen.size<256||seen.has(key))seen.set(key,row);}
+   const all=[...seen.values()];
+   for(const ptr of all.filter(x=>x.type===12&&x.name===service)){
+    const srv=all.find(x=>x.type===33&&x.name===ptr.target&&x.port===8009);
+    if(!srv||!all.some(x=>x.type===1&&x.name===srv.target&&x.ip===remote.address))continue;
+    const fn=all.find(x=>x.type===16&&x.name===ptr.target)?.fn;
+    found.set(remote.address,{id:found.get(remote.address)?.id||randomBytes(18).toString("hex"),host:remote.address,kind:"googlecast",name:fn||"Google Cast"});
+   }
+  });
+  const h=Buffer.alloc(12);h.writeUInt16BE(1,4);const labels=service.split(".").map(x=>Buffer.concat([Buffer.from([x.length]),Buffer.from(x)]));
+  const query=Buffer.concat([h,...labels,Buffer.from([0,0,12,128,1])]);
+  const send=()=>{if(!done)sock.send(query,5353,"224.0.0.251",e=>{if(e)finish();});};
+  sock.bind(0,()=>{if(done)return;send();retry=setTimeout(send,1500);});
+ });
 }
 class GoogleLocalClient{
  constructor(host){this.host=host;this.src="sender-"+randomBytes(8).toString("hex");this.pending=new Map();this.serial=0;this.buffer=Buffer.alloc(0);this.closed=false;}
@@ -555,7 +577,7 @@ function googleDirectMime(info,mime,quality){
  if(mime==="video/webm"&&format.includes("webm")&&v?.codec_name==="vp8"&&v.pix_fmt==="yuv420p"&&Number(v.width)<=1920&&Number(v.height)<=1080&&(!a||["vorbis","opus"].includes(a.codec_name)&&Number(a.channels)<=2))return mime;
  return null;
 }
-async function prepareGoogleMedia(target,output,plan,quality,stat){
+async function prepareGoogleMedia(target,output,plan,quality,stat,expectedDuration){
  const job={child:null,cancelled:false};castPreparing=job;
  const encoder=await castEncoder(plan);
  if(job.cancelled||castClosing)throw Error("Cast preparation cancelled");
@@ -571,6 +593,9 @@ async function prepareGoogleMedia(target,output,plan,quality,stat){
    child.once("close",code=>{clearTimeout(timer);job.child=null;if(code===0&&!job.cancelled&&!castClosing)resolve();else reject(Error(job.cancelled?"Cast preparation cancelled":"Cast conversion failed"));});
   });
   const out=await fs.promises.stat(output);if(!out.size||out.size>=8*1024**3-1024*1024)throw Error("Cast conversion exceeded temporary file limit");
+  const checkOutput=JSON.parse(await castExec(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-show_format","-of","json",output]));
+  const duration=Number(checkOutput.format?.duration);if(!Number.isFinite(duration)||duration<=0||Number.isFinite(expectedDuration)&&expectedDuration>0&&duration<expectedDuration-Math.max(2,expectedDuration*.005))throw Error("Cast conversion incomplete");
+  if(job.cancelled||castClosing)throw Error("Cast preparation cancelled");
  }finally{await handle.close().catch(()=>{});}
 }
 function castRelease(){
@@ -597,7 +622,7 @@ async function castStart(id,source,quality="auto",position=0){
   if(google&&mode==="convert"){
    stage=await fs.promises.mkdtemp(path.join(app.getPath("temp"),"dk-cast-"));
    const output=path.join(stage,plan.hasVideo?"media.mp4":"media.m4a");
-   await prepareGoogleMedia(target,output,plan,quality,stat);
+   await prepareGoogleMedia(target,output,plan,quality,stat,Number(info.format?.duration));
    target=output;stat=await fs.promises.stat(target);originalMime=plan.hasVideo?"video/mp4":"audio/mp4";mode="prepared";
   }else if(directMime)originalMime=directMime;
   const encoder=mode==="convert"?await castEncoder(plan):null;

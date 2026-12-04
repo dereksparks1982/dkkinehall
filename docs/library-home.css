@@ -1966,7 +1966,7 @@ html.dk-standalone main.dk-start-active>#libraryStatus.dk-cinema-idle{display:no
 
 /* Normal library operation is silent; errors are never hidden by this rule. */
 @layer dk-metro-controls {
- html.dk-standalone #libraryStatus.library-status.dk-scan-quiet:not(.error){display:none!important;margin:0!important;padding:0!important;min-height:0!important}
+ html.dk-standalone #libraryStatus.library-status.dk-scan-quiet{display:none!important;margin:0!important;padding:0!important;min-height:0!important}
 }
 
 /* The favorite is a sibling of the full-card open button, above its hit area. */

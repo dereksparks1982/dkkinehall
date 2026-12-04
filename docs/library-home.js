@@ -318,10 +318,11 @@ const displaySeriesName=row=>{const edition=seriesEdition(row),title=localized(s
 let libraryNoticeTimer=null,libraryNoticeFadeTimer=null;
 const scanDebugKey="dk-kinehall.scan-debug.v1";
 let scanDebug=false;try{scanDebug=localStorage.getItem(scanDebugKey)==="on";}catch(_){}
-let lastScanMessage="";
+let lastScanMessage="",lastScanIssueCount=0;
 function syncScanVisibility(){
  const node=$("libraryStatus");if(!node)return;
- node.classList.toggle("dk-scan-quiet",!scanDebug&&node.classList.contains("dk-scan-background")&&!node.classList.contains("error"));
+ node.classList.toggle("dk-scan-quiet",!scanDebug&&node.classList.contains("dk-scan-background"));
+ const issues=$("nativeScanIssues");if(issues){issues.hidden=!scanDebug||lastScanIssueCount===0;if(issues.hidden)issues.open=false;}
  const live=$("dkDiagnosticScanMessage"),stop=$("dkDiagnosticStopScan");
  if(live)live.textContent=(scanning||metadataRepairActive)?lastScanMessage||"Library operation running…":lastScanMessage||"Idle";
  if(stop){stop.disabled=!(scanning||metadataRepairActive)||!!controller?.signal.aborted||metadataRepairActive&&refreshCancelled;stop.textContent=metadataRepairActive?"Stop Repair":"Stop Scan";}
@@ -338,8 +339,8 @@ const status=(en,ru=null,error=false)=>{
   node.classList.toggle("error",error);
   node.classList.toggle("dk-status-active",active);
   node.classList.toggle("dk-status-operation",operation);
-  const scanMessage=operation||/^(Loading saved library|Loading library|Checking local media|Checking assigned folders|Library loaded from local cache|Library scan|Metadata refresh|Automatic scan)/i.test(en)||((scanning||metadataRepairActive)&&!error);
-  node.classList.toggle("dk-scan-background",scanMessage&&!error);
+  const scanMessage=operation||/^(Loading saved library|Loading library|Checking local media|Checking assigned folders|Library loaded from local cache|Library scan|Metadata refresh|Automatic scan)/i.test(en)||scanning||metadataRepairActive;
+  node.classList.toggle("dk-scan-background",scanMessage);
   if(scanMessage)lastScanMessage=en;
   node.classList.toggle("dk-cinema-idle",en==="Library loaded from local cache."&&!error);
   // Only show a determinate bar when the operation reports a known total.
@@ -2504,7 +2505,8 @@ function showScanIssues(errors){
     $("libraryStatus").after(details);
   }
   const rows=Array.isArray(errors)?errors:[];
-  details.hidden=rows.length===0;
+  lastScanIssueCount=rows.length;
+  details.hidden=!scanDebug||rows.length===0;
   details.open=false;
   details.querySelector("summary").textContent=say("Scan issues ("+rows.length+")","Ошибки проверки ("+rows.length+")");
   const list=details.querySelector("ul");
@@ -2759,7 +2761,7 @@ async function scan(manual=false,scopeKind=null,full=false,automatic=false){
       status((cancelled?"Scan stopped. ":discovered.partial?"Scan finished with errors. ":"Scan complete. ")+
         counts.found+" videos found. "+counts.added+" added, "+counts.updated+" updated, "+
         counts.missing+" unavailable. "+(discovered.reused||0)+" unchanged, "+(discovered.inspected||0)+" inspected. "+merged+" duplicate records merged."+
-        (errors.length?" "+errors.length+" filesystem or video verification issue(s). See scan issues below.":"")+
+        (errors.length?" "+errors.length+" filesystem or video verification issue(s). See Scan History in the Diagnostic Centre.":"")+
         (cancelled?" Discovered videos retained.":""),
         (cancelled?"Проверка остановлена. ":discovered.partial?"Проверка завершена с ошибками. ":"Проверка завершена. ")+
         "Найдено видео: "+counts.found+". Добавлено: "+counts.added+". Обновлено: "+counts.updated+

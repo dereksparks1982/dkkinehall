@@ -10,7 +10,7 @@
 <link rel="icon" href="./icons/favicon.ico?v=metro-gold" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=metro-gold">
 <link rel="stylesheet" href="./player.css?v=20261203-metro137">
-<link rel="stylesheet" href="./library-home.css?v=20261203-metro152">
+<link rel="stylesheet" href="./library-home.css?v=20261204-rollback1611">
 <script defer src="./jellyfin-artwork.js?v=20261116-1"></script>
 <script defer src="./episode-metadata.js?v=20261203-metro151b"></script>
 <script defer src="./library-store.js?v=20261203-metro117"></script>
@@ -36,7 +36,7 @@
 <script defer src="./appearance.js?v=20261203-metro128"></script>
 <link rel="stylesheet" href="./metro-sidebar.css?v=20261203-metro143">
 <script defer src="./metro-sidebar.js?v=20261204-metro156"></script>
-<script defer src="./library-home.js?v=20261204-metro156"></script>
+<script defer src="./library-home.js?v=20261204-rollback1611"></script>
 <script defer src="./ui-dismiss.js?v=20261201-dialog147"></script>
 <script defer src="./i18n.js?v=20261203-metro132"></script>
 </head>
@@ -63,7 +63,7 @@
     </nav>
     <div id="jellyfinServerControls" class="dk-jellyfin-controls" hidden><button type="button" id="jellyfinPower" class="btn" disabled><span id="jellyfinPowerLabel">Start Server</span><span id="jellyfinStatusLight" class="dk-server-light" data-state="unknown" aria-hidden="true"></span></button><span id="jellyfinScanStatus" class="visually-hidden" role="status" aria-live="polite"></span></div>
     </div>
-    <div id="libraryStatus" class="library-status" role="status" aria-live="polite">Loading saved library…</div>
+    <div id="libraryStatus" class="library-status dk-scan-background dk-scan-quiet" role="status" aria-live="polite">Loading saved library…</div>
     <section id="continueSection" class="library-section" aria-label="Continue Watching">
       <div class="section-heading"><h2><button type="button" id="continueToggle" class="dk-cinema-shelf-toggle" aria-controls="continueWatching" aria-expanded="true"><span class="dk-shelf-chevron" aria-hidden="true">▾</span><span class="dk-shelf-label">Continue Watching</span></button></h2></div>
       <div id="continueWatching" class="library-continue" aria-live="polite"></div>

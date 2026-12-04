@@ -10,11 +10,7 @@
 
 ## Features
 
-- **1.161.0:** Chromecast session continuity: background receiver monitoring, up to three automatic reconnect attempts to the original media session (never automatically launch or replace a different receiver session), manual reconnect, last known receiver position, local playback pause after receiver acceptance, and explicit Return to this Player with media identity checks and remote-position seeking. Native receiver and playback handoff acceptance pending; trusted LAN only.
-
-- **1.160.1:** Improve Chromecast discovery by combining split mDNS response records from the same private device address and retrying the multicast query; automatically search when opening the casting dialog, validate converted media duration to reject truncated output, and improve cancellation/error messages. Source checks and synthetic direct-format checks passed; hardware validation pending.
-
-- **1.160.0:** Chromecast readiness: dedicated Player Cast control, conservative direct-play support for additional audio and VP8 WebM files, cancellable bounded temporary MP4/M4A preparation for incompatible local formats and requested quality, remote receiver volume, start from current playback position for Google Cast, and seeking of prepared media. Physical receiver compatibility remains unverified. Live streams, subtitle/track selection and device authentication are not included in this increment.
+- **1.161.1 rollback:** Restores v1.159.0 sources before the Chromecast expansion. Scan notifications including errors and inline scan issues are hidden unless enabled in the Diagnostic Centre. Scan history retained. No saved tile layout changes. Native acceptance pending.
 
 - **1.159.0:** DVR Centre responsiveness and fault tolerance: update transfer rows in place, preserve selection and reduce table rebuilds, continue showing last known data if one status service fails, refresh transfer progress while editing inspector settings, coalesce burst notifications, and retry a forced refresh after an in-flight request. Native acceptance pending; transfer engines and recording files unchanged.
 
@@ -106,7 +102,7 @@
 
 - **Metro 1.122.0:** Eight player-facing app-bar tiles now use centred icon-only controls with tooltips and accessible labels; Home Settings and Server default to the Live TV tile size; Continue Watching tile actions dismiss, mark watched or restart the displayed item. See [Metro skin design record](docs/METRO_SKIN.md) for design history and future skin-pack extraction.
 
-- **Metro 1.121.0:** Scan progress hidden by default, with a persistent Show scan progress banner option and Stop Scan in Settings → Tools → Server → Diagnostic Centre. Scan errors remain visible. Home title is 24px with reduced padding. Back/Forward distinguishes the Start dashboard from Library, normalises routes, restores scroll state, and handles open settings before navigating between pages. Native title version corrected.
+- **Metro 1.121.0:** Scan progress hidden by default, with a persistent Show scan progress banner option and Stop Scan in Settings → Tools → Server → Diagnostic Centre. Scan errors are retained in diagnostics; scan banners and inline issues are hidden unless explicitly enabled. Home title is 24px with reduced padding. Back/Forward distinguishes the Start dashboard from Library, normalises routes, restores scroll state, and handles open settings before navigating between pages. Native title version corrected.
 
 - **Metro 1.120.0:** Colour-coded player header and optional Up Next panel, matching pictograms, shared 46px app-bar geometry, top-centre volume feedback for video and radio, and the third startup note as the default interface sound. Original flashlight click remains selectable; startup chime and sound-disable preference retained.
 
@@ -181,7 +177,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.161.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.161.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

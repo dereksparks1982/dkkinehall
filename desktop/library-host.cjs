@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.161.0";
+const VERSION="1.161.1";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -399,7 +399,7 @@ function discoverNetwork(){
 }
 
 /* Session-scoped direct DLNA playback: one chosen renderer, one selected file. */
-let castDevices=new Map(),castSession=null,castBusy=false,castClosing=false,castPreparing=null;
+let castDevices=new Map(),castSession=null,castBusy=false,castClosing=false;
 /* Experimental local Cast V2 sender; no external sender SDK. */
 const googleNS={connection:"urn:x-cast:com.google.cast.tp.connection",heartbeat:"urn:x-cast:com.google.cast.tp.heartbeat",receiver:"urn:x-cast:com.google.cast.receiver",media:"urn:x-cast:com.google.cast.media"};
 function googleVarint(n){const a=[];do{a.push((n&127)|(n>=128?128:0));n=Math.floor(n/128);}while(n);return Buffer.from(a);}
@@ -415,29 +415,7 @@ function googleDNS(b){
  if(cl===1&&ttl){if(type===12){const t=name(p);if(t.end<=end)rows.push({name:a.name,type,target:t.name});}else if(type===33&&size>=7){const t=name(p+6);if(t.end<=end)rows.push({name:a.name,type,port:b.readUInt16BE(p+4),target:t.name});}else if(type===1&&size===4)rows.push({name:a.name,type,ip:[...b.subarray(p,end)].join(".")});else if(type===16){let k=p,fn="";while(k<end){const l=b[k++];if(k+l>end)throw Error();const v=b.toString("utf8",k,k+l);if(v.startsWith("fn="))fn=v.slice(3,183);k+=l;}rows.push({name:a.name,type,fn});}}p=end;}return rows;}catch(_){return [];}
 }
 function discoverGoogle(){
- return new Promise(resolve=>{
-  const service="_googlecast._tcp.local",sock=netUDP.createSocket("udp4"),found=new Map(),records=new Map();let done=false,retry=null;
-  const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(retry);try{sock.close();}catch(_){}resolve([...found.values()]);};
-  const timer=setTimeout(finish,4500);sock.on("error",finish);
-  sock.on("message",(data,remote)=>{
-   if(done||found.size>=32||remote.port!==5353||!privateIPv4(remote.address)||data.length>65535)return;
-   const rows=googleDNS(data);if(!rows.length)return;
-   if(!records.has(remote.address)&&records.size>=64)return;
-   const seen=records.get(remote.address)||new Map();records.set(remote.address,seen);
-   for(const row of rows){const key=[row.name,row.type,row.target||row.ip||""].join("|");if(seen.size<256||seen.has(key))seen.set(key,row);}
-   const all=[...seen.values()];
-   for(const ptr of all.filter(x=>x.type===12&&x.name===service)){
-    const srv=all.find(x=>x.type===33&&x.name===ptr.target&&x.port===8009);
-    if(!srv||!all.some(x=>x.type===1&&x.name===srv.target&&x.ip===remote.address))continue;
-    const fn=all.find(x=>x.type===16&&x.name===ptr.target)?.fn;
-    found.set(remote.address,{id:found.get(remote.address)?.id||randomBytes(18).toString("hex"),host:remote.address,kind:"googlecast",name:fn||"Google Cast"});
-   }
-  });
-  const h=Buffer.alloc(12);h.writeUInt16BE(1,4);const labels=service.split(".").map(x=>Buffer.concat([Buffer.from([x.length]),Buffer.from(x)]));
-  const query=Buffer.concat([h,...labels,Buffer.from([0,0,12,128,1])]);
-  const send=()=>{if(!done)sock.send(query,5353,"224.0.0.251",e=>{if(e)finish();});};
-  sock.bind(0,()=>{if(done)return;send();retry=setTimeout(send,1500);});
- });
+ return new Promise(resolve=>{const service="_googlecast._tcp.local",sock=netUDP.createSocket("udp4"),found=new Map();let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);try{sock.close();}catch(_){}resolve([...found.values()]);};const timer=setTimeout(finish,3500);sock.on("error",finish);sock.on("message",(data,remote)=>{if(done||found.size>=32||remote.port!==5353||!privateIPv4(remote.address))return;const rows=googleDNS(data);for(const ptr of rows.filter(x=>x.type===12&&x.name===service)){const srv=rows.find(x=>x.type===33&&x.name===ptr.target&&x.port===8009);if(!srv||!rows.some(x=>x.type===1&&x.name===srv.target&&x.ip===remote.address))continue;const fn=rows.find(x=>x.type===16&&x.name===ptr.target)?.fn;found.set(remote.address,{id:randomBytes(18).toString("hex"),host:remote.address,kind:"googlecast",name:fn||"Google Cast"});}});sock.bind(0,()=>{if(done)return;const h=Buffer.alloc(12);h.writeUInt16BE(1,4);const labels=service.split(".").map(x=>Buffer.concat([Buffer.from([x.length]),Buffer.from(x)]));sock.send(Buffer.concat([h,...labels,Buffer.from([0,0,12,128,1])]),5353,"224.0.0.251",e=>{if(e)finish();});});});
 }
 class GoogleLocalClient{
  constructor(host){this.host=host;this.src="sender-"+randomBytes(8).toString("hex");this.pending=new Map();this.serial=0;this.buffer=Buffer.alloc(0);this.closed=false;}
@@ -453,20 +431,11 @@ class GoogleLocalClient{
  send(dst,ns,msg){if(this.closed||!this.sock||this.sock.destroyed)throw Error("Cast disconnected");this.sock.write(googleFrame(this.src,dst,ns,msg));}
  receive(f){if(f.dst!==this.src&&f.dst!=="*")return;const m=f.msg;if(!m||typeof m!=="object")return;if(f.ns===googleNS.heartbeat){if(m.type==="PING")this.send(f.src,googleNS.heartbeat,{type:"PONG"});if(m.type==="PONG")this.pong=Date.now();return;}if(f.ns===googleNS.connection&&m.type==="CLOSE"){this.close();return;}const e=this.pending.get(m.requestId);if(e&&e.dst===f.src&&e.ns===f.ns){this.pending.delete(m.requestId);clearTimeout(e.t);if(e.types.includes(m.type))e.resolve(m);else e.reject(Error("Cast command rejected"));}}
  request(dst,ns,msg,types,ms=10000){if(this.pending.size>=16)return Promise.reject(Error("Cast busy"));return new Promise((resolve,reject)=>{const id=++this.serial,t=setTimeout(()=>{this.pending.delete(id);reject(Error("Cast command timed out"));},ms);this.pending.set(id,{dst,ns,types,resolve,reject,t});try{this.send(dst,ns,{...msg,requestId:id});}catch(e){clearTimeout(t);this.pending.delete(id);reject(e);}});}
- async load(uri,mime,title,position=0){const r=await this.request("receiver-0",googleNS.receiver,{type:"LAUNCH",appId:"CC1AD845"},["RECEIVER_STATUS"],25000);const app=r.status?.applications?.find(x=>x.appId==="CC1AD845");if(typeof app?.transportId!=="string"||app.transportId.length>200)throw Error("Default receiver unavailable");this.dst=app.transportId;this.send(this.dst,googleNS.connection,{type:"CONNECT"});const m=await this.request(this.dst,googleNS.media,{type:"LOAD",autoplay:true,currentTime:position,media:{contentId:uri,contentType:mime,streamType:"BUFFERED",metadata:{metadataType:0,title}}},["MEDIA_STATUS"],20000);const media=m.status?.[0];if(!Number.isSafeInteger(media?.mediaSessionId))throw Error("Receiver did not load media");this.id=media.mediaSessionId;return media;}
- async reattach(uri,id){
-  const r=await this.request("receiver-0",googleNS.receiver,{type:"GET_STATUS"},["RECEIVER_STATUS"]);
-  const app=r.status?.applications?.find(x=>x.appId==="CC1AD845");if(typeof app?.transportId!=="string"||app.transportId.length>200)throw Error("Original receiver session ended");
-  this.dst=app.transportId;this.send(this.dst,googleNS.connection,{type:"CONNECT"});
-  const result=await this.request(this.dst,googleNS.media,{type:"GET_STATUS"},["MEDIA_STATUS"]);
-  const media=result.status?.find(x=>x.mediaSessionId===id&&x.media?.contentId===uri);
-  if(!media)throw Error("Original receiver session ended");this.id=id;return {media,volume:r.status?.volume?.level};
- }
- async volume(level){const r=await this.request("receiver-0",googleNS.receiver,{type:"SET_VOLUME",volume:{level}},["RECEIVER_STATUS"]);return r.status?.volume?.level;}
+ async load(uri,mime,title){const r=await this.request("receiver-0",googleNS.receiver,{type:"LAUNCH",appId:"CC1AD845"},["RECEIVER_STATUS"],25000);const app=r.status?.applications?.find(x=>x.appId==="CC1AD845");if(typeof app?.transportId!=="string"||app.transportId.length>200)throw Error("Default receiver unavailable");this.dst=app.transportId;this.send(this.dst,googleNS.connection,{type:"CONNECT"});const m=await this.request(this.dst,googleNS.media,{type:"LOAD",autoplay:true,currentTime:0,media:{contentId:uri,contentType:mime,streamType:"BUFFERED",metadata:{metadataType:0,title}}},["MEDIA_STATUS"],20000);const media=m.status?.[0];if(!Number.isSafeInteger(media?.mediaSessionId))throw Error("Receiver did not load media");this.id=media.mediaSessionId;return media;}
  async command(type,extra={}){if(!this.dst||!Number.isSafeInteger(this.id))throw Error("No Cast media session");const m=await this.request(this.dst,googleNS.media,{type,mediaSessionId:this.id,...extra},["MEDIA_STATUS"]);return m.status?.find(x=>x.mediaSessionId===this.id)||null;}
  close(){if(this.closed)return;this.closed=true;clearInterval(this.timer);for(const e of this.pending.values()){clearTimeout(e.t);e.reject(Error("Cast disconnected"));}this.pending.clear();this.sock?.destroy();}
 }
-function googleStatus(s,m){s.transport=m?({PLAYING:"PLAYING",PAUSED:"PAUSED_PLAYBACK",BUFFERING:"TRANSITIONING",LOADING:"TRANSITIONING",IDLE:"STOPPED"})[m.playerState]||"":"STOPPED";if(Number.isFinite(m?.currentTime))s.position=m.currentTime;s.duration=Number.isFinite(m?.media?.duration)&&m.media.duration>0?m.media.duration:s.duration??null;s.reachable=true;s.reconnectAttempts=0;s.reconnecting=false;}
+function googleStatus(s,m){s.transport=m?({PLAYING:"PLAYING",PAUSED:"PAUSED_PLAYBACK",BUFFERING:"TRANSITIONING",LOADING:"TRANSITIONING",IDLE:"STOPPED"})[m.playerState]||"":"STOPPED";s.position=Number.isFinite(m?.currentTime)?m.currentTime:null;s.duration=Number.isFinite(m?.media?.duration)&&m.media.duration>0?m.media.duration:s.duration??null;s.reachable=true;}
 function castService(xml,location,host){
  const blocks=xml.match(/<(?:[\w.-]+:)?service(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w.-]+:)?service\s*>/gi)||[];
  for(const block of blocks){
@@ -571,80 +540,37 @@ async function castSoap(device,action,args={}){
  const body='<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:'+action+' xmlns:u="'+device.type+'">'+fields+'</u:'+action+'></s:Body></s:Envelope>';
  return networkRequest(device.control,{method:"POST",headers:{"Content-Type":"text/xml; charset=utf-8",SOAPACTION:'"'+device.type+'#'+action+'"',"Content-Length":Buffer.byteLength(body)}},body,256*1024);
 }
-// Conservative direct-play allowlist; actual receiver capabilities vary.
-function googleDirectMime(info,mime,quality){
- if(quality!=="auto")return null;
- const plan=castPlan(info,quality),streams=info.streams||[],format=String(info.format?.format_name||"").split(",");
- const a=streams.find(x=>x.index===plan.audio),v=streams.find(x=>x.index===plan.video);
- if(plan.direct&&["video/mp4","audio/mpeg"].includes(mime))return mime;
- if(!v&&a){
-  if(mime==="audio/mp4"&&format.includes("mp4")&&a.codec_name==="aac"&&Number(a.channels)<=2)return mime;
-  if(mime==="audio/flac"&&format.includes("flac")&&a.codec_name==="flac"&&Number(a.sample_rate)<=96000&&Number(a.channels)<=2)return mime;
-  if(mime==="audio/wav"&&format.includes("wav")&&a.codec_name==="pcm_s16le"&&Number(a.channels)<=2&&Number(a.sample_rate)<=48000)return mime;
- }
- if(mime==="video/webm"&&format.includes("webm")&&v?.codec_name==="vp8"&&v.pix_fmt==="yuv420p"&&Number(v.width)<=1920&&Number(v.height)<=1080&&(!a||["vorbis","opus"].includes(a.codec_name)&&Number(a.channels)<=2))return mime;
- return null;
-}
-async function prepareGoogleMedia(target,output,plan,quality,stat,expectedDuration){
- const job={child:null,cancelled:false};castPreparing=job;
- const encoder=await castEncoder(plan);
- if(job.cancelled||castClosing)throw Error("Cast preparation cancelled");
- const handle=await fs.promises.open(target,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
- try{
-  const check=await handle.stat();if(!check.isFile()||check.dev!==stat.dev||check.ino!==stat.ino||check.size!==stat.size||check.mtimeMs!==stat.mtimeMs)throw Error("Media changed");
-  const args=castEncodeArgs(plan,encoder,quality).slice(0,-5);
-  args.push("-movflags","+faststart","-fs",String(8*1024**3),"-f","mp4",output);
-  await new Promise((resolve,reject)=>{
-   const child=spawn(tvDecoder(),args,{env:tvCodecEnv(),stdio:["ignore","ignore","ignore",handle.fd],shell:false});job.child=child;
-   const timer=setTimeout(()=>{job.cancelled=true;try{child.kill("SIGKILL");}catch(_){}},2*3600000);
-   child.once("error",e=>{clearTimeout(timer);reject(e);});
-   child.once("close",code=>{clearTimeout(timer);job.child=null;if(code===0&&!job.cancelled&&!castClosing)resolve();else reject(Error(job.cancelled?"Cast preparation cancelled":"Cast conversion failed"));});
-  });
-  const out=await fs.promises.stat(output);if(!out.size||out.size>=8*1024**3-1024*1024)throw Error("Cast conversion exceeded temporary file limit");
-  const checkOutput=JSON.parse(await castExec(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-show_format","-of","json",output]));
-  const duration=Number(checkOutput.format?.duration);if(!Number.isFinite(duration)||duration<=0||Number.isFinite(expectedDuration)&&expectedDuration>0&&duration<expectedDuration-Math.max(2,expectedDuration*.005))throw Error("Cast conversion incomplete");
-  if(job.cancelled||castClosing)throw Error("Cast preparation cancelled");
- }finally{await handle.close().catch(()=>{});}
-}
 function castRelease(){
- if(castPreparing){castPreparing.cancelled=true;try{castPreparing.child?.kill("SIGKILL");}catch(_){}}
  const session=castSession;castSession=null;if(!session)return;
- session.closed=true;clearInterval(session.monitor);session.reconnectClient?.close();session.google?.close();for(const stream of session.streams)stream.destroy();
+ session.closed=true;session.google?.close();for(const stream of session.streams)stream.destroy();
  if(session.encoderChild)try{session.encoderChild.kill("SIGKILL");}catch(_){}
  try{session.server.close();session.server.closeAllConnections?.();}catch(_){}
- if(session.stage)void fs.promises.rm(session.stage,{recursive:true,force:true}).catch(()=>{});
 }
-async function castStart(id,source,quality="auto",position=0){ 
+async function castStart(id,source,quality="auto"){ 
  if(!Object.prototype.hasOwnProperty.call(castProfiles,quality))throw Error("Invalid casting quality");
  if(castClosing||castBusy||castSession)throw Error("Disconnect the current playback device first");
  const device=castDevices.get(id);if(!device)throw Error("Find playback devices again");
- castBusy=true;let stage=null;
+ castBusy=true;
  try{
   const selected=await require("./codec-source.cjs").resolveSource(source,checkPlayableSource);
-  let target=await fs.promises.realpath(selected),stat=await fs.promises.stat(target),originalMime=castTypes[path.extname(target).toLowerCase()];
+  const target=await fs.promises.realpath(selected),stat=await fs.promises.stat(target),originalMime=castTypes[path.extname(target).toLowerCase()];
   if(!stat.isFile()||!stat.size)throw Error("Unsupported local casting file");
   const info=JSON.parse(await castExec(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist",editInputFormats,"-show_streams","-show_format","-of","json",target]));
   const plan=castPlan(info,quality);
-  const google=device.kind==="googlecast",directMime=google?googleDirectMime(info,originalMime,quality):plan.direct&&["video/mp4","audio/mpeg"].includes(originalMime)?originalMime:null;
-  let mode=directMime?"direct":"convert";
-  if(google&&mode==="convert"){
-   stage=await fs.promises.mkdtemp(path.join(app.getPath("temp"),"dk-cast-"));
-   const output=path.join(stage,plan.hasVideo?"media.mp4":"media.m4a");
-   await prepareGoogleMedia(target,output,plan,quality,stat,Number(info.format?.duration));
-   target=output;stat=await fs.promises.stat(target);originalMime=plan.hasVideo?"video/mp4":"audio/mp4";mode="prepared";
-  }else if(directMime)originalMime=directMime;
+  if(device.kind==="googlecast"&&(!plan.direct||!["video/mp4","audio/mpeg"].includes(originalMime)||quality!=="auto"))throw Error("Google Cast requires compatible MP4 or MP3 and Automatic quality");
+  let mode=plan.direct&&["video/mp4","audio/mpeg"].includes(originalMime)?"direct":"convert";
   const encoder=mode==="convert"?await castEncoder(plan):null;
   const host=await castRoute(device.host);
   if(castClosing)throw Error("Player closing");
-  const session={device,target,stat,stage,mime:mode!=="convert"?originalMime:"video/mp2t",route:"/media/"+randomBytes(24).toString("hex")+(mode!=="convert"?path.extname(target).toLowerCase():".ts"),streams:new Set(),closed:false,mode,encodeArgs:mode==="convert"?castEncodeArgs(plan,encoder,quality):null,failure:""};
+  const session={device,target,stat,mime:mode==="direct"?originalMime:"video/mp2t",route:"/media/"+randomBytes(24).toString("hex")+(mode==="direct"?path.extname(target).toLowerCase():".ts"),streams:new Set(),closed:false,mode,encodeArgs:mode==="convert"?castEncodeArgs(plan,encoder,quality):null,failure:""};
   session.server=netHTTP.createServer((req,res)=>void castServe(session,req,res));
   castSession=session;
   await new Promise((resolve,reject)=>{session.server.once("error",reject);session.server.listen(0,host,resolve);});
   session.server.on("error",()=>{if(castSession===session)castRelease();});
   if(castClosing||castSession!==session)throw Error("Player closing");
   const requestPlayback=async()=>{
-  const mime=session.mime,uri="http://"+host+":"+session.server.address().port+session.route;session.uri=uri;
-  if(device.kind==="googlecast"){session.google=new GoogleLocalClient(device.host);await session.google.connect();if(castSession!==session)throw Error("Playback device disconnected");googleStatus(session,await session.google.load(uri,mime,path.basename(selected).slice(0,180),Math.max(0,Math.min(Number(info.format?.duration)>0?Math.max(0,Number(info.format.duration)-1):0,Number(position)||0))));return;}
+  const mime=session.mime,uri="http://"+host+":"+session.server.address().port+session.route;
+  if(device.kind==="googlecast"){session.google=new GoogleLocalClient(device.host);await session.google.connect();if(castSession!==session)throw Error("Playback device disconnected");googleStatus(session,await session.google.load(uri,mime,path.basename(target).slice(0,180)));return;}
   const meta='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeNetworkXML(path.basename(target))+'</dc:title><upnp:class>'+(plan.hasVideo?"object.item.videoItem":"object.item.audioItem.musicTrack")+'</upnp:class><res protocolInfo="http-get:*:'+mime+':*">'+escapeNetworkXML(uri)+'</res></item></DIDL-Lite>';
   await castSoap(device,"SetAVTransportURI",{CurrentURI:uri,CurrentURIMetaData:meta});
   if(castSession!==session)throw Error("Playback device disconnected");
@@ -658,9 +584,8 @@ async function castStart(id,source,quality="auto",position=0){
    session.mode=mode="convert";session.mime="video/mp2t";session.route="/media/"+randomBytes(24).toString("hex")+".ts";session.encodeArgs=castEncodeArgs(plan,fallbackEncoder,quality);
    await requestPlayback();
   }
-  if(session.google){session.mediaSessionId=session.google.id;session.monitor=setInterval(()=>{if(castSession===session&&!castBusy)void castPoll(session);},3000);session.monitor.unref?.();}
   return castSnapshot(session);
- }catch(error){castRelease();if(stage)await fs.promises.rm(stage,{recursive:true,force:true}).catch(()=>{});throw error;}finally{castBusy=false;castPreparing=null;}
+ }catch(error){castRelease();throw error;}finally{castBusy=false;}
 }
 function castTime(value){
  const m=/^(\d{1,5}):([0-5]\d):([0-5]\d)(?:\.\d+)?$/.exec(String(value||"").trim());
@@ -674,19 +599,13 @@ function castField(xml,tag){
  return new RegExp("<(?:[\\w.-]+:)?"+tag+"\\s*>\\s*([^<]{0,120})\\s*<\\/","i").exec(xml)?.[1]?.trim()||"";
 }
 function castSnapshot(session){
- return {connected:!!session,kind:session?.device.kind||"dlna",host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||"",transport:session?.transport||"",position:session?.position??null,duration:session?.duration??null,reachable:session?.reachable??null,seekable:!!session&&session.mode!=="convert"&&Number.isFinite(session.duration)&&session.duration>0,volume:session?.volume??null,reconnecting:!!session?.reconnecting,reconnectAttempts:session?.reconnectAttempts||0,receiverName:session?.device.name||session?.device.host||""};
-}
-async function reconnectGoogle(session){
- if(session.closed||castSession!==session||session.reconnecting||castBusy||!session.uri||!Number.isSafeInteger(session.mediaSessionId)||(session.reconnectAttempts||0)>=3||Date.now()<(session.retryAt||0))return false;
- session.reconnecting=true;session.reconnectAttempts=(session.reconnectAttempts||0)+1;session.retryAt=Date.now()+5000*session.reconnectAttempts;
- const client=new GoogleLocalClient(session.device.host);session.reconnectClient=client;
- try{await client.connect();const result=await client.reattach(session.uri,session.mediaSessionId);if(castSession!==session||session.closed||castBusy){client.close();return false;}session.google?.close();session.google=client;googleStatus(session,result.media);session.volume=Number.isFinite(result.volume)?result.volume:session.volume;return true;}catch(_){client.close();return false;}finally{if(session.reconnectClient===client)session.reconnectClient=null;session.reconnecting=false;}
+ return {connected:!!session,kind:session?.device.kind||"dlna",host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||"",transport:session?.transport||"",position:session?.position??null,duration:session?.duration??null,reachable:session?.reachable??null,seekable:session?.mode==="direct"&&Number.isFinite(session.duration)&&session.duration>0};
 }
 async function castPoll(session){
  if(session.polling||Date.now()-(session.polledAt||0)<1800)return;
  session.polling=true;session.polledAt=Date.now();
  try{
-  if(session.google){if(session.google.closed){session.reachable=false;await reconnectGoogle(session);return;}const m=await session.google.command("GET_STATUS");if(castSession===session)googleStatus(session,m);return;}
+  if(session.google){const m=await session.google.command("GET_STATUS");if(castSession===session)googleStatus(session,m);return;}
   const transport=await castSoap(session.device,"GetTransportInfo");
   if(castSession!==session)return;
   const state=castField(transport,"CurrentTransportState");
@@ -697,23 +616,20 @@ async function castPoll(session){
    if(castSession!==session)return;
    session.position=castTime(castField(position,"RelTime"));session.duration=castTime(castField(position,"TrackDuration"));
   }catch(_){session.position=session.duration=null;}
- }catch(_){if(castSession===session){session.reachable=false;if(session.google){session.google.close();await reconnectGoogle(session);}else{session.transport="";session.position=session.duration=null;}}}
+ }catch(_){if(castSession===session){session.reachable=false;session.transport="";session.position=session.duration=null;}}
  finally{session.polling=false;}
 }
 async function castControl(action,value){
  const session=castSession;
  if(action==="status"){if(session&&!castBusy)void castPoll(session);return castSnapshot(session);}
- if(action==="reconnect"&&session?.google&&!castBusy){session.reconnectAttempts=0;session.retryAt=0;if(!session.reconnecting){session.google.close();await reconnectGoogle(session);}return castSnapshot(session);}
- if(action==="cancel-prepare"&&castPreparing){castPreparing.cancelled=true;try{castPreparing.child?.kill("SIGKILL");}catch(_){}return castSnapshot(null);}
  if(castBusy)throw Error("Playback device busy");
  if(!session)throw Error("No playback device connected");
- if(!["play","pause","stop","disconnect","seek","volume"].includes(action))throw Error("Invalid playback command");
+ if(!["play","pause","stop","disconnect","seek"].includes(action))throw Error("Invalid playback command");
  castBusy=true;
  try{
-  if(action==="disconnect"){try{if(session.google&&!session.google.closed)await session.google.command("STOP");else if(!session.google)await castSoap(session.device,"Stop");}catch(_){}finally{castRelease();}return castSnapshot(null);}
-  if(action==="volume"){if(!session.google||!Number.isFinite(value)||value<0||value>1)throw Error("Receiver volume unavailable");session.volume=await session.google.volume(value);return castSnapshot(session);}
+  if(action==="disconnect"){try{if(session.google)await session.google.command("STOP");else await castSoap(session.device,"Stop");}finally{castRelease();}return castSnapshot(null);}
   if(action==="seek"){
-   if(session.mode==="convert"||!Number.isFinite(value)||!Number.isFinite(session.duration)||session.duration<=0||value<0||value>=session.duration)throw Error("Seeking unavailable");
+   if(session.mode!=="direct"||!Number.isFinite(value)||!Number.isFinite(session.duration)||session.duration<=0||value<0||value>=session.duration)throw Error("Seeking unavailable");
    if(session.google)googleStatus(session,await session.google.command("SEEK",{currentTime:value}));else await castSoap(session.device,"Seek",{Unit:"REL_TIME",Target:castClock(value)});
    session.position=value;
   }else if(session.google)googleStatus(session,await session.google.command(action.toUpperCase()));else await castSoap(session.device,{play:"Play",pause:"Pause",stop:"Stop"}[action],action==="play"?{Speed:"1"}:{});
@@ -6806,8 +6722,8 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library"||!["status","sample"].includes(action))throw Error("Network diagnostics request rejected");
     return action==="sample"?networkDiagCapture():networkDiagSample();
   });
-  ipcMain.handle("dk-network:cast-start",(event,id,source,quality,position)=>{
-    if(!onlyPlayer(event))throw Error("Network request rejected");return castStart(id,source,quality,position);
+  ipcMain.handle("dk-network:cast-start",(event,id,source,quality)=>{
+    if(!onlyPlayer(event))throw Error("Network request rejected");return castStart(id,source,quality);
   });
   ipcMain.handle("dk-network:cast-control",(event,action,value)=>{
     if(!onlyPlayer(event))throw Error("Network request rejected");return castControl(action,value);

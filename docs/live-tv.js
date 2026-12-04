@@ -13,6 +13,7 @@ const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallba
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(_){return false;}};
 const keys={playlist:"dk-kinehall.live.playlist.v1",saved:"dk-kinehall.live.saved.v1",host:"dk-kinehall.live.host.v1",state:"dk-kinehall.live.state.v1"};
 const validURL=value=>{try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password&&!u.hash&&u.href.length<=4096?u.href:null;}catch(_){return null;}};
+const checkPending=new Map();
 let checks=new Map(),checkObserver=null,checkQueue=[],checking=0,availableOnly=false,guideRestored=false,guideSaveTimer=null,recent=read("dk-kinehall.live.recent.v1",[]);if(!Array.isArray(recent))recent=[];
 let catalogPending=false,catalogAgain=false,catalogAt=0,categoryFilter="",languageFilter="",filters=null,guideRefreshTimer=null;const catalogMatches=new Map();
 let directory=[],directoryCountry="",guideSources=new Set(),guideLast=new Map(),logoObserver=null,logoGeneration=0,logoQueue=[],logoBusy=0;const logoCache=new Map();
@@ -248,7 +249,7 @@ function render(){
  else if(["us","free","world","mine"].includes(mode))heading.textContent="IPTV Channels ("+total.toLocaleString("en-US")+")";
  else if(mode==="antenna")heading.textContent="Antenna TV ("+total.toLocaleString("en-US")+")";
  else heading.textContent+=" ("+total.toLocaleString("en-US")+")";
- const candidates=rows;logoObserver?.disconnect();checkObserver?.disconnect();logoGeneration++;logoQueue=[];checkQueue=[];
+ const candidates=rows;logoObserver?.disconnect();checkObserver?.disconnect();logoGeneration++;logoQueue=[];for(const job of checkQueue)checkPending.delete(job.url);checkQueue=[];
  if(availableOnly){rows=rows.filter(x=>x.kind==="atsc"||x.kind==="tuner"||x.kind==="virtual"||["working","reachable"].includes(checks.get(x.url)?.state));for(const row of candidates.slice(0,60))if(row.kind==="url"&&!checks.has(row.url))enqueueCheck(row.url,null); }
  const pageKey=JSON.stringify([mode,country,query,categoryFilter,languageFilter,availableOnly,mode==="all"?allSource:"",mode==="radio"?radioNetworkFilter:""]);
  const changedPage=pageKey!==guidePageKey;if(changedPage){guidePage=0;guideSelected=null;guidePageKey=pageKey;}
@@ -302,16 +303,19 @@ function render(){
 }
 function paintCheck(node,result){if(!node)return;const state=result?.state||"unknown";const labels={working:["Played successfully","Воспроизведён успешно"],reachable:["Server responds; playback unverified","Сервер отвечает; воспроизведение не проверено"],denied:["Access denied","Доступ отклонён"],offline:["Unavailable","Недоступен"],unknown:["Not verified","Не проверен"]};node.textContent=tr(...(labels[state]||labels.unknown));node.dataset.state=state;}
 function enqueueCheck(url,node,force=false){
- const old=checks.get(url);if(old&&!force&&Date.now()-old.at<3*3600000){paintCheck(node,old);return;}
- if(checkQueue.length>=100)return;checkQueue.push({url,node,force,rev:serial});pumpChecks();
+ const old=checks.get(url);if(old&&!force&&Date.now()-old.at<(old.state==="working"||old.state==="reachable"?3*3600000:5*60000)){paintCheck(node,old);return;}
+ const existing=checkPending.get(url);
+ if(existing){existing.listeners.push({node,rev:serial});return;}
+ if(checkQueue.length>=100)return;
+ const job={url,force,listeners:[{node,rev:serial}]};checkPending.set(url,job);checkQueue.push(job);pumpChecks();
 }
 function observeCheck(card,url,node){
  if(!checkObserver&&typeof IntersectionObserver==="function")checkObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){checkObserver.unobserve(e.target);const j=e.target.dkCheck;if(j)enqueueCheck(j.url,j.node);}}, {rootMargin:"100px"});
  if(checkObserver){card.dkCheck={url,node};checkObserver.observe(card);}else enqueueCheck(url,node);
 }
 function pumpChecks(){
- while(active&&checking<2&&checkQueue.length){const job=checkQueue.shift();if(!epoch(job.rev))continue;checking++;
-  bridge.liveTvCheck(job.url,job.force).then(r=>{checks.set(job.url,{...r,at:r.at||Date.now()});while(checks.size>4000)checks.delete(checks.keys().next().value);if(epoch(job.rev))paintCheck(job.node,r);}).catch(()=>{checks.set(job.url,{state:"unknown",at:Date.now()});}).finally(()=>{checking--;if(active&&availableOnly&&!checking&&!checkQueue.length)render();pumpChecks();});
+ while(active&&checking<2&&checkQueue.length){const job=checkQueue.shift();if(!job.listeners.some(x=>epoch(x.rev)&&x.node?.isConnected)){checkPending.delete(job.url);continue;}checking++;
+  bridge.liveTvCheck(job.url,job.force).then(r=>{const result={...r,at:r?.at||Date.now()};checks.set(job.url,result);while(checks.size>4000)checks.delete(checks.keys().next().value);for(const x of job.listeners)if(epoch(x.rev)&&x.node?.isConnected)paintCheck(x.node,result);}).catch(()=>{checks.set(job.url,{state:"unknown",at:Date.now()});for(const x of job.listeners)if(epoch(x.rev)&&x.node?.isConnected)paintCheck(x.node,{state:"unknown"});}).finally(()=>{checking--;checkPending.delete(job.url);if(active&&availableOnly&&!checking&&!checkQueue.length)render();pumpChecks();});
  }
 }
 async function dvr(action="status",data=null){return bridge.liveTvDVR(action,data);}
@@ -1023,7 +1027,7 @@ function open(page="tv"){
  guideRefreshTimer=setInterval(()=>{if(active){render();if(mode==="virtual"||mode==="all")void loadVirtual();if(mode!=="radio"&&mode!=="virtual")void autoGuide();}},5*60*1000);
 }
 
-function close(){hideGuideVideo();clearInterval(guideVideoTimer);guideVideoTimer=null;guideVideoState=null;guideVideoPending=null;locateOnOpen=false;tunedStationKey="";clearInterval(stationStatusTimer);stationStatusTimer=null;playingStationKey="";metroGuideTarget=null;metroGuideRow=null;if(!active)return;clearTimeout(startupTimer);startupTimer=null;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;if(radioSettings?.open)radioSettings.close();if(tvSettings?.open)tvSettings.close();if(tvManagement?.open)tvManagement.close();panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");$("libraryRadio")?.setAttribute("aria-selected","false");panel.classList.remove("dk-radio-page");}
+function close(){hideGuideVideo();clearInterval(guideVideoTimer);guideVideoTimer=null;guideVideoState=null;guideVideoPending=null;locateOnOpen=false;tunedStationKey="";clearInterval(stationStatusTimer);stationStatusTimer=null;playingStationKey="";metroGuideTarget=null;metroGuideRow=null;if(!active)return;clearTimeout(startupTimer);startupTimer=null;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];for(const job of checkQueue)checkPending.delete(job.url);checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;if(radioSettings?.open)radioSettings.close();if(tvSettings?.open)tvSettings.close();if(tvManagement?.open)tvManagement.close();panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");$("libraryRadio")?.setAttribute("aria-selected","false");panel.classList.remove("dk-radio-page");}
 window.addEventListener("dk-radio-favorites-changed",()=>{if(active&&mode==="radio"&&radioNetworkFilter==="@favorites"){render();paintVirtualList();}});
 
 let metroRadioPending=null,metroGuideTarget=null,metroGuideRow=null;
@@ -1034,7 +1038,7 @@ async function metroRadioTile(previous){
  if(!metroRadioPending)metroRadioPending=Promise.resolve(bridge.virtualTV("status","radio")).finally(()=>{metroRadioPending=null;});
  const state=await metroRadioPending,rows=(Array.isArray(state?.rows)?state.rows:[]).filter(r=>r.radio&&r.id&&!r.offAir&&!r.guidePending&&Number(r.count)>0);
  if(!rows.length)return null;
- const fresh=rows.filter(r=>"radio:"+r.id!==previous),pool=fresh.length?fresh:rows,row=pool[Math.floor(Math.random()*pool.length)];
+ const fresh=rows.filter(r=>"radio:"+r.id!==previous),pool=fresh.length?fresh:rows,favorites=pool.filter(r=>window.DKCollections?.radioHas(r.id)),eligible=favorites.length&&Math.random()<.5?favorites:pool,row=eligible[Math.floor(Math.random()*eligible.length)];
  let src="",blob=null;try{const cacheKey=[row.id,row.name,row.artworkRevision||""].join(":"),cached=radioArtCache.get(cacheKey);src=cached&&Date.now()-cached.at<cached.ttl?cached.src:await bridge.virtualTV("radio-artwork",row.id);if(validRadioArt(src)){const m=/^data:(image\/(?:png|webp|svg\+xml));base64,(.+)$/.exec(src);if(m){blob=new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]});radioArtCache.set(cacheKey,{src,at:Date.now(),ttl:60000});while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);}}}catch(_){}
  return {key:"radio:"+row.id,selection:{radioStationId:row.id,name:row.name,radioArtwork:validRadioArt(src)?src:""},blob};
 }
@@ -1050,7 +1054,7 @@ async function playMetroRadio(selection){
 }
 let metroTVCache=[],metroTVAt=0,metroTVPending=null,metroTVIndex=0;const metroTVFailed=new Map();
 async function metroTVRows(){
- if(metroTVCache.length&&Date.now()-metroTVAt<120000)return metroTVCache;
+ if(metroTVAt&&Date.now()-metroTVAt<(metroTVCache.length?120000:15000))return metroTVCache;
  if(metroTVPending)return metroTVPending;
  metroTVPending=(async()=>{
   const rows=[];
@@ -1066,7 +1070,7 @@ async function metroTVRows(){
 }
 async function nextMetroTV(previous){
  const rows=await metroTVRows(),available=rows.filter(r=>Date.now()-(metroTVFailed.get(r.kind+":"+r.value)||0)>180000);
- if(!available.length)return null;for(let i=0;i<available.length;i++){const row=available[metroTVIndex++%available.length];if(row.kind+":"+row.value!==previous||available.length===1)return row;}return available[0];
+ if(!available.length)return null;const favorites=available.filter(r=>r.kind+":"+r.value!==previous&&tileFavoriteLabel(r).startsWith("Remove"));if(favorites.length&&metroTVIndex++%3===0)return favorites[Math.floor(Math.random()*favorites.length)];for(let i=0;i<available.length;i++){const row=available[metroTVIndex++%available.length];if(row.kind+":"+row.value!==previous||available.length===1)return row;}return available[0];
 }
 function metroTVFail(row){if(row)metroTVFailed.set(row.kind+":"+row.value,Date.now());while(metroTVFailed.size>2000)metroTVFailed.delete(metroTVFailed.keys().next().value);}
 function matchesTunedTV(playing,row){return !!(playing?.liveChannel&&!playing.radio&&playing.tuned?.kind===row.kind&&playing.tuned?.value===row.value);}

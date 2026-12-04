@@ -66,3 +66,30 @@ groups.groups[0].tiles[1].locked=true;assert.equal(planTileDrop(groups,"resume",
 const record={name:" My Cinema  Layout ",saved:emptyDrop.layout,fit:true,spacing:3,style:"all"};
 const names=readNamedLayouts(JSON.parse(JSON.stringify({"user-a":record,"bad":record})));assert.equal(Object.keys(names).length,1);assert.equal(names["user-a"].name,"My Cinema Layout");assert.equal(names["user-a"].saved.groups[2].tiles[0].id,"resume");assert.equal(names["user-a"].fit,true);assert.equal(names["user-a"].spacing,3);assert.equal(names["user-a"].style,"all");assert.equal(layoutName("  "),"");
 console.log("Cross-category moves, empty sections, stable swap, source immutability, locked targets and named layout persistence PASS");
+
+
+{
+const {workspaceBands,MAX_COLUMNS}=require("../experimental.js");
+const toolsIds=["dkNavStudio","dkNavAddons","dkSidebarServer","dkNavSkins","dkNavRecordings","librarySettings"];
+let sideways={theme:"app",groups:[{id:"media",name:"Media",tiles:[]},{id:"broadcast",name:"Broadcast",tiles:[]},{id:"tools",name:"Tools",tiles:toolsIds.map((id,i)=>({id,size:"medium",w:2,h:2,x:(i%3)*2,y:Math.floor(i/3)*2}))}]};
+let bandGeometry=workspaceBands(sideways.groups);
+assert.equal(bandGeometry.width,12);
+let initial=pack(sideways.groups[2].tiles,6);
+for(let i=3;i<6;i++){
+ const plan=planTileDrop(sideways,toolsIds[i],"tools",i*2,0,initial,bandGeometry.widths);
+ assert(plan);assert.equal(plan.positions.get(toolsIds[i]).x,i*2);assert.equal(plan.positions.get(toolsIds[i]).y,0);
+ sideways=plan.layout;initial=plan.positions;bandGeometry=workspaceBands(sideways.groups);
+}
+assert.equal(sideways.groups[2].columns,12);
+for(let i=0;i<6;i++){assert.equal(initial.get(toolsIds[i]).x,i*2);assert.equal(initial.get(toolsIds[i]).y,0);}
+const expanded=planTileDrop(sideways,toolsIds[5],"tools",16,0,initial,bandGeometry.widths);
+assert.equal(expanded.layout.groups[2].columns,18);
+assert.equal(workspaceBands(expanded.layout.groups).width,18);
+assert.equal(expanded.positions.get(toolsIds[5]).x,16);
+const persisted=normalize(JSON.parse(JSON.stringify(expanded.layout)));
+assert.equal(persisted.groups[2].columns,18);assert.equal(persisted.groups[2].tiles.find(t=>t.id===toolsIds[5]).x,16);
+const savedWide=readNamedLayouts({"user-wide":{name:"Wide tools",saved:persisted,fit:true,spacing:6,style:"classic"}});
+assert.equal(savedWide["user-wide"].saved.groups[2].columns,18);
+assert.equal(workspaceBands([{id:"wide",columns:MAX_COLUMNS}]).width,MAX_COLUMNS);
+console.log("Six medium tiles side by side, horizontal expansion, fixed bands and saved wide layout PASS");
+}

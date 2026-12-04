@@ -58,9 +58,9 @@ const nativeLibrary=Object.freeze({
   onLiveTvPlay:callback=>subscribe("dk-live-tv:play-channel",callback),
   networkDiagnostics:action=>libIpc.invoke("dk-network:diagnostics",String(action)),
   castControl:(action,value)=>libIpc.invoke("dk-network:cast-control",String(action),Number(value)),
-  castStart:(id,file,quality="auto")=>{
+  castStart:(id,file,quality="auto",position=0)=>{
     let source;if(file?.nativeVirtual===true)source={kind:"native",id:file.nativeId,path:file.nativePath};else{try{source=libWebUtils?.getPathForFile?.(file)||"";}catch(_){} }
-    if(!source)return Promise.reject(Error("A selected local file is required"));return libIpc.invoke("dk-network:cast-start",String(id),source,String(quality));
+    if(!source)return Promise.reject(Error("A selected local file is required"));return libIpc.invoke("dk-network:cast-start",String(id),source,String(quality),Number(position));
   },
   networkRenderers:()=>libIpc.invoke("dk-network:renderers"),
   networkDiscover:()=>libIpc.invoke("dk-network:discover"),

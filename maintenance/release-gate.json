@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "DVR incremental transfer table and independent status service recovery; native acceptance pending.",
+  "reason": "Chromecast local media preparation, direct format coverage and receiver controls; hardware acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.159.0",
+  "development_version": "1.160.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

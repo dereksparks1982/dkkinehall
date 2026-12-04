@@ -1,6 +1,6 @@
 ## 1.151.0: Programme information and on demand
 
-- Separate synopsis and technical information, local live-to-on-demand switching including Pause, guide On demand button, translucent sliders, single-pass radio audio, canonical movie metadata retry, Player tile hover refinements. Native playback and metadata verification pending.
+- Separate synopsis and technical information, local live-to-on-demand switching including Pause, guide On demand button, translucent sliders, single-pass radio audio, canonical movie metadata retry with verified Minecraft IMDb identity, Player tile hover refinements. Native playback and metadata verification pending.
 
 ## 1.150.0: Interactive media tiles and TV viewing history
 

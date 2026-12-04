@@ -8326,7 +8326,7 @@
       let detail=row?.kind==="tv"?row.episodeDetails:row?.movieDetails,year=row?.year||p?.year,name=row?.kind==="tv"?row.episodeTitle||p?.title:row?.title||p?.title;
       if(!detail?.description&&window.DKMediaMetadata&&window.DKLibraryBridge?.metadataRequest){
         const filename=row?.kind==="tv"&&row.series?row.series+".S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0")+".mkv":row?.kind==="movie"&&row.title?row.title+(row.year?" ("+row.year+")":"")+".mkv":item.metadataFilename||item.name;
-        const finder=window.DKMediaMetadata.create({enabled:()=>true,token:()=>"",appleSearch:null,fetchJSON:async url=>{const result=await window.DKLibraryBridge.metadataRequest(String(url),"json");if(!result?.ok)throw Error("Metadata unavailable");return JSON.parse(result.text);}});
+        const finder=window.DKMediaMetadata.create({enabled:()=>true,token:()=>"",appleSearch:null,fetchJSON:async url=>{const result=await window.DKLibraryBridge.metadataRequest(String(url),"json");return {ok:result?.ok===true,status:result?.status||0,text:async()=>result?.text||"",json:async()=>JSON.parse(result?.text||"null")};}});
         const result=await finder.find(filename,{details:true});
         if(result?.details){detail={...detail,...result.details};name=result.title||name;year=result.year||year;if(row?.id)await window.DKLibraryStore.updateMetadata(row.id,row.kind==="movie"?{movieTitle:result.title,movieYear:result.year,movieDetails:detail,movieProvider:result.provider}:{episodeDetails:detail});}
       }

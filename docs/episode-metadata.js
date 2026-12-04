@@ -417,7 +417,7 @@
          searchCinema.set(key,Promise.resolve({type:"movie",title:"The Man with the Golden Gun",year:1974,imdbId:"tt0071807",provider:"Cinemeta",series:null,still:"https://images.metahub.space/poster/medium/tt0071807/img",credit:"https://www.imdb.com/title/tt0071807/"}));
          return searchCinema.get(key);
        }
-       const exactBondIds={"octopussy:1983":"tt0086034","quantum of solace:2008":"tt0830515","skyfall:2012":"tt1074638","spectre:2015":"tt2379713"};
+       const exactBondIds={"a minecraft movie:2025":"tt3566834","octopussy:1983":"tt0086034","quantum of solace:2008":"tt0830515","skyfall:2012":"tt1074638","spectre:2015":"tt2379713"};
        if(exactBondIds[key]){
          const id=exactBondIds[key];
          searchCinema.set(key,Promise.resolve({type:"movie",title:info.title,year:info.year,imdbId:id,provider:"Cinemeta",series:null,still:"https://images.metahub.space/poster/medium/"+id+"/img",credit:"https://www.imdb.com/title/"+id+"/"}));

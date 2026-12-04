@@ -41,3 +41,21 @@ html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-na
  html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button[data-sidebar-compact="true"] .dk-cinema-nav-label{display:none!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(.library-shell) .dk-cinema #dkCinemaSidebar.dk-sidebar-tiles-active #dkSidebarServerLight{position:absolute;left:4px;top:4px;width:8px;height:8px;margin:0!important;z-index:1}
 }
+
+/* Live tile faces sit beneath the existing selection border and resize grip. */
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-art,#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:0;background:#151515}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-radio .dk-sidebar-live-art{object-fit:contain}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-face:has(.dk-sidebar-live-art,.dk-sidebar-live-video) .dk-sidebar-metro-glyph{opacity:0}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-face>.dk-cinema-nav-label{z-index:2;bottom:30px!important;color:white!important;text-shadow:0 1px 3px #000;background:#0009;padding:2px 4px}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-caption{position:absolute;left:5px;right:5px;bottom:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:650;line-height:1.15;text-align:left;color:#fff;background:#000a;padding:2px 4px;z-index:2;pointer-events:none}
+#dkCinemaSidebar.dk-sidebar-tiles-active #showPlayer.dk-sidebar-live-face>.dk-cinema-nav-label{bottom:18px!important}
+#dkCinemaSidebar.dk-sidebar-tiles-active #showPlayer .dk-sidebar-live-caption{bottom:3px}
+.dk-sidebar-live-arrows,.dk-sidebar-live-caption,.dk-sidebar-live-art,.dk-sidebar-live-video{display:none}
+#dkCinemaSidebar.dk-sidebar-tiles-active :is(.dk-sidebar-live-art,.dk-sidebar-live-video,.dk-sidebar-live-caption){display:block}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-arrows:not([hidden]){position:absolute;bottom:2px;left:4px;display:flex;gap:2px;z-index:5;opacity:0;pointer-events:none;transition:opacity .15s ease}
+#dkCinemaSidebar.dk-sidebar-tiles-active button:is(:hover,:focus-visible):not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){opacity:1;pointer-events:auto}
+#dkCinemaSidebar .dk-sidebar-live-arrow{display:grid;place-items:center;width:16px;height:16px;border:1px solid #fff7;background:#151515c9;color:#fff;font-size:16px;line-height:1;cursor:pointer}
+#dkCinemaSidebar .dk-sidebar-live-arrow[aria-disabled="true"]{opacity:.35;pointer-events:none}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-tile-grip{z-index:6}
+#dkCinemaSidebar.dk-sidebar-tiles-active [data-sidebar-compact="true"] .dk-sidebar-live-caption{font-size:9px;bottom:2px;padding:1px 2px}
+#dkCinemaSidebar.dk-sidebar-tiles-active [data-sidebar-compact="true"]:hover .dk-sidebar-live-caption{bottom:19px}

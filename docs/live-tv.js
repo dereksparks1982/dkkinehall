@@ -817,7 +817,7 @@ function paintRadioTabs(){
  if(!radioTabs||mode!=="radio")return;
  const networks=[...new Set((virtualState?.channels||[]).filter(c=>c.kind==="radio").map(c=>c.network||"Personal Radio"))].sort();
  if(virtualState?.scope==="radio"&&radioNetworkFilter&&!["@favorites","@amfm",...networks].includes(radioNetworkFilter))radioNetworkFilter="";
- radioTabs.replaceChildren();for(const [id,label] of [["","All Stations"],["@favorites","Favorites"],...networks.map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
+ radioTabs.replaceChildren();const autoplay=button("Home autoplay: "+(metroRadioAutoplay()?"On":"Off"),"Automatically play the station selected on Home",()=>{write(metroRadioAutoplayKey,!metroRadioAutoplay());paintRadioTabs();},"dk-live-small dk-radio-autoplay");autoplay.setAttribute("aria-pressed",String(metroRadioAutoplay()));radioTabs.append(autoplay);for(const [id,label] of [["","All Stations"],["@favorites","Favorites"],...networks.map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
  if(radioNetworkFilter==="GTA Vice City")radioTabs.append(button("Network Source","Network Source",()=>void bridge.virtualTV("radio-network-source","GTA Vice City").catch(e=>report(String(e.message||e),"Source unavailable"))));
  if(radioHardware){radioHardware.hidden=false;if(radioNetworkFilter==="@amfm")radioHardware.open=true;}
 }
@@ -1005,10 +1005,12 @@ async function metroRadioTile(previous){
  return {key:"radio:"+row.id,selection:{radioStationId:row.id,name:row.name,radioArtwork:validRadioArt(src)?src:""},blob};
 }
 let metroTuning=false;
+const metroRadioAutoplayKey="dk-kinehall.radio.home-autoplay.v1";
+const metroRadioAutoplay=()=>read(metroRadioAutoplayKey,true)!==false;
 async function playMetroRadio(selection){
  if(metroTuning||!selection?.radioStationId)return;
  metroTuning=true;
- try{await bridge.liveTvPlay("virtual",selection.radioStationId,selection.name,selection.radioArtwork||"",[],null,true);revealMetroGuide({kind:"virtual",value:selection.radioStationId},true);}
+ try{revealMetroGuide({kind:"virtual",value:selection.radioStationId},true);if(metroRadioAutoplay()){await bridge.liveTvPlay("virtual",selection.radioStationId,selection.name,selection.radioArtwork||"",[],null,true);report("Station sent to Player.","Station sent to Player.");}}
  catch(error){const status=document.getElementById("libraryStatus");if(status){status.classList.remove("dk-cinema-idle","dk-scan-quiet");status.classList.add("error");status.textContent="Radio station unavailable: "+String(error?.message||error).slice(0,150);}}
  finally{metroTuning=false;}
 }

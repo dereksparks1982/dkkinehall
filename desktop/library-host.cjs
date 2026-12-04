@@ -5729,7 +5729,7 @@ function setGuidePlayerCompact(on){if(!installedWindow()||guidePlayerCompact===o
 function resizePlayer(){
   if(!home||home.isDestroyed()||!installedWindow())return;
   const [width,height]=home.getContentSize();
-  if(activePage==="library"&&guidePlayerBounds){const b=guidePlayerBounds,x=Math.max(0,Math.min(width,b.x)),y=Math.max(0,Math.min(height,b.y)),w=Math.min(b.width,width-x),h=Math.min(b.height,height-y);if(w>=80&&h>=45){player.setBounds({x,y,width:w,height:h});return;}}
+  if(activePage==="library"&&guidePlayerBounds){const b=guidePlayerBounds,x=Math.max(0,Math.min(width,b.x)),y=Math.max(0,Math.min(height,b.y)),w=Math.min(b.width,width-x),h=Math.min(b.height,height-y);if(w>=80&&h>=45){player.setBounds({x,y,width:w,height:h});return;}guidePlayerBounds=null;player.setVisible(false);setGuidePlayerCompact(false);}
   player.setBounds({x:0,y:0,width,height});
 }
 function focusWindow(win){
@@ -6998,7 +6998,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:metro-now-playing",async (event,statusOnly=false)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Player tile request rejected");
     if(!installedWindow()||player.webContents.isCrashed())return null;
-    try{const p=await player.webContents.executeJavaScript("window.DKMetroNowPlaying?.("+JSON.stringify(statusOnly===true)+") || null");if(!p)return null;const entry=p.liveChannel&&networkGrants.get(p.networkToken);const tuned=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);delete p.networkToken;return {...p,tuned:tuned||null};}catch(_){return null;}
+    try{const p=await player.webContents.executeJavaScript("window.DKMetroNowPlaying?.("+JSON.stringify(statusOnly===true)+") || null");if(!p)return null;const entry=p.liveChannel&&networkGrants.get(p.networkToken);const tuned=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);delete p.networkToken;return {...p,tuned:tuned||null,guideVisible:!!guidePlayerBounds};}catch(_){return null;}
   });
   ipcMain.handle("dk-library:metro-stop-playing",async event=>{
     if(!allowed(event)||activePage!=="library"||!installedWindow())return false;

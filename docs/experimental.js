@@ -86,13 +86,37 @@
    for(const [label,value,max] of [["Width (grid units)",width,maxWidth],["Height (grid units)",height,maxHeight]]){const l=make("label",label),input=make("input");input.type="number";input.min="1";input.max=String(max);input.step="1";input.required=true;input.value=String(Math.max(1,Math.min(max,value)));l.append(input);form.append(l);fields.push(input);}
    const actions=make("div"),cancel=make("button","Cancel"),save=make("button","Apply");cancel.type="button";cancel.onclick=()=>dialog.close();save.type="submit";actions.append(cancel,save);form.append(actions);dialog.append(form);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;const [w,h]=fields.map(n=>Number(n.value));dialog.close();apply(w,h);};dialog.showModal();fields[0].focus();fields[0].select();};options.append(custom);menu.append(toggle,options);
  }
+ // Create a collision-free drop plan without changing the real layout or live DOM.
+ function planTileDrop(layout,id,destination,x,y,positions,widths,targetId=null){
+  const copy=JSON.parse(JSON.stringify(layout)),source=copy.groups.find(g=>g.tiles.some(t=>t.id===id)),dest=copy.groups.find(g=>g.id===destination),tile=source?.tiles.find(t=>t.id===id);
+  if(!tile||tile.locked||!dest)return null;
+  const dimension=t=>({...t,w:t.w||(sizes[t.size]||sizes.medium)[0],h:t.h||(sizes[t.size]||sizes.medium)[1]});
+  for(const g of copy.groups)for(const t of g.tiles){const p=positions.get(t.id);if(p)Object.assign(t,{x:p.x,y:p.y});}
+  const target=dest.tiles.find(t=>t.id===targetId&&t.id!==id);if(target?.locked)return null;
+  const width=widths.get(dest.id)||6,own=dimension(tile);
+  if(source===dest&&target){swapTilePositions(tile,target,positions);}
+  else{if(source!==dest){source.tiles=source.tiles.filter(t=>t.id!==id);dest.tiles.push(tile);}tile.x=Math.max(0,Math.min(Math.max(0,width-own.w),Math.round(x)));tile.y=Math.max(0,Math.min(200,Math.round(y)));}
+  // Keep declared sizes intact; the existing packer clamps only the rendered width.
+  const packed=new Map();
+  for(const g of copy.groups){
+   const p=pack(g.tiles.map(dimension),widths.get(g.id)||6,g===dest?id:null);
+   for(const t of g.tiles){const r=p.get(t.id);if(!r)return null;const old=positions.get(t.id);if(t.locked&&old&&(old.x!==r.x||old.y!==r.y))return null;Object.assign(t,{x:r.x,y:r.y});packed.set(t.id,{...r,group:g.id});}
+  }
+  copy.priority=null;return {layout:copy,positions:packed};
+ }
+ function layoutName(value){return String(value||"").trim().replace(/\s+/g," ").slice(0,60);}
+ function readNamedLayouts(raw){const result={};for(const [id,entry] of Object.entries(raw&&typeof raw==="object"?raw:{}).slice(0,100)){if(!/^user-[a-z0-9-]{1,80}$/i.test(id)||!layoutName(entry?.name)||!Array.isArray(entry?.saved?.groups))continue;result[id]={name:layoutName(entry.name),saved:normalize(entry.saved),fit:entry.fit===true,spacing:[3,6,10].includes(entry.spacing)?entry.spacing:6};}return result;}
  function sectionCapacity(index,total,count){const remaining=Math.max(1,count-index%count),occupied=Math.min(remaining,Math.max(1,total-index));return 6*(remaining-occupied+1);}
  function sectionColumns(group,index,total,count){return Math.min(sectionCapacity(index,total,count),Math.max(6,group.columns||6));}
  function trackWidth(columns){return `calc(${columns/6*100}% + ${(columns/6-1)*6}px)`;}
  function open({mount=null,launch=()=>{},onClose=()=>{},getLive=()=>({}),getMedia=async()=>null,openMedia=()=>{},mediaAction=async()=>false}={}){
   if(document.getElementById("dkExperimental"))return;
   let layout;try{const saved=localStorage.getItem(key),older=localStorage.getItem(previousKey)||localStorage.getItem(legacyKey);layout=saved?normalize(JSON.parse(saved)):older?migrate(JSON.parse(older)):defaults();if(localStorage.getItem("dk-kinehall.metro-utility-size.v1")!=="yes"){upgradeUtilitySizes(layout);localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem("dk-kinehall.metro-utility-size.v1","yes");}}catch(_){layout=defaults();}
-  const presetKey=key+".presets";let activePreset="custom",profiles={},fitOptions={},spacingOptions={};try{const p=JSON.parse(localStorage.getItem(presetKey)||"null");if(p&&Object.hasOwn(presets,p.active)){activePreset=p.active;profiles=p.profiles||{};fitOptions=p.fit||{};spacingOptions=p.spacing||{};layout=profiles[activePreset]?normalize(profiles[activePreset]):presetLayout(activePreset);}}catch(_){}
+  const presetKey=key+".presets";let activePreset="custom",profiles={},fitOptions={},spacingOptions={},named={};
+  const knownPreset=id=>Object.hasOwn(presets,id)||Object.hasOwn(named,id);
+  const presetName=id=>named[id]?.name||presets[id]||"Custom Layout";
+  const presetBase=id=>named[id]?normalize(named[id].saved):presetLayout(id);
+  try{const p=JSON.parse(localStorage.getItem(presetKey)||"null");if(p){named=readNamedLayouts(p.named);profiles=p.profiles||{};fitOptions=p.fit||{};spacingOptions=p.spacing||{};if(knownPreset(p.active)){activePreset=p.active;layout=profiles[activePreset]?normalize(profiles[activePreset]):presetBase(activePreset);}}}catch(_){}
   const el=(tag,cls="",value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
   const btn=(parent,label,fn,cls="")=>{const b=el("button",cls,label);b.type="button";b.addEventListener("click",fn);parent.append(b);return b;};
   const dlg=el(mount?"section":"dialog","dk-experimental dk-menu-no-resize dk-metro"+(mount?" dk-home-tiles":""));dlg.id="dkExperimental";dlg.setAttribute("aria-label","Windows tile workspace");
@@ -114,12 +138,16 @@
    const h=tileHistory.get(id),i=(h?.index??-1)+dir;if(h&&i>=0&&i<h.items.length){h.index=i;publishMedia(id,h.items[i],false);arm(id);return;}
    if(dir>0)void refreshOne(tile,true);
   }let editing=false,disposed=false,drag=null,suppress=0,cols=6,groupCount=1,cell=60,columnStep=66,gap=6,priority=layout.priority||null,menu=null,mediaTimer=null,menuCleanup=null,rotating=false;
-  const save=()=>{layout.priority=priority;try{profiles[activePreset]=JSON.parse(JSON.stringify(layout));localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem(presetKey,JSON.stringify({active:activePreset,profiles,fit:fitOptions,spacing:spacingOptions}));}catch(_){status.textContent="Layout could not be saved.";}};const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>30)undo.shift();};
+  const save=()=>{layout.priority=priority;try{profiles[activePreset]=JSON.parse(JSON.stringify(layout));localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem(presetKey,JSON.stringify({active:activePreset,profiles,fit:fitOptions,spacing:spacingOptions,named}));}catch(_){status.textContent="Layout could not be saved.";}};const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>30)undo.shift();};
   function setEditing(value){if(drag)endPointer(null,true);editing=value;dlg.classList.toggle("dk-metro-editing",editing);editButton.textContent=editing?"Done":"Edit layout";editButton.setAttribute("aria-pressed",String(editing));undoButton.hidden=!editing;resetButton.hidden=false;}
-  const fitEnabled=()=>fitOptions[activePreset]??activePreset==="all";
-  function switchPreset(id){if(!Object.hasOwn(presets,id)||id===activePreset)return;if(drag)endPointer(null,true);save();activePreset=id;layout=profiles[id]?normalize(profiles[id]):presetLayout(id);priority=layout.priority||null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
-  function resetLayout(){if(!confirm("Restore the current preset to its original layout, sizes and colours?"))return;if(drag)endPointer(null,true);snapshot();layout=presetLayout(activePreset);priority=null;delete fitOptions[activePreset];delete spacingOptions[activePreset];seedMissing();save();paint();grid.scrollTop=0;}
-  function resetFactory(){if(!confirm("Restore all Home layout presets? Your custom layouts will be replaced. Media and settings are unaffected."))return;if(drag)endPointer(null,true);profiles={};fitOptions={};spacingOptions={};activePreset="classic";layout=defaults();priority=null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
+  const fitEnabled=()=>fitOptions[activePreset]??named[activePreset]?.fit??activePreset==="all";
+  function switchPreset(id){if(!knownPreset(id)||id===activePreset)return;if(drag)endPointer(null,true);save();activePreset=id;layout=profiles[id]?normalize(profiles[id]):presetBase(id);priority=layout.priority||null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
+  function resetLayout(){if(!confirm("Restore the current preset to its original layout, sizes and colours?"))return;if(drag)endPointer(null,true);snapshot();layout=presetBase(activePreset);priority=null;delete fitOptions[activePreset];delete spacingOptions[activePreset];seedMissing();save();paint();grid.scrollTop=0;}
+  function resetFactory(){if(!confirm("Restore built-in Home layouts? Your named saved layouts, media and settings will be kept."))return;if(drag)endPointer(null,true);for(const id of Object.keys(presets)){delete profiles[id];delete fitOptions[id];delete spacingOptions[id];}activePreset="classic";layout=defaults();priority=null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
+  function saveNamed(copy=false){if(Object.keys(named).length>=100){status.textContent="Saved layout limit reached (100).";return;}sectionName(copy?"Duplicate layout":"Save current layout as",copy?presetName(activePreset)+" copy":"",value=>{const name=layoutName(value);if(!name)return;if(Object.values(named).some(n=>n.name.toLowerCase()===name.toLowerCase())||Object.values(presets).some(n=>n.toLowerCase()===name.toLowerCase())){alert("A layout with this name already exists.");return;}save();const id="user-"+crypto.randomUUID();named[id]={name,saved:normalize(layout),fit:fitEnabled(),spacing:gap};profiles[id]=normalize(layout);fitOptions[id]=fitEnabled();spacingOptions[id]=gap;switchPreset(id);});}
+  function renameNamed(){const id=activePreset;if(!named[id])return;sectionName("Rename saved layout",named[id].name,value=>{const name=layoutName(value);if(!name)return;if(Object.entries(named).some(([k,n])=>k!==id&&n.name.toLowerCase()===name.toLowerCase())||Object.values(presets).some(n=>n.toLowerCase()===name.toLowerCase())){alert("A layout with this name already exists.");return;}named[id].name=name;save();layoutButton.textContent="Layout Options ▾ · "+name;});}
+  function updateNamed(){if(!named[activePreset])return;named[activePreset]={...named[activePreset],saved:normalize(layout),fit:fitEnabled(),spacing:gap};save();status.textContent="Saved layout updated.";}
+  function deleteNamed(){const id=activePreset;if(!named[id]||!confirm("Delete saved layout "+named[id].name+"?"))return;delete named[id];delete profiles[id];delete fitOptions[id];delete spacingOptions[id];activePreset="classic";layout=profiles.classic?normalize(profiles.classic):defaults();priority=layout.priority||null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
   const tiles=()=>layout.groups.flatMap(g=>g.tiles).filter(t=>byId.has(t.id));
   const dimensions=t=>{const a=sizes[t.size]||sizes.medium;return {...t,w:t.w||a[0],h:t.h||a[1]};};
   const clearArt=id=>{if(urls.has(id))URL.revokeObjectURL(urls.get(id));urls.delete(id);};
@@ -127,7 +155,7 @@
   const groupCols=g=>sectionColumns(g,layout.groups.indexOf(g),layout.groups.length,groupCount);
   const groupLimit=g=>sectionCapacity(layout.groups.indexOf(g),layout.groups.length,groupCount);
   function seedMissing(){for(const g of layout.groups){const packed=pack(g.tiles.map(dimensions),Math.max(6,g.columns||6),priority);for(const tile of g.tiles){const r=packed.get(tile.id);if(!Number.isFinite(tile.x)||!Number.isFinite(tile.y)){tile.x=r.x;tile.y=r.y;}}}}
-  function metrics(){if(drag?.moved)return;const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-12),count=layout.groups.length===1?1:width>=1650?3:width>=820?2:1;cols=6;groupCount=count;gap=[3,6,10].includes(spacingOptions[activePreset])?spacingOptions[activePreset]:6;columnStep=((width-(count-1)*38)/count+gap)/cols;cell=Math.max(36,Math.min(110,Math.floor(columnStep-gap)));if(activePreset==="list")cell=48;if(fitEnabled()){let rows=0;for(let i=0;i<layout.groups.length;i+=count){let tallest=0;for(const g of layout.groups.slice(i,i+count)){const p=pack(g.tiles.map(dimensions),groupCols(g),priority);tallest=Math.max(tallest,...[...p.values()].map(r=>r.y+r.h));}rows+=tallest;}const bands=Math.ceil(layout.groups.length/count);const h=grid.clientHeight||Math.max(120,dlg.clientHeight-40);cell=Math.max(12,Math.min(260,Math.floor((h-10-bands*34-Math.max(0,bands-1)*8-Math.max(0,rows-bands)*gap)/Math.max(1,rows))));}grid.style.setProperty("--tile-gap",gap+"px");grid.style.setProperty("--groups",String(count));grid.style.setProperty("--cols","6");grid.style.setProperty("--unit",cell+"px");}
+  function metrics(){if(drag?.moved)return;const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-12),count=layout.groups.length===1?1:width>=1650?3:width>=820?2:1;cols=6;groupCount=count;gap=[3,6,10].includes(spacingOptions[activePreset])?spacingOptions[activePreset]:named[activePreset]?.spacing||6;columnStep=((width-(count-1)*38)/count+gap)/cols;cell=Math.max(36,Math.min(110,Math.floor(columnStep-gap)));if(activePreset==="list")cell=48;if(fitEnabled()){let rows=0;for(let i=0;i<layout.groups.length;i+=count){let tallest=0;for(const g of layout.groups.slice(i,i+count)){const p=pack(g.tiles.map(dimensions),groupCols(g),priority);tallest=Math.max(tallest,...[...p.values()].map(r=>r.y+r.h));}rows+=tallest;}const bands=Math.ceil(layout.groups.length/count);const h=grid.clientHeight||Math.max(120,dlg.clientHeight-40);cell=Math.max(12,Math.min(260,Math.floor((h-10-bands*34-Math.max(0,bands-1)*8-Math.max(0,rows-bands)*gap)/Math.max(1,rows))));}grid.style.setProperty("--tile-gap",gap+"px");grid.style.setProperty("--groups",String(count));grid.style.setProperty("--cols","6");grid.style.setProperty("--unit",cell+"px");}
   function current(active=priority){const out=new Map();for(const g of layout.groups)for(const [id,r] of pack(g.tiles.map(dimensions),groupCols(g),active))out.set(id,r);return out;}
   function reflow(active=priority){const animate=drag?.moved&&!matchMedia("(prefers-reduced-motion: reduce)").matches;const before=animate?new Map([...nodes].filter(([id])=>id!==drag.id).map(([id,n])=>[id,n.getBoundingClientRect()])):null;metrics();for(const g of layout.groups){const sub=groupNodes.get(g.id),n=groupCols(g);if(!sub)continue;if(n>6){sub.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;sub.style.width=`calc(${n/6*100}% + ${(n/6-1)*gap}px)`;}else{sub.style.removeProperty("grid-template-columns");sub.style.removeProperty("width");}}const p=current(active);for(const [id,r] of p){const n=nodes.get(id);if(!n)continue;n.style.gridColumn=(r.x+1)+" / span "+r.w;n.style.gridRow=(r.y+1)+" / span "+r.h;n.dataset.compact=String(r.w===1||r.h===1);}if(before)for(const [id,a] of before){const n=nodes.get(id),b=n.getBoundingClientRect();if(Math.abs(a.left-b.left)+Math.abs(a.top-b.top)>1){n.getAnimations().filter(x=>x.id==="metro-move").forEach(x=>x.cancel());const animation=n.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:"none"}],{duration:145,easing:"ease-out"});animation.id="metro-move";}}return p;}
   function resizeTile(tile,w,h){if(tile.locked)return;const g=groupFor(tile.id),before=new Map([...nodes].map(([id,n])=>[id,n.getBoundingClientRect()])),positions=current();snapshot();for(const t of g.tiles){const p=positions.get(t.id);if(p)Object.assign(t,{x:p.x,y:p.y});}const r=positions.get(tile.id),limit=groupLimit(g);tile.w=Math.max(1,Math.min(limit,w));tile.h=Math.max(1,Math.min(12,h));tile.x=Math.max(0,Math.min(r.x,limit-tile.w));if(tile.x+tile.w>6)g.columns=Math.max(g.columns||6,tile.x+tile.w);priority=tile.id;const placed=reflow();for(const t of g.tiles){const p=placed.get(t.id);if(p)Object.assign(t,{x:p.x,y:p.y});}priority=null;save();animateTilePositions(nodes,before);}
@@ -144,7 +172,7 @@
    closeMenu();menu=el("div","dk-metro-menu");menu.setAttribute("role","menu");document.body.append(menu);
    const action=(label,fn)=>btn(menu,label,()=>{closeMenu();fn();});
    if(tile){
-    const spec=byId.get(tile.id),presetTile=presetLayout(activePreset).groups.flatMap(g=>g.tiles).find(t=>t.id===tile.id)||makeTile(tile.id);action("Open "+spec.label,()=>launchTile(tile.id,false));
+    const spec=byId.get(tile.id),presetTile=presetBase(activePreset).groups.flatMap(g=>g.tiles).find(t=>t.id===tile.id)||makeTile(tile.id);action("Open "+spec.label,()=>launchTile(tile.id,false));
     if(media.has(tile.id)&&tile.id==="dkNavLibrary"){const displayed=media.get(tile.id).selection;action("Open displayed title",()=>openMedia(displayed));}else if(media.has(tile.id)&&tile.id==="showPlayer"){action("Stop playback",()=>void mediaAction("stop-player",media.get(tile.id).selection).then(()=>refreshOne(tile,true)));}else if(media.has(tile.id))action("Open displayed title",()=>launchTile(tile.id,true));
     if(!tile.locked){const r=current().get(tile.id);if(r)resizeMenu(menu,{width:r.w,height:r.h,maxWidth:groupLimit(groupFor(tile.id)),maxHeight:12,apply:(w,h)=>resizeTile(tile,w,h),close:closeMenu});action("Move tile",()=>{setEditing(true);nodes.get(tile.id)?.focus();});}
     const shown=media.get(tile.id)?.selection;
@@ -156,12 +184,12 @@
     const label=el("label","","Tile colour ");const input=el("input");input.type="color";input.value=tile.color;input.onchange=()=>{snapshot();tile.color=input.value;save();paint();closeMenu();};label.append(input);menu.append(label);
     action(tile.locked?"Unlock tile":"Lock tile",()=>{snapshot();tile.locked=!tile.locked;save();paint();});
     action("Reset tile size",()=>{snapshot();delete tile.w;delete tile.h;tile.size=presetTile.size;if(presetTile.w)tile.w=presetTile.w;if(presetTile.h)tile.h=presetTile.h;priority=tile.id;save();reflow();});
-    action("Reset tile position",()=>{snapshot();const group=presetLayout(activePreset).groups.find(g=>g.tiles.some(t=>t.id===tile.id)),d=group&&pack(group.tiles.map(dimensions),6).get(tile.id);if(d){tile.x=d.x;tile.y=d.y;}else{delete tile.x;delete tile.y;}priority=tile.id;seedMissing();save();reflow();});
-    action("Reset tile",()=>{snapshot();const original=presetLayout(activePreset).groups.find(g=>g.tiles.some(t=>t.id===tile.id));const target=layout.groups.find(g=>g.id===original?.id)||groupFor(tile.id);if(target!==groupFor(tile.id))moveTiles(layout,[tile.id],target.id);for(const k of Object.keys(tile))delete tile[k];Object.assign(tile,presetTile);const originalPosition=original&&pack(original.tiles.map(dimensions),6).get(tile.id);if(originalPosition){tile.x=originalPosition.x;tile.y=originalPosition.y;}priority=tile.id;seedMissing();save();paint();});
+    action("Reset tile position",()=>{snapshot();const group=presetBase(activePreset).groups.find(g=>g.tiles.some(t=>t.id===tile.id)),d=group&&pack(group.tiles.map(dimensions),6).get(tile.id);if(d){tile.x=d.x;tile.y=d.y;}else{delete tile.x;delete tile.y;}priority=tile.id;seedMissing();save();reflow();});
+    action("Reset tile",()=>{snapshot();const original=presetBase(activePreset).groups.find(g=>g.tiles.some(t=>t.id===tile.id));const target=layout.groups.find(g=>g.id===original?.id)||groupFor(tile.id);if(target!==groupFor(tile.id))moveTiles(layout,[tile.id],target.id);for(const k of Object.keys(tile))delete tile[k];Object.assign(tile,presetTile);const originalPosition=original&&pack(original.tiles.map(dimensions),6).get(tile.id);if(originalPosition){tile.x=originalPosition.x;tile.y=originalPosition.y;}priority=tile.id;seedMissing();save();paint();});
     action("Reset tile colour",()=>{snapshot();tile.color=spec.color;save();paint();});for(const g of layout.groups.filter(g=>g!==groupFor(tile.id)))action("Move to "+g.name,()=>{snapshot();moveTiles(layout,[tile.id],g.id);delete tile.x;delete tile.y;priority=tile.id;seedMissing();save();paint();});
     action("Unpin tile",()=>{snapshot();for(const g of layout.groups)g.tiles=g.tiles.filter(t=>t.id!==tile.id);save();paint();});
    }else{
-    for(const [id,label] of Object.entries(presets))action((id===activePreset?"✓ ":"")+label,()=>switchPreset(id));action("Fit to Window: "+(fitEnabled()?"On":"Off"),()=>{fitOptions[activePreset]=!fitEnabled();save();reflow();});for(const [size,label] of [[3,"Tight"],[6,"Normal"],[10,"Wide"]])action("Tile spacing: "+label,()=>{spacingOptions[activePreset]=size;save();reflow();});action("Save as Custom Layout",()=>{if(activePreset!=="custom"){if(profiles.custom&&!confirm("Replace the saved custom layout?"))return;profiles.custom=JSON.parse(JSON.stringify(layout));fitOptions.custom=fitEnabled();spacingOptions.custom=gap;switchPreset("custom");}else save();});action("Restore Factory Defaults",resetFactory);action("Undo layout change",undoLast);const group=e.target.closest(".dk-metro-group")?.dataset.group;if(group){const g=layout.groups.find(x=>x.id===group);if(g){action("Rename section",()=>{sectionName("Rename section",g.name,name=>{snapshot();g.name=name;save();paint();});});if(layout.groups.length>1)action("Remove section",()=>removeGroup(g));}}action("Add section",newGroup);
+    for(const [id,label] of Object.entries(presets))action((id===activePreset?"✓ ":"")+label,()=>switchPreset(id));if(Object.keys(named).length)menu.append(el("div","dk-layout-menu-heading","MY SAVED LAYOUTS"));for(const [id,entry] of Object.entries(named).sort((a,b)=>a[1].name.localeCompare(b[1].name)))action((id===activePreset?"✓ ":"")+entry.name,()=>switchPreset(id));action("Save Current Layout As…",()=>saveNamed());action("Duplicate Current Layout…",()=>saveNamed(true));if(named[activePreset]){action("Update Saved Layout",updateNamed);action("Rename Saved Layout…",renameNamed);action("Delete Saved Layout…",deleteNamed);}action("Fit to Window: "+(fitEnabled()?"On":"Off"),()=>{fitOptions[activePreset]=!fitEnabled();save();reflow();});for(const [size,label] of [[3,"Tight"],[6,"Normal"],[10,"Wide"]])action("Tile spacing: "+label,()=>{spacingOptions[activePreset]=size;save();reflow();});action("Restore Factory Defaults",resetFactory);action("Undo layout change",undoLast);const group=e.target.closest(".dk-metro-group")?.dataset.group;if(group){const g=layout.groups.find(x=>x.id===group);if(g){action("Rename section",()=>{sectionName("Rename section",g.name,name=>{snapshot();g.name=name;save();paint();});});const i=layout.groups.indexOf(g);for(const [dir,label] of [[-1,"Move section earlier"],[1,"Move section later"]])if(i+dir>=0&&i+dir<layout.groups.length)action(label,()=>{snapshot();layout.groups.splice(i,1);layout.groups.splice(i+dir,0,g);save();paint();});if(layout.groups.length>1)action("Remove section",()=>removeGroup(g));}}action("Add section",newGroup);
     action(editing?"Done editing":"Edit layout",()=>setEditing(!editing));action("Reset Home Layout",resetLayout);
     const pinned=new Set(tiles().map(t=>t.id));for(const spec of catalog.filter(t=>!pinned.has(t.id)))action("Pin "+spec.label,()=>{snapshot();layout.groups[0].tiles.push(makeTile(spec.id));seedMissing();save();paint();});
     for(const theme of ["app","charcoal","blue","violet","green"])action("Background: "+theme,()=>{snapshot();layout.theme=theme;save();paint();});
@@ -215,14 +243,41 @@
   function startPointer(e,tile,node){
    if(e.button!==0||tile.locked||drag||e.target.closest(".dk-metro-menu,.dk-tile-arrows"))return;
    const resize=e.target.closest(".dk-metro-grip");if(resize)e.preventDefault();const positions=current(),r=positions.get(tile.id);if(!r)return;const group=groupFor(tile.id);
-   drag={id:tile.id,tile,node,pointer:e.pointerId,resize:!!resize,rect:r,group,startX:e.clientX,startY:e.clientY,old:{...tile},oldPriority:priority,oldColumns:group.columns,initialPositions:positions,originalTiles:group.tiles.map(t=>({t,old:{...t}})),expanded:false,scrollY:grid.scrollTop,moved:false,frame:0,ghost:null,lastCell:"",bounds:node.getBoundingClientRect()};node.setPointerCapture(e.pointerId);
+   drag={id:tile.id,tile,node,pointer:e.pointerId,resize:!!resize,rect:r,group,startX:e.clientX,startY:e.clientY,old:{...tile},oldPriority:priority,oldColumns:group.columns,initialPositions:positions,originalTiles:group.tiles.map(t=>({t,old:{...t}})),expanded:false,scrollY:grid.scrollTop,moved:false,frame:0,ghost:null,lastCell:"",bounds:node.getBoundingClientRect(),widths:new Map(layout.groups.map(g=>[g.id,groupCols(g)])),geometry:new Map([...groupNodes].map(([id,n])=>{const r=n.getBoundingClientRect(),section=n.parentElement.getBoundingClientRect(),cols=groupCols(layout.groups.find(g=>g.id===id)),scale=r.width/(n.offsetWidth||1)||1;return [id,{r,section,step:(r.width+gap*scale)/cols,row:(cell+gap)*scale,gap:gap*scale}];})),plan:null,point:null,scrollFrame:0,previewNodes:new Set()};node.setPointerCapture(e.pointerId);
   }
   function movePointer(e){
    if(!drag||e.pointerId!==drag.pointer)return;
    const d=drag,scale=grid.getBoundingClientRect().width/(grid.offsetWidth||1)||1,dx=(e.clientX-d.startX)/scale,dy=(e.clientY-d.startY)/scale+grid.scrollTop-d.scrollY;
    if(!d.moved&&Math.hypot(dx,dy)<(d.resize?5:8))return;
    if(!d.moved){d.moved=true;snapshot();d.node.classList.add("dk-metro-dragging");{const ghost=d.node.cloneNode(true);ghost.querySelectorAll("video,.dk-tile-arrows,.dk-metro-grip").forEach(v=>v.remove());ghost.classList.add("dk-metro-floating");ghost.setAttribute("aria-hidden","true");ghost.tabIndex=-1;Object.assign(ghost.style,{position:"fixed",left:d.bounds.left+"px",top:d.bounds.top+"px",width:d.bounds.width+"px",height:d.bounds.height+"px",margin:"0",pointerEvents:"none",zIndex:"10000"});dlg.append(ghost);d.ghost=ghost;}}
-   e.preventDefault();if(d.ghost){if(d.resize){d.ghost.style.width=Math.max(columnStep-gap,d.bounds.width+e.clientX-d.startX)+"px";d.ghost.style.height=Math.max(cell,d.bounds.height+e.clientY-d.startY)+"px";}else d.ghost.style.transform=`translate3d(${e.clientX-d.startX}px,${e.clientY-d.startY}px,0)`;}d.latest={dx,dy};if(!d.resize){const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(".dk-metro-tile:not(.dk-metro-floating)"),id=target?.dataset.tile;const next=id&&id!==d.id&&!tiles().find(t=>t.id===id)?.locked?target:null;if(d.target!==next){d.target?.classList.remove("dk-tile-drop-target");d.target=next;next?.classList.add("dk-tile-drop-target");}return;}if(!d.frame)d.frame=requestAnimationFrame(()=>{d.frame=0;if(drag===d)applyPointer(d);});
+   e.preventDefault();if(d.ghost){if(d.resize){d.ghost.style.width=Math.max(columnStep-gap,d.bounds.width+e.clientX-d.startX)+"px";d.ghost.style.height=Math.max(cell,d.bounds.height+e.clientY-d.startY)+"px";}else d.ghost.style.transform=`translate3d(${e.clientX-d.startX}px,${e.clientY-d.startY}px,0)`;}d.latest={dx,dy};if(!d.resize){d.point={x:e.clientX,y:e.clientY};if(!d.scrollFrame)dragFrame(d);return;}if(!d.frame)d.frame=requestAnimationFrame(()=>{d.frame=0;if(drag===d)applyPointer(d);});
+  }
+  function clearDropPreview(d){
+   d.targetSection?.classList.remove("dk-metro-section-target");d.targetSection=null;d.marker?.remove();d.marker=null;
+   for(const n of d.previewNodes){n.style.removeProperty("translate");n.classList.remove("dk-metro-preview-shift");}d.previewNodes.clear();
+  }
+  function previewDrop(d){
+   const point=d.point;if(!point)return;const scroll=grid.scrollTop-d.scrollY,viewport=grid.getBoundingClientRect();
+   let group=null,geo=null;
+   if(point.x>=viewport.left&&point.x<=viewport.right&&point.y>=viewport.top&&point.y<=viewport.bottom){
+    let distance=Infinity;for(const [id,g] of d.geometry){const r=g.section,top=r.top-scroll,bottom=r.bottom-scroll;const dx=Math.max(r.left-point.x,0,point.x-r.right),dy=Math.max(top-point.y,0,point.y-bottom);const dist=Math.hypot(dx,dy);if(dist<distance&&dist<=24){group=id;geo=g;distance=dist;}}
+   }
+   if(!group){if(d.dropKey!==null){clearDropPreview(d);d.dropKey=null;d.plan=null;}return;}
+   const rawX=(point.x-geo.r.left)/geo.step,rawY=(point.y-geo.r.top+scroll)/geo.row;
+   const width=d.widths.get(group),bottom=Math.max(0,...layout.groups.find(g=>g.id===group).tiles.filter(t=>t.id!==d.id).map(t=>{const p=d.initialPositions.get(t.id);return p?p.y+p.h:0;}));
+   const cx=Math.max(0,Math.min(width-1,Math.floor(rawX))),cy=Math.max(0,Math.min(bottom,Math.floor(rawY)));
+   const target=layout.groups.find(g=>g.id===group).tiles.find(t=>{const p=d.initialPositions.get(t.id);return t.id!==d.id&&p&&rawY>=p.y&&rawY<p.y+p.h&&rawX>=p.x&&rawX<p.x+p.w;});
+   const x=Math.max(0,Math.min(Math.max(0,width-d.rect.w),target?d.initialPositions.get(target.id).x:cx)),y=target?d.initialPositions.get(target.id).y:cy;
+   const key=[group,x,y,target?.id||""].join(":");
+   if(key!==d.dropKey){clearDropPreview(d);d.dropKey=key;d.plan=planTileDrop(layout,d.id,group,x,y,d.initialPositions,d.widths,target?.id);
+    if(d.plan){d.targetSection=groupNodes.get(group)?.parentElement;d.targetSection?.classList.add("dk-metro-section-target");d.marker=el("div","dk-metro-drop-placeholder");dlg.append(d.marker);
+     for(const [id,p] of d.plan.positions){if(id===d.id)continue;const orig=d.initialPositions.get(id),n=nodes.get(id),g=d.geometry.get(p.group);if(!orig||!n||!g||groupFor(id)?.id!==p.group)continue;const dx=(p.x-orig.x)*g.step,dy=(p.y-orig.y)*g.row;if(dx||dy){n.classList.add("dk-metro-preview-shift");n.style.translate=dx+"px "+dy+"px";d.previewNodes.add(n);}}
+    }
+   }
+   if(d.plan&&d.marker){const p=d.plan.positions.get(d.id),g=d.geometry.get(p.group);Object.assign(d.marker.style,{left:g.r.left+p.x*g.step+"px",top:g.r.top-scroll+p.y*g.row+"px",width:p.w*g.step-g.gap+"px",height:p.h*g.row-g.gap+"px"});}
+  }
+  function dragFrame(d){if(drag!==d||!d.moved||d.resize)return;const point=d.point,v=grid.getBoundingClientRect(),edge=65;if(point&&point.x>=v.left-20&&point.x<=v.right+20){const speed=point.y<v.top+edge?-Math.min(20,Math.max(0,(v.top+edge-point.y)/3)):point.y>v.bottom-edge?Math.min(20,Math.max(0,(point.y-v.bottom+edge)/3)):0;if(speed)grid.scrollTop+=speed;}
+   previewDrop(d);d.scrollFrame=requestAnimationFrame(()=>{d.scrollFrame=0;dragFrame(d);});
   }
   function applyPointer(d){const {dx,dy}=d.latest;const deltaX=Math.round(dx/columnStep),deltaY=Math.round(dy/(cell+gap));priority=d.id;
    const limit=groupLimit(d.group),x=d.resize?d.rect.x:Math.max(0,Math.min(limit-d.rect.w,d.rect.x+deltaX)),w=d.resize?Math.max(1,Math.min(limit-x,d.rect.w+deltaX)):d.rect.w;
@@ -237,31 +292,21 @@
   function endPointer(e,cancel=false){
    if(!drag||e&&e.pointerId!==drag.pointer)return;const d=drag;
    if(d.frame){cancelAnimationFrame(d.frame);d.frame=0;if(!cancel&&d.latest)applyPointer(d);}
-   const hit=!cancel&&!d.resize&&d.moved&&e?document.elementFromPoint(e.clientX,e.clientY):null;
-   const targetNode=hit?.closest(".dk-metro-tile:not(.dk-metro-floating)"),target=tiles().find(t=>t.id===targetNode?.dataset.tile&&t.id!==d.id);
+   if(d.scrollFrame)cancelAnimationFrame(d.scrollFrame);
+   if(!cancel&&!d.resize&&d.moved&&e){d.point={x:e.clientX,y:e.clientY};previewDrop(d);}
    const before=new Map([...nodes].map(([id,n])=>[id,n.getBoundingClientRect()]));
-   d.target?.classList.remove("dk-tile-drop-target");d.ghost?.remove();drag=null;d.node.classList.remove("dk-metro-dragging");
+   clearDropPreview(d);d.ghost?.remove();drag=null;d.node.classList.remove("dk-metro-dragging");
    if(d.node.hasPointerCapture(d.pointer))d.node.releasePointerCapture(d.pointer);if(d.resize||d.moved)suppress=Date.now()+350;if(!d.moved)return;
-   if(cancel||target?.locked){for(const {t,old} of d.originalTiles){Object.assign(t,old);for(const k of ["x","y","w","h"])if(!(k in old))delete t[k];}if(d.oldColumns===undefined)delete d.group.columns;else d.group.columns=d.oldColumns;priority=d.oldPriority;undo.pop();reflow();return;}
-   if(!d.resize){
-    const destSection=hit?.closest(".dk-metro-group"),dest=layout.groups.find(g=>g.id===destSection?.dataset.group);
-    if(!dest){undo.pop();return;}
-    for(const t of tiles()){const p=d.initialPositions.get(t.id);if(p)Object.assign(t,{x:p.x,y:p.y});}
-    if(target&&swapTilePositions(d.tile,target,d.initialPositions)){
-     const other=groupFor(target.id);if(other!==d.group){const i=d.group.tiles.indexOf(d.tile),j=other.tiles.indexOf(target);d.group.tiles[i]=target;other.tiles[j]=d.tile;groupNodes.get(d.group.id).append(targetNode);groupNodes.get(other.id).append(d.node);}
-    }else{
-     if(dest!==d.group){moveTiles(layout,[d.id],dest.id);groupNodes.get(dest.id).append(d.node);}
-     const sub=groupNodes.get(dest.id),bounds=sub.getBoundingClientRect(),scale=bounds.width/(sub.offsetWidth||1)||1;
-     const width=groupCols(dest),bottom=Math.max(0,...dest.tiles.filter(t=>t.id!==d.id).map(t=>{const p=d.initialPositions.get(t.id);return p?p.y+p.h:0;}));
-     const grabX=(d.startX-d.bounds.left)/scale,grabY=(d.startY-d.bounds.top)/scale;
-     d.tile.x=Math.max(0,Math.min(Math.max(0,width-d.rect.w),Math.round(((e.clientX-bounds.left)/scale-grabX)/columnStep)));
-     d.tile.y=Math.max(0,Math.min(bottom,Math.round(((e.clientY-bounds.top)/scale-grabY)/(cell+gap))));
-    }
+   if(cancel||!d.resize&&!d.plan){for(const {t,old} of d.originalTiles){Object.assign(t,old);for(const k of ["x","y","w","h"])if(!(k in old))delete t[k];}if(d.oldColumns===undefined)delete d.group.columns;else d.group.columns=d.oldColumns;priority=d.oldPriority;undo.pop();reflow();return;}
+   if(!d.resize){const next=d.plan.layout;
+    // Keep existing live nodes attached to their own tile objects and move only the DOM nodes that change section.
+    const original=new Map(tiles().map(t=>[t.id,t]));for(const g of next.groups){const actual=layout.groups.find(x=>x.id===g.id);actual.tiles=g.tiles.map(p=>{const t=original.get(p.id);Object.assign(t,{x:p.x,y:p.y});return t;});for(const t of actual.tiles){const n=nodes.get(t.id),sub=groupNodes.get(g.id);if(n.parentElement!==sub)sub.append(n);}}
+    priority=null;reflow();save();animateTilePositions(nodes,before);return;
    }
    priority=d.id;const placed=reflow();for(const t of tiles()){const r=placed.get(t.id);if(r)Object.assign(t,{x:r.x,y:r.y});}priority=null;save();if(!d.resize)animateTilePositions(nodes,before);
   }
   function paint(){
-   stopTVPreview();closeMenu();dlg.dataset.theme=layout.theme;dlg.dataset.preset=activePreset;layoutButton.textContent="Layout Options ▾ · "+presets[activePreset];grid.replaceChildren();nodes.clear();groupNodes.clear();
+   stopTVPreview();closeMenu();dlg.dataset.theme=layout.theme;dlg.dataset.preset=activePreset;layoutButton.textContent="Layout Options ▾ · "+presetName(activePreset);grid.replaceChildren();nodes.clear();groupNodes.clear();
    const ids=new Set(tiles().map(t=>t.id));for(const id of new Set([...media.keys(),...pending,...tileDue.keys()]))if(!ids.has(id)||!tiles().find(t=>t.id===id)?.live){media.delete(id);tileHistory.delete(id);tileDue.delete(id);pending.delete(id);clearArt(id);tokens.set(id,(tokens.get(id)||0)+1);}
    for(const group of layout.groups){const section=el("section","dk-metro-group");section.dataset.group=group.id;const heading=el("h2","dk-metro-group-name");const label=btn(heading,group.name,e=>{e.stopPropagation();menuAt(e,null);},"dk-metro-section-label");label.title="Edit section: "+group.name;label.setAttribute("aria-haspopup","menu");section.append(heading);const sub=el("div","dk-metro-group-grid");section.append(sub);grid.append(section);groupNodes.set(group.id,sub);for(const tile of group.tiles){
     const spec=byId.get(tile.id),node=btn(sub,"",e=>{if(editing||Date.now()<suppress&&e.detail!==0)return;if(e.target.closest(".dk-metro-grip,.dk-tile-arrows"))return;launchTile(tile.id,true);},"dk-exp-tile dk-metro-tile");nodes.set(tile.id,node);node.dataset.tile=tile.id;node.style.setProperty("--tile",tile.color);node.style.setProperty("--metro-role",tile.color);node.title=spec.label;node.setAttribute("aria-label",spec.label);node.draggable=false;
@@ -283,5 +328,5 @@
   if(!mount)dlg.addEventListener("close",dlg.dkDispose,{once:true});
   seedMissing();paint();save();if(!mount)dlg.showModal();rotate();const firstPlayer=tiles().find(t=>t.id==="showPlayer");if(firstPlayer)void refreshOne(firstPlayer);
  }
- return {open,defaults,presetLayout,presets,normalize,migrate,upgradeUtilitySizes,moveTiles,place,pack,sizes,catalog,palette,glyphs,sectionCapacity,sectionColumns,trackWidth,intervalFor,swapTilePositions,animateTilePositions,resizeMenu};
+ return {open,defaults,presetLayout,presets,normalize,migrate,upgradeUtilitySizes,moveTiles,place,pack,sizes,catalog,palette,glyphs,sectionCapacity,sectionColumns,trackWidth,intervalFor,swapTilePositions,animateTilePositions,resizeMenu,planTileDrop,layoutName,readNamedLayouts};
 });

@@ -59,3 +59,12 @@ html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-na
 #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-tile-grip{z-index:6}
 #dkCinemaSidebar.dk-sidebar-tiles-active [data-sidebar-compact="true"] .dk-sidebar-live-caption{font-size:9px;bottom:2px;padding:1px 2px}
 #dkCinemaSidebar.dk-sidebar-tiles-active [data-sidebar-compact="true"]:hover .dk-sidebar-live-caption{bottom:19px}
+
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button.dk-tile-drop-target{outline:3px solid #fff!important;outline-offset:-4px;box-shadow:inset 0 0 0 5px #ffffff70!important;z-index:7}
+#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-grid button.dk-sidebar-dragging{opacity:.45}
+button.dk-sidebar-floating{position:fixed!important;box-sizing:border-box!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;border:2px solid #fff!important;border-radius:0!important;overflow:hidden!important;pointer-events:none!important;display:flex!important;align-items:center;justify-content:center;box-shadow:0 8px 24px #0008!important;opacity:.95;}
+button.dk-sidebar-floating .dk-sidebar-metro-glyph{display:block!important;width:45%;height:45%;position:relative}
+button.dk-sidebar-floating .dk-cinema-nav-icon{display:none!important}
+button.dk-sidebar-floating .dk-sidebar-live-art{display:block!important;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+button.dk-sidebar-floating .dk-cinema-nav-label,button.dk-sidebar-floating .dk-sidebar-live-caption{display:block!important;position:absolute;left:4px;right:4px;bottom:3px;font-size:11px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:#0008;color:white}
+button.dk-sidebar-floating:has(.dk-sidebar-live-caption) .dk-cinema-nav-label{bottom:19px}

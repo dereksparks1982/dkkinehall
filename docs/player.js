@@ -5356,27 +5356,29 @@
   }
   let hideControlsTimer = null;
   let menuOpen = false;
-  let cursorIdleTimer = null;
+  let cursorIdleTimer = null,cinemaMenuTimer=null;
   let controlPointer=null,keyboardControlFocus=false;
-  // Standalone: a paused picture is still a displayed movie. Mouse focus
-  // left on a button after a click is not an active control interaction.
-  const idleEligible=()=>Boolean(current()&&!isLiveRadio(current())&&!state.stopped&&!media.ended&&
-    !screen.classList.contains("empty"));
+  const cinematicKey="dk-media-window.cinematic-hide.v1";
+  const cinematicDefaults={enabled:true,cursor:3,controls:3,menus:10};
+  const normalizeCinematic=raw=>{const p=raw&&typeof raw==="object"?raw:{};const seconds=(n,fallback)=>Number.isFinite(n)?Math.min(60,Math.max(1,Math.round(n))):fallback;return {enabled:p.enabled!==false,cursor:seconds(p.cursor,3),controls:seconds(p.controls,3),menus:seconds(p.menus,10)};};
+  let cinematic=normalizeCinematic(read(cinematicKey,cinematicDefaults));
+  const idleEligible=()=>Boolean(cinematic.enabled&&current()&&!current().audio&&!isLiveRadio(current())&&!state.stopped&&!media.paused&&!media.ended&&!screen.classList.contains("empty"));
   const idleBlocked=()=>menuOpen||settingsDetails?.open||!infoPanel.hidden||
     (!standaloneChapters&&!chapterPicker.hidden)||controlPointer!==null||
-    (keyboardControlFocus&&controls.contains(document.activeElement));
+    Boolean(document.querySelector("dialog[open]"))||document.body.classList.contains("dk-metro-more-open")||document.body.classList.contains("dk-metro-queue-open")||
+    (keyboardControlFocus&&document.activeElement?.matches("button,summary,input,select,textarea,a[href]"));
+  const clearCinemaTimers=()=>{clearTimeout(hideControlsTimer);clearTimeout(cursorIdleTimer);clearTimeout(cinemaMenuTimer);};
+  const restoreCinemaLayers=()=>{screen.classList.remove("ui-hidden","cursor-hidden");document.body.classList.remove("dk-cinematic-cursor-hidden","dk-cinematic-menus-hidden");};
+  const cinemaStage=(stage)=>{if(!idleEligible()||idleBlocked()){keepControlsVisible();return;}if(stage==="cursor"){screen.classList.add("cursor-hidden");document.body.classList.add("dk-cinematic-cursor-hidden");}else if(stage==="controls")screen.classList.add("ui-hidden");else document.body.classList.add("dk-cinematic-menus-hidden");};
   const revealControls = () => {
     screen.classList.remove("ui-hidden");
     clearTimeout(hideControlsTimer);
     if(standaloneChapters){
-      clearTimeout(cursorIdleTimer);
-      screen.classList.remove("cursor-hidden");
+      clearCinemaTimers();restoreCinemaLayers();
       if(!idleEligible()||idleBlocked())return;
-      hideControlsTimer=setTimeout(()=>{
-        if(!idleEligible()||idleBlocked())return;
-        screen.classList.add("ui-hidden");
-        if(screen.matches(":hover"))screen.classList.add("cursor-hidden");
-      },3000);
+      cursorIdleTimer=setTimeout(()=>cinemaStage("cursor"),cinematic.cursor*1000);
+      hideControlsTimer=setTimeout(()=>cinemaStage("controls"),(cinematic.cursor+cinematic.controls)*1000);
+      cinemaMenuTimer=setTimeout(()=>cinemaStage("menus"),(cinematic.cursor+cinematic.controls+cinematic.menus)*1000);
       return;
     }
     // Retain the hosted edition's original playback-only policy.
@@ -5396,23 +5398,16 @@
   const keepControlsVisible = () => {
     clearTimeout(hideControlsTimer);
     screen.classList.remove("ui-hidden");
-    if(standaloneChapters){
-      clearTimeout(cursorIdleTimer);
-      screen.classList.remove("cursor-hidden");
-    }
+    if(standaloneChapters){clearCinemaTimers();restoreCinemaLayers();}
   };
   settingsDetails?.addEventListener("toggle",()=>{
     if(settingsDetails.open)keepControlsVisible();
     else revealControls();
   });
-  screen.addEventListener("pointermove", revealControls);
-  screen.addEventListener("pointerleave", () => {
-    if(standaloneChapters){
-      screen.classList.remove("cursor-hidden");
-      revealControls();
-    }else if (!media.paused && current() && !menuOpen) revealControls();
-  });
-  // The standalone edition shares one inactivity timer for both layers.
+  if(!standaloneChapters){
+    screen.addEventListener("pointermove", revealControls);
+    screen.addEventListener("pointerleave",()=>{if(!media.paused&&current()&&!menuOpen)revealControls();});
+  }
   // Hosted cursor behavior remains unchanged.
   const showCursor = () => {
     if(standaloneChapters){revealControls();return;}
@@ -5427,12 +5422,36 @@
     }, 3000);
   };
   if(standaloneChapters){
-    screen.addEventListener("pointerenter",revealControls);
+    let lastPointer=null;
+    document.addEventListener("pointermove",event=>{
+      const point=[event.clientX,event.clientY];if(lastPointer&&lastPointer[0]===point[0]&&lastPointer[1]===point[1])return;
+      lastPointer=point;keyboardControlFocus=false;revealControls();
+    },{capture:true,passive:true});
     document.addEventListener("pointerdown",event=>{
       keyboardControlFocus=false;
       if(controls.contains(event.target))controlPointer=event.pointerId;
-      if(screen.contains(event.target))revealControls();
+      revealControls();
     },true);
+    document.addEventListener("wheel",()=>{keyboardControlFocus=false;revealControls();},{capture:true,passive:true});
+    document.addEventListener("close",()=>queueMicrotask(revealControls),true);
+    document.addEventListener("toggle",event=>{if(event.target?.tagName==="DIALOG")queueMicrotask(revealControls);},true);
+    document.addEventListener("focusout",()=>{if(keyboardControlFocus)queueMicrotask(revealControls);},true);
+    window.addEventListener("storage",event=>{if(event.key===cinematicKey){cinematic=normalizeCinematic(read(cinematicKey,cinematicDefaults));syncCinematicSettings();revealControls();}});
+    const section=document.createElement("section");section.className="player-settings-section";section.id="cinematicAutoHideSettings";
+    const title=document.createElement("strong");title.textContent="Cinematic Auto-Hide";section.append(title);
+    const enabledLabel=document.createElement("label"),enabledInput=document.createElement("input");enabledInput.type="checkbox";enabledInput.id="cinematicAutoHideEnabled";enabledLabel.append(enabledInput,document.createTextNode(" Enable cinematic auto-hide"));section.append(enabledLabel);
+    const fields=[];
+    for(const [id,label,key] of [["cinematicCursorDelay","Hide mouse after inactivity","cursor"],["cinematicControlsDelay","Hide seek bar and controls after mouse","controls"],["cinematicMenusDelay","Hide menus after playback controls","menus"]]){
+      const caption=document.createElement("label"),choice=document.createElement("select");caption.htmlFor=id;caption.textContent=label;choice.id=id;
+      for(let n=1;n<=60;n++){const option=document.createElement("option");option.value=String(n);option.textContent=n+" second"+(n===1?"":"s");choice.append(option);}
+      fields.push({key,choice});section.append(caption,choice);
+      choice.addEventListener("change",()=>{cinematic=normalizeCinematic({...cinematic,[key]:Number(choice.value)});write(cinematicKey,cinematic);revealControls();});
+    }
+    function syncCinematicSettings(){enabledInput.checked=cinematic.enabled;for(const {key,choice} of fields)choice.value=String(cinematic[key]);}
+    enabledInput.addEventListener("change",()=>{cinematic.enabled=enabledInput.checked;write(cinematicKey,cinematic);revealControls();});
+    const reset=document.createElement("button");reset.type="button";reset.className="btn small";reset.textContent="Restore 3 / 3 / 10 second defaults";reset.addEventListener("click",()=>{cinematic={...cinematicDefaults};write(cinematicKey,cinematic);syncCinematicSettings();revealControls();});section.append(reset);
+    const note=document.createElement("p");note.className="helper";note.textContent="Timers run in sequence while video is playing. Mouse movement or a key restores all layers. Radio, audio-only media, paused playback and open menus stay visible.";section.append(note);
+    byId("playerSettingsPanel").append(section);syncCinematicSettings();
     const releaseControl=event=>{
       if(controlPointer!==event.pointerId)return;
       controlPointer=null;
@@ -5444,9 +5463,8 @@
       controlPointer=null;keyboardControlFocus=false;revealControls();
     });
     document.addEventListener("keydown",event=>{
-      if(event.key==="Tab"||controls.contains(event.target)){
-        keyboardControlFocus=true;revealControls();
-      }
+      if(event.key==="Tab"||controls.contains(event.target))keyboardControlFocus=true;
+      revealControls();
     },true);
     controls.addEventListener("focusin",revealControls);
     controls.addEventListener("focusout",()=>queueMicrotask(revealControls));
@@ -5464,7 +5482,7 @@
   }
   document.addEventListener("fullscreenchange", showCursor);
   media.addEventListener("pause",()=>{if(window.DKLibraryBridge?.internalPages)rememberPosition();});
-  for (const eventName of ["play", "pause", "ended", "emptied"]) {
+  for (const eventName of ["play", "playing", "pause", "ended", "emptied"]) {
     media.addEventListener(eventName, () => {
       if(standaloneChapters){
         if(eventName==="ended"||eventName==="emptied"||!idleEligible())keepControlsVisible();
@@ -8800,6 +8818,7 @@
     if (mkvAudio) mkvAudio.stop();
     clearTimeout(hideControlsTimer);
     clearTimeout(cursorIdleTimer);
+    clearTimeout(cinemaMenuTimer);
     rememberPosition();
     if(codecPlayback)void codecPlayback.stop();
     clearSubtitles();
@@ -9606,6 +9625,7 @@
     soundInput.addEventListener("change",()=>window.DKButtonSound?.set(soundInput.checked));
     const allowedSections=()=>[
       buttonSoundSection,
+      byId("cinematicAutoHideSettings"),
       byId("playbackFormat")?.closest(".player-settings-section"),
       byId("segmentSkipSettings"),
       globalSubtitles,
@@ -9640,7 +9660,7 @@
     document.addEventListener("fullscreenchange",syncDisplayActions);
     syncDisplayActions();
     panel.append(createHotkeySettings());
-    const categoryFor=section=>section.id==="dkHotkeySettings"?"general":section.id==="voiceoverSettings"?"audio":section.id==="networkSettings"?"network":section.id==="dvdSettings"?"disc":section===globalSubtitles||section.classList.contains("dk-translation")||section.contains(byId("subtitleTrackSelect"))?"subtitles":section.classList.contains("dk-audio-settings")?"audio":section.contains(byId("playbackFormat"))?"playback":section.classList.contains("dk-picture-settings")?"picture":"general";
+    const categoryFor=section=>section.id==="cinematicAutoHideSettings"?"playback":section.id==="dkHotkeySettings"?"general":section.id==="voiceoverSettings"?"audio":section.id==="networkSettings"?"network":section.id==="dvdSettings"?"disc":section===globalSubtitles||section.classList.contains("dk-translation")||section.contains(byId("subtitleTrackSelect"))?"subtitles":section.classList.contains("dk-audio-settings")?"audio":section.contains(byId("playbackFormat"))?"playback":section.classList.contains("dk-picture-settings")?"picture":"general";
     const categories=[["playback","Playback"],["picture","Picture Settings"],["audio","Audio"],["subtitles","Subtitles"],["general","General"],["tools","Tools"],["disc","DVD & Disc"],["network","Network"]];
     const toolSubcategories=new Set(["disc","network"]);
     const nav=document.createElement("div");nav.className="dk-settings-category-nav";
@@ -10236,9 +10256,9 @@
     },true);
     menu.hidden=false;window.DKLocale?.apply();
     const more=byId("dkMetroMore"),queue=byId("dkMetroQueue"),open=byId("dkMetroOpen"),appbar=document.querySelector(".dk-metro-player-actions");
-    const setMore=value=>{document.body.classList.toggle("dk-metro-more-open",value);more?.setAttribute("aria-expanded",String(value));if(!value)closeMenu();};
+    const setMore=value=>{document.body.classList.toggle("dk-metro-more-open",value);more?.setAttribute("aria-expanded",String(value));if(!value)closeMenu();revealControls();};
     more?.addEventListener("click",()=>setMore(!document.body.classList.contains("dk-metro-more-open")));open?.addEventListener("click",()=>void openLocalFiles("open"));
-    queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));});
+    queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));revealControls();});
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
     appbar?.addEventListener("click",event=>{const tile=event.target.closest("button[data-action]"),action=tile?.dataset.action;if(action==="library"){if(window.DKLibraryBridge?.showLibrary)void window.DKLibraryBridge.showLibrary("home");else byId("returnToLibrary")?.click();}else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
     const recording=byId("recordVideo"),recordTile=appbar?.querySelector('[data-action="record"]');if(recording&&recordTile){const sync=()=>{recordTile.disabled=recording.disabled;recordTile.setAttribute("aria-pressed",recording.getAttribute("aria-pressed")||"false");};new MutationObserver(sync).observe(recording,{attributes:true,attributeFilter:["disabled","aria-pressed"]});sync();}

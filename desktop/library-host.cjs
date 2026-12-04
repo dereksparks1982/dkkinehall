@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.160.1";
+const VERSION="1.161.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -454,11 +454,19 @@ class GoogleLocalClient{
  receive(f){if(f.dst!==this.src&&f.dst!=="*")return;const m=f.msg;if(!m||typeof m!=="object")return;if(f.ns===googleNS.heartbeat){if(m.type==="PING")this.send(f.src,googleNS.heartbeat,{type:"PONG"});if(m.type==="PONG")this.pong=Date.now();return;}if(f.ns===googleNS.connection&&m.type==="CLOSE"){this.close();return;}const e=this.pending.get(m.requestId);if(e&&e.dst===f.src&&e.ns===f.ns){this.pending.delete(m.requestId);clearTimeout(e.t);if(e.types.includes(m.type))e.resolve(m);else e.reject(Error("Cast command rejected"));}}
  request(dst,ns,msg,types,ms=10000){if(this.pending.size>=16)return Promise.reject(Error("Cast busy"));return new Promise((resolve,reject)=>{const id=++this.serial,t=setTimeout(()=>{this.pending.delete(id);reject(Error("Cast command timed out"));},ms);this.pending.set(id,{dst,ns,types,resolve,reject,t});try{this.send(dst,ns,{...msg,requestId:id});}catch(e){clearTimeout(t);this.pending.delete(id);reject(e);}});}
  async load(uri,mime,title,position=0){const r=await this.request("receiver-0",googleNS.receiver,{type:"LAUNCH",appId:"CC1AD845"},["RECEIVER_STATUS"],25000);const app=r.status?.applications?.find(x=>x.appId==="CC1AD845");if(typeof app?.transportId!=="string"||app.transportId.length>200)throw Error("Default receiver unavailable");this.dst=app.transportId;this.send(this.dst,googleNS.connection,{type:"CONNECT"});const m=await this.request(this.dst,googleNS.media,{type:"LOAD",autoplay:true,currentTime:position,media:{contentId:uri,contentType:mime,streamType:"BUFFERED",metadata:{metadataType:0,title}}},["MEDIA_STATUS"],20000);const media=m.status?.[0];if(!Number.isSafeInteger(media?.mediaSessionId))throw Error("Receiver did not load media");this.id=media.mediaSessionId;return media;}
+ async reattach(uri,id){
+  const r=await this.request("receiver-0",googleNS.receiver,{type:"GET_STATUS"},["RECEIVER_STATUS"]);
+  const app=r.status?.applications?.find(x=>x.appId==="CC1AD845");if(typeof app?.transportId!=="string"||app.transportId.length>200)throw Error("Original receiver session ended");
+  this.dst=app.transportId;this.send(this.dst,googleNS.connection,{type:"CONNECT"});
+  const result=await this.request(this.dst,googleNS.media,{type:"GET_STATUS"},["MEDIA_STATUS"]);
+  const media=result.status?.find(x=>x.mediaSessionId===id&&x.media?.contentId===uri);
+  if(!media)throw Error("Original receiver session ended");this.id=id;return {media,volume:r.status?.volume?.level};
+ }
  async volume(level){const r=await this.request("receiver-0",googleNS.receiver,{type:"SET_VOLUME",volume:{level}},["RECEIVER_STATUS"]);return r.status?.volume?.level;}
  async command(type,extra={}){if(!this.dst||!Number.isSafeInteger(this.id))throw Error("No Cast media session");const m=await this.request(this.dst,googleNS.media,{type,mediaSessionId:this.id,...extra},["MEDIA_STATUS"]);return m.status?.find(x=>x.mediaSessionId===this.id)||null;}
  close(){if(this.closed)return;this.closed=true;clearInterval(this.timer);for(const e of this.pending.values()){clearTimeout(e.t);e.reject(Error("Cast disconnected"));}this.pending.clear();this.sock?.destroy();}
 }
-function googleStatus(s,m){s.transport=m?({PLAYING:"PLAYING",PAUSED:"PAUSED_PLAYBACK",BUFFERING:"TRANSITIONING",LOADING:"TRANSITIONING",IDLE:"STOPPED"})[m.playerState]||"":"STOPPED";s.position=Number.isFinite(m?.currentTime)?m.currentTime:null;s.duration=Number.isFinite(m?.media?.duration)&&m.media.duration>0?m.media.duration:s.duration??null;s.reachable=true;}
+function googleStatus(s,m){s.transport=m?({PLAYING:"PLAYING",PAUSED:"PAUSED_PLAYBACK",BUFFERING:"TRANSITIONING",LOADING:"TRANSITIONING",IDLE:"STOPPED"})[m.playerState]||"":"STOPPED";if(Number.isFinite(m?.currentTime))s.position=m.currentTime;s.duration=Number.isFinite(m?.media?.duration)&&m.media.duration>0?m.media.duration:s.duration??null;s.reachable=true;s.reconnectAttempts=0;s.reconnecting=false;}
 function castService(xml,location,host){
  const blocks=xml.match(/<(?:[\w.-]+:)?service(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w.-]+:)?service\s*>/gi)||[];
  for(const block of blocks){
@@ -601,7 +609,7 @@ async function prepareGoogleMedia(target,output,plan,quality,stat,expectedDurati
 function castRelease(){
  if(castPreparing){castPreparing.cancelled=true;try{castPreparing.child?.kill("SIGKILL");}catch(_){}}
  const session=castSession;castSession=null;if(!session)return;
- session.closed=true;session.google?.close();for(const stream of session.streams)stream.destroy();
+ session.closed=true;clearInterval(session.monitor);session.reconnectClient?.close();session.google?.close();for(const stream of session.streams)stream.destroy();
  if(session.encoderChild)try{session.encoderChild.kill("SIGKILL");}catch(_){}
  try{session.server.close();session.server.closeAllConnections?.();}catch(_){}
  if(session.stage)void fs.promises.rm(session.stage,{recursive:true,force:true}).catch(()=>{});
@@ -635,7 +643,7 @@ async function castStart(id,source,quality="auto",position=0){
   session.server.on("error",()=>{if(castSession===session)castRelease();});
   if(castClosing||castSession!==session)throw Error("Player closing");
   const requestPlayback=async()=>{
-  const mime=session.mime,uri="http://"+host+":"+session.server.address().port+session.route;
+  const mime=session.mime,uri="http://"+host+":"+session.server.address().port+session.route;session.uri=uri;
   if(device.kind==="googlecast"){session.google=new GoogleLocalClient(device.host);await session.google.connect();if(castSession!==session)throw Error("Playback device disconnected");googleStatus(session,await session.google.load(uri,mime,path.basename(selected).slice(0,180),Math.max(0,Math.min(Number(info.format?.duration)>0?Math.max(0,Number(info.format.duration)-1):0,Number(position)||0))));return;}
   const meta='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeNetworkXML(path.basename(target))+'</dc:title><upnp:class>'+(plan.hasVideo?"object.item.videoItem":"object.item.audioItem.musicTrack")+'</upnp:class><res protocolInfo="http-get:*:'+mime+':*">'+escapeNetworkXML(uri)+'</res></item></DIDL-Lite>';
   await castSoap(device,"SetAVTransportURI",{CurrentURI:uri,CurrentURIMetaData:meta});
@@ -650,6 +658,7 @@ async function castStart(id,source,quality="auto",position=0){
    session.mode=mode="convert";session.mime="video/mp2t";session.route="/media/"+randomBytes(24).toString("hex")+".ts";session.encodeArgs=castEncodeArgs(plan,fallbackEncoder,quality);
    await requestPlayback();
   }
+  if(session.google){session.mediaSessionId=session.google.id;session.monitor=setInterval(()=>{if(castSession===session&&!castBusy)void castPoll(session);},3000);session.monitor.unref?.();}
   return castSnapshot(session);
  }catch(error){castRelease();if(stage)await fs.promises.rm(stage,{recursive:true,force:true}).catch(()=>{});throw error;}finally{castBusy=false;castPreparing=null;}
 }
@@ -665,13 +674,19 @@ function castField(xml,tag){
  return new RegExp("<(?:[\\w.-]+:)?"+tag+"\\s*>\\s*([^<]{0,120})\\s*<\\/","i").exec(xml)?.[1]?.trim()||"";
 }
 function castSnapshot(session){
- return {connected:!!session,kind:session?.device.kind||"dlna",host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||"",transport:session?.transport||"",position:session?.position??null,duration:session?.duration??null,reachable:session?.reachable??null,seekable:!!session&&session.mode!=="convert"&&Number.isFinite(session.duration)&&session.duration>0,volume:session?.volume??null};
+ return {connected:!!session,kind:session?.device.kind||"dlna",host:session?.device.host||"",mode:session?.mode||"",failure:session?.failure||"",transport:session?.transport||"",position:session?.position??null,duration:session?.duration??null,reachable:session?.reachable??null,seekable:!!session&&session.mode!=="convert"&&Number.isFinite(session.duration)&&session.duration>0,volume:session?.volume??null,reconnecting:!!session?.reconnecting,reconnectAttempts:session?.reconnectAttempts||0,receiverName:session?.device.name||session?.device.host||""};
+}
+async function reconnectGoogle(session){
+ if(session.closed||castSession!==session||session.reconnecting||castBusy||!session.uri||!Number.isSafeInteger(session.mediaSessionId)||(session.reconnectAttempts||0)>=3||Date.now()<(session.retryAt||0))return false;
+ session.reconnecting=true;session.reconnectAttempts=(session.reconnectAttempts||0)+1;session.retryAt=Date.now()+5000*session.reconnectAttempts;
+ const client=new GoogleLocalClient(session.device.host);session.reconnectClient=client;
+ try{await client.connect();const result=await client.reattach(session.uri,session.mediaSessionId);if(castSession!==session||session.closed||castBusy){client.close();return false;}session.google?.close();session.google=client;googleStatus(session,result.media);session.volume=Number.isFinite(result.volume)?result.volume:session.volume;return true;}catch(_){client.close();return false;}finally{if(session.reconnectClient===client)session.reconnectClient=null;session.reconnecting=false;}
 }
 async function castPoll(session){
  if(session.polling||Date.now()-(session.polledAt||0)<1800)return;
  session.polling=true;session.polledAt=Date.now();
  try{
-  if(session.google){const m=await session.google.command("GET_STATUS");if(castSession===session)googleStatus(session,m);return;}
+  if(session.google){if(session.google.closed){session.reachable=false;await reconnectGoogle(session);return;}const m=await session.google.command("GET_STATUS");if(castSession===session)googleStatus(session,m);return;}
   const transport=await castSoap(session.device,"GetTransportInfo");
   if(castSession!==session)return;
   const state=castField(transport,"CurrentTransportState");
@@ -682,19 +697,20 @@ async function castPoll(session){
    if(castSession!==session)return;
    session.position=castTime(castField(position,"RelTime"));session.duration=castTime(castField(position,"TrackDuration"));
   }catch(_){session.position=session.duration=null;}
- }catch(_){if(castSession===session){session.reachable=false;session.transport="";session.position=session.duration=null;}}
+ }catch(_){if(castSession===session){session.reachable=false;if(session.google){session.google.close();await reconnectGoogle(session);}else{session.transport="";session.position=session.duration=null;}}}
  finally{session.polling=false;}
 }
 async function castControl(action,value){
  const session=castSession;
  if(action==="status"){if(session&&!castBusy)void castPoll(session);return castSnapshot(session);}
+ if(action==="reconnect"&&session?.google&&!castBusy){session.reconnectAttempts=0;session.retryAt=0;if(!session.reconnecting){session.google.close();await reconnectGoogle(session);}return castSnapshot(session);}
  if(action==="cancel-prepare"&&castPreparing){castPreparing.cancelled=true;try{castPreparing.child?.kill("SIGKILL");}catch(_){}return castSnapshot(null);}
  if(castBusy)throw Error("Playback device busy");
  if(!session)throw Error("No playback device connected");
  if(!["play","pause","stop","disconnect","seek","volume"].includes(action))throw Error("Invalid playback command");
  castBusy=true;
  try{
-  if(action==="disconnect"){try{if(session.google)await session.google.command("STOP");else await castSoap(session.device,"Stop");}finally{castRelease();}return castSnapshot(null);}
+  if(action==="disconnect"){try{if(session.google&&!session.google.closed)await session.google.command("STOP");else if(!session.google)await castSoap(session.device,"Stop");}catch(_){}finally{castRelease();}return castSnapshot(null);}
   if(action==="volume"){if(!session.google||!Number.isFinite(value)||value<0||value>1)throw Error("Receiver volume unavailable");session.volume=await session.google.volume(value);return castSnapshot(session);}
   if(action==="seek"){
    if(session.mode==="convert"||!Number.isFinite(value)||!Number.isFinite(session.duration)||session.duration<=0||value<0||value>=session.duration)throw Error("Seeking unavailable");

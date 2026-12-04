@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.161.0:** Chromecast session continuity: background receiver monitoring, up to three automatic reconnect attempts to the original media session (never automatically launch or replace a different receiver session), manual reconnect, last known receiver position, local playback pause after receiver acceptance, and explicit Return to this Player with media identity checks and remote-position seeking. Native receiver and playback handoff acceptance pending; trusted LAN only.
+
 - **1.160.1:** Improve Chromecast discovery by combining split mDNS response records from the same private device address and retrying the multicast query; automatically search when opening the casting dialog, validate converted media duration to reject truncated output, and improve cancellation/error messages. Source checks and synthetic direct-format checks passed; hardware validation pending.
 
 - **1.160.0:** Chromecast readiness: dedicated Player Cast control, conservative direct-play support for additional audio and VP8 WebM files, cancellable bounded temporary MP4/M4A preparation for incompatible local formats and requested quality, remote receiver volume, start from current playback position for Google Cast, and seeking of prepared media. Physical receiver compatibility remains unverified. Live streams, subtitle/track selection and device authentication are not included in this increment.
@@ -179,7 +181,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.160.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.161.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

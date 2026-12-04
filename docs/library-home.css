@@ -1994,3 +1994,6 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 
 /* Only Library trailer surfaces, not Start tiles. The YouTube player has no overlay. */
 .dk-cinema-trailer-hover.dk-youtube-trailer .dk-cinema-trailer-label{display:none}.dk-cinema-trailer-hover .dk-youtube-trailer-frame{width:100%;height:100%;min-height:200px;max-height:100%;aspect-ratio:auto}.dk-cinema-trailer-screen .dk-youtube-trailer-frame{min-height:200px}
+
+/* Dedicated Library dialogs; no Start dashboard styles. */
+.dk-library-filter-dialog{width:min(760px,92vw);max-height:88vh;overflow:auto;background:#202020;color:#fff;border:1px solid #777;padding:18px}.dk-library-filter-dialog::backdrop{background:#000a}.dk-library-filter-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}.dk-library-filter-form .select{min-width:140px;flex:1 1 170px}.dk-library-history-list{max-height:55vh;overflow:auto}.dk-library-history-row{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #555}.dk-library-history-row>div{flex:1;min-width:0}.dk-library-history-row .helper{margin:4px 0}

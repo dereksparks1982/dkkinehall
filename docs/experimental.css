@@ -169,3 +169,12 @@
 .dk-tile-resize-options[hidden]{display:none!important}
 .dk-tile-size-dialog{color:white;background:#252329;border:1px solid #777;padding:20px;width:min(360px,90vw);box-sizing:border-box}
 .dk-tile-size-dialog form{display:grid;gap:12px}.dk-tile-size-dialog h2{font-size:19px;margin:0 0 5px}.dk-tile-size-dialog label{display:flex;justify-content:space-between;align-items:center;gap:12px}.dk-tile-size-dialog input{width:75px;min-width:0;color:white;background:#38363a;border:1px solid #888;padding:6px}.dk-tile-size-dialog form>div{display:flex;justify-content:flex-end;gap:8px}.dk-tile-size-dialog button{padding:7px 12px}.dk-tile-size-dialog::backdrop{background:#0008}
+
+/* Stable drop preview, no timer or moving hit targets. */
+#dkExperimental.dk-metro .dk-metro-section-target{outline:2px solid #ffc400;outline-offset:3px}
+#dkExperimental.dk-metro .dk-metro-drop-placeholder{position:fixed;z-index:9998;pointer-events:none;box-sizing:border-box;border:3px solid #fff;background:#ffffff18;box-shadow:inset 0 0 0 2px #ffc400;}
+#dkExperimental.dk-metro .dk-metro-preview-shift{transition:translate .16s ease-out;z-index:2}
+#dkExperimental.dk-metro .dk-metro-group-grid:empty{min-height:96px;border:1px dashed #ffffff55;}
+#dkExperimental.dk-metro .dk-metro-group-grid:empty::after{content:"Drop tiles here";color:#bbb;grid-column:1/-1;align-self:center;text-align:center;font-size:14px;pointer-events:none;}
+.dk-layout-menu-heading{padding:8px 9px 4px;color:#ffc400;font-size:11px;font-weight:700;letter-spacing:.06em;border-top:1px solid #ffffff33;}
+@media(prefers-reduced-motion:reduce){#dkExperimental.dk-metro .dk-metro-preview-shift{transition:none}}

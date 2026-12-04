@@ -926,19 +926,38 @@ async function cinemaTrailer(info){
   return direct||youtube?{direct,youtube}:null;
  });
 }
+// Keep the official remote API inside an opaque-origin sandboxed data
+// document. It must never execute in the Library's privileged JS context.
+function youtubeTrailerDocument(id,hover){
+ const video=previewYouTubeID(id);if(!video)return "";
+ return '<!doctype html><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body,#yt{width:100%;height:100%;margin:0;background:#000;overflow:hidden}</style><div id="yt"></div><script>'+
+ 'let player;const tell=s=>parent.postMessage({dkTrailer:s},"*");window.onYouTubeIframeAPIReady=()=>{try{player=new YT.Player("yt",{host:"https://www.youtube-nocookie.com",width:"100%",height:"100%",videoId:'+JSON.stringify(video)+',playerVars:{autoplay:0,controls:1,playsinline:1,rel:0,widget_referrer:"https://dk-kinehall-metro-gold.desktop/"},events:{onReady:()=>tell("ready"),onError:()=>tell("error"),onStateChange:e=>{if(e.data===1)tell("playing");if(e.data===0)tell("ended");}}});}catch(e){tell("error");}};window.addEventListener("message",e=>{if(e.source!==parent||e.data!=="dk-play-trailer"||!player)return;try{'+(hover?'player.mute();':'')+'player.playVideo();}catch(e){tell("error");}});const script=document.createElement("script");script.src="https://www.youtube.com/iframe_api";script.onerror=()=>tell("error");document.head.append(script);<\/script>';
+}
+function trailerVisible(box){
+ const r=box.getBoundingClientRect();if(r.width<200||r.height<200)return false;
+ let left=Math.max(0,r.left),top=Math.max(0,r.top),right=Math.min(innerWidth,r.right),bottom=Math.min(innerHeight,r.bottom);
+ for(let p=box.parentElement;p;p=p.parentElement){const s=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(s.overflowX+" "+s.overflowY)){const b=p.getBoundingClientRect();left=Math.max(left,b.left);top=Math.max(top,b.top);right=Math.min(right,b.right);bottom=Math.min(bottom,b.bottom);}}
+ return Math.max(0,right-left)*Math.max(0,bottom-top)>=r.width*r.height*.5;
+}
 let activeCinemaPreview=null;
 function stopCinemaPreview(){
  const state=activeCinemaPreview;if(!state)return;activeCinemaPreview=null;
  clearTimeout(state.timer);clearInterval(state.check);state.dispose?.();
 }
 function cinemaPreviewMedia(parent,trailer,{hover=false,valid=()=>true}={}){
- let node=null,dead=false,timeout=0;
- const cleanup=()=>{clearTimeout(timeout);if(node?.tagName==="VIDEO"){node.pause();node.removeAttribute("src");node.load();}node?.remove();node=null;};
+ let node=null,dead=false,timeout=0,frameListener=null;
+ const cleanup=()=>{clearTimeout(timeout);if(frameListener){window.removeEventListener("message",frameListener);frameListener=null;}parent.classList.remove("dk-trailer-playing","dk-youtube-trailer");if(node?.tagName==="VIDEO"){node.pause();node.removeAttribute("src");node.load();}node?.remove();node=null;};
  const dispose=()=>{dead=true;cleanup();};
  const frame=()=>{
   cleanup();if(dead||!valid())return;
-  if(hover){queueMicrotask(()=>{if(!dead&&valid())stopCinemaPreview();});return;}
-  const hint=create("p","helper",trailer.youtube?"This trailer is available on YouTube. Use Watch on YouTube below.":"Trailer playback unavailable.");parent.append(hint);node=hint;
+  const fallback=()=>{cleanup();if(dead||!valid())return;if(hover){queueMicrotask(()=>{if(!dead&&valid())stopCinemaPreview();});return;}const hint=create("p","helper",trailer.youtube?"Embedded playback unavailable. Use Watch on YouTube below.":"Trailer playback unavailable.");parent.append(hint);node=hint;};
+  if(!previewYouTubeID(trailer.youtube)||!nativeBridge?.internalPages||hover&&!trailerVisible(parent)){fallback();return;}
+  const f=document.createElement("iframe");node=f;f.title="YouTube trailer";f.className="dk-cinema-trailer-frame dk-youtube-trailer-frame";
+  f.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");f.setAttribute("allow","autoplay; encrypted-media; fullscreen; picture-in-picture");f.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
+  let ready=false;frameListener=e=>{if(dead||!valid()||node!==f||e.source!==f.contentWindow||!e.data||typeof e.data!=="object")return;const state=e.data.dkTrailer;
+   if(state==="ready"&&!ready){ready=true;if(hover&&!trailerVisible(parent)){fallback();return;}parent.classList.add("dk-youtube-trailer","dk-trailer-playing");clearTimeout(timeout);timeout=setTimeout(fallback,10000);requestAnimationFrame(()=>{if(!dead&&valid()&&node===f)f.contentWindow?.postMessage("dk-play-trailer","*");});}
+   else if(state==="playing")clearTimeout(timeout);else if(state==="error")fallback();else if(state==="ended"&&hover)stopCinemaPreview();};
+  window.addEventListener("message",frameListener);f.src="data:text/html;charset=utf-8,"+encodeURIComponent(youtubeTrailerDocument(trailer.youtube,hover));parent.append(f);timeout=setTimeout(fallback,12000);
  };
  if(trailer.direct){
   const v=document.createElement("video");node=v;v.className="dk-cinema-trailer-frame";v.preload="metadata";v.playsInline=true;v.muted=hover;v.controls=!hover;
@@ -961,7 +980,7 @@ function attachCinemaPreview(card,box,info){
   state.timer=setTimeout(async()=>{
    if(!valid()){if(activeCinemaPreview===state)stopCinemaPreview();return;}
    const trailer=await cinemaTrailer(info);
-   if(!valid()||!trailer?.direct){if(activeCinemaPreview===state)stopCinemaPreview();return;}
+   if(!valid()||!trailer||!trailer.direct&&!trailer.youtube){if(activeCinemaPreview===state)stopCinemaPreview();return;}
    const layer=create("span","dk-cinema-trailer-hover");layer.setAttribute("aria-hidden","true");
    const badge=create("span","dk-cinema-trailer-label","TRAILER · MUTED");box.append(layer);layer.append(badge);
    const remove=cinemaPreviewMedia(layer,trailer,{hover:true,valid});
@@ -995,7 +1014,7 @@ function showCinemaTrailer(info){
   if(!dialog.open)return;
   if(!trailer){message.textContent="No verified trailer is available.";const search=create("a","btn","Search YouTube for trailer");if(cinemaExternal(search,"https://www.youtube.com/results?search_query="+encodeURIComponent([info.title,info.year,"official trailer"].filter(Boolean).join(" "))))message.after(search);return;}
   dispose=cinemaPreviewMedia(body,trailer,{valid:()=>dialog.open});
-  message.textContent=trailer.local?"Local trailer · no internet required":trailer.direct?"Trailer preview from Apple; availability may vary.":"Open the matched trailer on YouTube.";
+  message.textContent=trailer.local?"Local trailer · no internet required":trailer.direct?"Trailer preview from Apple; availability may vary.":"YouTube trailer · external link available if embedding is restricted.";
   if(trailer.youtube){const link=create("a","btn","Watch on YouTube");if(cinemaExternal(link,"https://www.youtube.com/watch?v="+trailer.youtube))message.after(link);}
  });
 }

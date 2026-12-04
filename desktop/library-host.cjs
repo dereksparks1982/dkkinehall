@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.167.0";
+const VERSION="1.168.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6236,6 +6236,21 @@ function install(originalWindow,originalPlayer){
   if(!originalWindow?.webContents||typeof originalPlayer!=="string")
     throw new Error("Existing DK Kinehall window was not provided");
   installed=true;home=originalWindow;playerFile=originalPlayer;
+  // YouTube requires the registered desktop application identity for embeds
+  // loaded from a local document. This is the desktop ID installed by
+  // maintenance/install_linux_icon.py, not a third-party website identity.
+  const trailerWebContents=home.webContents,trailerReferrer="https://dk-kinehall-metro-gold.desktop/";
+  trailerWebContents.session.webRequest.onBeforeSendHeaders({urls:["https://www.youtube.com/embed/*","https://www.youtube-nocookie.com/embed/*"]},(details,callback)=>{
+   const headers=details.requestHeaders;
+   try{
+    const u=new URL(details.url);
+    if(details.webContentsId===trailerWebContents.id&&details.resourceType==="subFrame"&&u.protocol==="https:"&&["www.youtube.com","www.youtube-nocookie.com"].includes(u.hostname)&&!u.port&&!u.username&&!u.password&&/^\/embed\/[A-Za-z0-9_-]{11}$/.test(u.pathname)){
+     for(const key of Object.keys(headers))if(key.toLowerCase()==="referer")delete headers[key];
+     headers.Referer=trailerReferrer;
+    }
+   }catch(_){}
+   callback({requestHeaders:headers});
+  });
   home.webContents.on("render-process-gone",(_event,details)=>{console.error("[DK Kinehall] Library renderer exited:",details);try{fs.appendFileSync(path.join(app.getPath("userData"),"live-tv-crash.log"),new Date().toISOString()+" Library renderer "+JSON.stringify(details)+"\n");}catch(_){}});
   dvrDownloads=new (require("./dvr-center.cjs").DVRCenter)({
     app,dialog,home,getTVFolder:()=>getDVR().folder,

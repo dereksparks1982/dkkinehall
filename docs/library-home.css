@@ -1991,3 +1991,6 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 .dk-personal-movie-panel,.dk-related-movies{margin:12px 0}.dk-personal-rating{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.dk-personal-rating [data-rating]{color:#ffc400;font-size:20px;min-width:32px}.dk-related-movie-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}.dk-related-movie{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal}.dk-related-movie .helper{margin:4px 0 0}
 
 .dk-local-movie-extras{margin:12px 0}.dk-local-extra-button{display:block;margin:6px 0;text-align:left;white-space:normal}
+
+/* Only Library trailer surfaces, not Start tiles. The YouTube player has no overlay. */
+.dk-cinema-trailer-hover.dk-youtube-trailer .dk-cinema-trailer-label{display:none}.dk-cinema-trailer-hover .dk-youtube-trailer-frame{width:100%;height:100%;min-height:200px;max-height:100%;aspect-ratio:auto}.dk-cinema-trailer-screen .dk-youtube-trailer-frame{min-height:200px}

@@ -1047,9 +1047,9 @@ class VirtualTV{
    return res.end(req.method==="HEAD"?undefined:body);
   }
   const match=/^\/channel\/([a-f0-9]{16})$/.exec(pathname),channel=match&&this.channels.find(c=>c.id===match[1]);
-  const fast=!!channel&&channel.kind!=="radio"&&new URL(req.url,"http://127.0.0.1").searchParams.get("format")==="webm";
+  const format=new URL(req.url,"http://127.0.0.1").searchParams.get("format"),audioFast=!!channel&&channel.kind==="radio"&&format==="webm",fast=!!channel&&channel.kind!=="radio"&&format==="webm";
   if(!channel)return res.writeHead(404).end();
-  if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":fast?"video/webm":"video/mp2t","Cache-Control":"no-store"});return res.end();}
+  if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":audioFast?"audio/webm":fast?"video/webm":"video/mp2t","Cache-Control":"no-store"});return res.end();}
   if(fast&&!sharedProducer)return this.serveSharedWebM(req,res,channel);
   if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
@@ -1090,7 +1090,7 @@ class VirtualTV{
    previousStart=point.start;let produced=false;
    const upcoming=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],point.end);if(upcoming?.estimated)this.duration(upcoming);
    // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
-   const started=Date.now(),args=fast&&!point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-g","25","-b:v","1100k","-c:a","libopus","-ar","48000","-ac","2","-b:a","96k","-t",String(Math.max(1,point.remaining)),"-flush_packets","1","-f","webm","-live","1","-cluster_time_limit","500","pipe:1"]:point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-f","lavfi","-i","color=c=0x17243b:s=854x480:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-t",String(Math.max(1,point.remaining)),"-shortest","-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"]:["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
+   const started=Date.now(),args=audioFast?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-map","0:a:0","-vn","-sn","-dn","-c:a","libopus","-ar","48000","-ac","2","-b:a","128k","-t",String(Math.max(1,point.remaining)),"-flush_packets","1","-f","webm","-live","1","-cluster_time_limit","250","pipe:1"]:fast&&!point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-g","25","-b:v","1100k","-c:a","libopus","-ar","48000","-ac","2","-b:a","96k","-t",String(Math.max(1,point.remaining)),"-flush_packets","1","-f","webm","-live","1","-cluster_time_limit","500","pipe:1"]:point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-f","lavfi","-i","color=c=0x17243b:s=854x480:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-t",String(Math.max(1,point.remaining)),"-shortest","-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"]:["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
     "-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k",
     "-t",String(Math.max(1,point.remaining)),"-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"];
    let child;try{child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"],shell:false,env:this.codecEnv(ffmpeg)});}
@@ -1105,7 +1105,7 @@ class VirtualTV{
     if(!produced)client.programme={...this.programme(channel,point),offsetAtStart:point.offset,instance:randomBytes(8).toString("hex")};
     produced=true;clearTimeout(startup);
      if(!startedOutput){startedOutput=true;
-     res.writeHead(200,{"Content-Type":fast?"video/webm":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+     res.writeHead(200,{"Content-Type":audioFast?"audio/webm":fast?"video/webm":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
     }
     if(!res.write(buf)){child.stdout.pause();res.once("drain",()=>child.stdout.resume());}
    });
@@ -1114,9 +1114,10 @@ class VirtualTV{
     clearTimeout(startup);
     if(client.stopped||res.destroyed||failed)return;
     if(!produced||code!==0){
+      if(audioFast||fast){fail("Fast stream unavailable; use compatibility decoder");return;}
       recover(point,/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
      }
-     client.completed=client.programme?{...client.programme,finishedAt:Date.now()}:null;retries=0;if(fast){res.end();return;}setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
+     client.completed=client.programme?{...client.programme,finishedAt:Date.now()}:null;retries=0;if(fast||audioFast){res.end();return;}setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
    });
   };
   void playNext().catch(e=>fail(safeText(e.message,220)));

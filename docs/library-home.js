@@ -1067,6 +1067,7 @@ async function findArtwork(row,id,series=false,force=false){
     networkTitleCount++;
     try{
       movieResult=await artworkFinder.find(metadataFilename(row),{details:true});
+      if(!movieResult?.title||!movieResult?.details?.description){const canonical=String(row.title||"").replace(/[:]/g,"")+(row.year?" ("+row.year+")":"")+".mkv";if(row.title&&canonical!==metadataFilename(row)){const alternative=await artworkFinder.find(canonical,{details:true});if(alternative?.title&&(!row.year||!alternative.year||Number(row.year)===Number(alternative.year)))movieResult=alternative;}}
       await saveMovieResult(row,movieResult);
     }catch(_){}
   }
@@ -1090,7 +1091,7 @@ async function findArtwork(row,id,series=false,force=false){
   try{
     const excluded=[];
     for(let attempt=0;attempt<(row.kind==="movie"?4:1);attempt++){
-    const result=series&&row.kind==="tv"?await artworkFinder.series(seriesEdition(row).title,{id:latest?.manualMatch?.providerIds?.Tvmaze,year:seriesEdition(row).year||undefined}):attempt===0&&movieResult?movieResult:await artworkFinder.find(metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
+    const result=series&&row.kind==="tv"?await artworkFinder.series(seriesEdition(row).title,{id:latest?.manualMatch?.providerIds?.Tvmaze,year:seriesEdition(row).year||undefined}):attempt===0&&movieResult?movieResult:await artworkFinder.find(row.kind==="movie"&&attempt>0&&row.title?String(row.title).replace(/[:]/g,"")+(row.year?" ("+row.year+")":"")+".mkv":metadataFilename(row),{excludeProviders:excluded,details:!!nativeBridge&&row.kind==="movie"});
     if(series&&row.kind==="tv"&&result?.title)await store.saveHierarchyMetadata(id,{title:result.title,year:result.year,details:result.details,provider:result.provider,providerIds:result.providerIds});
     if(result?.provider)excluded.push(result.provider);
     else if(!result)break;

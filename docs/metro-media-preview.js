@@ -8,7 +8,7 @@ function clock(previous,position,now,rate=1){
  const elapsed=previous?Math.max(0,(now-previous.now)/1000):0,d=previous?position-previous.position:0;
  return {position,now,delta:d>0&&elapsed<5&&d<=elapsed*Math.max(1,rate)+.4?d:0};
 }
-const promptAt=60;
+const promptAt=60,livePositions=new WeakMap();
 function prompt(title,yes,no){
  const n=document.createElement("div");n.className="dk-live-resume-prompt";n.setAttribute("role","status");
  const text=document.createElement("strong");text.textContent="Add "+title+" to Continue Watching?";
@@ -29,7 +29,7 @@ function liveTracker(video,getProgramme,ask=null){
    if(video.paused||video.seeking||video.readyState<2||video.ended){w.sample=null;return;}
    const t=Number(video.currentTime),now=performance.now();if(!Number.isFinite(t))return;
    if(w.anchor===null){const elapsed=clamp(Date.now()/1000-p.start,0,duration);const fromEncoder=Math.max(0,Number(p.offsetAtStart)||0)+t;w.anchor=clamp(Math.abs(elapsed-fromEncoder)>5?elapsed-1:fromEncoder,0,duration)-t;}
-   const sample=clock(w.sample,t,now,video.playbackRate);w.sample=sample;w.played+=sample.delta;w.delta+=sample.delta;w.position=clamp(w.anchor+t,0,duration);
+   const sample=clock(w.sample,t,now,video.playbackRate);w.sample=sample;w.played+=sample.delta;w.delta+=sample.delta;w.position=clamp(w.anchor+t,0,duration);livePositions.set(video,{instance:p.instance,position:w.position});
    if(!w.asked&&(ask||!document.hidden)&&w.played>=promptAt){
     const current=w,row=await store()?.item(w.id);if(closed||w!==current)return;w.asked=true;
     if(row&&!row.completed&&!row.resetArchived&&!row.scopeExcluded){const accept=()=>{if(closed||w!==current)return;current.accepted=true;void (async()=>{await store().setContinueHidden(current.id,false);await persist(current,true);})().catch(()=>{});};if(ask)void Promise.resolve(ask(p)).then(yes=>{if(yes)accept();}).catch(()=>{});else removePrompt=prompt(w.title,accept,()=>{});}
@@ -100,14 +100,14 @@ async function paintPlayer(){
   const hovering=tiles.some(n=>n.matches(":hover"));
   if(hovering){if(!playerHoverAt)playerHoverAt=performance.now();}else playerHoverAt=0;
   const audibleHover=hovering&&performance.now()-playerHoverAt>=300;
-  setPlayerGate(!!(isVideo&&data.playing&&!audibleHover));
+  setPlayerGate(!!((isVideo||data?.radio)&&data.playing&&!audibleHover));
   for(const n of tiles){let img=n.querySelector(".dk-player-live-frame");if(!isVideo||!visible(n)){img?.remove();continue;}if(!img){img=document.createElement("img");img.className="dk-player-live-frame";img.alt="";img.draggable=false;img.setAttribute("aria-hidden","true");n.prepend(img);}if(img.src!==data.frame)img.src=data.frame;}
  }catch(_){setPlayerGate(false);}finally{playerBusy=false;}
 }
 if(typeof document!=="undefined"&&document.querySelector('script[src*="library-home.js"]')){
- setInterval(paintPlayer,150);document.addEventListener("visibilitychange",()=>{if(document.hidden){setPlayerGate(false);playerHoverAt=0;}});window.addEventListener("pagehide",()=>setPlayerGate(false));
+ setInterval(paintPlayer,100);document.addEventListener("visibilitychange",()=>{if(document.hidden){setPlayerGate(false);playerHoverAt=0;}});window.addEventListener("pagehide",()=>setPlayerGate(false));
 }
 if(typeof document!=="undefined"){setInterval(sweep,1000);document.addEventListener("visibilitychange",sweep);window.addEventListener("pagehide",()=>{for(const tile of states.keys())void clear(tile);});}
-root.DKMetroMediaPreview={attach,clear,open,liveTracker,hover,clock,promptAt};
+root.DKMetroMediaPreview={attach,clear,open,liveTracker,hover,clock,promptAt,livePosition:(video,instance)=>{const p=livePositions.get(video);return p?.instance===instance?p.position:undefined;}};
 if(typeof module==="object"&&module.exports)module.exports={clock,promptAt};
 })(globalThis);

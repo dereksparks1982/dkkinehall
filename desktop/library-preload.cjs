@@ -165,6 +165,7 @@ const nativeLibrary=Object.freeze({
   onOpenHomeSettings:callback=>subscribe("dk-library:open-home-settings",callback),
   onOpenStudio:callback=>subscribe("dk-library:open-studio",callback),
   showPlayer:()=>libIpc.invoke("dk-library:show-player"),
+  metroOnDemand:()=>libIpc.invoke("dk-library:metro-on-demand"),
   openSharedSettings:language=>libIpc.invoke("dk-library:settings-open",language==="ru"?"ru":"en"),
   recordingsFolder:()=>libIpc.invoke("dk-library:recordings-folder"),
   screenRecordSources:()=>libIpc.invoke("dk-library:screen-record-sources"),

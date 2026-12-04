@@ -3196,6 +3196,7 @@
   });
   const togglePlayback = () => {
     const item=current();if(!item)return;
+    if(canOnDemand(item)&&!media.paused&&!state.stopped){void switchOnDemand(true);return;}
     if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else stopCurrent();return;}
     if(isStream(item)&&!state.stopped){
       if(bufferGate||networkRetryTimer!==null||(!media.paused&&!media.ended)||item.networkStarting){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();status("");return;}
@@ -6335,7 +6336,7 @@
     if(mkvAudio)mkvAudio.setVolume(userMuted||digitalLink||externalSelected?0:originalLevel);
     externalAudioControl?.setLevel(userMuted?0:volumePercent/100);
     updateVoiceoverGain();
-    volumeSlider.value=String(volumePercent);
+    volumeSlider.value=String(volumePercent);volumeSlider.style.setProperty("--dk-volume-progress",Math.max(0,Math.min(100,100*volumePercent/Number(volumeSlider.max||200)))+"%");
     byId("volumeValue").textContent=(userMuted?0:volumePercent)+"%";
     updateButtons();
   };
@@ -8195,7 +8196,9 @@
     }
     activeMenuSection=contextMenu;
     if(window.DKLibraryBridge?.internalPages)addMenuItem("Take video snapshot",()=>void takeVideoSnapshot(),{disabled:!canTakeSnapshot()});
-    addMenuItem("Media information", openMediaInfo).classList.add("dk-menu-information");
+    addMenuItem("Programme information",()=>void openProgrammeInfo(),{disabled:!current()});
+    if(canOnDemand(current())){addMenuItem("Watch on demand",()=>void switchOnDemand(false));addMenuItem("Start programme from beginning",()=>void switchOnDemand(false,true));}
+    addMenuItem("Media information (technical)", openMediaInfo).classList.add("dk-menu-information");
   };
   // If Matroska inspection finishes while the Subtitles section is open,
   // replace its temporary "Checking..." row with the actual embedded tracks.
@@ -8283,6 +8286,57 @@
       if(current()&&!state.stopped&&!media.paused&&!media.seeking)
         playbackStats?.record(current(),kind);
     });
+  let onDemandBusy=false;
+  function canOnDemand(item){const p=item?.programme;return !!(item?.networkTransport==="virtual"&&!item.tvReplay&&!isLiveRadio(item)&&p?.id&&["movie","tv"].includes(p.kind)&&!state.stopped);}
+  async function switchOnDemand(paused=false,restart=false){
+    const item=current();if(onDemandBusy||!canOnDemand(item))return false;onDemandBusy=true;
+    const epoch=item.playbackEpoch,programme=item.programme;
+    const at=restart?0:Math.max(0,Math.min(Math.max(0,programme.end-programme.start-.1),window.DKMetroMediaPreview?.livePosition?.(media,programme.instance)??((Date.now()/1000)-programme.start)));
+    try{
+      const row=await window.DKLibraryStore?.item(programme.id);
+      if(current()!==item||item.playbackEpoch!==epoch||!row||row.resetArchived||row.scopeExcluded||row.missing||row.unavailable)throw Error("Local programme unavailable");
+      const selected=row.source==="native"?window.DKNativeFile.create(row,await window.DKLibraryBridge.nativeOpen(row.id,row.nativePath),window.DKLibraryBridge):await window.DKLibraryStore.openFile(row,{requestPermission:true});
+      if(current()!==item||item.playbackEpoch!==epoch)return false;
+      if(paused){item.autoplayRequested=false;cancelNetworkRetry();media.pause();}
+      let index=existingLibraryIndex(row);
+      if(index<0){addFiles([selected.file],[selected.handle],"queue",{libraryId:row.id,libraryPosition:at,libraryDuration:row.duration||programme.end-programme.start,episodeTitle:row.episodeTitle||"",nativeSrc:selected.src||null});index=existingLibraryIndex(row);}
+      if(index<0)throw Error("Could not queue on-demand file");
+      const next=state.queue[index];next.libraryResumeOverride=at;
+      if(restart)await window.DKLibraryStore.setWatched([row.id],false);
+      if(current()!==item||item.playbackEpoch!==epoch)return false;
+      await window.DKLibraryStore.setContinueHidden(row.id,false);
+      if(current()!==item||item.playbackEpoch!==epoch)return false;
+      load(index,!paused);
+      const old=state.queue.indexOf(item);if(old>=0&&current()!==item){releaseNetwork(item);state.queue.splice(old,1);if(old<state.current)state.current--;renderQueue();updateButtons();rememberQueueSequence();}
+      status(paused?"On demand · paused":"On demand",true);return true;
+    }catch(error){if(current()===item)status("Could not switch to on demand: "+String(error?.message||error),false,true);return false;}
+    finally{onDemandBusy=false;}
+  }
+  async function openProgrammeInfo(){
+    const item=current();if(!item)return;
+    const d=document.createElement("dialog");d.className="dk-programme-info";
+    const close=document.createElement("button");close.type="button";close.textContent="Close";close.onclick=()=>d.close();
+    const title=document.createElement("h2");title.textContent=item.programme?.title||byId("nowTitle")?.textContent||item.name;
+    const facts=document.createElement("p"),description=document.createElement("p"),actions=document.createElement("div");description.textContent="Loading programme information…";
+    d.append(title,facts,description,actions,close);document.body.append(d);d.addEventListener("close",()=>d.remove(),{once:true});d.showModal();
+    const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;actions.append(b);};
+    if(canOnDemand(item)){button("Watch on demand",()=>{d.close();void switchOnDemand(false);});button("Start from beginning",()=>{d.close();void switchOnDemand(false,true);});}
+    try{
+      const p=item.programme,row=await window.DKLibraryStore?.item(p?.id||item.libraryId||item.file?.nativeId||"");
+      let detail=row?.kind==="tv"?row.episodeDetails:row?.movieDetails,year=row?.year||p?.year,name=row?.kind==="tv"?row.episodeTitle||p?.title:row?.title||p?.title;
+      if(!detail?.description&&window.DKMediaMetadata&&window.DKLibraryBridge?.metadataRequest){
+        const filename=row?.kind==="tv"&&row.series?row.series+".S"+String(row.season).padStart(2,"0")+"E"+String(row.episode).padStart(2,"0")+".mkv":row?.kind==="movie"&&row.title?row.title+(row.year?" ("+row.year+")":"")+".mkv":item.metadataFilename||item.name;
+        const finder=window.DKMediaMetadata.create({enabled:()=>true,token:()=>"",appleSearch:null,fetchJSON:async url=>{const result=await window.DKLibraryBridge.metadataRequest(String(url),"json");if(!result?.ok)throw Error("Metadata unavailable");return JSON.parse(result.text);}});
+        const result=await finder.find(filename,{details:true});
+        if(result?.details){detail={...detail,...result.details};name=result.title||name;year=result.year||year;if(row?.id)await window.DKLibraryStore.updateMetadata(row.id,row.kind==="movie"?{movieTitle:result.title,movieYear:result.year,movieDetails:detail,movieProvider:result.provider}:{episodeDetails:detail});}
+      }
+      if(!d.open)return;title.textContent=name||title.textContent;
+      facts.textContent=[year,Array.isArray(detail?.genres)?detail.genres.join(" · "):"",detail?.runtime?detail.runtime+" min":"",detail?.rating?"Rating "+detail.rating:""].filter(Boolean).join(" · ");
+      description.textContent=detail?.description||p?.description||"No synopsis has been found for this title.";
+      if(Array.isArray(detail?.cast)&&detail.cast.length){const cast=document.createElement("p");cast.textContent="Cast: "+detail.cast.slice(0,8).join(", ");description.after(cast);}
+    }catch(_){if(d.open)description.textContent="Programme information unavailable. Refresh its metadata from the Library.";}
+  }
+  if(window.DKLibraryBridge?.internalPages)window.DKMetroOnDemand=()=>switchOnDemand(false);
   const openMediaInfo = () => {
     const item = current();
     if (!item) return;
@@ -10319,7 +10373,7 @@
         try{const c=document.createElement("canvas"),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight);c.width=Math.max(1,Math.round(media.videoWidth*ratio));c.height=Math.max(1,Math.round(media.videoHeight*ratio));c.getContext("2d").drawImage(media,0,0,c.width,c.height);frame=c.toDataURL("image/jpeg",.72);}catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,liveChannel:item.liveChannel===true,networkToken:item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
     };
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
   }

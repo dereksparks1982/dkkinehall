@@ -19,3 +19,7 @@
 #dkExperimental .dk-resume-preview-playing>.dk-metro-copy{position:relative;z-index:2;background:#0008}
 #dkCinemaSidebar .dk-resume-preview-playing>.dk-sidebar-metro-glyph{opacity:0!important}
 #dkCinemaSidebar .dk-resume-preview-playing>.dk-resume-preview-video{z-index:1}
+
+#dkExperimental .dk-metro-tile.dk-resume-preview-playing>.dk-resume-preview-video,
+#dkCinemaSidebar .dk-resume-preview-playing>.dk-resume-preview-video{display:block;object-fit:contain;opacity:1;z-index:1;pointer-events:none}
+.dk-resume-preview-loading::after{content:"Opening preview…";position:absolute;z-index:3;left:7px;right:7px;top:8px;padding:4px;background:#000b;color:white;text-align:center;font:600 12px sans-serif;pointer-events:none}

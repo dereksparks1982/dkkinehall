@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.153.0";
+const VERSION="1.153.1";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1900,13 +1900,25 @@ const metroTileGrants=new Map();
 function closeMetroTile(token){const p=metroTileGrants.get(token);if(!p)return false;metroTileGrants.delete(token);previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGTERM");}catch(_){}p.response?.destroy();if(p.grant)dropTVGrant(p.grant.token);return true;}
 function serveMetroTile(req,res){
  const token=/^\/metro-tile\/([a-f0-9]{48})$/.exec(req.url||"")?.[1],p=token&&metroTileGrants.get(token);
- if(!p||!["GET","HEAD"].includes(req.method)||p.child)return res.writeHead(404).end();
+ if(!p||activePage!=="library"||!["GET","HEAD"].includes(req.method))return res.writeHead(404).end();
  const headers={"Content-Type":p.radio?"audio/webm":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"none"};
  if(req.method==="HEAD")return res.writeHead(200,headers).end();
+ if(p.child)return res.writeHead(409).end();
  const args=p.radio?["-protocol_whitelist","http,tcp","-rw_timeout","12000000","-i",p.grant.src,"-map","0:a:0","-vn","-c:a","libopus","-b:a","96k"]:["-protocol_whitelist","file","-ss",String(p.position),"-re","-i",p.target,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-g","15","-b:v","500k","-c:a","libopus","-b:a","64k"];
  let child;try{child=spawn(tvDecoder(),["-nostdin","-hide_banner","-loglevel","error",...args,"-ac","2","-f","webm","-live","1","-cluster_time_limit","500","-flush_packets","1","pipe:1"],{env:tvCodecEnv(),shell:false,stdio:["ignore","pipe","pipe"]});}catch(_){res.writeHead(503).end();closeMetroTile(token);return;}
- p.child=child;p.response=res;res.writeHead(200,headers);child.stderr.resume();child.stdout.pipe(res);
- child.once("error",()=>closeMetroTile(token));child.once("close",()=>{if(metroTileGrants.get(token)===p){p.response=null;closeMetroTile(token);}});res.once("close",()=>closeMetroTile(token));
+ p.child=child;p.response=res;
+ let diagnostic="",started=false;
+ child.stderr.on("data",chunk=>{diagnostic=(diagnostic+String(chunk)).slice(-1000);});
+ const startup=setTimeout(()=>{if(metroTileGrants.get(token)!==p||started)return;console.warn("[DK Media Window] Local preview decoder startup timeout");if(!res.headersSent&&!res.destroyed)res.writeHead(504).end();p.response=null;closeMetroTile(token);},18000);
+ startup.unref?.();
+ child.stdout.once("data",chunk=>{
+   clearTimeout(startup);
+   if(metroTileGrants.get(token)!==p||res.destroyed)return;
+   started=true;res.writeHead(200,headers);res.write(chunk);child.stdout.pipe(res);
+ });
+ child.once("error",error=>{clearTimeout(startup);if(metroTileGrants.get(token)!==p)return;console.warn("[DK Media Window] Local preview decoder failed:",error.code||"spawn");if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();p.response=null;closeMetroTile(token);});
+ child.once("close",(code)=>{clearTimeout(startup);if(metroTileGrants.get(token)!==p)return;if(!started||code){console.warn("[DK Media Window] Local preview decoder exited:",code,diagnostic);if(!res.headersSent&&!res.destroyed)res.writeHead(502).end();else if(!res.writableEnded)res.end();}p.response=null;closeMetroTile(token);});
+ res.once("close",()=>{clearTimeout(startup);closeMetroTile(token);});
 }
 function stopMetroPreview(){
  metroPreviewEpoch++;const p=metroPreview;metroPreview=null;if(!p)return;

@@ -85,7 +85,7 @@ function clear(tile){
 function attach(tile,id,item){
  if(!tile||!["resume","libraryRadio"].includes(id))return;
  const key=item?.key;if(states.get(tile)?.key===key)return;
- void clear(tile);if(!key||!visible(tile)||!bridge()?.metroTileMedia)return;
+ void clear(tile);if(!key||!tile.isConnected||!bridge()?.metroTileMedia)return;
  if(id==="resume"&&!item.selection?.local?.id||id==="libraryRadio"&&!item.selection?.radioStationId)return;
  const s={key,closed:false,id,token:null};states.set(tile,s);
  const video=document.createElement(id==="resume"?"video":"audio");
@@ -93,7 +93,10 @@ function attach(tile,id,item){
  video.className="dk-resume-preview-video";video.setAttribute("aria-hidden","true");video.tabIndex=-1;
  const valid=()=>!s.closed&&states.get(tile)===s&&visible(tile);
  const closeGrant=token=>token?Promise.resolve(bridge()?.metroTileMedia("close",{token})).catch(()=>{}):Promise.resolve();
+ let startupTimer=0;
  const release=()=>{
+  clearTimeout(startupTimer);
+  tile.classList.remove("dk-resume-preview-loading");
   const token=s.token;s.token=null;
   video.muted=true;video.volume=0;video.pause();
   if(video.hasAttribute("src")){video.removeAttribute("src");video.load();}
@@ -104,14 +107,16 @@ function attach(tile,id,item){
  const activate=async isCurrent=>{
   const current=()=>valid()&&isCurrent();
   if(!current())return false;
+  if(id==="resume")tile.classList.add("dk-resume-preview-loading");
   let g;
   if(id==="radio"||id==="libraryRadio"){
    g=await bridge().metroTileMedia("radio",{id:item.selection.radioStationId});
   }else{
    const row=await store()?.item(item.selection.local.id);
    if(!current()||!row||row.completed||row.continueHidden||row.missing||row.unavailable)return false;
-   const playing=await bridge().metroNowPlaying?.(true);
-   if(!current()||playing?.id===row.id&&playing.playing)return false;
+   if(!current())return false;
+   // A hidden Player holding this title must not veto a read-only preview.
+   // The audio gate ducks the real Player without altering its queue.
    // Snapshot the real resume point for each deliberate hover. Never write
    // position, elapsed viewing time, completion or last-played from a preview.
    g=await bridge().metroTileMedia("resume",{id:row.id,path:row.nativePath,position:Math.max(0,Number(row.position)||0)});
@@ -120,13 +125,16 @@ function attach(tile,id,item){
   s.token=g.token;
   const audio=await bridge().metroTileMedia("audio",{token:s.token,on:true});
   if(!current()||!audio){await release();return false;}
-  if(id==="resume")tile.prepend(video);
+  if(id==="resume"){
+   tile.prepend(video);video.preload="auto";
+   startupTimer=setTimeout(()=>{if(current()&&!tile.classList.contains("dk-resume-preview-playing")){console.warn("[DK Media Window] Resume preview timed out");s.leave?.();}},20000);
+  }
   video.src=g.src;
   return true;
  };
- video.addEventListener("playing",()=>{if(valid()&&s.isAuditioning?.()&&id==="resume")tile.classList.add("dk-resume-preview-playing");});
+ video.addEventListener("playing",()=>{if(valid()&&s.isAuditioning?.()&&id==="resume"){clearTimeout(startupTimer);tile.classList.remove("dk-resume-preview-loading");tile.classList.add("dk-resume-preview-playing");}});
  video.addEventListener("ended",()=>s.leave?.());
- video.addEventListener("error",()=>{if(s.token)s.leave?.();});
+ video.addEventListener("error",()=>{if(s.token){if(id==="resume")console.warn("[DK Media Window] Resume preview media error",video.error?.code||0);s.leave?.();}});
  s.unhover=hover(tile,video,s,activate,release);
 }
 async function open(tile,callback){await clear(tile);return callback();}

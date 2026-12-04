@@ -25,15 +25,15 @@ class Node {
  global.window=windowNode;global.document=documentNode;documentNode.hidden=false;documentNode.createElement=()=>{const v=new Node();media.push(v);return v;};
  const calls=[];let position=500,releaseGrant=null;
  global.DKLibraryStore={item:async()=>({id:"movie",nativePath:"/movie.mp4",position}),updateProgress:()=>{throw Error("Preview wrote history");}};
- global.DKLibraryBridge={metroNowPlaying:async()=>null,metroTileMedia:async(action,row)=>{calls.push([action,row]);if(action==="resume"&&releaseGrant)return new Promise(resolve=>releaseGrant=resolve);return action==="resume"?{token:"grant",src:"http://local/preview"}:true;}};
+ global.DKLibraryBridge={metroNowPlaying:async()=>({id:"movie",playing:true}),metroTileMedia:async(action,row)=>{calls.push([action,row]);if(action==="resume"&&releaseGrant)return new Promise(resolve=>releaseGrant=resolve);return action==="resume"?{token:"grant",src:"http://local/preview"}:true;}};
  const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
  assert.equal(promptAt,180);
  const tile=new Node(),item={key:"movie",selection:{local:{id:"movie"}}};
  attach(tile,"resume",item);await settle();assert.equal(calls.length,0,"no decoder without hover");
- tile.hover=true;tile.emit("pointerenter");await settle();assert.equal(calls[0][1].position,500);assert.equal(media[0].muted,false);assert.equal(media[0].paused,false);assert.ok(tile.classes.has("dk-resume-preview-playing"));
+ tile.hover=true;tile.emit("pointerenter");await settle();assert.equal(calls[0][1].position,500,"same title in hidden Player must not veto hover");assert.equal(media[0].muted,false);assert.equal(media[0].paused,false);assert.ok(tile.classes.has("dk-resume-preview-playing"));
  tile.hover=false;tile.emit("pointerleave");await settle();assert.ok(media[0].paused&&media[0].muted);assert.ok(!tile.classes.has("dk-resume-preview-playing"));assert.ok(calls.some(c=>c[0]==="close"));
  position=500;tile.hover=true;tile.emit("pointerenter");await settle();assert.equal(calls.filter(c=>c[0]==="resume").at(-1)[1].position,500);
  tile.hover=false;tile.emit("pointerleave");await settle();
  releaseGrant=true;tile.hover=true;tile.emit("pointerenter");await settle();assert.equal(typeof releaseGrant,"function");tile.hover=false;tile.emit("pointerleave");releaseGrant({token:"late",src:"http://local/late"});await settle();assert.ok(calls.some(c=>c[0]==="close"&&c[1].token==="late"));assert.ok(media[0].paused);
- await clear(tile);console.log("Hover-only decoder, audio, resume snapshot, late grant cleanup and 180-second prompt threshold passed.");
+ await clear(tile);console.log("Hover-only decoder, hidden Player same-title case, audio, resume snapshot, late grant cleanup and 180-second prompt threshold passed.");
 })().catch(e=>{console.error(e);process.exitCode=1;});

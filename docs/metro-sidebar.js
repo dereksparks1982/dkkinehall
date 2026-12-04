@@ -136,7 +136,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;
   const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="dkNavLibrary"||id==="showPlayer")return;
   if(id==="libraryLiveTV"&&preview?.ready){const row=preview.row;e.preventDefault();e.stopImmediatePropagation();stopPreview();void window.DKLiveTV?.playMetroTV(row);return;}
-  const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();if(id==="libraryRadio")void window.DKMetroMediaPreview.open(b,()=>openMedia(item.selection,id));else openMedia(item.selection,id);}
+  const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();if(id==="libraryRadio"||id==="resume")void window.DKMetroMediaPreview.open(b,()=>openMedia(item.selection,id));else openMedia(item.selection,id);}
  },true);
  side.addEventListener("contextmenu",e=>{if(!e.target.closest("button"))openMenu(e,null);});
  document.addEventListener("pointerdown",e=>{if(menu&&!menu.contains(e.target))close();},true);
@@ -176,7 +176,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const b=byId.get(id);if(!liveActive()||tile(id)?.live===false||pending.has(id)||!b||(!force&&id!=="showPlayer"&&b.matches(":hover"))||typeof getMedia!=="function")return;
   const token=generation;pending.add(id);syncArrows(id);
   try{const item=await getMedia(id,[...faces.entries()].filter(([k])=>k!==id).map(([,v])=>v.item?.key).filter(Boolean),faces.get(id)?.item?.key);
-   if(token!==generation||!liveActive()||tile(id)?.live===false)return;
+   if(token!==generation||!liveActive()||tile(id)?.live===false||(!force&&id!=="showPlayer"&&faces.has(id)&&b.matches(":hover")))return;
    if(!item?.selection){clearFace(id);return;}
    if(id!=="showPlayer"){let h=histories.get(id)||{items:[],index:-1};if(h.items[h.index]?.key!==item.key){h.items=h.items.slice(0,h.index+1);h.items.push(item);if(h.items.length>5)h.items.shift();h.index=h.items.length-1;}else h.items[h.index]=item;histories.set(id,h);}
    setFace(id,item);

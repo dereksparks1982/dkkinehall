@@ -266,3 +266,10 @@ html.dk-standalone #liveTvPanel .dk-live-guidebar>h2{flex:0 0 auto;margin:0 auto
 .dk-tv-settings-actions .dk-guide-coverage{flex-basis:100%}
 #liveTvPanel:not(.dk-radio-page) .dk-live-card .dk-live-art:has(svg){height:auto!important;background:transparent!important}
 #liveTvPanel:not(.dk-radio-page) .dk-live-card .dk-live-art svg{width:100%;height:100%;object-fit:contain;}
+
+/* White selection is distinct from confirmed playback. */
+html.dk-standalone #liveTvPanel .dk-live-card.dk-station-selected{outline:3px solid #fff!important;outline-offset:-3px;background:#50545d!important}
+html.dk-standalone #liveTvPanel .dk-live-card.dk-station-playing{box-shadow:inset 5px 0 #56e98b!important}
+html.dk-standalone #liveTvPanel .dk-radio-autoplay[aria-pressed="true"]{background:#fff!important;color:#161616!important}
+html.dk-standalone #liveTvPanel .dk-radio-autoplay[aria-pressed="false"]{background:#0078c6!important;color:#fff!important}
+#liveTvPanel .dk-station-onair{display:block;color:#78ffa0!important;font-size:11px;font-weight:800;letter-spacing:.04em;line-height:1.15;margin-top:3px}

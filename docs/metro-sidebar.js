@@ -195,7 +195,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   previewPending=true;const token=++previewEpoch;syncArrows("libraryLiveTV");
   try{const playing=await bridge.metroNowPlaying?.(true).catch(()=>null);
    if(token!==previewEpoch||!liveActive())return;
-   if(playing?.radio&&!b.matches(":hover")&&!row){previewDue=Date.now()+2000;return;}
+   if(playing?.radio&&!b.matches(":hover")&&!row){previewDue=Date.now()+5000;return;}
    row=row||await api.nextMetroTV(previewPrevious);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;if(!row){previewDue=Date.now()+30000;return;}
    const grant=await bridge.metroTVPreview("start",row);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;
    const video=document.createElement("video");video.className="dk-sidebar-live-video";video.muted=true;video.defaultMuted=true;video.playsInline=true;video.autoplay=true;video.tabIndex=-1;video.setAttribute("aria-hidden","true");

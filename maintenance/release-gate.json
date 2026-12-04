@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Pause and resume primary Player during audible tile previews; native acceptance pending.",
+  "reason": "MP4 seek recovery, stream pause protection, tile and scan workload improvements; native acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.155.1",
+  "development_version": "1.156.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

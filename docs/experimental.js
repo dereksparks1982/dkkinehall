@@ -275,7 +275,7 @@
    try{
     const playing=await bridge.metroNowPlaying?.(true).catch(()=>null);
     if(disposed||generation!==tvGeneration)return;
-    if(playing?.radio&&!node.matches(":hover")&&!requested){tvStarting=false;updateArrows("libraryLiveTV");previewRetry(2000);return;}
+    if(playing?.radio&&!node.matches(":hover")&&!requested){tvStarting=false;updateArrows("libraryLiveTV");previewRetry(5000);return;}
     row=requested||await api.nextMetroTV(tvPrevious);if(disposed||generation!==tvGeneration)return;
     if(!row){tvStarting=false;updateArrows("libraryLiveTV");previewRetry(30000);return;}
     const grant=await bridge.metroTVPreview("start",row);if(disposed||generation!==tvGeneration)return;

@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.156.0:** Performance and playback reliability. Improve MP4 seek recovery, protect deliberate tile-preview pauses from network watchdog reconnects, reuse Player snapshot canvas and cached frames, reduce live-frame polling to four requests per second, reduce repeated tile and catalogue workload, limit intermediate scan renders, and back off disconnected-source scans and background TV preview checks during radio playback. Existing Metro layout and playback handoff retained. Native runtime and performance measurements pending.
+
 - **1.155.1:** Pause the primary Player during audible tile previews and resume the same media instance on release. Preserve already-paused media; ordinary navigation does not mute the Player. Native playback acceptance pending.
 
 - **1.155.0:** Keep Player audio independent of tile hover and navigation; disable legacy automatic tile muting in both renderer and host. Explicit hover previews request audio priority only when playback starts. Add TV and radio favorite stars on Start and sidebar using existing Saved Channels and Radio Favorites. Paint Start before source probes and catalogue initialization, cache bounded thumbnails and validate local IDs before reuse, retry empty faces promptly and limit concurrent tile requests. No changes to saved progress or original yellow icon. Source checks and simulated favorite/audio policy checks passed; native startup timing and playback acceptance pending. Follow-up removes special context-menu audio handling and retains continuous Player audio.
@@ -167,7 +169,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.155.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.156.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

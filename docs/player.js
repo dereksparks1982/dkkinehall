@@ -682,14 +682,28 @@
   const cancelUserSeek=()=>{clearTimeout(seekTimer);clearTimeout(seekWatchdog);seekTimer=seekWatchdog=null;pendingSeek=null;scrubTarget=null;};
   const validSeek=q=>q&&current()===q.item&&q.epoch===q.item.playbackEpoch&&!state.stopped;
   const seekBase=()=>validSeek(pendingSeek)?pendingSeek.at:playbackSeconds();
+  const mp4SeekCandidate=q=>q.item.kind==="file"&&/\.(?:mp4|m4v|mov)$/i.test(q.item.file?.name||q.item.name||"")&&q.item.requestedFormat==="auto";
+  function recoverMp4Seek(q,wasPlaying){
+    if(!validSeek(q)||pendingSeek&&pendingSeek!==q||codecPlayback?.isActive(q.item)||q.item.codecAttempted||q.item.mp4SeekRecovered||!mp4SeekCandidate(q))return false;
+    q.item.mp4SeekRecovered=true;q.item.autoplayRequested=wasPlaying;status("Recovering MP4 seek with included codecs…");
+    void tryNativeCodec(q.item,q.at).then(ok=>{if(!ok&&validSeek(q))status("MP4 seek recovery failed. Try again.");}).catch(()=>{if(validSeek(q))status("MP4 seek recovery failed. Try again.");});return true;
+  }
   const flushUserSeek=async()=>{
     seekTimer=null;if(seekRunning||!validSeek(pendingSeek))return;
     const q=pendingSeek;seekRunning=true;clearTimeout(seekWatchdog);
     try{q.item.historyResumeTarget=0;watchSample=null;
       if(codecPlayback?.isActive(q.item)){const ok=await codecPlayback.seek(q.item,q.at);if(!ok&&validSeek(q)&&pendingSeek===q)status("Seek failed. Try again.");}
-      else{const before=Number(media.currentTime);media.currentTime=q.at;
-        if(q.item.kind==="file"&&/\.(?:mp4|m4v|mov)$/i.test(q.item.file?.name||q.item.name||"")&&q.item.requestedFormat==="auto"&&Math.abs(before-q.at)>.5){
-          seekWatchdog=setTimeout(()=>{if(!validSeek(q)||pendingSeek&&pendingSeek!==q||codecPlayback?.isActive(q.item)||q.item.codecAttempted||q.item.mp4SeekRecovered)return;if(!media.seeking&&Math.abs(Number(media.currentTime)-q.at)<1&&media.readyState>=2)return;q.item.mp4SeekRecovered=true;q.item.autoplayRequested=!media.paused;status("Recovering MP4 seek with included codecs…");void tryNativeCodec(q.item,q.at);},4000);
+      else{
+        const before=Number(media.currentTime),wasPlaying=!media.paused,started=performance.now();
+        try{media.currentTime=q.at;}catch(error){if(!recoverMp4Seek(q,wasPlaying))throw error;return;}
+        if(mp4SeekCandidate(q)&&Math.abs(before-q.at)>.5){
+          seekWatchdog=setTimeout(()=>{
+            if(!validSeek(q)||pendingSeek&&pendingSeek!==q)return;
+            const at=Number(media.currentTime),elapsed=(performance.now()-started)/1000;
+            const upper=q.at+(wasPlaying?elapsed*Math.max(1,Math.abs(media.playbackRate)||1)+1:1);
+            if(!media.seeking&&media.readyState>=2&&Number.isFinite(at)&&at>=q.at-1&&at<=upper)return;
+            recoverMp4Seek(q,!media.paused);
+          },4500);
         }
       }
     }catch(_){if(validSeek(q))status("Unable to seek to this position.");}
@@ -1902,7 +1916,7 @@
           if(media.readyState>=2)resumeStream(item);
           else {item.streamPrimed=false;if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);}
         }
-      }else if(item.autoplayRequested&&(!media.paused||isIPTV(item))&&!media.seeking&&!item.networkStarting&&networkRetryTimer===null&&now-lastProgressAt>25000){
+      }else if(item.autoplayRequested&&!metroPreviewPause&&(!media.paused||isIPTV(item))&&!media.seeking&&!item.networkStarting&&networkRetryTimer===null&&now-lastProgressAt>(isLiveRadio(item)?18000:25000)){
         lastProgressAt=now;item.streamLevel=Math.min(4,(item.streamLevel||0)+1);
         if(!item.networkError)item.networkError="TV stream timed out";
         if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);
@@ -2512,7 +2526,7 @@
   };
   const networkErrorText=item=>{const raw=String(item?.networkError||"");if(item?.networkTransport==="virtual")return (isLiveRadio(item)?"My Radio: ":"My TV: ")+(raw||"Local channel could not be decoded.");if(item?.networkTransport==="atsc")return streamSay(raw?"Antenna TV: "+raw:"Antenna TV unavailable. Check signal or rescan.","Эфирное ТВ недоступно. Проверьте сигнал или повторите поиск.");const pairs=[["Bundled decoder lacks SMB support","Встроенный декодер не поддерживает SMB"],["SMB file could not be opened","Не удалось открыть файл SMB"],["Bundled decoder lacks FTP support","Встроенный декодер не поддерживает FTP"],["Bundled decoder lacks SFTP support","Встроенный декодер не поддерживает SFTP"],["Bundled SFTP decoder cannot verify server identity","Встроенный декодер SFTP не может проверить ключ сервера"],["SFTP file could not be opened or server key is untrusted","Не удалось открыть файл SFTP или ключ сервера не доверен"],["FTP file could not be opened","Не удалось открыть файл FTP"],["Bundled decoder lacks MMS support","Встроенный декодер не поддерживает MMS"],["MMS stream could not be opened","Не удалось открыть поток MMS"],["Bundled decoder lacks RIST support","Встроенный декодер не поддерживает RIST"],["RIST stream could not be opened","Не удалось открыть поток RIST"],["Bundled decoder lacks RTMPS support","Встроенный декодер не поддерживает RTMPS"],["Bundled RTMPS TLS backend requires verification","Требуется проверка модуля TLS для RTMPS"],["RTMPS stream could not be opened securely","Не удалось безопасно открыть поток RTMPS"],["Bundled decoder lacks DASH support","Встроенный декодер не поддерживает DASH"],["DASH manifest could not be opened","Не удалось открыть манифест DASH"],["Bundled decoder lacks SRT support","Встроенный декодер не поддерживает SRT"],["SRT stream could not be opened","Не удалось открыть поток SRT"],["RTMP stream could not be opened","Не удалось открыть поток RTMP"],["RTSP stream could not be opened","Не удалось открыть поток RTSP"],["TV stream denied by broadcaster","Телеканал отклонил запрос"],["TV stream no longer available","Телеканал больше недоступен"],["TV broadcaster returned an error","Ошибка на стороне телеканала"],["Unsupported TV stream format","Неподдерживаемый формат телеканала"],["Unsupported HLS manifest","Неподдерживаемый манифест HLS"],["TV stream destination rejected","Адрес телеканала отклонён"],["TV stream timed out","Время ожидания телеканала истекло"],["TV stream connection failed","Не удалось подключиться к телеканалу"],["Bundled decoder lacks HLS support","Встроенный декодер не поддерживает HLS"],["Bundled decoder lacks HTTP support","Встроенный декодер не поддерживает HTTP"],["Bundled FFmpeg/FFprobe are missing","Встроенные декодеры отсутствуют"],["TV stream could not be decoded","Не удалось декодировать телеканал"]];const pair=pairs.find(([en])=>raw.includes(en))||["Network stream unavailable or unsupported.","Сетевой поток недоступен или не поддерживается."];return raw.startsWith("TV stream could not be decoded:")?raw:window.DKLocale?.pair(...pair)||pair[0];};
   const recoverNetwork=(item,forceNative=false)=>{
-    if(item.kind!=="network"||item.networkStarting||state.stopped||!item.autoplayRequested||networkRetryTimer!==null)return false;
+    if(item.kind!=="network"||item.networkStarting||state.stopped||metroPreviewPause||!item.autoplayRequested||networkRetryTimer!==null)return false;
     if(item.networkRetries>=5){cancelBufferGate();item.streamBuffering=false;item.autoplayRequested=false;media.pause();if(codecPlayback?.isActive(item))void codecPlayback.stop();updateButtons();status(networkErrorText(item),false,true);return false;}
     const epoch=item.playbackEpoch,at=item.liveChannel&&!item.tvReplay?0:Math.max(0,Number(item.networkLastPosition)||0);
     const native=forceNative||["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||codecPlayback?.isActive(item)||["mp4","webm"].includes(item.requestedFormat);
@@ -10380,24 +10394,31 @@
     if(on){
       if(metroPreviewPause)return true;
       if(!item||state.stopped||media.paused||media.ended)return false;
-      metroPreviewPause={item,epoch:item.playbackEpoch,src:media.getAttribute("src")};
+      metroPreviewPause={item,epoch:item.playbackEpoch,src:media.getAttribute("src"),autoplay:item.autoplayRequested};
+      if(isStream(item)){item.autoplayRequested=false;cancelNetworkRetry();}
       media.pause();updateButtons();return true;
     }
     const ticket=metroPreviewPause;metroPreviewPause=null;
     if(!ticket||ticket.item!==item||ticket.epoch!==item?.playbackEpoch||ticket.src!==media.getAttribute("src")||state.stopped||media.ended||!media.paused)return false;
-    void media.play().catch(()=>{});updateButtons();return true;
+    if(isStream(item)){item.autoplayRequested=ticket.autoplay!==false;lastProgressAt=Date.now();stallSince=0;stableSince=0;}
+    void media.play().catch(()=>{if(current()===item&&isStream(item)&&item.autoplayRequested)recoverNetwork(item,true);});updateButtons();return true;
   };
   let librarySelectionChain=Promise.resolve();
   if(window.DKLibraryBridge?.internalPages)window.DKQueueLibraryItem=id=>{const work=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id,true));librarySelectionChain=work;return work;};
+  let metroFrameCache=null,metroFrameCanvas=null;
   // Read-only, on-demand snapshot from the existing player. No second decoder.
   if(window.DKLibraryBridge?.internalPages){
     window.DKMetroNowPlaying=(statusOnly=false)=>{
-      const item=current();if(!item||state.stopped||media.ended)return null;
+      const item=current();if(!item||state.stopped||media.ended){metroFrameCache=null;return null;}
       const p=item.programme,radio=isLiveRadio(item),id=p?.id||item.libraryId||item.file?.nativeId||"";
       const name=radio?(p?.channel||item.name):p?programmeTitle(p):byId("nowTitle")?.textContent?.trim()||item.name;
       let frame="";
       if(!statusOnly&&!radio&&!item.audio&&media.readyState>=2&&media.videoWidth>0&&media.videoHeight>0){
-        try{const c=document.createElement("canvas"),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight);c.width=Math.max(1,Math.round(media.videoWidth*ratio));c.height=Math.max(1,Math.round(media.videoHeight*ratio));c.getContext("2d").drawImage(media,0,0,c.width,c.height);frame=c.toDataURL("image/jpeg",.72);}catch(_){}
+        try{
+          const now=performance.now(),at=media.currentTime,src=media.getAttribute("src"),old=metroFrameCache;
+          if(old&&old.item===item&&old.src===src&&old.epoch===item.playbackEpoch&&(Math.abs(old.at-at)<.025||!media.paused&&now-old.now<220))frame=old.frame;
+          else{const c=metroFrameCanvas||(metroFrameCanvas=document.createElement("canvas")),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight),w=Math.max(1,Math.round(media.videoWidth*ratio)),h=Math.max(1,Math.round(media.videoHeight*ratio));if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;c.getContext("2d").drawImage(media,0,0,w,h);frame=c.toDataURL("image/jpeg",.72);metroFrameCache={item,src,epoch:item.playbackEpoch,at,now,frame};}
+        }catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
       return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};

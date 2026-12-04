@@ -2603,7 +2603,7 @@ async function runMetadataJournal(key,tasks,isCancelled,onProgress,{verify=false
 
 // Serialize preview writes. Coalesce small progress packets and publish
 // at most once per interval, avoiding a renderer rebuild per video.
-function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}){
+function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256,publishInterval=8000}){
  const pending=new Map(),committed=new Set(),inFlight=new Set();
  const totals={added:0,updated:0};let timer=null,running=null,closed=false,failed=false,lastPublish=0;
  function schedule(){if(closed||failed||timer!==null||running||!pending.size)return;timer=setTimeout(()=>{timer=null;void drain(false);},interval);}
@@ -2622,7 +2622,7 @@ function createScanPreview({save,publish,scopeRoots,interval=2500,batchSize=256}
      dirty=dirty||!!(result.added||result.updated);
     }catch(_){failed=true;pending.clear();inFlight.clear();break;}
    }while(final&&pending.size);
-   if(dirty&&(!closed||final)&&Date.now()-lastPublish>=interval){
+   if(dirty&&(!closed||final)&&Date.now()-lastPublish>=publishInterval){
     lastPublish=Date.now();try{await publish();}catch(_){}
    }
   })();
@@ -2656,6 +2656,7 @@ function setAutoScan(value){
 async function automaticLibraryTick(){
  if(!nativeBridge?.internalPages||!canAutoScan({enabled:autoScanEnabled,visible:true,busy:scanning||maintaining||recoveringFile||autoScanChecking||!!document.querySelector("dialog[open]")||!!cinema?.main.classList.contains("dk-live-active")||!!cinema?.main.classList.contains("dk-dvr-active"),sources:assignedSources.length,now:Date.now(),next:autoScanNext}))return;
  autoScanChecking=true;
+ autoScanNext=Date.now()+AUTO_SCAN_INTERVAL;
  try{
   await refreshSourceConnectivity();
   if(!autoScanEnabled||scanning||maintaining||recoveringFile||!anyConnectedSource(assignedSources,sourceConnectivity))return;
@@ -4497,14 +4498,22 @@ function cinemaFacets(){
 /* Home Live Tiles share the library, Discover taste, identity and details flow.
  * A tile publishes its artwork and exact selection as one immutable pair. */
 let metroPools=null,metroPoolTime=0,metroPoolSource=null,metroOutsideTurn=0;
-const metroStartupSeen=new Set(),metroFaceWrites=new Map(),metroCacheKey=id=>"dk.mediawindow.tile-face.v1."+id;
+const metroArtPending=new Map(),metroArtMiss=new Map();
+async function metroTileArtwork(key){
+ if(metroArtPending.has(key))return metroArtPending.get(key);
+ if((metroArtMiss.get(key)||0)>Date.now())return null;
+ const work=Promise.resolve().then(()=>store.artwork(key)).then(a=>{if(!a?.blob){if(metroArtMiss.size>=512)metroArtMiss.delete(metroArtMiss.keys().next().value);metroArtMiss.set(key,Date.now()+15000);}else metroArtMiss.delete(key);return a;}).catch(()=>null).finally(()=>metroArtPending.delete(key));
+ metroArtPending.set(key,work);return work;
+}
+const metroStartupSeen=new Set(),metroFaceWrites=new Map(),metroFaceSaved=new Map(),metroCacheKey=id=>"dk.mediawindow.tile-face.v1."+id;
 function cachedTileData(blob){
  if(!(blob instanceof Blob))return Promise.resolve("");
  return (async()=>{let image;try{image=await createImageBitmap(blob);const c=document.createElement("canvas"),ratio=Math.min(1,480/image.width,300/image.height);c.width=Math.max(1,Math.round(image.width*ratio));c.height=Math.max(1,Math.round(image.height*ratio));c.getContext("2d").drawImage(image,0,0,c.width,c.height);const data=c.toDataURL("image/jpeg",.65);return data.length<=150000?data:"";}catch(_){return "";}finally{image?.close?.();}})();
 }
 function rememberMetroFace(id,item){
  if(id==="showPlayer"||!item?.selection||!item.key||!item.blob)return;
- const stamp=Symbol();metroFaceWrites.set(id,stamp);
+ const previous=metroFaceSaved.get(id);if(previous?.key===item.key&&Date.now()-previous.at<60000)return;
+ const stamp=Symbol();metroFaceWrites.set(id,stamp);metroFaceSaved.set(id,{key:item.key,at:Date.now()});
  void cachedTileData(item.blob).then(art=>{
   if(!art||metroFaceWrites.get(id)!==stamp)return;
   const {local,radioArtwork,...selection}=item.selection;
@@ -4553,13 +4562,14 @@ async function resolveMetroMedia(id,exclude=[],previous){
   }catch(_){}
  }
  const key=r=>id==="resume"||id==="next"||id==="dkNavLibrary"&&r.kind==="tv"?"episode-item:"+r.id:r.kind==="tv"?"tv:"+seriesIdentity(r):"movie:"+(window.DKCollections?.movieIdentity(r)||r.id);
- const pool=id==="resume"?orderedContinueRows().filter(r=>!r.missing&&!r.unavailable):metroPools[id]||[];const fresh=pool.filter(r=>!exclude.includes(key(r))&&key(r)!==previous);
- const candidates=fresh.length?fresh:pool.filter(r=>!exclude.includes(key(r))).length?pool.filter(r=>!exclude.includes(key(r))):["tabMovies","dkNavLibrary"].includes(id)?pool.filter(r=>key(r)!==previous):[];if(!candidates.length&&["tabMovies","dkNavLibrary"].includes(id)&&pool.length)candidates.push(pool[0]);if(!candidates.length)return null;
+ const pool=id==="resume"?orderedContinueRows().filter(r=>!r.missing&&!r.unavailable):metroPools[id]||[],excluded=new Set(exclude),fresh=[],available=[];
+ for(const row of pool){const k=key(row);if(excluded.has(k))continue;available.push(row);if(k!==previous)fresh.push(row);}
+ const candidates=fresh.length?fresh:available.length?available:["tabMovies","dkNavLibrary"].includes(id)?pool.filter(r=>key(r)!==previous):[];if(!candidates.length&&["tabMovies","dkNavLibrary"].includes(id)&&pool.length)candidates.push(pool[0]);if(!candidates.length)return null;
  const previousIndex=pool.findIndex(r=>key(r)===previous);const ordered=id==="resume"||id==="next";if(ordered&&previousIndex>=0){const sequence=[...pool.slice(previousIndex+1),...pool.slice(0,previousIndex+1)],order=new Map(sequence.map((r,i)=>[r.id,i]));candidates.sort((a,b)=>order.get(a.id)-order.get(b.id));}const start=ordered?0:Math.floor(Math.random()*candidates.length);
  let movieFallback=null;
  for(let i=0;i<Math.min(12,candidates.length);i++){
   const r=candidates[(start+i)%candidates.length],isTV=r.kind==="tv",d=cinemaDetails(r);
-  let art=null;for(const artKey of [backdropKey(r,isTV?"series":"item"),artId(r,isTV),r.id]){try{art=await store.artwork(artKey);if(art?.blob)break;}catch(_){}}
+  let art=null;for(const artKey of [backdropKey(r,isTV?"series":"item"),artId(r,isTV),r.id]){try{art=await metroTileArtwork(artKey);if(art?.blob)break;}catch(_){}}
   if(!art?.blob&&previous&&!scanning&&!maintaining&&nativeBridge?.metadataRequest&&i===0){try{
    const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
    if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}

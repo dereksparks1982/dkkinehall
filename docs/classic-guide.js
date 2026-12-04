@@ -47,14 +47,14 @@
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
    controls.append(favorite);const wiki=o.wiki?.(row);if(wiki)controls.append(btn("Station Wiki",wiki));details.append(description,controls);
-   focused?.classList.remove("dk-classic-focused");focused=cell;focused?.classList.add("dk-classic-focused");
+   focused?.classList.remove("dk-classic-focused");focused=cell;focused?.classList.add("dk-classic-focused");for(const line of list.children){const selected=line.dataset.stationKey===key(row);line.classList.toggle("dk-station-selected",selected);line.querySelector(".dk-classic-station")?.setAttribute("aria-pressed",String(selected));}
    onSelect({key:key(row),start:event?.start??null});
   }
   const sorted=rows;
   let initialRow=null,initialEvent=null,initialCell=null;
   for(const row of sorted){
    const rowKey=key(row),line=element("div","dk-classic-row"+(row.kind==="virtual"?" dk-classic-local":"")+(row.offAir?" dk-classic-off-air":""));
-   const station=btn("",()=>choose(row,null,station),"dk-classic-station");
+   line.dataset.stationKey=rowKey;const station=btn("",()=>choose(row,null,station),"dk-classic-station");station.setAttribute("aria-pressed","false");
    const logo=element("span","dk-classic-logo");attachLogo(logo,row);
    station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",radio?row.name:row.name+" · "+(o.sourceLabel?.(row)||"TV")));
    station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>play(row));

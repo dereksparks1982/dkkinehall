@@ -33,6 +33,7 @@ const nativeLibrary=Object.freeze({
   networkStreamStats:token=>libIpc.invoke("dk-network:stream-stats",String(token)),
   liveTvCheck:(url,force=false)=>libIpc.invoke("dk-live-tv:check",String(url),force===true),
   liveTvProgramme:token=>libIpc.invoke("dk-live-tv:programme",String(token)),
+  liveTvResumePrompt:(token,instance)=>libIpc.invoke("dk-live-tv:resume-prompt",String(token),String(instance)),
   liveTvPlayed:token=>libIpc.invoke("dk-live-tv:played",String(token)),
   liveTvGuideCache:(action,value=null)=>libIpc.invoke("dk-live-tv:guide-cache",String(action),value),
   liveTvDVR:(action,value=null)=>libIpc.invoke("dk-live-tv:dvr",String(action),value),

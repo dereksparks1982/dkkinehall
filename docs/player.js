@@ -1661,7 +1661,7 @@
   }
   let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
   setInterval(()=>void pollProgramme(),1500);
-  window.DKMetroMediaPreview?.liveTracker(media,()=>{const item=current();return item?.networkTransport==="virtual"&&!state.stopped?Promise.resolve(item.programme):null;});
+  window.DKMetroMediaPreview?.liveTracker(media,()=>{const item=current();return item?.networkTransport==="virtual"&&!state.stopped?Promise.resolve(item.programme):null;},p=>window.DKLibraryBridge?.liveTvResumePrompt?.(current()?.networkToken,p.instance));
   const paintQueueFavorite=star=>{if(star.dkRadioId){const active=window.DKCollections?.radioHas(star.dkRadioId);star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" radio Favorites";star.setAttribute("aria-label",star.title);return;}if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
   const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};
   window.addEventListener("dk-favorites-changed",syncQueueFavorites);window.addEventListener("dk-radio-favorites-changed",syncQueueFavorites);
@@ -10319,7 +10319,7 @@
         try{const c=document.createElement("canvas"),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight);c.width=Math.max(1,Math.round(media.videoWidth*ratio));c.height=Math.max(1,Math.round(media.videoHeight*ratio));c.getContext("2d").drawImage(media,0,0,c.width,c.height);frame=c.toDataURL("image/jpeg",.72);}catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,liveChannel:item.liveChannel===true,networkToken:item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,liveChannel:item.liveChannel===true,networkToken:item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
     };
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
   }

@@ -1879,12 +1879,16 @@ function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
 // One muted, low-resolution preview, isolated from Player and recording state.
 let metroPreview=null,metroPreviewEpoch=0;
-let previewDuck=null;
-function previewAudio(p,on){if(!p)return false;
- if(on){if(previewDuck?.owner===p)return true;if(previewDuck)previewAudio(previewDuck.owner,false);if(!installedWindow())return true;const contents=player.webContents;previewDuck={owner:p,contents,muted:contents.isAudioMuted()};contents.setAudioMuted(true);return true;}
- if(previewDuck?.owner===p){const old=previewDuck;previewDuck=null;try{if(!old.contents.isDestroyed())old.contents.setAudioMuted(old.muted);}catch(_){}}
- return true;
+let previewDuck=null,playerTileSilent=false,previewMuteBase=null;
+function syncPreviewMute(){
+ if(!installedWindow()){previewMuteBase=null;return;}
+ const contents=player.webContents,needed=!!previewDuck||playerTileSilent;
+ if(previewMuteBase&&previewMuteBase.contents!==contents)previewMuteBase=null;
+ if(needed){if(!previewMuteBase)previewMuteBase={contents,muted:contents.isAudioMuted()};contents.setAudioMuted(true);}
+ else if(previewMuteBase){const old=previewMuteBase;previewMuteBase=null;try{if(!old.contents.isDestroyed())old.contents.setAudioMuted(old.muted);}catch(_){}}
 }
+function previewAudio(p,on){if(!p)return false;if(on)previewDuck=p;else if(previewDuck===p)previewDuck=null;syncPreviewMute();return true;}
+function setPlayerTileSilent(on){playerTileSilent=!!on;syncPreviewMute();}
 const metroTileGrants=new Map();
 function closeMetroTile(token){const p=metroTileGrants.get(token);if(!p)return false;metroTileGrants.delete(token);previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGTERM");}catch(_){}p.response?.destroy();if(p.grant)dropTVGrant(p.grant.token);return true;}
 function serveMetroTile(req,res){
@@ -5765,7 +5769,7 @@ function showPage(page,remember=true){
    for(const [token,entry] of networkGrants)
     if(entry.torrentJobId)dropTVGrant(token);
   }
-  if(page==="player"){for(const token of metroTileGrants.keys())closeMetroTile(token);stopMetroPreview();stopTVBackground();}
+  if(page==="player"){setPlayerTileSilent(false);for(const token of metroTileGrants.keys())closeMetroTile(token);stopMetroPreview();stopTVBackground();}
   if(remember)recordNavigation(page);
   if(installedWindow()){
     resizePlayer();
@@ -6428,6 +6432,7 @@ function install(originalWindow,originalPlayer){
   app.once("before-quit",()=>virtualTV.close());
   ipcMain.handle("dk-library:metro-tile-media",async(event,action,row)=>{
     if(!allowed(event))throw Error("Tile media request rejected");
+    if(action==="player-silent"){if(activePage!=="library"){setPlayerTileSilent(false);return false;}setPlayerTileSilent(row?.on===true);return true;}
     if(action==="close")return closeMetroTile(row?.token);
     if(action==="audio"){const p=metroTileGrants.get(row?.token);return activePage==="library"&&!!p&&previewAudio(p,row.on===true);}
     if(activePage!=="library"||!["resume","radio"].includes(action))throw Error("Tile preview unavailable");
@@ -6487,6 +6492,13 @@ function install(originalWindow,originalPlayer){
     networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
     const grant={token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(channel),radioArtwork:radioWikiCached(channel)};
     try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});return true;}catch(e){dropTVGrant(token);throw e;}
+  });
+  const resumePrompted=new Set();let resumePromptOpen=false;
+  ipcMain.handle("dk-live-tv:resume-prompt",async(event,token,instance)=>{
+    if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual||resumePromptOpen)return false;
+    const p=virtualTV.currentProgramme(token);if(!p?.id||p.instance!==instance||p.estimated||!["movie","tv"].includes(p.kind)||resumePrompted.has(instance))return false;
+    resumePrompted.add(instance);if(resumePrompted.size>200)resumePrompted.delete(resumePrompted.values().next().value);resumePromptOpen=true;
+    try{const answer=await dialog.showMessageBox(home,{type:"question",buttons:["Add to Continue Watching","Not now"],defaultId:0,cancelId:1,message:"Add "+String(p.title||"this programme").slice(0,200)+" to Continue Watching?",detail:"Your viewing position will be saved so you can finish it later."});return answer.response===0;}finally{resumePromptOpen=false;}
   });
   ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{

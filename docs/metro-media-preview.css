@@ -6,3 +6,9 @@
 .dk-live-resume-prompt{position:fixed;z-index:2147483640;top:16px;left:50%;transform:translateX(-50%);max-width:min(92vw,580px);display:flex;align-items:center;gap:10px;padding:12px;background:#242424;color:white;border:1px solid #d8c846;box-shadow:0 5px 20px #0009;font:600 14px sans-serif}
 .dk-live-resume-prompt button{padding:6px 12px;white-space:nowrap;color:#fff;background:#343434;border:1px solid #777;cursor:pointer}
 .dk-live-resume-prompt button:first-of-type{background:#236bba}
+
+.dk-player-live-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;background:#111;z-index:0}
+#dkExperimental .dk-metro-tile:has(.dk-player-live-frame) .dk-exp-icon{opacity:0!important}
+#dkExperimental .dk-metro-tile:has(.dk-player-live-frame) .dk-metro-copy{position:relative;z-index:2;background:#0008;padding:3px 5px}
+#dkCinemaSidebar #showPlayer:has(.dk-player-live-frame) .dk-sidebar-metro-glyph{opacity:0}
+.dk-metro-floating .dk-player-live-frame,.dk-sidebar-floating .dk-player-live-frame{display:none}

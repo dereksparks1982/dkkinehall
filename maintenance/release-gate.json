@@ -32,7 +32,7 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Continue Watching tile real playback/progress, displayed radio station hover audio, and local My TV watch-to-resume prompt; native acceptance pending.",
+  "reason": "Continue Watching playback and actual history, displayed radio hover audio, My TV 60-second resume prompt, Player tile frame mirroring and video hover audio; native acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
   "development_version": "1.150.0",

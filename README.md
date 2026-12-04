@@ -10,7 +10,7 @@
 
 ## Features
 
-- **1.150.0:** Continue Watching dashboard tile plays the selected indexed video from saved progress, records actual decoded playback time, and saves before opening the Player. Radio tiles audition the displayed station on hover. Local My TV previews and Player ask after 60 seconds of observed playback whether to add the indexed programme to Continue Watching. Up Next unchanged. Native media, audio and progress acceptance pending; Player live video remains a snapshot preview at this stage.
+- **1.150.0:** Continue Watching dashboard tile plays the selected indexed video from saved progress, records actual decoded playback time, and saves before opening the Player. Radio tiles audition the displayed station on hover. Local My TV previews and Player ask after 60 seconds of observed playback whether to add the indexed programme to Continue Watching. Up Next unchanged. Native media, audio and progress acceptance pending; Player tile now mirrors video frames from the existing decoder at up to roughly 6.7 updates/second, with hover audio for video and the normal Player history clock; this is not full frame-rate video.
 
 - **1.149.0:** My TV fast WebM now shares one encoder per channel with a bounded keyframe-aligned join buffer and a 15-second idle handover grace. Clicking a live preview opens the full Player; the ordinary guide navigation remains available. Selected-station tuning reuses the published schedule rather than generating every guide entry. Upcoming duration checks reuse the existing probe queue. Native playback, latency and exact continuity require acceptance testing; original-codec direct copy and full next-programme prefetch remain pending.
 

@@ -2188,7 +2188,7 @@ function setupCollectionTools(){
  const label=create("label","dk-watchlist-filter"),check=create("input");check.type="checkbox";
  const checkText=create("span");label.append(check,checkText);
  const clear=create("button","btn");clear.type="button";
- bar.append(search,select,value,label,clear);
+ const smart=create("select","select"),saveSmart=create("button","btn","Save filter"),deleteSmart=create("button","btn","Delete saved filter");smart.setAttribute("aria-label","Saved smart movie filters");saveSmart.type=deleteSmart.type="button";bar.append(search,select,value,label,clear,smart,saveSmart,deleteSmart);
  $("collectionTitle").closest(".section-heading").after(bar);
  const apply=()=>{visibleCount=72;void render();};
  select.addEventListener("change",()=>{collectionFilter.kind=select.value;collectionFilter.value="";apply();});
@@ -2197,12 +2197,17 @@ function setupCollectionTools(){
  search.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search.blur();}});
  check.addEventListener("change",()=>{collectionFilter.saved=check.checked;apply();});
  clear.addEventListener("click",()=>{collectionFilter={kind:"",value:"",query:"",saved:false};apply();});
- collectionTools={bar,select,value,search,check,checkText,clear};
+ const reloadSmart=selected=>{smart.replaceChildren(create("option",null,"Saved smart filters"));smart.firstChild.value="";for(const item of window.DKCollections.smartFilters()){const option=create("option",null,item.name);option.value=item.name;smart.append(option);}smart.value=selected||"";deleteSmart.disabled=!smart.value;};
+ smart.addEventListener("change",()=>{deleteSmart.disabled=!smart.value;const f=window.DKCollections.smartFilters().find(x=>x.name===smart.value);if(f){collectionFilter={kind:f.kind,value:f.value,query:f.query,saved:f.saved};apply();}});
+ saveSmart.addEventListener("click",()=>{const name=prompt("Name this saved movie filter:",smart.value||"");if(!name?.trim())return;const existing=window.DKCollections.smartFilters().find(x=>x.name.toLowerCase()===name.trim().toLowerCase());if(existing&&!confirm("Replace saved filter "+existing.name+"?"))return;if(window.DKCollections.saveSmartFilter(name,collectionFilter))reloadSmart(name.trim().slice(0,60));});
+ deleteSmart.addEventListener("click",()=>{if(smart.value&&confirm("Delete saved filter "+smart.value+"?")&&window.DKCollections.deleteSmartFilter(smart.value))reloadSmart("");});reloadSmart("");
+ collectionTools={bar,select,value,search,check,checkText,clear,smart,saveSmart,deleteSmart};
 }
 function syncCollectionTools(rows,tv){
  if(!collectionTools)return;
- const {bar,select,value,search,check,checkText,clear}=collectionTools;
- const facets=tv?[["","All categories","Все категории"]]:[["","All categories","Все категории"],["genre","Genre","Жанр"],["decade","Decade","Десятилетие"],["actor","Actor","Актёр"],["director","Director","Режиссёр"],["collection","Collections","Коллекции"],["edition","Edition","Версия фильма"],["versions","Movie versions","Версии фильмов"]];
+ const {bar,select,value,search,check,checkText,clear,smart,saveSmart,deleteSmart}=collectionTools;
+ smart.hidden=saveSmart.hidden=deleteSmart.hidden=tv;
+ const facets=tv?[["","All categories","Все категории"]]:[["","All categories","Все категории"],["genre","Genre","Жанр"],["decade","Decade","Десятилетие"],["actor","Actor","Актёр"],["director","Director","Режиссёр"],["collection","Collections","Коллекции"],["edition","Edition","Версия фильма"],["versions","Movie versions","Версии фильмов"],["year","Release year","Release year"],["studio","Studio","Studio"],["country","Country","Country"],["certificate","Age rating","Age rating"],["personalRating","Your rating","Your rating"]];
  if(!facets.some(x=>x[0]===collectionFilter.kind)){collectionFilter.kind="";collectionFilter.value="";}
  const opt=(v,t)=>{const o=create("option",null,t);o.value=v;return o;};
  select.replaceChildren(...facets.map(([v,en,ru])=>opt(v,say(en,ru))));

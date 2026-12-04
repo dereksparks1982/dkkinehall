@@ -131,11 +131,16 @@ const edition=row=>{
  if(/\bspecial edition\b/.test(s))return "special";
  return "";
 };
-function values(row,kind){
+function values(row,kind,ratings=null){
  const d=row.movieDetails||{};
  if(kind==="collection")return groupNames(row);
  if(kind==="versions"){const key=movieIdentity(row);return key?[key]:[];}
  if(kind==="genre")return words(d.genres);
+ if(kind==="studio")return words(d.studios);
+ if(kind==="country")return words(d.countries);
+ if(kind==="certificate")return typeof d.officialRating==="string"&&d.officialRating.trim()?[d.officialRating.trim()]:[];
+ if(kind==="year"){const y=Number(row.year);return Number.isInteger(y)&&y>=1880&&y<=2100?[String(y)]:[];}
+ if(kind==="personalRating"){const rating=Number((ratings||readRatings())[ratingKey(row)])||0;return [rating>=1&&rating<=5&&Number.isInteger(rating)?String(rating)+" / 5":"Not rated"];}
  if(kind==="actor")return words(d.cast);
  if(kind==="director")return words(d.directors);
  if(kind==="decade"){const y=Number(row.year);return Number.isInteger(y)&&y>=1880&&y<=2100?[String(Math.floor(y/10)*10)]:[];}
@@ -143,15 +148,15 @@ function values(row,kind){
  return [];
 }
 function options(rows,kind){
- const found=new Map();
- for(const row of rows)for(const v of values(row,kind)){const n=norm(v);if(n&&!found.has(n))found.set(n,v);}
+ const found=new Map(),ratings=kind==="personalRating"?readRatings():null;
+ for(const row of rows)for(const v of values(row,kind,ratings)){const n=norm(v);if(n&&!found.has(n))found.set(n,v);}
  return [...found.values()].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 }
 function filter(rows,kind,value,query,onlySaved){
- const q=norm(query),v=norm(value);
+ const q=norm(query),v=norm(value),ratings=kind==="personalRating"?readRatings():null;
  return rows.filter(row=>{
   if(onlySaved&&!has(row)&&!(row.kind==="tv"&&has(row,"episode")))return false;
-  if(kind&&v&&!values(row,kind).some(x=>norm(x)===v))return false;
+  if(kind&&v&&!values(row,kind,ratings).some(x=>norm(x)===v))return false;
   return !q||[row.title,row.series,row.episodeTitle,row.filename,...words(row.movieDetails?.cast),...words(row.movieDetails?.directors),...words(row.movieDetails?.genres)].some(x=>norm(x).includes(q));
  });
 }
@@ -172,5 +177,9 @@ function relatedMovies(row,rows,limit=8){
  for(const r of rows||[]){if(!r||r.kind!=="movie"||r.id===row.id||r.userHidden||r.scopeExcluded||r.resetArchived||r.missing||r.unavailable)continue;const id=movieIdentity(r)||r.id;if(id===key)continue;const rd=r.movieDetails||{},sharedCast=overlaps(cast,names(rd.cast)),sharedDirectors=overlaps(directors,names(rd.directors)),sharedGenres=overlaps(genres,names(rd.genres)),sameCollection=groupMembers.has(r.id);const score=(sameCollection?20:0)+Math.min(3,sharedCast)*4+sharedDirectors*5+Math.min(3,sharedGenres)*2;if(!score)continue;const ry=Number(r.year)||0,reason=sameCollection?"Same collection":sharedDirectors?"Same director":sharedCast?"Shared cast":"Shared genres";const match={row:r,score:score+(year&&ry&&Math.abs(year-ry)<=10?1:0),reason};if(!unique.has(id)||unique.get(id).score<match.score)unique.set(id,match);}
  return [...unique.values()].sort((a,b)=>b.score-a.score||String(a.row.title).localeCompare(String(b.row.title))).slice(0,Math.max(1,Math.min(24,Number(limit)||8)));
 }
-window.DKCollections=Object.freeze({personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+const smartKey="dk-kinehall.library.smart-filters.v1",smartKinds=new Set(["","genre","decade","year","actor","director","collection","edition","versions","studio","country","certificate","personalRating"]);
+function smartFilters(){try{const data=JSON.parse(localStorage.getItem(smartKey)||"[]");return Array.isArray(data)?data.filter(x=>x&&typeof x.name==="string"&&x.name.trim()&&smartKinds.has(x.kind)&&typeof x.value==="string"&&typeof x.query==="string").slice(0,100):[];}catch(_){return [];}}
+function saveSmartFilter(name,f){name=String(name||"").trim().slice(0,60);if(!name||!smartKinds.has(f.kind))return false;const rows=smartFilters().filter(x=>norm(x.name)!==norm(name));if(rows.length>=100)return false;rows.push({name,kind:f.kind,value:String(f.value||"").slice(0,250),query:String(f.query||"").slice(0,250),saved:!!f.saved});try{localStorage.setItem(smartKey,JSON.stringify(rows));return true;}catch(_){return false;}}
+function deleteSmartFilter(name){try{localStorage.setItem(smartKey,JSON.stringify(smartFilters().filter(x=>norm(x.name)!==norm(name))));return true;}catch(_){return false;}}
+window.DKCollections=Object.freeze({smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

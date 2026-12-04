@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Local movie ratings and related library films; native acceptance pending.",
+  "reason": "Saved dynamic movie filters and expanded metadata facets; native acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.164.0",
+  "development_version": "1.165.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

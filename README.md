@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.136.0:** Bright yellow Metro seek progress and handle; white chapter ticks confined to the six-pixel track, with original larger click targets. Home live tile arrows move to the bottom-left; diagonal resize grips remain available at bottom-right for unlocked tiles, even outside Edit Layout. Full-tile dragging still requires Edit Layout. Native visual and pointer acceptance pending.
+
 - **1.135.0:** Cinematic Auto-Hide uses sequential 3 / 3 / 10-second delays: cursor at 3 seconds, seek and transport controls at 6 seconds, and Metro app bars/title/footer at 16 seconds, expanding the video surface while preserving its aspect ratio. Mouse or keyboard activity restores the UI; paused, stopped, radio and audio-only playback, open menus, settings and Up Next remain visible. Playback settings expose persistent enable and delay options. Metro branding is gold DK and white Media Window with a white footer. Native visual acceptance pending.
 
 - **1.134.0:** Six Home layout presets (All-in-One, Classic Metro, Media Dashboard, Uniform Grid, Compact List and Custom Layout), independent saved profiles, fit-to-window, spacing, preset and factory resets. Windows and Library have explicit routes. Radio uses the audio decode path, distinct buffering text and white selection/green confirmed-playing highlights. Native visual and playback acceptance pending.

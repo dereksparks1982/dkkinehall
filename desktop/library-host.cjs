@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.133.0";
+const VERSION="1.134.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6446,8 +6446,8 @@ function install(originalWindow,originalPlayer){
   });
   ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
-    if(["radio-wiki","radio-artwork"].includes(action)){if(!(allowed(event)&&activePage==="library")&&!(onlyPlayer(event)&&activePage==="player"))throw Error("Radio request rejected");const c=virtualTV.channels.find(c=>c.kind==="radio"&&c.id===value);if(!c)throw Error("Unknown radio station");if(action==="radio-artwork")return radioWikiArtwork(c);const info=radioWikiInfo(c);if(!info)throw Error("No station Wiki");return shell.openExternal("https://"+info.host+"/wiki/"+encodeURIComponent(info.title)).then(()=>true);}
-    if(!allowed(event)||activePage!=="library")throw Error("Virtual TV request rejected");
+    if(["radio-wiki","radio-artwork"].includes(action)){if(!(allowed(event)&&(activePage==="library"||action==="radio-artwork"))&&!(onlyPlayer(event)&&(activePage==="player"||action==="radio-artwork")))throw Error("Radio request rejected");const c=virtualTV.channels.find(c=>c.kind==="radio"&&c.id===value);if(!c)throw Error("Unknown radio station");if(action==="radio-artwork")return radioWikiArtwork(c);const info=radioWikiInfo(c);if(!info)throw Error("No station Wiki");return shell.openExternal("https://"+info.host+"/wiki/"+encodeURIComponent(info.title)).then(()=>true);}
+    if(!allowed(event)||activePage!=="library"&&!(action==="status"&&["radio","tv"].includes(value)))throw Error("Virtual TV request rejected");
     if(action==="radio-network-source"&&value==="GTA Vice City")return shell.openExternal("https://www.youtube.com/playlist?list=PLLvWV__Bn2_PScPt0yoDe1f_kdJq58fGR").then(()=>true);
     if(action==="radio-hardware-status")return virtualTV.hardwareStatus();
     if(action==="radio-hardware-tune")return (async()=>{
@@ -7287,6 +7287,10 @@ function install(originalWindow,originalPlayer){
     // A request from the video player may focus the existing library.
     if(!onlyPlayer(event)&&!allowed(event))return false;
     if(home.isFullScreen())home.setFullScreen(false);
+    if(category==="start"||category==="home"){
+      libraryView={...libraryView,homePage:category,series:null,season:null,collectionBrowseId:null,live:false,radio:false,dvr:false,scroll:0,mainScroll:0,homeScroll:0};
+      const result=showPage("library");home.webContents.send("dk-library:restore-navigation",libraryView);return result;
+    }
     const result=showPage("library");
     if(category==="server")home.webContents.send("dk-library:open-home-settings","server");
     if(typeof category==="string"&&/^studio-(video|audio|disc|cover|restore)$/.test(category))

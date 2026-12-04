@@ -1,0 +1,18 @@
+
+.dk-viz-panel{position:absolute;inset:0;pointer-events:auto;overflow:hidden;isolation:isolate;cursor:pointer}
+.dk-viz-panel[hidden]{display:none!important}
+.dk-viz-panel>.dk-audio-visualizer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dk-viz-tools{position:absolute;top:3px;left:3px;right:3px;display:flex;align-items:center;justify-content:space-between;gap:4px;z-index:2;opacity:0;transition:opacity .15s;background:#131713bb;color:#fff;padding:2px}
+.dk-viz-panel:is(:hover,:focus-within) .dk-viz-tools,.dk-viz-panel:has(canvas[hidden]) .dk-viz-tools{opacity:1}
+.dk-viz-tools button{min-width:24px!important;min-height:24px!important;padding:0 5px!important;font-size:15px!important;line-height:1!important;cursor:pointer}
+.dk-viz-name{font-size:11px;text-align:center;flex:1}
+.dk-tile-visualiser{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;background:transparent!important}
+.dk-metro-tile .dk-metro-copy{position:relative;z-index:2}
+.dk-sidebar-floating .dk-tile-visualiser,.dk-metro-floating .dk-tile-visualiser{display:none!important}
+.dk-viz-settings{color:#fff;background:#242326;border:1px solid #888;padding:18px;max-width:min(94vw,440px);max-height:90vh;overflow:auto}
+.dk-viz-settings form{display:grid;gap:12px}
+.dk-viz-settings h2{font-size:20px;margin:0}
+.dk-viz-settings label{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:14px}
+.dk-viz-settings input[type="range"]{width:120px}
+.dk-viz-settings input[type="color"]{width:40px;height:25px}
+.dk-viz-settings::backdrop{background:#0008}

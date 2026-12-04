@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict");
+const v=require("../../docs/audio-visualizers.js");
+assert.equal(v.modes.length,7);
+assert.deepEqual(v.normalize().colors,["#28c94e","#e8d32c","#ed4135"]);
+assert.equal(v.normalize({opacity:9}).opacity,.8);
+assert.equal(v.next("vu"),"spectrum");
+assert.equal(v.next("spectrum",-1),"vu");
+assert.equal(v.rms(new Uint8Array(64).fill(128)),0);
+const d=new Uint8Array(2048);d.fill(100,2,500);
+const bands=v.spectrum(d,48000,4096);
+assert.equal(bands.length,48);assert.ok(bands.slice(-4).every(x=>x>0));
+assert.ok(v.spectrum(new Uint8Array(2048),48000,4096).every(x=>x===0));
+console.log("Audio visualiser signal and preference checks passed.");

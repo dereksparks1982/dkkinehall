@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.146.0";
+const VERSION="1.147.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6994,6 +6994,12 @@ function install(originalWindow,originalPlayer){
     const b=Object.fromEntries(["x","y","width","height"].map(k=>[k,Math.round(bounds[k]*z)]));
     if(b.x+b.width>width+2||b.y+b.height>height+2||b.width>width*.65||b.height>height*.55)return false;
     guidePlayerBounds=b;setGuidePlayerCompact(true);resizePlayer();player.setVisible(true);return true;
+  });
+  ipcMain.handle("dk-library:metro-audio-visualiser",async(event,action,value)=>{
+    if(!allowed(event)||activePage!=="library"||!installedWindow()||player.webContents.isCrashed())return null;
+    if(action!=="sample"&&action!=="settings")return null;
+    const p=action==="settings"&&value&&typeof value==="object"?{mode:String(value.mode||"").slice(0,20),rotate:value.rotate===true,peaks:value.peaks!==false,overlay:value.overlay!==false,opacity:Number(value.opacity),sensitivity:Number(value.sensitivity),colors:Array.isArray(value.colors)?value.colors.slice(0,3).map(x=>String(x).slice(0,7)):[]}:null;
+    try{return await player.webContents.executeJavaScript("window.DKMetroAudioVisualiser?.("+JSON.stringify(action)+","+JSON.stringify(p)+") || null");}catch(_){return null;}
   });
   ipcMain.handle("dk-library:metro-now-playing",async (event,statusOnly=false)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Player tile request rejected");

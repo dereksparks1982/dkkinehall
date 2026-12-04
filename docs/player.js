@@ -6219,71 +6219,43 @@
     }
     return active;
   };
-  // Visualizations tap the current decoded-audio gain without changing its
-  // destination, volume or channel routing. No animation while hidden/paused.
-  const vizKey="dk-kinehall.audio-visualization.v1",vizModes=["off","spectrum","waveform"];
-  const savedViz=desktopVolume?read(vizKey,"off"):"off";
-  let vizMode=vizModes.includes(savedViz)?savedViz:"off",vizFrame=0,vizTap=null;
-  const vizPeaks=new Float32Array(48),vizHold=new Float64Array(48);let vizLast=0;
+  // Shared decoded audio tap: main player and dashboard use the same sample.
+  const vizApi=window.DKAudioVisualizers,vizKey="dk-kinehall.audio-visualization.v1",vizPrefsKey="dk-media-window.visualiser.v2";
+  let vizPrefs=vizApi.normalize(read(vizPrefsKey,{mode:read(vizKey,"spectrum")==="waveform"?"waveform":"spectrum"})),vizMode=vizPrefs.mode,vizTap=null,vizFrame=0,vizLastDraw=0,vizNext=0,vizCached=null,vizCachedAt=0;
   const vizCanvas=document.createElement("canvas");vizCanvas.className="dk-audio-visualizer";vizCanvas.hidden=true;vizCanvas.setAttribute("aria-hidden","true");
-  screen.querySelector(".audio-art")?.append(vizCanvas);
-  const disconnectViz=()=>{if(vizTap){try{vizTap.gain.disconnect(vizTap.analyser);}catch(_){}try{vizTap.analyser.disconnect();}catch(_){}vizTap=null;}vizPeaks.fill(0);vizHold.fill(0);vizLast=0;};
+  const vizPanel=document.createElement("div");vizPanel.className="dk-viz-panel";vizPanel.hidden=true;vizPanel.append(vizCanvas);
+  const vizTools=document.createElement("div");vizTools.className="dk-viz-tools";
+  const vizButton=(label,text,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.title=label;b.setAttribute("aria-label",label);b.onclick=e=>{e.stopPropagation();fn();};vizTools.append(b);return b;};
+  const vizName=document.createElement("span");vizName.className="dk-viz-name";
+  vizButton("Previous visualiser","‹",()=>changeViz({mode:vizApi.next(vizMode,-1)}));vizTools.append(vizName);
+  vizButton("Next visualiser","›",()=>changeViz({mode:vizApi.next(vizMode)}));vizButton("Visualiser settings","⚙",()=>vizApi.settings(vizPrefs,changeViz));vizPanel.append(vizTools);
+  screen.querySelector(".audio-art")?.append(vizPanel);
+  vizPanel.addEventListener("click",e=>{e.stopPropagation();if(!e.target.closest("button"))changeViz({mode:vizApi.next(vizMode)});});
+  vizPanel.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();vizApi.settings(vizPrefs,changeViz);});
+  const radioVizActive=()=>isLiveRadio(current());
+  const effectiveVizMode=()=>vizMode;
+  const audioVizItem=()=>Boolean(current()&&!state.stopped&&!media.ended&&(current()?.audio||radioVizActive()));
+  const canViz=()=>desktopVolume&&audioVizItem()&&vizMode!=="off"&&!media.paused;
+  const disconnectViz=()=>{vizTap?.close();vizTap=null;vizCached=null;vizCachedAt=0;};
   const stopViz=()=>{if(vizFrame)cancelAnimationFrame(vizFrame);vizFrame=0;disconnectViz();vizCanvas.hidden=true;};
-  const radioVizActive=()=>current()?.networkTransport==="virtual"&&current()?.programme?.kind==="radio"&&current()?.programme?.audioOnly;
-  const effectiveVizMode=()=>radioVizActive()?"spectrum":vizMode;
-  const canViz=()=>desktopVolume&&effectiveVizMode()!=="off"&&!document.hidden&&!media.paused&&!media.ended&&(current()?.audio||radioVizActive())&&!state.stopped;
-  // Integer column boundaries cover the complete canvas, including quiet
-  // high-frequency bands. A dim baseline denotes a band, not audio energy.
-  const spectrumColumn=(k,w,h,ratio,peak,palette=["#b9d7ff","#699be8","#e1b65c"])=>{
-    const left=Math.floor(k*w/48),right=Math.floor((k+1)*w/48);
-    const gap=Math.min(Math.round(2*ratio),Math.max(0,right-left-1));
-    const before=k===0?0:Math.floor(gap/2),after=k===47?0:gap-Math.floor(gap/2);
-    const base=Math.min(h,Math.max(1,Math.round(3*ratio)));
-    return {x:left+before,width:Math.max(0,right-left-before-after),base,
-      height:Math.min(h,Math.max(0,peak/255*h*.92)),
-      color:palette[Math.floor(k/16)]};
-  };
-  const drawViz=()=>{
-    vizFrame=0;if(!canViz()){stopViz();return;}
+  function changeViz(p){vizPrefs=vizApi.normalize({...vizPrefs,...p});vizMode=vizPrefs.mode;write(vizPrefsKey,vizPrefs);write(vizKey,vizMode);vizNext=performance.now()+15000;const s=byId("audioVisualization");if(s)s.value=vizMode;syncViz();}
+  function sampleViz(){
+    if(!canViz())return null;
+    if(!mkvAudio?.active()&&!volumeAudioGraph){if(!ensureVolumeBoost())return null;applyVolume();}resumeBoost();
     const source=mkvAudio?.active()?mkvAudio.visualizationSource?.():volumeAudioGraph;
-    if(!source?.context||!source.gain||source.context.state==="closed"){disconnectViz();vizCanvas.hidden=true;vizFrame=requestAnimationFrame(drawViz);return;}
-    if(vizTap?.gain!==source.gain){
-      disconnectViz();
-      try{const analyser=source.context.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.82;source.gain.connect(analyser);vizTap={gain:source.gain,analyser,data:new Uint8Array(analyser.fftSize)};}
-      catch(_){stopViz();return;}
-    }
-    const mount=radioVizActive()?radioVizSlot:screen.querySelector(".audio-art");if(mount&&vizCanvas.parentElement!==mount)mount.append(vizCanvas);
-    vizCanvas.hidden=false;
-    const rect=vizCanvas.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1),w=Math.max(1,Math.round(rect.width*ratio)),h=Math.max(1,Math.round(rect.height*ratio));
-    if(vizCanvas.width!==w||vizCanvas.height!==h){vizCanvas.width=w;vizCanvas.height=h;}
-    const ctx=vizCanvas.getContext("2d");if(!ctx){stopViz();return;}
-    ctx.clearRect(0,0,w,h);ctx.fillStyle="#211b18";ctx.fillRect(0,0,w,h);
-    const {analyser,data}=vizTap;
-    if(effectiveVizMode()==="waveform"){
-      analyser.getByteTimeDomainData(data);ctx.strokeStyle="#ffffff";ctx.lineWidth=2*ratio;ctx.beginPath();
-      for(let x=0;x<w;x++){const sample=data[Math.min(data.length-1,Math.floor(x*data.length/w))],y=(1-sample/256)*h;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();
-    }else{
-      analyser.getByteFrequencyData(data);const bars=48,now=performance.now(),dt=vizLast?Math.min(.1,(now-vizLast)/1000):0;vizLast=now;
-      const segment=Math.max(3,Math.round(5*ratio)),seam=Math.max(1,Math.round(ratio));const style=getComputedStyle(document.documentElement),palette=["--dk-spectrum-a","--dk-spectrum-b","--dk-spectrum-c"].map((v,i)=>style.getPropertyValue(v).trim()||["#b9d7ff","#699be8","#e1b65c"][i]);
-      for(let k=0;k<bars;k++){
-        const start=Math.max(1,Math.floor(Math.pow(analyser.frequencyBinCount,k/bars))),end=Math.min(analyser.frequencyBinCount,Math.max(start+1,Math.floor(Math.pow(analyser.frequencyBinCount,(k+1)/bars))));
-        let peak=0;for(let b=start;b<end;b++)peak=Math.max(peak,data[b]||0);
-        const col=spectrumColumn(k,w,h,ratio,peak,palette);if(!col.width)continue;
-        ctx.fillStyle=col.color;ctx.globalAlpha=.45;ctx.fillRect(col.x,h-col.base,col.width,col.base);
-        ctx.globalAlpha=1;
-        if(peak>=vizPeaks[k]){vizPeaks[k]=peak;vizHold[k]=now+550;}else if(now>vizHold[k])vizPeaks[k]=Math.max(peak,vizPeaks[k]-95*dt);
-        for(let y=0;y<col.height;y+=segment){const height=Math.min(segment-seam,col.height-y);if(height<=0)continue;ctx.globalAlpha=.64+.36*(y/Math.max(1,h));ctx.fillRect(col.x,h-y-height,col.width,height);}
-        if(vizPeaks[k]>0){const cap=spectrumColumn(k,w,h,ratio,vizPeaks[k]).height;ctx.globalAlpha=.9;ctx.fillRect(col.x,Math.max(0,h-cap-seam),col.width,seam);}
-        ctx.globalAlpha=1;
-      }
-    }
-    vizFrame=requestAnimationFrame(drawViz);
-  };
-  const syncViz=()=>{
+    if(!source?.context||!source.gain||source.context.state!=="running"){disconnectViz();return null;}
+    if(vizTap?.gain!==source.gain){disconnectViz();try{vizTap=vizApi.sampler(source);}catch(_){return null;}}
+    const now=performance.now();if(vizPrefs.rotate){if(!vizNext)vizNext=now+15000;if(now>=vizNext){vizPrefs=vizApi.normalize({...vizPrefs,mode:vizApi.next(vizMode)});vizMode=vizPrefs.mode;write(vizPrefsKey,vizPrefs);write(vizKey,vizMode);const s=byId("audioVisualization");if(s)s.value=vizMode;vizNext=now+15000;}}
+    if(!vizCached||now-vizCachedAt>=30){vizCached=vizTap.sample(vizPrefs,now);vizCachedAt=now;}return vizCached;
+  }
+  const drawViz=()=>{vizFrame=0;if(!canViz()||document.hidden){vizCanvas.hidden=true;return;}const frame=sampleViz(),now=performance.now();vizCanvas.hidden=!frame;if(frame&&now-vizLastDraw>=30){vizLastDraw=now;vizApi.render(vizCanvas,frame,vizPrefs);}vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";vizFrame=requestAnimationFrame(drawViz);};
+  function syncViz(){
+    const mount=radioVizActive()?radioVizSlot:screen.querySelector(".audio-art");if(mount&&vizPanel.parentElement!==mount)mount.append(vizPanel);
+    vizPanel.hidden=!audioVizItem();vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";
     if(!canViz()){stopViz();return;}
-    if(!mkvAudio?.active()){if(!volumeAudioGraph){if(!ensureVolumeBoost()){stopViz();return;}applyVolume();}resumeBoost();}
-    if(!vizFrame)vizFrame=requestAnimationFrame(drawViz);
-  };
+    if(!document.hidden&&!vizFrame)vizFrame=requestAnimationFrame(drawViz);
+  }
+  window.DKMetroAudioVisualiser=(action,p)=>{if(action==="settings")changeViz(p||{});const frame=vizPrefs.overlay&&canViz()?sampleViz():null;return {prefs:vizPrefs,frame};};
   for(const name of ["play","playing","pause","ended","emptied","loadedmetadata"])media.addEventListener(name,()=>queueMicrotask(syncViz));
   document.addEventListener("visibilitychange",syncViz);
   window.addEventListener("pagehide",stopViz);
@@ -6820,9 +6792,9 @@
     frequencySelect.addEventListener("change",()=>{eq.frequencyProfile=frequencySelect.value;applyAudioSettings();write(eqKey,eq);});
     const vizLabel=document.createElement("label");vizLabel.htmlFor="audioVisualization";vizLabel.textContent="Audio visualization";
     const vizSelect=document.createElement("select");vizSelect.id="audioVisualization";
-    for(const [value,text] of [["off","Off"],["spectrum","Spectrum bars"],["waveform","Waveform"]]){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
-    vizSelect.addEventListener("change",()=>{vizMode=vizSelect.value;write(vizKey,vizMode);applyAudioSettings();syncViz();});
-    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Music visualization preference. My Radio always uses live spectrum bars. Frequency filters affect playback, not the original file.";
+    for(const [value,text] of vizApi.modes){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
+    vizSelect.addEventListener("change",()=>{changeViz({mode:vizSelect.value});applyAudioSettings();});
+    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Shared music and radio visualiser. Click or use arrows to switch; right-click for settings. Frequency filters affect playback, not the original file.";
     section.append(frequencyLabel,frequencySelect,vizLabel,vizSelect,visualNote);
     const reset=document.createElement("button");reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset audio enhancements";
     const note=document.createElement("p");note.className="helper";note.textContent="Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.";
@@ -6893,7 +6865,7 @@
     reset.addEventListener("click",()=>{
       Object.assign(eq,{frequencyProfile:"off",enabled:false,bands:[...eqPresets.flat],bass:0,treble:0,balance:0,headroom:true,leveling:false,levelStrength:50,dialogue:false,dialogueStrength:50,replayGainMode:"off"});
       void refreshReplayGain(current());
-      vizMode="off";write(vizKey,vizMode);stopViz();
+      changeViz({mode:"spectrum",rotate:false,peaks:true,overlay:true,opacity:.35,sensitivity:1,colors:vizApi.colors});
       stereoWidth=0;write(stereoWidenKey,0);
       if(roomSpatial){Object.assign(roomSpatial,roomSpatialApi.normalize({}));write(roomSpatialKey,roomSpatial);}
       applyAudioSettings();write(eqKey,eq);

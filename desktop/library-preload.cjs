@@ -17,6 +17,7 @@ const nativeLibrary=Object.freeze({
   setInterfaceLanguage:value=>libIpc.invoke("dk-library:language-set",value==="ru"?"ru":"en"),
   onInterfaceLanguage:callback=>subscribe("dk-library:language-changed",callback),
   metroNowPlaying:(statusOnly=false)=>libIpc.invoke("dk-library:metro-now-playing",statusOnly===true),
+  metroAudioVisualiser:(action,value=null)=>libIpc.invoke("dk-library:metro-audio-visualiser",action,value),
   guidePlayer:bounds=>libIpc.invoke("dk-live-tv:guide-player",bounds),
   metroStopPlaying:()=>libIpc.invoke("dk-library:metro-stop-playing"),
   metroTVPreview:(action,row=null)=>libIpc.invoke("dk-live-tv:metro-preview",String(action),row),

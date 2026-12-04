@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.147.0:** Six shared music/radio visualisers (classic spectrum, stereo horizontal, mirror, oscilloscope, circular and analogue VU), traditional green/yellow/red, adaptive frequency mapping, peak hold, sensitivity, custom colours, cycling and optional rotation. Translucent Player tile overlays use the same decoded-audio tap on Windows and sidebar, with configurable opacity and off switch. No second decoder or external dependency. Native audio/visual acceptance pending.
+
 - **1.146.0:** Windows dashboard Fit to Window now scales square tile units against available width and height, centers the layout and fits complete rows whenever possible. The current layout is enabled once without changing saved tile sizes, positions, colours or live settings; right-click can disable fit again. A minimum readable grid unit retains scrolling for very small windows or oversized layouts. Native visual acceptance pending.
 
 - **1.145.0:** Paused video now hides the cursor, seek bar and all transport controls together, keeping the top and bottom Metro app bars visible. Mouse or keyboard activity restores the overlay without changing the paused layout. Existing configurable idle delay (six-second default), playback-only cinematic menu collapse, audio/radio behavior and appearance are retained. Native visual acceptance pending.

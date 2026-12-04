@@ -1,3 +1,7 @@
+## 1.147.0: Shared audio visualisers
+
+- Six selectable real-audio modes, adaptive spectrum mapping, green/yellow/red defaults, peak indicators, settings, rotation and translucent Player tile overlays. Native audio/visual acceptance pending.
+
 ## 1.146.0: Proportional Windows dashboard fit
 
 - Fit the existing tile arrangement to available width and height, center the workspace, retain minimum tile size and scroll fallback. Enable fit once on the active layout, retain all saved layout content and the manual off switch. Native visual acceptance pending.

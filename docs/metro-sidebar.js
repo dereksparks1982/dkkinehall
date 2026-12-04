@@ -85,6 +85,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const action=(label,fn)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.setAttribute("role","menuitem");x.onclick=()=>{close();fn();};menu.append(x);};
   if(t){
    const selection=faces.get(t.id)?.item?.selection,fav=window.DKExperimental?.favoriteLabel(selection,t.id,window.DKCollections);if(fav)action(fav,()=>window.DKExperimental.toggleTileFavorite(selection,t.id,window.DKCollections));
+   if(t.id==="showPlayer")action("Audio visualiser settings",()=>window.DKAudioVisualizers?.tileSettings());
    if(liveIDs.has(t.id))action(t.live===false?"Enable live tile":"Disable live tile",()=>{change(()=>{t.live=t.live===false;});if(t.live===false){if(t.id==="libraryLiveTV")stopPreview();clearFace(t.id);}else due.set(t.id,0);});
    if(!layout.locked&&!t.locked){
     const p=rects.get(t.id);if(p)window.DKExperimental?.resizeMenu(menu,{width:p.w,height:p.h,maxWidth:cols,maxHeight:6,close,apply:(w,h)=>{if(layout.locked||t.locked)return;const before=new Map(buttons.map(n=>[n.id,n.getBoundingClientRect()]));snapshot();for(const item of layout.tiles){const r=rects.get(item.id);if(r)Object.assign(item,{x:r.x,y:r.y});}t.w=w;t.h=h;t.x=Math.min(p.x,cols-w);layout.priority=t.id;draw();for(const item of layout.tiles){const r=rects.get(item.id);if(r)Object.assign(item,{x:r.x,y:r.y});}layout.priority=null;save();window.DKExperimental?.animateTilePositions(byId,before);}});

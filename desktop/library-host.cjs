@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.132.0";
+const VERSION="1.133.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -5799,7 +5799,7 @@ async function openPlayerUnlocked(id,external=false,settingsOnly=false){
   const view=new WebContentsView({webPreferences:{
     preload,contextIsolation:true,nodeIntegration:false,
     sandbox:originalPrefs.sandbox===true,session:home.webContents.session,
-    backgroundThrottling:false
+    backgroundThrottling:false,autoplayPolicy:"no-user-gesture-required"
   }});
   player=view;
   home.contentView.addChildView(view);

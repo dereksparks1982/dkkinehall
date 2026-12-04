@@ -348,32 +348,33 @@ html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-ran
 html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#ffc400}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker::after,html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker:is(:hover,:focus-visible)::after{width:2px;height:6px;background:#fff!important;box-shadow:none!important}
 
-/* Approved Golden Metro artwork: shared, offline, and scoped to this skin.
-   Keep text-bearing panels dark and leave decoded video/letterboxing alone. */
+/* Metro Obsidian — original charcoal with quiet angular shapes.
+   CSS only; keep artwork, video and readable controls separate. */
 html.dk-standalone[data-dk-appearance="metro"]{
- --dk-metro-gold-art:url("./assets/backgrounds/metro-gold.webp");
- --dk-metro-gold-background:linear-gradient(#19171c99,#19171c99),var(--dk-metro-gold-art);
+ --dk-metro-obsidian:linear-gradient(135deg,transparent 0 34%,#27252a 34% 49%,transparent 49% 78%,#2b292e 78% 90%,transparent 90%),linear-gradient(135deg,#222024,#222024);
+ --dk-metro-slate:linear-gradient(135deg,#303b47,#171c24);
+ --dk-metro-brushed:repeating-linear-gradient(90deg,#222024 0 5px,#252327 5px 6px);
+ --dk-bg-a:#222024;--dk-bg-b:#27252a;--dk-bg-c:#222024;
 }
 @layer dk-metro-controls{
- html.dk-standalone[data-dk-appearance="metro"],html.dk-standalone[data-dk-appearance="metro"] body{
-  background:#44351b var(--dk-metro-gold-background) center/cover no-repeat fixed!important;
- }
+ html.dk-standalone[data-dk-appearance="metro"],html.dk-standalone[data-dk-appearance="metro"] body{background:#222024 var(--dk-metro-obsidian) center/cover no-repeat fixed!important}
  html.dk-standalone[data-dk-appearance="metro"] body :is(.shell,.library-shell,.library-shell>main,#page-player,.main-grid){background:transparent!important}
- html.dk-standalone[data-dk-appearance="metro"] body .dk-cinema-sidebar{background:#252329db!important}
- html.dk-standalone[data-dk-appearance="metro"] body :is(#liveTvPanel,.dk-live-panel,.dk-dvr-center,.dk-studio-dialog){background:#252329d9!important}
- html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="app"]{
-  background:#ffc400 var(--dk-metro-gold-art) center/cover no-repeat fixed!important;
- }
- html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="charcoal"]{background:#15171c!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-cinema-sidebar{background:#252329e8!important}
+ html.dk-standalone[data-dk-appearance="metro"] body :is(#liveTvPanel,.dk-live-panel,.dk-dvr-center,#dkDvrCenter,#dkStudio,.dk-inline-library-settings){background:#252329d9!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="app"]{background:#222024 var(--dk-metro-obsidian) center/cover no-repeat fixed!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="charcoal"]{background:#222024!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="slate"]{background:#222024 var(--dk-metro-slate) center/cover no-repeat fixed!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="brushed"]{background:#222024 var(--dk-metro-brushed) center/cover no-repeat fixed!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="blue"]{background:linear-gradient(145deg,#10264a,#174c78)!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="violet"]{background:linear-gradient(145deg,#24123f,#38235a)!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="green"]{background:linear-gradient(145deg,#103d32,#14302d)!important}
- html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="app"] .dk-metro-group-name{color:#20180a!important;text-shadow:none!important}
- html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-theme="app"] .dk-metro-section-label{color:#20180a!important}
- html.dk-standalone[data-dk-appearance="metro"] #page-player .screen:is(.empty,.stopped){background:#44351b var(--dk-metro-gold-background) center/cover no-repeat!important}
- html.dk-standalone[data-dk-appearance="metro"] #page-player .screen:not(.empty):not(.stopped){background:#000!important}
- html.dk-standalone[data-dk-appearance="metro"] #page-player .screen video{background:#000!important}
- html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-radio-display{background:#44351b var(--dk-metro-gold-background) center/cover no-repeat!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkExperimental.dk-metro :is(.dk-metro-group-name,button.dk-metro-section-label){background:transparent!important;background-image:none!important;color:#fff!important;border:0!important;box-shadow:none!important;text-shadow:none!important;outline-offset:2px}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkExperimental.dk-metro button.dk-metro-section-label{padding:0!important;min-height:0!important;font:inherit!important}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player .screen:is(.empty,.stopped){background:#222024 var(--dk-metro-obsidian) center/cover no-repeat!important}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player .screen:not(.empty):not(.stopped),html.dk-standalone[data-dk-appearance="metro"] #page-player .screen video{background:#000!important}
+ html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-radio-display{background:#222024 var(--dk-metro-obsidian) center/cover no-repeat!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player).dk-cinematic-menus-hidden{background:#000!important}
  html.dk-standalone[data-dk-appearance="metro"].dk-desktop-fullscreen,html.dk-standalone[data-dk-appearance="metro"].dk-desktop-fullscreen body{background:#000!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star,html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite{color:#fff!important;background:#17171cdb!important;border:1px solid #fff8!important;border-radius:0!important;box-shadow:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star[aria-pressed="true"],html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite[aria-pressed="true"]{color:#ffc400!important;border-color:#ffc400!important}
 }

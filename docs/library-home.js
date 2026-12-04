@@ -883,7 +883,7 @@ function createCard(row,{resume=false,series=false,next=false}={}){
   if(nativeBridge&&window.DKCollections){
     const star=create("button","dk-favorite-star");star.type="button";
     const scope=series?"series":"episode";star.dkFavoriteRow=row;star.dkFavoriteScope=scope;
-    paintFavoriteStar(star);star.addEventListener("pointerdown",event=>event.stopPropagation());star.onclick=event=>{event.preventDefault();event.stopPropagation();if(!window.DKCollections.toggle(row,scope))status("Could not save favorite.","Could not save favorite.",true);};box.append(star);
+    paintFavoriteStar(star);star.addEventListener("pointerdown",event=>event.stopPropagation());star.onclick=event=>{event.preventDefault();event.stopPropagation();if(!window.DKCollections.toggle(row,scope))status("Could not save favorite.","Could not save favorite.",true);else paintFavoriteStar(star);};star.addEventListener("dblclick",event=>{event.preventDefault();event.stopPropagation();});card.append(star);
   }
   if(nativeBridge)paintWatchedCard(card,row,series);
   else if(resume){
@@ -4579,7 +4579,7 @@ async function addToMyTV(row,wholeSeries){
 function connect(){
   setupCollectionTools();
   $("addToMyTV")?.addEventListener("click",()=>{const row=contextRow,series=contextSeries;hideContextMenu();void addToMyTV(row,series);});
-  window.addEventListener("dk-favorites-changed",()=>{refreshFavoriteStars();if(homePage==="watch"||homePage==="collections"){const route=routeKey(navView()),y=window.scrollY,mainY=cinema?.main.scrollTop||0;void render().then(()=>{if(route!==routeKey(navView()))return;window.scrollTo({top:y,behavior:"instant"});if(cinema)cinema.main.scrollTop=mainY;});}});
+  window.addEventListener("dk-favorites-changed",()=>{metroPools=null;refreshFavoriteStars();if(homePage==="watch"||homePage==="collections"){const route=routeKey(navView()),y=window.scrollY,mainY=cinema?.main.scrollTop||0;void render().then(()=>{if(route!==routeKey(navView()))return;window.scrollTo({top:y,behavior:"instant"});if(cinema)cinema.main.scrollTop=mainY;});}});
   for(const [id,scope,action] of [["seriesDetails","series",showTVDetails],["seasonDetails","season",showTVDetails],["editSeriesDetails","series",editHierarchyDialog],["editSeasonDetails","season",editHierarchyDialog],["seasonArtwork","season",chooseArtworkDialog]]){
     $(id)?.addEventListener("click",()=>{const row=tvRepresentative(scope);if(row)void action(row,scope);});
   }

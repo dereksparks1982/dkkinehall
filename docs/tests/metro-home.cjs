@@ -107,3 +107,11 @@ console.log("Six medium tiles side by side, horizontal expansion, fixed bands an
  assert.equal(normalizeProfiles({active:"sidebar-missing",layouts:{}},ids,legacy).active,"default");assert.equal(cleanName("  "), "");
  console.log("Named sidebar profiles, migration, independent working snapshots and persistence PASS");
 }
+
+{
+const {favoriteTarget,favoriteLabel,paintTileFavorite,toggleTileFavorite}=require("../experimental.js");
+const episode={local:{id:"ep1",kind:"tv"}},movie={local:{id:"m1",kind:"movie"}},saved=new Set(),api={has:(r,scope)=>saved.has(r.id+":"+scope),toggle:(r,scope)=>{const k=r.id+":"+scope;if(saved.has(k))saved.delete(k);else saved.add(k);return true;}};
+assert.equal(favoriteTarget(episode,"resume").scope,"episode");assert.equal(favoriteTarget(episode,"next").scope,"episode");assert.equal(favoriteTarget(episode,"tabTV").scope,"series");assert.equal(favoriteTarget(episode,"dkNavLibrary").scope,"episode");assert.equal(favoriteTarget({radio:true,local:episode.local},"libraryRadio"),null);assert.equal(favoriteTarget({local:null},"discover"),null);
+const star={dataset:{}};paintTileFavorite(star,episode,"resume",api);assert.equal(star.textContent,"☆");assert(toggleTileFavorite(episode,"resume",api));paintTileFavorite(star,episode,"resume",api);assert.equal(star.textContent,"★");assert.equal(favoriteLabel(episode,"tabTV",api),"Add to Favorites");assert(toggleTileFavorite(movie,"tabMovies",api));assert.equal(favoriteLabel(movie,"dkNavLibrary",api),"Remove from Favorites");assert(toggleTileFavorite(episode,"resume",api));assert.equal(favoriteLabel(episode,"resume",api),"Add to Favorites");paintTileFavorite(star,null,"resume",api);assert.equal(star.hidden,true);
+console.log("Live tile favorite scope, toggling, sync and missing media checks PASS");
+}

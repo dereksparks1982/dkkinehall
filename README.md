@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.143.0:** Metro Obsidian replaces Golden Metro across app workspaces, using the original charcoal palette and subtle angular CSS shapes. Category headings have plain white text, no grey boxes. Home and sidebar live tiles expose Favorites stars and centered previous/next controls; movie/episode library stars sit above the full-card open button. Stars use the existing favorites store; no saved favorites are reset. Actual video remains black-letterboxed. Native visual and input acceptance pending.
+
 - **1.142.0:** Six-second cinematic auto-hide default, including migration of the former three-second default; other custom delays and disabled preferences are retained. Paused video hides only cursor and seek bar; playing video hides all in-app controls. Sidebar context menus now save, switch, duplicate, rename, update and delete independent named layouts with saved and working arrangements, preserving width, tile dimensions, positions, colours, locks and live preferences. The existing sidebar layout is migrated without reset. Native visual acceptance pending.
 
 - **1.141.0:** Approved abstract Golden Metro artwork is bundled locally and applied as the shared Metro background on the Windows, library and player workspaces, including radio and television, DVR and other tabs. Dark content panels keep text legible; actual video and cinematic playback retain black letterboxing. Existing explicit Home background choices and other skins remain available. Native visual acceptance pending. Named sidebar layout management is a separate queued change.

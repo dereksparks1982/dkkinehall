@@ -84,6 +84,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(!active())return;e.preventDefault();e.stopPropagation();close();const t=b&&tile(b.id);menu=document.createElement("div");menu.className="dk-sidebar-tile-menu";menu.setAttribute("role","menu");
   const action=(label,fn)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.setAttribute("role","menuitem");x.onclick=()=>{close();fn();};menu.append(x);};
   if(t){
+   const selection=faces.get(t.id)?.item?.selection,fav=window.DKExperimental?.favoriteLabel(selection,t.id,window.DKCollections);if(fav)action(fav,()=>window.DKExperimental.toggleTileFavorite(selection,t.id,window.DKCollections));
    if(liveIDs.has(t.id))action(t.live===false?"Enable live tile":"Disable live tile",()=>{change(()=>{t.live=t.live===false;});if(t.live===false){if(t.id==="libraryLiveTV")stopPreview();clearFace(t.id);}else due.set(t.id,0);});
    if(!layout.locked&&!t.locked){
     const p=rects.get(t.id);if(p)window.DKExperimental?.resizeMenu(menu,{width:p.w,height:p.h,maxWidth:cols,maxHeight:6,close,apply:(w,h)=>{if(layout.locked||t.locked)return;const before=new Map(buttons.map(n=>[n.id,n.getBoundingClientRect()]));snapshot();for(const item of layout.tiles){const r=rects.get(item.id);if(r)Object.assign(item,{x:r.x,y:r.y});}t.w=w;t.h=h;t.x=Math.min(p.x,cols-w);layout.priority=t.id;draw();for(const item of layout.tiles){const r=rects.get(item.id);if(r)Object.assign(item,{x:r.x,y:r.y});}layout.priority=null;save();window.DKExperimental?.animateTilePositions(byId,before);}});
@@ -108,11 +109,11 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   glyph.setAttribute("viewBox","0 0 24 24");glyph.setAttribute("aria-hidden","true");glyph.setAttribute("class","dk-sidebar-metro-glyph");
   path.setAttribute("fill","currentColor");path.setAttribute("fill-rule","evenodd");path.setAttribute("d",b.id==="dkNavHome"?"M177 387 563 313 563 606 177 606Z M606 306 1073 213 1073 606 606 606Z M177 643 563 643 563 973 177 903Z M606 643 1073 643 1073 1058 606 980Z M738 695 962 819 738 940Z":window.DKExperimental?.glyphs?.[b.id]||"M5 2l17 10L5 22z");if(b.id==="dkNavHome"){glyph.setAttribute("viewBox","0 0 1248 1248");path.setAttribute("fill","#fff");}glyph.append(path);b.prepend(glyph);
   const handle=document.createElement("span");handle.className="dk-sidebar-tile-grip";handle.title="Drag to resize";handle.setAttribute("aria-hidden","true");b.append(handle);
-  b.addEventListener("pointerdown",e=>{if(!active()||layout.locked||e.button!==0||drag||e.target.closest(".dk-sidebar-live-arrows"))return;const t=tile(b.id),p=rects.get(b.id);if(!p||t.locked)return;drag={b,t,p,id:e.pointerId,x:e.clientX,y:e.clientY,scroll:side.scrollTop,resize:e.target===handle,old:{...t},priority:layout.priority,moved:false,initial:new Map(rects),bounds:b.getBoundingClientRect(),target:null,ghost:null};b.setPointerCapture(e.pointerId);});
+  b.addEventListener("pointerdown",e=>{if(!active()||layout.locked||e.button!==0||drag||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;const t=tile(b.id),p=rects.get(b.id);if(!p||t.locked)return;drag={b,t,p,id:e.pointerId,x:e.clientX,y:e.clientY,scroll:side.scrollTop,resize:e.target===handle,old:{...t},priority:layout.priority,moved:false,initial:new Map(rects),bounds:b.getBoundingClientRect(),target:null,ghost:null};b.setPointerCapture(e.pointerId);});
   b.addEventListener("pointermove",e=>{
    const d=drag;if(!d||d.id!==e.pointerId||d.b!==b)return;const zoom=side.getBoundingClientRect().width/(side.offsetWidth||1)||1,dx=(e.clientX-d.x)/zoom,dy=(e.clientY-d.y)/zoom+side.scrollTop-d.scroll;
    if(!d.moved&&Math.hypot(dx,dy)<(d.resize?5:8))return;
-   if(!d.moved){snapshot();d.moved=true;b.classList.add("dk-sidebar-dragging");if(!d.resize){const ghost=b.cloneNode(true);ghost.removeAttribute("id");ghost.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));ghost.querySelectorAll("video,.dk-sidebar-tile-grip,.dk-sidebar-live-arrows").forEach(n=>n.remove());ghost.classList.add("dk-sidebar-floating");ghost.setAttribute("aria-hidden","true");ghost.tabIndex=-1;Object.assign(ghost.style,{position:"fixed",left:d.bounds.left+"px",top:d.bounds.top+"px",width:d.bounds.width+"px",height:d.bounds.height+"px",background:getComputedStyle(b).backgroundColor,color:getComputedStyle(b).color,pointerEvents:"none",zIndex:"10001"});document.body.append(ghost);d.ghost=ghost;}}
+   if(!d.moved){snapshot();d.moved=true;b.classList.add("dk-sidebar-dragging");if(!d.resize){const ghost=b.cloneNode(true);ghost.removeAttribute("id");ghost.querySelectorAll("[id]").forEach(n=>n.removeAttribute("id"));ghost.querySelectorAll("video,.dk-sidebar-tile-grip,.dk-sidebar-live-arrows,.dk-sidebar-live-favorite").forEach(n=>n.remove());ghost.classList.add("dk-sidebar-floating");ghost.setAttribute("aria-hidden","true");ghost.tabIndex=-1;Object.assign(ghost.style,{position:"fixed",left:d.bounds.left+"px",top:d.bounds.top+"px",width:d.bounds.width+"px",height:d.bounds.height+"px",background:getComputedStyle(b).backgroundColor,color:getComputedStyle(b).color,pointerEvents:"none",zIndex:"10001"});document.body.append(ghost);d.ghost=ghost;}}
    e.preventDefault();if(!d.resize){if(d.ghost)d.ghost.style.transform="translate3d("+(e.clientX-d.x)+"px,"+(e.clientY-d.y)+"px,0)";const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest("button"),next=hit&&hit!==b&&byId.get(hit.id)===hit&&!tile(hit.id)?.locked?hit:null;if(d.target!==next){d.target?.classList.remove("dk-tile-drop-target");d.target=next;next?.classList.add("dk-tile-drop-target");}return;}
    const mx=Math.round(dx/step),my=Math.round(dy/rowStep);d.t.x=d.p.x;d.t.y=d.p.y;d.t.w=integer(d.p.w+mx,1,cols-d.p.x,1);d.t.h=integer(d.p.h+my,1,6,1);layout.priority=d.t.id;draw();
   });
@@ -131,7 +132,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  // Capture before the existing navigation callbacks, even on a cancelled drag.
  side.addEventListener("click",e=>{
   if(Date.now()<suppress||e.target.closest(".dk-sidebar-tile-grip")){e.preventDefault();e.stopImmediatePropagation();return;}
-  if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows"))return;
+  if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;
   const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="dkNavLibrary"||id==="showPlayer")return;
   if(id==="libraryLiveTV"&&preview?.ready){const row=preview.row;e.preventDefault();e.stopImmediatePropagation();stopPreview();void window.DKLiveTV?.playMetroTV(row);return;}
   const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();openMedia(item.selection,id);}
@@ -146,13 +147,15 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  grip.addEventListener("keydown",e=>{if(!active()||layout.locked||!["ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();change(()=>{layout.width=integer(side.getBoundingClientRect().width+(e.key==="ArrowRight"?16:-16),170,520,220);});});
  // Use Home's existing media resolver and rotation cadence. The desktop
  // owns one TV preview grant, so the sidebar releases it before Home opens.
- const faces=new Map(),due=new Map(),pending=new Set(),histories=new Map(),arrows=new Map();
+ const faces=new Map(),due=new Map(),pending=new Set(),histories=new Map(),arrows=new Map(),stars=new Map();
+ function syncFavorite(id){const star=stars.get(id);if(star)window.DKExperimental?.paintTileFavorite(star,faces.get(id)?.item?.selection,id,window.DKCollections);}
+ const refreshFavorites=()=>{for(const id of stars.keys())syncFavorite(id);};window.addEventListener("dk-favorites-changed",refreshFavorites);
  let generation=0,previewEpoch=0,preview=null,previewPending=false,previewDue=0,previewPrevious="",previewHistory=[],previewIndex=-1,wasLive=false;
  const liveActive=()=>active()&&!document.hidden&&side.isConnected&&side.getClientRects().length>0;
  const delay=id=>id==="showPlayer"?4000:window.DKExperimental?.intervalFor?.(id)||30000;
  function clearFace(id){
   const b=byId.get(id),old=faces.get(id);if(old?.url)URL.revokeObjectURL(old.url);
-  old?.node?.remove();old?.caption?.remove();faces.delete(id);b?.classList.remove("dk-sidebar-live-face","dk-sidebar-live-radio");
+  old?.node?.remove();old?.caption?.remove();faces.delete(id);syncFavorite(id);b?.classList.remove("dk-sidebar-live-face","dk-sidebar-live-radio");
   if(b){const label=b.querySelector(".dk-cinema-nav-label")?.textContent||id;b.title=label;b.setAttribute("aria-label",label);}
  }
  function setFace(id,item){
@@ -161,7 +164,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   let url="";if(item.blob instanceof Blob){url=URL.createObjectURL(item.blob);art.className="dk-sidebar-live-art";art.alt="";art.draggable=false;art.src=url;b.prepend(art);}
   b.append(caption);b.classList.add("dk-sidebar-live-face");b.classList.toggle("dk-sidebar-live-radio",id==="libraryRadio"||item.selection.radio===true);
   b.title=(b.querySelector(".dk-cinema-nav-label")?.textContent||id)+" · "+caption.textContent;b.setAttribute("aria-label",b.title);
-  faces.set(id,{item,url,node:url?art:null,caption});syncArrows(id);
+  faces.set(id,{item,url,node:url?art:null,caption});syncArrows(id);syncFavorite(id);
  }
  function syncArrows(id){
   const a=arrows.get(id);if(!a)return;const h=histories.get(id),available=id==="libraryLiveTV"?previewIndex>0:!!h&&h.index>0;
@@ -203,8 +206,8 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const h=histories.get(id),i=(h?.index??-1)+dir;
   if(h&&i>=0&&i<h.items.length){h.index=i;setFace(id,h.items[i]);due.set(id,Date.now()+delay(id));}else if(dir>0)void refreshFace(id,true);
  }
- for(const id of liveIDs){const b=byId.get(id);if(!b||id==="showPlayer")continue;const wrap=document.createElement("span");wrap.className="dk-sidebar-live-arrows";const pair={wrap};
-  for(const [dir,name,glyph] of [[-1,"prev","‹"],[1,"next","›"]]){const arrow=document.createElement("span");arrow.className="dk-sidebar-live-arrow";arrow.textContent=glyph;arrow.title=dir<0?"Previous live title":"Next live title";arrow.setAttribute("aria-hidden","true");arrow.addEventListener("pointerdown",e=>e.stopPropagation());arrow.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(arrow.getAttribute("aria-disabled")!=="true")stepLiveFace(id,dir);});wrap.append(arrow);pair[name]=arrow;}
+ for(const id of liveIDs){const b=byId.get(id);if(!b)continue;const star=document.createElement("span");star.className="dk-sidebar-live-favorite";star.hidden=true;star.setAttribute("aria-hidden","true");star.addEventListener("pointerdown",e=>e.stopPropagation());star.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();window.DKExperimental?.toggleTileFavorite(faces.get(id)?.item?.selection,id,window.DKCollections);});b.append(star);stars.set(id,star);b.setAttribute("aria-keyshortcuts","F");b.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="f"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&window.DKExperimental?.favoriteLabel(faces.get(id)?.item?.selection,id,window.DKCollections)){e.preventDefault();e.stopPropagation();window.DKExperimental.toggleTileFavorite(faces.get(id)?.item?.selection,id,window.DKCollections);}});if(id==="showPlayer")continue;const wrap=document.createElement("span");wrap.className="dk-sidebar-live-arrows";const pair={wrap};
+  for(const [dir,name,glyph] of [[-1,"prev","‹"],[1,"next","›"]]){const arrow=document.createElement("span");arrow.className="dk-sidebar-live-arrow dk-sidebar-live-"+name;arrow.textContent=glyph;arrow.title=dir<0?"Previous live title":"Next live title";arrow.setAttribute("aria-hidden","true");arrow.addEventListener("pointerdown",e=>e.stopPropagation());arrow.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(arrow.getAttribute("aria-disabled")!=="true")stepLiveFace(id,dir);});wrap.append(arrow);pair[name]=arrow;}
   b.append(wrap);arrows.set(id,pair);syncArrows(id);
  }
  function liveTick(){
@@ -214,7 +217,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(pending.size)return;
   for(const id of liveIDs){if(id==="libraryLiveTV"||!byId.has(id)||tile(id)?.live===false)continue;if(!due.has(id))due.set(id,now+Math.random()*1800);if(now>=due.get(id)&&!(id!=="showPlayer"&&byId.get(id)?.matches(":hover"))){void refreshFace(id);break;}}
  }
- const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
+ const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);window.removeEventListener("dk-favorites-changed",refreshFavorites);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
  save();new ResizeObserver(draw).observe(wrap);new MutationObserver(draw).observe(shell,{attributes:true,attributeFilter:["class"]});new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-dk-appearance"]});window.addEventListener("resize",draw);draw();
 }
 return {attach,defaults,normalize,normalizeProfiles,cleanName};

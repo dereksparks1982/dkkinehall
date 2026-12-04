@@ -1968,3 +1968,7 @@ html.dk-standalone main.dk-start-active>#libraryStatus.dk-cinema-idle{display:no
 @layer dk-metro-controls {
  html.dk-standalone #libraryStatus.library-status.dk-scan-quiet:not(.error){display:none!important;margin:0!important;padding:0!important;min-height:0!important}
 }
+
+/* The favorite is a sibling of the full-card open button, above its hit area. */
+html.dk-standalone body .library-card>.dk-favorite-star{position:absolute;top:5px;left:5px;right:auto;z-index:12;display:grid;place-items:center;width:27px;height:27px;min-width:0;min-height:0;padding:0;margin:0;border:1px solid #fff8;border-radius:0;background:#17171cdb;color:#fff;font-size:21px;line-height:1;cursor:pointer;pointer-events:auto;box-shadow:none}
+html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{color:#ffc400;border-color:#ffc400}html.dk-standalone body .library-card>.dk-favorite-star:focus-visible{outline:2px solid white;outline-offset:2px}

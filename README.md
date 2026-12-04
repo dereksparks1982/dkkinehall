@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.146.0:** Windows dashboard Fit to Window now scales square tile units against available width and height, centers the layout and fits complete rows whenever possible. The current layout is enabled once without changing saved tile sizes, positions, colours or live settings; right-click can disable fit again. A minimum readable grid unit retains scrolling for very small windows or oversized layouts. Native visual acceptance pending.
+
 - **1.145.0:** Paused video now hides the cursor, seek bar and all transport controls together, keeping the top and bottom Metro app bars visible. Mouse or keyboard activity restores the overlay without changing the paused layout. Existing configurable idle delay (six-second default), playback-only cinematic menu collapse, audio/radio behavior and appearance are retained. Native visual acceptance pending.
 
 - **1.144.0:** Live TV hybrid video/guide view uses the existing native player surface and audio, not a second decoder. Tune from a live tile or Watch Live; browse guide while watching, expand to Full Player, stop or locate the tuned channel. Gold tuned-channel highlight is independent of white guide selection; confirmed playback displays PLAYING. Radio remains guide-only. Sidebar TV preview is suspended while the guide is open. Native Electron geometry, tuner and playback acceptance pending.

@@ -110,6 +110,14 @@
  // Workspace bands are independent of viewport size: resizing the window scales
  // or scrolls the workspace, never changes its saved tile coordinates.
  function workspaceBands(groups){const base=groups.length===1?6:12;const widths=new Map(groups.map(g=>[g.id,Math.min(MAX_COLUMNS,Math.max(6,g.columns||6))]));const bands=[];let band=[],used=0;for(const g of groups){const w=widths.get(g.id);if(band.length&&used+w>base){bands.push(band);band=[];used=0;}band.push({id:g.id,x:used,w});used+=w;if(used>=base){bands.push(band);band=[];used=0;}}if(band.length)bands.push(band);return {bands,width:Math.max(base,...bands.map(b=>b.reduce((n,g)=>n+g.w,0))),base,widths};}
+ function fitWorkspace(width,height,columns,bands,gap,rowGap,list=false){
+ const min=36, max=110;
+ const widthLimit=Math.floor((width-(columns-1)*gap)/Math.max(1,columns));
+ const fits=unit=>bands.reduce((sum,band)=>sum+Math.max(0,...band.map(g=>Math.max(g.minHeight||0,g.header+(g.rows?g.rows*(list?Math.min(48,unit):unit)+(g.rows-1)*gap:Math.max(g.emptyHeight||96,unit))))),0)+Math.max(0,bands.length-1)*rowGap<=height;
+ let unit=Math.max(min,Math.min(max,widthLimit));
+ while(unit>min&&!fits(unit))unit--;
+ return {unit,cell:list?Math.min(48,unit):unit};
+}
  function sectionCapacity(index,total,count){const remaining=Math.max(1,count-index%count),occupied=Math.min(remaining,Math.max(1,total-index));return 6*(remaining-occupied+1);}
  function sectionColumns(group,index,total,count){return Math.min(sectionCapacity(index,total,count),Math.max(6,group.columns||6));}
  function trackWidth(columns){return `calc(${columns/6*100}% + ${(columns/6-1)*6}px)`;}
@@ -120,12 +128,14 @@
  function open({mount=null,launch=()=>{},onClose=()=>{},getLive=()=>({}),getMedia=async()=>null,openMedia=()=>{},mediaAction=async()=>false}={}){
   if(document.getElementById("dkExperimental"))return;
   let layout;try{const saved=localStorage.getItem(key),older=localStorage.getItem(previousKey)||localStorage.getItem(legacyKey);layout=saved?normalize(JSON.parse(saved)):older?migrate(JSON.parse(older)):defaults();if(localStorage.getItem("dk-kinehall.metro-utility-size.v1")!=="yes"){upgradeUtilitySizes(layout);localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem("dk-kinehall.metro-utility-size.v1","yes");}}catch(_){layout=defaults();}
-  const presetKey=key+".presets";let activePreset="custom",profiles={},fitOptions={},spacingOptions={},named={};
+  const presetKey=key+".presets";let activePreset="custom",profiles={},fitOptions={},spacingOptions={},named={},fitSchema=0;
   const knownPreset=id=>Object.hasOwn(presets,id)||Object.hasOwn(named,id);
   const presetName=id=>named[id]?.name||presets[id]||"Custom Layout";
   const presetStyle=id=>named[id]?.style||id;
   const presetBase=id=>named[id]?normalize(named[id].saved):presetLayout(id);
-  try{const p=JSON.parse(localStorage.getItem(presetKey)||"null");if(p){named=readNamedLayouts(p.named);profiles=p.profiles||{};fitOptions=p.fit||{};spacingOptions=p.spacing||{};if(knownPreset(p.active)){activePreset=p.active;layout=profiles[activePreset]?normalize(profiles[activePreset]):presetBase(activePreset);}}}catch(_){}
+  try{const p=JSON.parse(localStorage.getItem(presetKey)||"null");if(p){named=readNamedLayouts(p.named);profiles=p.profiles||{};fitOptions=p.fit||{};fitSchema=p.fitSchema||0;spacingOptions=p.spacing||{};if(knownPreset(p.active)){activePreset=p.active;layout=profiles[activePreset]?normalize(profiles[activePreset]):presetBase(activePreset);}}}catch(_){}
+  // Enable proportional fit once for the currently selected layout, without touching its tiles.
+  if(fitSchema<1){fitOptions[activePreset]=true;fitSchema=1;}
   const el=(tag,cls="",value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
   const btn=(parent,label,fn,cls="")=>{const b=el("button",cls,label);b.type="button";b.addEventListener("click",fn);parent.append(b);return b;};
   const dlg=el(mount?"section":"dialog","dk-experimental dk-menu-no-resize dk-metro"+(mount?" dk-home-tiles":""));dlg.id="dkExperimental";dlg.setAttribute("aria-label","Windows tile workspace");
@@ -147,9 +157,9 @@
    const h=tileHistory.get(id),i=(h?.index??-1)+dir;if(h&&i>=0&&i<h.items.length){h.index=i;publishMedia(id,h.items[i],false);arm(id);return;}
    if(dir>0)void refreshOne(tile,true);
   }let editing=false,disposed=false,drag=null,suppress=0,cols=6,groupCount=1,cell=60,columnStep=66,gap=6,priority=layout.priority||null,menu=null,mediaTimer=null,menuCleanup=null,rotating=false;
-  const save=()=>{layout.priority=priority;try{profiles[activePreset]=JSON.parse(JSON.stringify(layout));localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem(presetKey,JSON.stringify({active:activePreset,profiles,fit:fitOptions,spacing:spacingOptions,named}));}catch(_){status.textContent="Layout could not be saved.";}};const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>30)undo.shift();};
+  const save=()=>{layout.priority=priority;try{profiles[activePreset]=JSON.parse(JSON.stringify(layout));localStorage.setItem(key,JSON.stringify(layout));localStorage.setItem(presetKey,JSON.stringify({active:activePreset,profiles,fit:fitOptions,fitSchema,spacing:spacingOptions,named}));}catch(_){status.textContent="Layout could not be saved.";}};const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>30)undo.shift();};
   function setEditing(value){if(drag)endPointer(null,true);editing=value;dlg.classList.toggle("dk-metro-editing",editing);}
-  const fitEnabled=()=>fitOptions[activePreset]??named[activePreset]?.fit??activePreset==="all";
+  const fitEnabled=()=>fitOptions[activePreset]??named[activePreset]?.fit??true;
   function switchPreset(id){if(!knownPreset(id)||id===activePreset)return;if(drag)endPointer(null,true);save();activePreset=id;layout=profiles[id]?normalize(profiles[id]):presetBase(id);priority=layout.priority||null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
   function resetLayout(){if(!confirm("Restore the current layout to its saved or factory arrangement?"))return;if(drag)endPointer(null,true);snapshot();layout=presetBase(activePreset);priority=null;delete fitOptions[activePreset];delete spacingOptions[activePreset];seedMissing();save();paint();grid.scrollTop=0;}
   function resetFactory(){if(!confirm("Restore built-in Home layouts? Your named saved layouts, media and settings will be kept."))return;if(drag)endPointer(null,true);for(const id of Object.keys(presets)){delete profiles[id];delete fitOptions[id];delete spacingOptions[id];}activePreset="classic";layout=defaults();priority=null;undo.length=0;setEditing(false);seedMissing();save();paint();grid.scrollTop=0;}
@@ -164,10 +174,18 @@
   const groupCols=g=>Math.min(MAX_COLUMNS,Math.max(6,g.columns||6));
   const groupLimit=()=>MAX_COLUMNS;
   function seedMissing(){for(const g of layout.groups){const packed=pack(g.tiles.map(dimensions),Math.max(6,g.columns||6),priority);for(const tile of g.tiles){const r=packed.get(tile.id);if(!Number.isFinite(tile.x)||!Number.isFinite(tile.y)){tile.x=r.x;tile.y=r.y;}}}}
-  function metrics(){if(drag?.moved)return;const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-12),canvas=workspaceBands(layout.groups);gap=[3,6,10].includes(spacingOptions[activePreset])?spacingOptions[activePreset]:named[activePreset]?.spacing||6;
-   const fit=fitEnabled(),unit=Math.max(fit?12:48,Math.floor((width-(canvas.base-1)*gap)/canvas.base));const fitted=Math.max(12,Math.floor((width-(canvas.width-1)*gap)/canvas.width));
-   columnStep=(fit?Math.min(unit,fitted):unit)+gap;cell=Math.max(36,Math.min(110,Math.floor(columnStep-gap)));if(presetStyle(activePreset)==="list")cell=48;
-   if(fit){let rows=0;for(const band of canvas.bands){let tallest=1;for(const item of band){const g=layout.groups.find(g=>g.id===item.id),p=pack(g.tiles.map(dimensions),item.w,priority);tallest=Math.max(tallest,...[...p.values()].map(r=>r.y+r.h));}rows+=tallest;}const bands=canvas.bands.length,h=grid.clientHeight||Math.max(120,dlg.clientHeight-10);cell=Math.max(12,Math.min(260,Math.floor((h-10-bands*34-Math.max(0,bands-1)*8-Math.max(0,rows-bands)*gap)/Math.max(1,rows))));}
+  function metrics(){if(drag?.moved)return;const canvas=workspaceBands(layout.groups);gap=[3,6,10].includes(spacingOptions[activePreset])?spacingOptions[activePreset]:named[activePreset]?.spacing||6;
+   const style=getComputedStyle(grid),px=v=>parseFloat(v)||0;
+   const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-px(style.paddingLeft)-px(style.paddingRight)-2);
+   const fit=fitEnabled(),list=presetStyle(activePreset)==="list";grid.dataset.fit=String(fit);
+   const unit=Math.max(48,Math.floor((width-(canvas.base-1)*gap)/canvas.base));
+   columnStep=unit+gap;cell=list?48:Math.max(36,Math.min(110,unit));
+   if(fit){
+    const bands=canvas.bands.map(band=>band.map(item=>{const g=layout.groups.find(g=>g.id===item.id),p=pack(g.tiles.map(dimensions),item.w,priority),sub=groupNodes.get(item.id),heading=sub?.previousElementSibling,hs=heading&&getComputedStyle(heading),header=heading?Math.ceil(heading.getBoundingClientRect().height+px(hs.marginTop)+px(hs.marginBottom)):34;return {rows:Math.max(0,...[...p.values()].map(r=>r.y+r.h)),header,minHeight:95,emptyHeight:96};}));
+    const height=Math.max(1,(grid.clientHeight||Math.max(120,dlg.clientHeight-10))-px(style.paddingTop)-px(style.paddingBottom)-4);
+    const result=fitWorkspace(width,height,canvas.width,bands,gap,px(style.rowGap)||8,list);
+    columnStep=result.unit+gap;cell=result.cell;
+   }
    grid.style.setProperty("--tile-gap",gap+"px");grid.style.setProperty("--unit",cell+"px");grid.style.setProperty("--dk-home-column",(columnStep-gap)+"px");
   }
   function current(active=priority){const out=new Map();for(const g of layout.groups)for(const [id,r] of pack(g.tiles.map(dimensions),groupCols(g),active))out.set(id,r);return out;}
@@ -340,11 +358,11 @@
   const cancelDragOnBlur=()=>{if(drag)endPointer(null,true);};window.addEventListener("blur",cancelDragOnBlur);
   const keyboard=e=>{if((e.key==="ContextMenu"||e.shiftKey&&e.key==="F10")&&dlg.contains(document.activeElement)&&!document.activeElement.closest(".dk-metro-tile")){e.preventDefault();const r=grid.getBoundingClientRect();menuAt({target:grid,clientX:r.left+12,clientY:r.top+12},null);return;}if(e.key==="Escape"){if(drag)endPointer(null,true);else closeMenu();}if((editing||undo.length>0)&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!document.querySelector("dialog[open]:not(#dkExperimental)")){e.preventDefault();undoLast();}};
   const refreshFavorites=()=>{for(const [id,n] of nodes){const star=n.querySelector(".dk-tile-favorite");if(star)paintTileFavorite(star,media.get(id)?.selection,id,window.DKCollections);}};window.addEventListener("dk-favorites-changed",refreshFavorites);
-  document.addEventListener("keydown",keyboard);const observer=new ResizeObserver(()=>{if(!drag)reflow();});observer.observe(dlg);
+  document.addEventListener("keydown",keyboard);const observer=new ResizeObserver(()=>{if(!drag)reflow();});observer.observe(dlg);observer.observe(grid);
   setEditing(false);const timer=setInterval(live,1000);const playerTimer=setInterval(()=>{const t=tiles().find(x=>x.id==="showPlayer");if(t)void refreshOne(t);},4000);mediaTimer=setInterval(rotate,500);
   dlg.dkDispose=()=>{if(disposed)return;if(drag)endPointer(null,true);disposed=true;stopTVPreview();document.removeEventListener("visibilitychange",tvVisibility);clearInterval(timer);clearInterval(playerTimer);clearInterval(mediaTimer);observer.disconnect();window.removeEventListener("blur",cancelDragOnBlur);window.removeEventListener("dk-favorites-changed",refreshFavorites);document.removeEventListener("keydown",keyboard);closeMenu();for(const id of urls.keys())clearArt(id);dlg.remove();onClose();};
   if(!mount)dlg.addEventListener("close",dlg.dkDispose,{once:true});
   seedMissing();paint();save();if(!mount)dlg.showModal();rotate();const firstPlayer=tiles().find(t=>t.id==="showPlayer");if(firstPlayer)void refreshOne(firstPlayer);
  }
- return {open,defaults,presetLayout,presets,normalize,migrate,upgradeUtilitySizes,moveTiles,place,pack,sizes,catalog,palette,glyphs,sectionCapacity,sectionColumns,trackWidth,intervalFor,swapTilePositions,animateTilePositions,resizeMenu,planTileDrop,layoutName,readNamedLayouts,workspaceBands,MAX_COLUMNS,favoriteTarget,favoriteLabel,paintTileFavorite,toggleTileFavorite};
+ return {open,defaults,presetLayout,presets,normalize,migrate,upgradeUtilitySizes,moveTiles,place,pack,sizes,catalog,palette,glyphs,sectionCapacity,sectionColumns,trackWidth,intervalFor,swapTilePositions,animateTilePositions,resizeMenu,planTileDrop,layoutName,readNamedLayouts,workspaceBands,fitWorkspace,MAX_COLUMNS,favoriteTarget,favoriteLabel,paintTileFavorite,toggleTileFavorite};
 });

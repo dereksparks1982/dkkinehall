@@ -1,3 +1,7 @@
+## 1.146.0: Proportional Windows dashboard fit
+
+- Fit the existing tile arrangement to available width and height, center the workspace, retain minimum tile size and scroll fallback. Enable fit once on the active layout, retain all saved layout content and the manual off switch. Native visual acceptance pending.
+
 ## 1.145.0: Complete paused-player auto-hide
 
 - Hide the entire seek and transport overlay together while paused; keep main Metro app bars visible. Restore on input, preserve existing delay preferences and playing-video behavior. Native visual acceptance pending.

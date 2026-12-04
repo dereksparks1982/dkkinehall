@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const {fitWorkspace} = require("../../docs/experimental.js");
+const bands = [[{rows:6,header:34,minHeight:95},{rows:6,header:34,minHeight:95}],[{rows:2,header:34,minHeight:95}]];
+const original = JSON.stringify(bands);
+assert.deepEqual(fitWorkspace(1290,790,12,bands,6,8),{unit:84,cell:84});
+assert.deepEqual(fitWorkspace(1290,1600,12,bands,6,8),{unit:102,cell:102});
+assert.deepEqual(fitWorkspace(1290,330,12,bands,6,8),{unit:36,cell:36});
+assert.equal(fitWorkspace(1290,790,12,bands,6,8,true).cell,48);
+assert.equal(fitWorkspace(600,790,12,bands,6,8).unit,44);
+assert.equal(JSON.stringify(bands),original);
+console.log("Windows proportional fit calculations passed.");

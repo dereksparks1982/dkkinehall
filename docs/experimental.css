@@ -133,3 +133,16 @@
 #dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrows{bottom:3px;right:17px;gap:2px}
 #dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrow{width:16px;height:17px;font-size:17px}
 @media(prefers-reduced-motion:reduce){#dkExperimental .dk-tile-arrows{transition:none!important}}
+
+
+/* Home layout editing is explicit; the live face remains a normal click target. */
+#dkExperimental.dk-metro .dk-metro-layout-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:none;min-height:28px;padding:2px 5px}
+#dkExperimental.dk-metro .dk-metro-layout-tools button{font-size:13px!important;font-weight:600!important;color:#fff!important;background:#0078c6!important;border:1px solid #ffffff55!important;padding:4px 9px!important;min-height:26px!important;border-radius:0!important}
+#dkExperimental.dk-metro .dk-metro-layout-tools button[aria-pressed="true"]{background:#fff!important;color:#111!important}
+#dkExperimental.dk-metro .dk-metro-layout-tools button[hidden]{display:none!important}
+#dkExperimental.dk-metro:not(.dk-metro-editing) button.dk-metro-tile{cursor:pointer;touch-action:pan-y}
+#dkExperimental.dk-metro:not(.dk-metro-editing) .dk-metro-grip{display:none!important}
+#dkExperimental.dk-metro.dk-metro-editing .dk-tile-arrows{display:none!important}
+#dkExperimental.dk-metro.dk-metro-editing .dk-metro-grip{opacity:1}
+#dkExperimental.dk-metro button.dk-metro-dragging:not(.dk-metro-floating){outline:2px dashed #fff;opacity:.4}
+#dkExperimental.dk-metro button.dk-metro-floating{position:fixed!important;pointer-events:none!important;opacity:.95!important;box-shadow:0 9px 24px #0009!important;will-change:transform;outline:2px solid #fff!important;z-index:10000!important}

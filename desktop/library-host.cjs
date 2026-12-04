@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.148.0";
+const VERSION="1.149.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6418,8 +6418,8 @@ function install(originalWindow,originalPlayer){
       if(!row||typeof row.value!=="string"||row.value.length>4096)throw Error("Invalid preview channel");
       if(row.kind==="virtual"){
         const channel=virtualTV.channels.find(c=>c.id===row.value&&c.kind!=="radio");if(!channel)throw Error("Unknown TV channel");
-        const state=await virtualTV.status("tv"),item=state.rows.find(c=>c.id===row.value&&c.count&&!c.offAir);
-        if(!item)throw Error("Channel off air");const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
+        const item=await virtualTV.tuningRow(channel);
+        if(!item.count||item.offAir)throw Error("Channel off air");const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
         networkGrants.set(token,{virtual:item.url,virtualId:item.id,clients:new Set()});grant={token,src:"http://127.0.0.1:"+port+"/media/"+token};
       }else if(row.kind==="atsc"){
         const device=row.value.split("|")[0];if(atscJob||[...networkGrants.values()].some(e=>e.atsc?.device===device))throw Error("Antenna in use");
@@ -6619,8 +6619,8 @@ function install(originalWindow,originalPlayer){
           const detected=kind==="url"?await preflightLiveStream(candidates[i],httpHeaders):null;
           grant=kind==="virtual"?await (async()=>{
             const channel=virtualTV.channels.find(c=>c.id===candidates[i]);if(!channel)throw Error("Unknown local channel");
-            const status=await virtualTV.status(channel.kind==="radio"?"radio":"tv"),row=status.rows.find(r=>r.id===candidates[i]);
-            if(!row||!row.count)throw Error("My TV channel has no indexed media");
+            const row=await virtualTV.tuningRow(channel);
+            if(!row||!row.count||row.offAir)throw Error("My TV channel has no indexed media");
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});

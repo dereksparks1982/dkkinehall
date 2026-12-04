@@ -7,6 +7,7 @@ const path=require("node:path");
 const http=require("node:http");
 const {spawn,execFile}=require("node:child_process");
 const {randomBytes}=require("node:crypto");
+const {EventEmitter}=require("node:events");
 const CHANNEL_LIMIT=1024,CLIENT_LIMIT=4;
 const RADIO_GROUPS=[["GTA Vice City",150,["Wildstyle","Flash FM","Fever 105","V-Rock","Radio Espantoso","Emotion 98.3","Wave 103","K-Chat","VCPR","Custom Radio"]],["GTA V",400,["Los Santos Rock Radio","Non-Stop-Pop FM","Radio Los Santos","Channel X","Rebel Radio","Soulwax FM","East Los FM","West Coast Classics","Blue Ark","Worldwide FM","FlyLo FM","The Lowdown 91.1","Radio Mirror Park","Space 103.2","Vinewood Boulevard Radio","WCTR","Blaine County Radio","The Lab","blonded Los Santos 97.8 FM","Los Santos Underground Radio","iFruit Radio","Still Slipping Los Santos","Kult FM","The Music Locker Radio","MOTOMAMI Los Santos","Media Player","Self Radio"]]];
 const STATION_AUDIO=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac)$/i;
@@ -414,6 +415,51 @@ function scheduledGuide(plan,items,start,end){
   return {title:item.title,start:entry.start,end:entry.end,desc:item.kind==="radio"?item.series||"Radio":item.kind==="tv"?item.series||"TV episode":"Movie",estimated:entry.estimated};
  }).filter(Boolean);
 }
+// Live WebM uses an unknown-length Segment and finite-length Clusters.
+// Late subscribers receive the original initialization bytes plus the latest
+// video-keyframe cluster and subsequent clusters, never an arbitrary byte cut.
+const WEBM_LIMIT=4*1024*1024;
+function ebmlVint(buf,at,id=false){
+ if(at>=buf.length)return null;const first=buf[at];if(!first)throw Error("Invalid EBML integer");
+ let n=1,mask=128;while(!(first&mask)){n++;mask>>=1;}if(id&&n>4)throw Error("Invalid EBML ID");
+ if(at+n>buf.length)return null;let value=id?first:first&(mask-1),unknown=!id&&value===mask-1;
+ for(let i=1;i<n;i++){value=value*256+buf[at+i];unknown=unknown&&buf[at+i]===255;}
+ if(!unknown&&!Number.isSafeInteger(value))throw Error("Oversized EBML integer");
+ return {n,value,unknown};
+}
+function ebmlElement(buf,at=0){const id=ebmlVint(buf,at,true);if(!id)return null;const size=ebmlVint(buf,at+id.n);if(!size)return null;const start=at+id.n+size.n;return {id:id.value,start,end:size.unknown?null:start+size.value};}
+function clusterKeyframe(buf){
+ const root=ebmlElement(buf);if(!root||root.id!==0x1f43b675)return false;
+ for(let at=root.start;at<buf.length;){const e=ebmlElement(buf,at);if(!e||e.end===null||e.end>buf.length)return false;
+  if(e.id===0xa3){const track=ebmlVint(buf,e.start);if(track&&track.value===1&&e.start+track.n+2<e.end)return !!(buf[e.start+track.n+2]&128);}
+  at=e.end;
+ }return false;
+}
+class LiveWebMJoiner{
+ constructor(onCluster){this.onCluster=onCluster;this.pending=Buffer.alloc(0);this.init=[];this.initSize=0;this.header=null;this.inSegment=false;this.recent=[];this.recentSize=0;}
+ push(chunk){
+  if(this.pending.length+chunk.length>WEBM_LIMIT)throw Error("WebM element exceeds relay limit");
+  this.pending=Buffer.concat([this.pending,chunk]);let at=0;
+  while(at<this.pending.length){
+   const x=ebmlElement(this.pending,at);if(!x)break;
+   if(!this.inSegment&&x.id===0x18538067){this.addInit(this.pending.subarray(at,x.start));this.inSegment=true;at=x.start;continue;}
+   if(x.end===null)throw Error("Unsupported unbounded WebM element");
+   if(x.end-at>WEBM_LIMIT)throw Error("WebM element exceeds relay limit");
+   if(x.end>this.pending.length)break;
+   const bytes=Buffer.from(this.pending.subarray(at,x.end));at=x.end;
+   if(x.id===0x1f43b675&&this.inSegment){
+    if(!this.header){this.header=Buffer.concat(this.init);this.init=[];}
+    if(clusterKeyframe(bytes)){this.recent=[];this.recentSize=0;}
+    if(this.recent.length||clusterKeyframe(bytes)){this.recent.push(bytes);this.recentSize+=bytes.length;if(this.recentSize>WEBM_LIMIT){this.recent=[];this.recentSize=0;}}
+    this.onCluster(bytes);
+   }else if(!this.header)this.addInit(bytes);
+   else this.onCluster(bytes);
+  }
+  this.pending=Buffer.from(this.pending.subarray(at));
+ }
+ addInit(bytes){this.initSize+=bytes.length;if(this.initSize>WEBM_LIMIT)throw Error("WebM initialization exceeds relay limit");this.init.push(Buffer.from(bytes));}
+ snapshot(){return this.header&&this.recent.length?[this.header,...this.recent]:null;}
+}
 class VirtualTV{
  constructor({app,getSources,inSource}){
   this.app=app;this.getSources=getSources;this.inSource=inSource;
@@ -422,7 +468,7 @@ class VirtualTV{
   this.presetMarker=path.join(this.base,"default-channels-v1.json");
   this.lineupMarker=path.join(this.base,"default-channels-v2.json");
   this.scheduleFile=path.join(this.base,"programme-schedules-v2.json");this.schedules={};
-  this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();
+  this.channels=[];this.durations={};this.server=null;this.listening=null;this.clients=new Set();this.fastSessions=new Map();
   this.hardwareRadio=new Map();this.hardwareClient=null;this.statusPending=new Map();this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
   this.radioReceiptFile=path.join(this.base,"radio-parent-imports-v1.json");this.radioReceipts=new Map();
   try{const st=fs.statSync(this.radioReceiptFile);if(st.size<16*1024*1024){const rows=JSON.parse(fs.readFileSync(this.radioReceiptFile,"utf8"));if(Array.isArray(rows))this.radioReceipts=new Map(rows.filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string").slice(0,20000));}}catch(_){}
@@ -805,7 +851,7 @@ class VirtualTV{
   // Reuse a valid published schedule for the selected station; fall back to
   // the full coordinated planner when the guide has not prepared that slot.
   const cached=this.tuneCache;
-  if(cached&&cached.scope===scope&&cached.catalog===catalog&&cached.channel===channel.id&&Date.now()-cached.at<3000)return cached.result;
+  if(cached&&cached.scope===scope&&cached.catalog===catalog&&cached.channel===channel.id&&Date.now()-cached.at<3000&&scheduledPoint(cached.result.plans[channel.id],cached.result.pools.get(channel.id)||[],now))return cached.result;
   const old=this.schedules[channel.id]||[],entry=old.find(x=>x.start<=now&&x.end>now);
   let result=null;
   if(entry){
@@ -844,7 +890,46 @@ class VirtualTV{
   return this.listening;
  }
  programme(channel,point){return point?{channel:channel.name,network:channel.network||"",number:String(channel.number),audioOnly:!!point.audioOnly,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
- currentProgramme(token){const clients=[...this.clients].filter(c=>c.token===token&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,completed:c.completed||null}:null;}
+ currentProgramme(token){const session=[...this.fastSessions.values()].find(s=>[...s.subscribers.values()].some(x=>x.token===token));const clients=[...this.clients].filter(c=>c.token===(session?.producerToken||token)&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,completed:c.completed||null}:null;}
+ async tuningRow(channel){
+  const scope=channel.kind==="radio"?"radio":"tv",port=await this.ensureServer(),now=Math.floor(Date.now()/1000);
+  const catalog=scope==="radio"?[]:await this.catalogAsync(),{pools,plans}=this.tuneSchedule(catalog,now,scope,channel),items=pools.get(channel.id)||[];
+  const point=scheduledPoint(plans[channel.id],items,now);
+  return {id:channel.id,url:"http://127.0.0.1:"+port+"/channel/"+channel.id,count:items.length,offAir:!point,radio:scope==="radio",programme:this.programme(channel,point)};
+ }
+ // One bounded producer per My TV channel; keep it alive briefly during
+ // preview-to-player navigation. Slow or abandoned readers cannot stall it.
+ serveSharedWebM(req,res,channel){
+  let s=this.fastSessions.get(channel.id);
+  if(!s){
+   if(this.clients.size>=CLIENT_LIMIT||this.fastSessions.size>=CLIENT_LIMIT){
+    const idle=[...this.fastSessions.values()].find(x=>!x.subscribers.size);if(idle)idle.finish(true);
+   }
+   if(this.clients.size>=CLIENT_LIMIT||this.fastSessions.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
+   const owner=this,producerToken=randomBytes(24).toString("hex"),sink=new EventEmitter();
+   s={producerToken,subscribers:new Map(),timer:null,ended:false,sink,joiner:null};
+   this.fastSessions.set(channel.id,s);
+   const send=(r,bytes)=>{if(r.destroyed||r.writableEnded)return false;if((r.writableLength||0)+bytes.length>WEBM_LIMIT){r.destroy();return false;}r.write(bytes);return true;};
+   const start=(r,sub)=>{const snapshot=s.joiner.snapshot();if(!snapshot)return false;if(!r.headersSent)r.writeHead(200,{"Content-Type":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});for(const bytes of snapshot)if(!send(r,bytes))return false;sub.started=true;return true;};
+   s.start=start;
+   s.finish=(abort=false)=>{
+    if(s.ended)return;s.ended=true;clearTimeout(s.timer);
+    if(owner.fastSessions.get(channel.id)===s)owner.fastSessions.delete(channel.id);
+    for(const [r,sub] of s.subscribers){if(r.destroyed||r.writableEnded)continue;if(!sub.started){if(!r.headersSent)r.writeHead(503);r.end();}else if(abort)r.destroy();else r.end();}
+    s.subscribers.clear();sink.destroyed=true;sink.writableEnded=true;sink.emit("close");
+   };
+   s.joiner=new LiveWebMJoiner(bytes=>{for(const [r,sub] of s.subscribers){if(sub.started)send(r,bytes);else start(r,sub);}});
+   Object.assign(sink,{headersSent:false,destroyed:false,writableEnded:false,writeHead(code){this.headersSent=true;if(code!==200)s.finish(true);return this;},write(bytes){if(!s.ended)try{s.joiner.push(bytes);}catch(_){s.finish(true);}return true;},end(){s.finish(false);return this;},destroy(){s.finish(true);return this;}});
+   // Only this internal call can bypass the relay. HTTP callers cannot select
+   // a producer token or start a competing encoder via a query parameter.
+   void this.serve({method:"GET",url:req.url,headers:{"x-dk-virtual-token":producerToken}},sink,true).catch(()=>s.finish(true));
+  }
+  clearTimeout(s.timer);
+  const token=/^[a-f0-9]{48}$/.test(String(req.headers["x-dk-virtual-token"]||""))?req.headers["x-dk-virtual-token"]:"";
+  const sub={token,started:false};s.subscribers.set(res,sub);
+  res.once("close",()=>{s.subscribers.delete(res);if(!s.ended&&!s.subscribers.size){clearTimeout(s.timer);s.timer=setTimeout(()=>s.finish(true),15000);s.timer.unref?.();}});
+  s.start(res,sub);
+ }
  async status(scope="all"){
   scope=["radio","tv"].includes(scope)?scope:"all";if(!this.statusPending)this.statusPending=new Map();
   if(this.statusPending.has(scope))return this.statusPending.get(scope);
@@ -942,7 +1027,7 @@ class VirtualTV{
   if(action==="refresh"){this.durations={};this.catalogCache=null;this.pathChecks=null;this.failedMedia?.clear();this.persist();return this.status();}
   throw Error("Unknown virtual TV action");
  }
- async serve(req,res){
+ async serve(req,res,sharedProducer=false){
   const pathname=(()=>{try{return new URL(req.url,"http://127.0.0.1").pathname;}catch(_){return "";}})();
   if(!["GET","HEAD"].includes(req.method))return res.writeHead(405).end();
   const hardware=/^\/hardware-radio\/([a-f0-9]{48})$/.exec(pathname);if(hardware)return this.serveHardware(req,res,hardware[1]);
@@ -965,11 +1050,12 @@ class VirtualTV{
   const fast=!!channel&&channel.kind!=="radio"&&new URL(req.url,"http://127.0.0.1").searchParams.get("format")==="webm";
   if(!channel)return res.writeHead(404).end();
   if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":fast?"video/webm":"video/mp2t","Cache-Control":"no-store"});return res.end();}
+  if(fast&&!sharedProducer)return this.serveSharedWebM(req,res,channel);
   if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
   const scope=channel.kind==="radio"?"radio":"tv";
   const initial=this.tuneSchedule(scope==="radio"?[]:await this.catalogAsync(),Math.floor(Date.now()/1000),scope,channel);
-  if(!initial.pools.get(channel.id)?.length)return res.writeHead(503).end("Channel has no media");
+  if(res.destroyed)return;if(!initial.pools.get(channel.id)?.length)return res.writeHead(503).end("Channel has no media");
   const client={res,child:null,stopped:false,token:/^[a-f0-9]{48}$/.test(String(req.headers["x-dk-virtual-token"]||""))?req.headers["x-dk-virtual-token"]:"",programme:null};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
   // or missing codec libraries must produce 503, not a blank playable channel.
@@ -1002,6 +1088,7 @@ class VirtualTV{
     retryTimer=setTimeout(playNext,delay);return;
    }
    previousStart=point.start;let produced=false;
+   const upcoming=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],point.end);if(upcoming?.estimated)this.duration(upcoming);
    // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
    const started=Date.now(),args=fast&&!point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-g","25","-b:v","1100k","-c:a","libopus","-ar","48000","-ac","2","-b:a","96k","-t",String(Math.max(1,point.remaining)),"-flush_packets","1","-f","webm","-live","1","-cluster_time_limit","500","pipe:1"]:point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-f","lavfi","-i","color=c=0x17243b:s=854x480:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-t",String(Math.max(1,point.remaining)),"-shortest","-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"]:["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
     "-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k",
@@ -1036,8 +1123,9 @@ class VirtualTV{
  }
  close(){
   this.closed=true;this.hardwareClient?.stop();this.hardwareRadio.clear();clearInterval(this.radioMonitorTimer);this.radioMonitorTimer=null;this.probeQueue.length=0;clearTimeout(this.durationSaveTimer);this.durationSaveTimer=null;try{this.flushDurations();}catch(_){}
+  for(const session of this.fastSessions.values())session.finish(true);this.fastSessions.clear();
   for(const client of this.clients){client.stopped=true;client.child?.kill("SIGTERM");client.res.destroy();}
   this.clients.clear();this.server?.close();this.server=null;
  }
 }
-module.exports={radioPlan,VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile};
+module.exports={radioPlan,VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile,LiveWebMJoiner,clusterKeyframe};

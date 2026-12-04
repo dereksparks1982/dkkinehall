@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.149.0:** My TV fast WebM now shares one encoder per channel with a bounded keyframe-aligned join buffer and a 15-second idle handover grace. Clicking a live preview opens the full Player; the ordinary guide navigation remains available. Selected-station tuning reuses the published schedule rather than generating every guide entry. Upcoming duration checks reuse the existing probe queue. Native playback, latency and exact continuity require acceptance testing; original-codec direct copy and full next-programme prefetch remain pending.
+
 - **1.148.0:** Fill Window uses independent horizontal and vertical tile sizing; proportional and manual sizing remain selectable without rearranging saved layouts. Live TV tile hover audio fades in, temporarily mutes the main player and restores it on exit. My TV gets a single-pass VP8/Opus WebM fast route for preview and Player with existing MPEG-TS compatibility fallback, and reuses valid scheduled programme data for tuning. Local performance and playback acceptance pending. Shared encoder handover, original codec direct-copy and seamless next-programme prefetch remain future work.
 
 - **1.147.0:** Six shared music/radio visualisers (classic spectrum, stereo horizontal, mirror, oscilloscope, circular and analogue VU), traditional green/yellow/red, adaptive frequency mapping, peak hold, sensitivity, custom colours, cycling and optional rotation. Translucent Player tile overlays use the same decoded-audio tap on Windows and sidebar, with configurable opacity and off switch. No second decoder or external dependency. Native audio/visual acceptance pending.

@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict");
+const {LiveWebMJoiner,clusterKeyframe}=require("../virtual-tv.cjs");
+const header=Buffer.from("1a45dfa3801853806701ffffffffffffff","hex");
+const cluster=key=>Buffer.from("1f43b67586a384810000"+(key?"80":"00"),"hex");
+const k=cluster(true),n=cluster(false);
+assert.ok(clusterKeyframe(k));assert.ok(!clusterKeyframe(n));
+const events=[];const j=new LiveWebMJoiner(x=>events.push(x));
+for(const b of Buffer.concat([header,n]))j.push(Buffer.from([b]));
+assert.equal(j.snapshot(),null);
+for(const b of Buffer.concat([k,n]))j.push(Buffer.from([b]));
+assert.deepEqual(j.snapshot(),[header,k,n]);
+j.push(k);assert.deepEqual(j.snapshot(),[header,k]);
+assert.equal(events.length,4);
+console.log("WebM keyframe join and chunk-boundary checks passed.");

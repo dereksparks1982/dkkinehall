@@ -1,3 +1,7 @@
+## 1.149.0: Shared My TV channel streams
+
+- One fast WebM producer per active channel, bounded keyframe-aligned joins, idle handover grace, full Player tile navigation and targeted schedule lookup. Native verification pending; original-codec Direct Play and full prefetch remain pending.
+
 ## 1.148.0: Fill Window and faster local TV tuning
 
 - Fill Window, proportional and manual scaling. Hover audio on both Live TV tiles. Single-pass local WebM fast playback and schedule reuse, with existing compatibility route. Native verification pending; exact warm handover and original codec direct copy not yet implemented.

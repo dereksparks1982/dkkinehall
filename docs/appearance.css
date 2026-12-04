@@ -378,3 +378,13 @@ html.dk-standalone[data-dk-appearance="metro"]{
  html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star,html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite{color:#fff!important;background:#17171cdb!important;border:1px solid #fff8!important;border-radius:0!important;box-shadow:none!important}
  html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star[aria-pressed="true"],html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite[aria-pressed="true"]{color:#ffc400!important;border-color:#ffc400!important}
 }
+
+/* Guide video is the original player view, not a second stream. */
+@layer dk-metro-controls{
+ html.dk-standalone.dk-guide-mini-player,html.dk-standalone.dk-guide-mini-player body{background:#000!important;overflow:hidden!important;cursor:auto!important}
+ html.dk-standalone.dk-guide-mini-player body *{cursor:auto!important}
+ html.dk-standalone.dk-guide-mini-player body #screen{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;aspect-ratio:auto!important;transform:none!important;z-index:9999!important;background:#000!important;overflow:hidden!important}
+ html.dk-standalone.dk-guide-mini-player body #screen>video#media{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important}
+ html.dk-standalone.dk-guide-mini-player body #screen :is(.controls,.empty-screen,#volumeOverlay){display:none!important}
+ html.dk-standalone.dk-guide-mini-player body :is(.shell>.topbar,.shell>.footer,.dk-metro-player-actions,.now-playing,.main-grid>aside){display:none!important}
+}

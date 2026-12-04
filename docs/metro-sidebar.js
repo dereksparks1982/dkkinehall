@@ -189,7 +189,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  }
  async function startPreview(row=null,index=null){
   const b=byId.get("libraryLiveTV"),bridge=window.DKLibraryBridge,api=window.DKLiveTV;
-  if(!liveActive()||tile("libraryLiveTV")?.live===false||!b||preview||previewPending||!bridge?.metroTVPreview||!api?.nextMetroTV)return;
+  if(!liveActive()||shell.querySelector("main.dk-live-active")||tile("libraryLiveTV")?.live===false||!b||preview||previewPending||!bridge?.metroTVPreview||!api?.nextMetroTV)return;
   previewPending=true;const token=++previewEpoch;syncArrows("libraryLiveTV");
   try{row=row||await api.nextMetroTV(previewPrevious);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;if(!row){previewDue=Date.now()+30000;return;}
    const grant=await bridge.metroTVPreview("start",row);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;
@@ -213,7 +213,8 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  function liveTick(){
   const on=liveActive();if(!on){if(wasLive){generation++;stopPreview();for(const id of faces.keys())clearFace(id);due.clear();}wasLive=false;return;}wasLive=true;
   for(const id of liveIDs)if(tile(id)?.live===false){if(id==="libraryLiveTV"&&(preview||previewPending))stopPreview();if(faces.has(id))clearFace(id);syncArrows(id);}
-  const now=Date.now();if(byId.has("libraryLiveTV")&&tile("libraryLiveTV")?.live!==false&&now>=previewDue&&!previewPending){if(preview)stopPreview();void startPreview();}
+  if(shell.querySelector("main.dk-live-active")&&(preview||previewPending))stopPreview();
+  const now=Date.now();if(!shell.querySelector("main.dk-live-active")&&byId.has("libraryLiveTV")&&tile("libraryLiveTV")?.live!==false&&now>=previewDue&&!previewPending){if(preview)stopPreview();void startPreview();}
   if(pending.size)return;
   for(const id of liveIDs){if(id==="libraryLiveTV"||!byId.has(id)||tile(id)?.live===false)continue;if(!due.has(id))due.set(id,now+Math.random()*1800);if(now>=due.get(id)&&!(id!=="showPlayer"&&byId.get(id)?.matches(":hover"))){void refreshFace(id);break;}}
  }

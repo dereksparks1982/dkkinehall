@@ -4609,8 +4609,8 @@
       if(item.radioStationId)void bridge.virtualTV?.("radio-artwork",item.radioStationId).then(art=>{if(state.queue.includes(item)&&radioArtAllowed(art)&&item.channelArtwork!==art){item.channelArtwork=art;renderQueue();if(current()===item)paintProgramme();}}).catch(()=>{});
       // Channel surfing replaces the last antenna programme in Up Next.
       // Let load() clean up the old stream first, then remove its queue entry.
-      if(payload.surf&&index>0&&(state.queue[index-1]?.networkTransport==="atsc"||isLiveRadio(state.queue[index-1]))){
-        if(isLiveRadio(state.queue[index-1]))releaseNetwork(state.queue[index-1]);
+      if(payload.surf&&index>0&&(state.queue[index-1]?.liveChannel||isLiveRadio(state.queue[index-1]))){
+        releaseNetwork(state.queue[index-1]);
         state.queue.splice(index-1,1);state.current--;renderQueue();updateButtons();
       }
     });
@@ -10335,16 +10335,16 @@
   if(window.DKLibraryBridge?.internalPages)window.DKQueueLibraryItem=id=>{const work=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id,true));librarySelectionChain=work;return work;};
   // Read-only, on-demand snapshot from the existing player. No second decoder.
   if(window.DKLibraryBridge?.internalPages){
-    window.DKMetroNowPlaying=()=>{
+    window.DKMetroNowPlaying=(statusOnly=false)=>{
       const item=current();if(!item||state.stopped||media.ended)return null;
       const p=item.programme,radio=isLiveRadio(item),id=p?.id||item.libraryId||item.file?.nativeId||"";
       const name=radio?(p?.channel||item.name):p?programmeTitle(p):byId("nowTitle")?.textContent?.trim()||item.name;
       let frame="";
-      if(!radio&&!item.audio&&media.readyState>=2&&media.videoWidth>0&&media.videoHeight>0){
+      if(!statusOnly&&!radio&&!item.audio&&media.readyState>=2&&media.videoWidth>0&&media.videoHeight>0){
         try{const c=document.createElement("canvas"),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight);c.width=Math.max(1,Math.round(media.videoWidth*ratio));c.height=Math.max(1,Math.round(media.videoHeight*ratio));c.getContext("2d").drawImage(media,0,0,c.width,c.height);frame=c.toDataURL("image/jpeg",.72);}catch(_){}
       }
       const art=typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,liveChannel:item.liveChannel===true,networkToken:item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
     };
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
   }

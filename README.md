@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.144.0:** Live TV hybrid video/guide view uses the existing native player surface and audio, not a second decoder. Tune from a live tile or Watch Live; browse guide while watching, expand to Full Player, stop or locate the tuned channel. Gold tuned-channel highlight is independent of white guide selection; confirmed playback displays PLAYING. Radio remains guide-only. Sidebar TV preview is suspended while the guide is open. Native Electron geometry, tuner and playback acceptance pending.
+
 - **1.143.0:** Metro Obsidian replaces Golden Metro across app workspaces, using the original charcoal palette and subtle angular CSS shapes. Category headings have plain white text, no grey boxes. Home and sidebar live tiles expose Favorites stars and centered previous/next controls; movie/episode library stars sit above the full-card open button. Stars use the existing favorites store; no saved favorites are reset. Actual video remains black-letterboxed. Native visual and input acceptance pending.
 
 - **1.142.0:** Six-second cinematic auto-hide default, including migration of the former three-second default; other custom delays and disabled preferences are retained. Paused video hides only cursor and seek bar; playing video hides all in-app controls. Sidebar context menus now save, switch, duplicate, rename, update and delete independent named layouts with saved and working arrangements, preserving width, tile dimensions, positions, colours, locks and live preferences. The existing sidebar layout is migrated without reset. Native visual acceptance pending.

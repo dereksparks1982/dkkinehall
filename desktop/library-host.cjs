@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.143.0";
+const VERSION="1.144.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -5724,9 +5724,12 @@ function writeInterfaceLanguage(value){
   if(installedWindow())player.webContents.send("dk-library:language-changed",state);
   return state;
 }
+let guidePlayerBounds=null,guidePlayerCompact=false;
+function setGuidePlayerCompact(on){if(!installedWindow()||guidePlayerCompact===on)return;guidePlayerCompact=on;void player.webContents.executeJavaScript("document.documentElement.classList.toggle('dk-guide-mini-player',"+JSON.stringify(on)+")").catch(()=>{});}
 function resizePlayer(){
   if(!home||home.isDestroyed()||!installedWindow())return;
   const [width,height]=home.getContentSize();
+  if(activePage==="library"&&guidePlayerBounds){const b=guidePlayerBounds,x=Math.max(0,Math.min(width,b.x)),y=Math.max(0,Math.min(height,b.y)),w=Math.min(b.width,width-x),h=Math.min(b.height,height-y);if(w>=80&&h>=45){player.setBounds({x,y,width:w,height:h});return;}}
   player.setBounds({x:0,y:0,width,height});
 }
 function focusWindow(win){
@@ -5736,7 +5739,7 @@ function focusWindow(win){
 function showPage(page,remember=true){
   if(!home||home.isDestroyed())return false;
   if(page==="player"&&!installedWindow())return false;
-  activePage=page;
+  activePage=page;guidePlayerBounds=null;setGuidePlayerCompact(false);
   if(page!=="player"){
    // Stream-only grants have no background playback/retention mode.
    for(const [token,entry] of networkGrants)
@@ -5801,7 +5804,7 @@ async function openPlayerUnlocked(id,external=false,settingsOnly=false){
     sandbox:originalPrefs.sandbox===true,session:home.webContents.session,
     backgroundThrottling:false,autoplayPolicy:"no-user-gesture-required"
   }});
-  player=view;
+  player=view;guidePlayerCompact=false;guidePlayerBounds=null;
   home.contentView.addChildView(view);
   resizePlayer();
   view.setVisible(false);
@@ -6603,6 +6606,7 @@ function install(originalWindow,originalPlayer){
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");
     let grant=null;
     try{
+      stopMetroPreview();
       const candidates=kind==="url"?[value,...(Array.isArray(alternates)?alternates.slice(0,2):[])]:[value];
       let selected=-1,lastChannelError=null;
       for(let i=0;i<candidates.length;i++){
@@ -6623,6 +6627,7 @@ function install(originalWindow,originalPlayer){
       }
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");
       const entry=networkGrants.get(grant.token);
+      if(entry)entry.guideChannel={kind,value,name};
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);
       if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");
@@ -6980,10 +6985,20 @@ function install(originalWindow,originalPlayer){
       throw Error("Settings request rejected");
     return player.webContents.executeJavaScript("window.DKSharedSettings.change("+[id,action,value].map(v=>JSON.stringify(v)).join(",")+")");
   });
-  ipcMain.handle("dk-library:metro-now-playing",async event=>{
+  ipcMain.handle("dk-live-tv:guide-player", (event,bounds)=>{
+    if(!allowed(event)||event.sender!==home?.webContents||activePage!=="library")return false;
+    if(!installedWindow())return false;
+    if(bounds===null){guidePlayerBounds=null;player.setVisible(false);setGuidePlayerCompact(false);return true;}
+    if(!bounds||!["x","y","width","height"].every(k=>Number.isFinite(bounds[k]))||bounds.x<0||bounds.y<0||bounds.width<80||bounds.height<45)return false;
+    const z=home.webContents.getZoomFactor()||1,[width,height]=home.getContentSize();
+    const b=Object.fromEntries(["x","y","width","height"].map(k=>[k,Math.round(bounds[k]*z)]));
+    if(b.x+b.width>width+2||b.y+b.height>height+2||b.width>width*.65||b.height>height*.55)return false;
+    guidePlayerBounds=b;setGuidePlayerCompact(true);resizePlayer();player.setVisible(true);return true;
+  });
+  ipcMain.handle("dk-library:metro-now-playing",async (event,statusOnly=false)=>{
     if(!allowed(event)||activePage!=="library")throw Error("Player tile request rejected");
     if(!installedWindow()||player.webContents.isCrashed())return null;
-    try{return await player.webContents.executeJavaScript("window.DKMetroNowPlaying?.() || null");}catch(_){return null;}
+    try{const p=await player.webContents.executeJavaScript("window.DKMetroNowPlaying?.("+JSON.stringify(statusOnly===true)+") || null");if(!p)return null;const entry=p.liveChannel&&networkGrants.get(p.networkToken);const tuned=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);delete p.networkToken;return {...p,tuned:tuned||null};}catch(_){return null;}
   });
   ipcMain.handle("dk-library:metro-stop-playing",async event=>{
     if(!allowed(event)||activePage!=="library"||!installedWindow())return false;

@@ -273,3 +273,17 @@ html.dk-standalone #liveTvPanel .dk-live-card.dk-station-playing{box-shadow:inse
 html.dk-standalone #liveTvPanel .dk-radio-autoplay[aria-pressed="true"]{background:#fff!important;color:#161616!important}
 html.dk-standalone #liveTvPanel .dk-radio-autoplay[aria-pressed="false"]{background:#0078c6!important;color:#fff!important}
 #liveTvPanel .dk-station-onair{display:block;color:#78ffa0!important;font-size:11px;font-weight:800;letter-spacing:.04em;line-height:1.15;margin-top:3px}
+
+/* DirecTV-style guide with the tuned player above the listings. */
+#liveTvPanel .dk-guide-video-bar:not([hidden]){display:flex;flex:0 0 auto;align-items:center;gap:12px;padding:5px 8px;background:#222024;border-bottom:1px solid #555;min-width:0}
+#liveTvPanel .dk-guide-video-bar[hidden]{display:none!important}
+#liveTvPanel .dk-guide-video-slot{display:grid;place-items:center;width:clamp(150px,25vw,330px);max-width:46%;height:auto;aspect-ratio:16/9;flex:0 0 auto;background:#000;border:1px solid #666;color:#999;font-size:14px;box-sizing:border-box}
+#liveTvPanel .dk-guide-video-info{display:grid;gap:8px;min-width:0;flex:1;color:#fff}
+#liveTvPanel .dk-guide-video-info>strong{font-size:clamp(15px,2vw,24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#liveTvPanel .dk-guide-video-status{font-size:13px;color:#ddd;overflow-wrap:anywhere}
+#liveTvPanel .dk-guide-video-actions{display:flex;flex-wrap:wrap;gap:5px}
+html.dk-standalone #liveTvPanel :is(.dk-classic-row,.dk-live-card).dk-station-tuned{outline:3px solid #ffc400!important;outline-offset:-3px;box-shadow:inset 5px 0 #ffc400!important}
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected:not(.dk-station-tuned){outline:2px solid #fff!important;outline-offset:-2px}
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-tuned .dk-classic-station{background:#57491e!important;color:#fff!important}
+html.dk-standalone #liveTvPanel .dk-station-tuned .dk-station-onair{color:#ffc400!important}
+@media(max-height:600px){#liveTvPanel .dk-guide-video-slot{width:clamp(125px,20vw,220px)}}

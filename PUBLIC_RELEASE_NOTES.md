@@ -1,3 +1,7 @@
+## 1.148.0: Fill Window and faster local TV tuning
+
+- Fill Window, proportional and manual scaling. Hover audio on both Live TV tiles. Single-pass local WebM fast playback and schedule reuse, with existing compatibility route. Native verification pending; exact warm handover and original codec direct copy not yet implemented.
+
 ## 1.147.0: Shared audio visualisers
 
 - Six selectable real-audio modes, adaptive spectrum mapping, green/yellow/red defaults, peak indicators, settings, rotation and translucent Player tile overlays. Native audio/visual acceptance pending.

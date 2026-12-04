@@ -801,6 +801,21 @@ class VirtualTV{
  items(channel,catalog){
   return this.chosen(channel,catalog).map(item=>({...item,...this.duration(item)}));
  }
+ tuneSchedule(catalog,now,scope,channel){
+  // Reuse a valid published schedule for the selected station; fall back to
+  // the full coordinated planner when the guide has not prepared that slot.
+  const cached=this.tuneCache;
+  if(cached&&cached.scope===scope&&cached.catalog===catalog&&cached.channel===channel.id&&Date.now()-cached.at<3000)return cached.result;
+  const old=this.schedules[channel.id]||[],entry=old.find(x=>x.start<=now&&x.end>now);
+  let result=null;
+  if(entry){
+   const items=this.items(channel,catalog).filter(x=>!this.failedMedia?.has(x.path));
+   const point=scheduledPoint(old,items,now);
+   if(point&&point.mtime===entry.mtime&&Math.ceil(point.seconds)===entry.end-entry.start)result={pools:new Map([[channel.id,items]]),plans:{[channel.id]:old}};
+  }
+  if(!result)result=this.schedule(catalog,now,scope);
+  this.tuneCache={scope,catalog,channel:channel.id,at:Date.now(),result};return result;
+ }
  schedule(catalog,now,scope="all"){
   const nowMs=Date.now();
   if(this.failedMedia){for(const [file,until] of this.failedMedia)if(until<=nowMs)this.failedMedia.delete(file);catalog=catalog.filter(item=>!this.failedMedia.has(item.path));}
@@ -947,12 +962,13 @@ class VirtualTV{
    return res.end(req.method==="HEAD"?undefined:body);
   }
   const match=/^\/channel\/([a-f0-9]{16})$/.exec(pathname),channel=match&&this.channels.find(c=>c.id===match[1]);
+  const fast=!!channel&&channel.kind!=="radio"&&new URL(req.url,"http://127.0.0.1").searchParams.get("format")==="webm";
   if(!channel)return res.writeHead(404).end();
-  if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store"});return res.end();}
+  if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":fast?"video/webm":"video/mp2t","Cache-Control":"no-store"});return res.end();}
   if(this.clients.size>=CLIENT_LIMIT)return res.writeHead(503).end("My TV tuner busy");
   const ffmpeg=this.executable("ffmpeg");if(!ffmpeg)return res.writeHead(503).end("Bundled FFmpeg unavailable");
   const scope=channel.kind==="radio"?"radio":"tv";
-  const initial=this.schedule(scope==="radio"?[]:await this.catalogAsync(),Math.floor(Date.now()/1000),scope);
+  const initial=this.tuneSchedule(scope==="radio"?[]:await this.catalogAsync(),Math.floor(Date.now()/1000),scope,channel);
   if(!initial.pools.get(channel.id)?.length)return res.writeHead(503).end("Channel has no media");
   const client={res,child:null,stopped:false,token:/^[a-f0-9]{48}$/.test(String(req.headers["x-dk-virtual-token"]||""))?req.headers["x-dk-virtual-token"]:"",programme:null};this.clients.add(client);
   // Do not commit 200 until FFmpeg actually emits video. Broken source files
@@ -967,12 +983,12 @@ class VirtualTV{
    if(client.stopped||res.destroyed||failed)return;
    if(++retries>3)return fail(reason);
    this.failedMedia??=new Map();this.failedMedia.set(point.path,Date.now()+5*60*1000);
-   this.catalogCache=null;this.pathChecks=null;previousStart=null;
+   this.catalogCache=null;this.pathChecks=null;this.tuneCache=null;previousStart=null;
    retryTimer=setTimeout(()=>void playNext().catch(e=>fail(safeText(e.message,220))),150);
   };
   const playNext=async()=>{
    if(client.stopped||res.destroyed)return;
-   const catalog=scope==="radio"?[]:await this.catalogAsync(),now=Date.now()/1000,{pools,plans}=this.schedule(catalog,Math.floor(now),scope);
+   const catalog=scope==="radio"?[]:await this.catalogAsync(),now=Date.now()/1000,{pools,plans}=this.tuneSchedule(catalog,Math.floor(now),scope,channel);
    let point=scheduledPoint(plans[channel.id],pools.get(channel.id)||[],now);
    if(!point)return fail("No available programmes remain in this station");
    if(point.estimated){const probe=this.executable("ffprobe");if(probe){const seconds=await new Promise(resolve=>execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",point.path],{encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(e,out)=>resolve(e?0:Math.ceil(Number(out)))));if(client.stopped||res.destroyed)return;if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=86400){this.durations[point.path]={mtime:point.mtime,seconds};this.queueDurationSave();const revised=this.schedule(scope==="radio"?[]:await this.catalogAsync(),Math.floor(Date.now()/1000),scope);point=scheduledPoint(revised.plans[channel.id],revised.pools.get(channel.id)||[],Date.now()/1000);if(!point)return fail("programme unavailable after duration check");if(point.estimated&&point.offset>=seconds)return fail("programme duration not yet verified; retry tuning");}}}
@@ -987,7 +1003,7 @@ class VirtualTV{
    }
    previousStart=point.start;let produced=false;
    // FFmpeg reads only explicitly selected indexed files, not arbitrary URLs.
-   const started=Date.now(),args=point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-f","lavfi","-i","color=c=0x17243b:s=854x480:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-t",String(Math.max(1,point.remaining)),"-shortest","-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"]:["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
+   const started=Date.now(),args=fast&&!point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-g","25","-b:v","1100k","-c:a","libopus","-ar","48000","-ac","2","-b:a","96k","-t",String(Math.max(1,point.remaining)),"-flush_packets","1","-f","webm","-live","1","-cluster_time_limit","500","pipe:1"]:point.audioOnly?["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,"-f","lavfi","-i","color=c=0x17243b:s=854x480:r=25","-map","1:v:0","-map","0:a:0","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k","-t",String(Math.max(1,point.remaining)),"-shortest","-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"]:["-nostdin","-hide_banner","-loglevel","error","-ss",String(point.offset),"-re","-i",point.path,
     "-map","0:v:0","-map","0:a:0?","-sn","-dn","-vf","scale=854:480:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=854:480:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25,format=yuv420p","-c:v","mpeg2video","-threads","2","-g","25","-q:v","5","-c:a","mp2","-ar","48000","-ac","2","-b:a","192k",
     "-t",String(Math.max(1,point.remaining)),"-mpegts_flags","+resend_headers+initial_discontinuity","-muxdelay","0","-flush_packets","1","-f","mpegts","pipe:1"];
    let child;try{child=spawn(ffmpeg,args,{stdio:["ignore","pipe","pipe"],shell:false,env:this.codecEnv(ffmpeg)});}
@@ -1002,7 +1018,7 @@ class VirtualTV{
     if(!produced)client.programme={...this.programme(channel,point),offsetAtStart:point.offset,instance:randomBytes(8).toString("hex")};
     produced=true;clearTimeout(startup);
      if(!startedOutput){startedOutput=true;
-     res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+     res.writeHead(200,{"Content-Type":fast?"video/webm":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
     }
     if(!res.write(buf)){child.stdout.pause();res.once("drain",()=>child.stdout.resume());}
    });
@@ -1013,7 +1029,7 @@ class VirtualTV{
     if(!produced||code!==0){
       recover(point,/No such file|not found/i.test(stderr)?"media drive or file missing":safeText(stderr||"encoder produced no video",220));return;
      }
-     client.completed=client.programme?{...client.programme,finishedAt:Date.now()}:null;retries=0;setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
+     client.completed=client.programme?{...client.programme,finishedAt:Date.now()}:null;retries=0;if(fast){res.end();return;}setImmediate(()=>void playNext().catch(e=>fail(safeText(e.message,220))));
    });
   };
   void playNext().catch(e=>fail(safeText(e.message,220)));

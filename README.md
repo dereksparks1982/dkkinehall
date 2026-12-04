@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.148.0:** Fill Window uses independent horizontal and vertical tile sizing; proportional and manual sizing remain selectable without rearranging saved layouts. Live TV tile hover audio fades in, temporarily mutes the main player and restores it on exit. My TV gets a single-pass VP8/Opus WebM fast route for preview and Player with existing MPEG-TS compatibility fallback, and reuses valid scheduled programme data for tuning. Local performance and playback acceptance pending. Shared encoder handover, original codec direct-copy and seamless next-programme prefetch remain future work.
+
 - **1.147.0:** Six shared music/radio visualisers (classic spectrum, stereo horizontal, mirror, oscilloscope, circular and analogue VU), traditional green/yellow/red, adaptive frequency mapping, peak hold, sensitivity, custom colours, cycling and optional rotation. Translucent Player tile overlays use the same decoded-audio tap on Windows and sidebar, with configurable opacity and off switch. No second decoder or external dependency. Native audio/visual acceptance pending.
 
 - **1.146.0:** Windows dashboard Fit to Window now scales square tile units against available width and height, centers the layout and fits complete rows whenever possible. The current layout is enabled once without changing saved tile sizes, positions, colours or live settings; right-click can disable fit again. A minimum readable grid unit retains scrolling for very small windows or oversized layouts. Native visual acceptance pending.

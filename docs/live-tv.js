@@ -1047,5 +1047,14 @@ async function nextMetroTV(previous){
 }
 function metroTVFail(row){if(row)metroTVFailed.set(row.kind+":"+row.value,Date.now());while(metroTVFailed.size>2000)metroTVFailed.delete(metroTVFailed.keys().next().value);}
 async function playMetroTV(row){if(!row||metroTuning)return;metroTuning=true;try{await bridge.metroTVPreview?.("stop");revealMetroGuide(row,false);guideVideoPending=row;paintGuideVideo(guideVideoState);const playing=await bridge.metroNowPlaying?.(true);if(!(playing?.liveChannel&&!playing.radio&&playing.tuned?.kind===row.kind&&playing.tuned?.value===row.value))await bridge.liveTvPlay(row.kind,row.value,row.name,"",[],row.headers||null,true);void refreshStationStatus();}catch(error){window.alert("Channel unavailable: "+String(error?.message||error));}finally{metroTuning=false;guideVideoPending=null;void refreshStationStatus();}}
-window.DKLiveTV={open,close,syncTabs,metroRadioTile,playMetroRadio,nextMetroTV,metroTVFail,playMetroTV,isRadio:()=>active&&mode==="radio"};
+function bindPreviewAudio(tile,video,token){
+ let timer=0,frame=0,closed=false,epoch=0;
+ const fade=target=>{cancelAnimationFrame(frame);const from=video.volume,at=performance.now();const step=now=>{if(closed)return;const f=Math.min(1,(now-at)/180);video.volume=from+(target-from)*f;if(f<1)frame=requestAnimationFrame(step);else if(target===0)video.muted=true;};frame=requestAnimationFrame(step);};
+ const enter=()=>{clearTimeout(timer);const id=++epoch;timer=setTimeout(async()=>{if(closed||id!==epoch||!tile.matches(":hover")||document.hidden)return;try{const ok=await bridge.metroTVPreview("audio",{token,on:true});if(!ok||closed||id!==epoch){if(ok)void bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{});return;}video.volume=0;video.muted=false;fade(.45);}catch(_){}},300);};
+ const leave=()=>{++epoch;clearTimeout(timer);fade(0);void bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{});};
+ const hidden=()=>{if(document.hidden)leave();};
+ video.volume=0;tile.addEventListener("pointerenter",enter);tile.addEventListener("pointerleave",leave);window.addEventListener("blur",leave);document.addEventListener("visibilitychange",hidden);if(tile.matches(":hover"))enter();
+ return ()=>{closed=true;++epoch;clearTimeout(timer);cancelAnimationFrame(frame);video.muted=true;video.volume=0;tile.removeEventListener("pointerenter",enter);tile.removeEventListener("pointerleave",leave);window.removeEventListener("blur",leave);document.removeEventListener("visibilitychange",hidden);void bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{});};
+}
+window.DKLiveTV={open,close,syncTabs,metroRadioTile,playMetroRadio,nextMetroTV,metroTVFail,playMetroTV,bindPreviewAudio,isRadio:()=>active&&mode==="radio"};
 })();

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.147.0";
+const VERSION="1.148.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1284,12 +1284,12 @@ async function serveNetwork(req,res){
   if((req.url||"").startsWith("/metro-preview/"))return serveMetroPreview(req,res);
   if((req.url||"").startsWith("/voiceover/"))return serveVoiceover(req,res);
   if(serveBuffer(req,res))return;
-  const root=/^\/media\/([a-f0-9]{48})(?:\.m3u8)?$/.exec(req.url||"");
+  const root=/^\/media\/([a-f0-9]{48})(?:\.m3u8|\.webm)?$/.exec(req.url||"");
   const part=/^\/hls\/([a-f0-9]{48})\/([a-f0-9]{24})\.([a-z0-9]+)$/.exec(req.url||"");
   const token=(root||part)?.[1],entry=token&&networkGrants.get(token);
   const resource=part&&entry?.parts?.get(part[2]);
   const fail=(status=404)=>{if(!res.headersSent)res.writeHead(status,{"Cache-Control":"no-store"});res.end();};
-  if(!entry||(part&&(!resource||resource.suffix!==part[3]))||!["GET","HEAD"].includes(req.method)||networkClients.size>=12)return fail();
+  if(!entry||((req.url||"").endsWith(".webm")&&!entry.virtual)||(part&&(!resource||resource.suffix!==part[3]))||!["GET","HEAD"].includes(req.method)||networkClients.size>=12)return fail();
   if(entry.rtsp||entry.rtmp||entry.dash||entry.mms||entry.transfer)return fail();
   // Torrent playback is a narrow bridge to Kinehall's own native P2P helper.
   // The helper supplies a 127.0.0.1:/stream endpoint; renderer callers never
@@ -1325,9 +1325,10 @@ async function serveNetwork(req,res){
   // Never relax normal LAN address checks or proxy arbitrary localhost URLs.
   if(entry.virtual){
     if(!root)return fail();
-    const upstream=netHTTP.request(entry.virtual,{method:req.method,agent:false,headers:{"X-DK-Virtual-Token":token}},reply=>{
+    const fast=(req.url||"").endsWith(".webm")&&!!entry.virtualId;const target=new URL(entry.virtual);if(fast)target.searchParams.set("format","webm");
+    const upstream=netHTTP.request(target,{method:req.method,agent:false,headers:{"X-DK-Virtual-Token":token}},reply=>{
       if(reply.statusCode!==200){entry.failure=reply.statusCode===404||reply.statusCode===410?"offline":"upstream";reply.destroy();return fail(502);}
-      res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
+      res.writeHead(200,{"Content-Type":fast?"video/webm":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
       if(req.method==="HEAD"){reply.destroy();return res.end();}
       entry.failure=null;reply.on("error",()=>res.destroy());reply.on("aborted",()=>res.destroy());reply.pipe(res);
     });
@@ -1877,16 +1878,17 @@ function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
 // One muted, low-resolution preview, isolated from Player and recording state.
 let metroPreview=null,metroPreviewEpoch=0;
+function previewAudio(p,on){if(!p)return false;if(on){if(!installedWindow())return true;if(!p.duck){p.duck={contents:player.webContents,muted:player.webContents.isAudioMuted()};player.webContents.setAudioMuted(true);}}else if(p.duck){try{if(!p.duck.contents.isDestroyed())p.duck.contents.setAudioMuted(p.duck.muted);}catch(_){}p.duck=null;}return true;}
 function stopMetroPreview(){
  metroPreviewEpoch++;const p=metroPreview;metroPreview=null;if(!p)return;
- clearTimeout(p.timer);try{p.child?.kill("SIGKILL");}catch(_){}p.response?.destroy();dropTVGrant(p.grant.token);
+ previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGKILL");}catch(_){}p.response?.destroy();dropTVGrant(p.grant.token);
 }
 function serveMetroPreview(req,res){
  const p=metroPreview,match=/^\/metro-preview\/([a-f0-9]{48})$/.exec(req.url||"");
  if(!p||match?.[1]!==p.token||activePage!=="library"||!["GET","HEAD"].includes(req.method)||p.child){res.writeHead(404);return res.end();}
  const headers={"Content-Type":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"none"};
  if(req.method==="HEAD"){res.writeHead(200,headers);return res.end();}
- let child;try{child=spawn(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-threads","2","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",p.grant.src,"-map","0:v:0","-an","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx-vp9","-deadline","realtime","-cpu-used","8","-threads","2","-b:v","450k","-g","30","-t","105","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){res.writeHead(503);res.end();stopMetroPreview();return;}
+ let child;try{child=spawn(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-threads","2","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",p.grant.src,"-map","0:v:0","-map","0:a:0?","-c:a","libopus","-b:a","64k","-ac","2","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-b:v","450k","-g","15","-t","105","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){res.writeHead(503);res.end();stopMetroPreview();return;}
  p.child=child;p.response=res;res.writeHead(200,headers);child.stderr.resume();child.stdout.pipe(res);child.once("error",()=>{if(metroPreview===p)stopMetroPreview();});child.once("close",()=>{if(metroPreview===p)stopMetroPreview();});res.once("close",()=>{if(metroPreview===p)stopMetroPreview();});
 }
 function dropTVGrant(token){
@@ -6409,6 +6411,7 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:metro-preview",async(event,action,row)=>{
     if(!allowed(event))throw Error("Preview request rejected");
     if(action==="stop"){stopMetroPreview();return true;}
+    if(action==="audio"){if(activePage!=="library"||row?.token!==metroPreview?.token)return false;return previewAudio(metroPreview,row.on===true);}
     if(action!=="start"||activePage!=="library")throw Error("Preview unavailable");
     stopMetroPreview();const epoch=metroPreviewEpoch;let grant=null;
     try{
@@ -6428,7 +6431,7 @@ function install(originalWindow,originalPlayer){
       const port=await startNetworkProxy();if(epoch!==metroPreviewEpoch||activePage!=="library")throw Error("Preview cancelled");
       const token=randomBytes(24).toString("hex");
       metroPreview={token,grant,child:null,response:null,timer:setTimeout(()=>{if(metroPreview?.token===token)stopMetroPreview();},115000)};
-      grant=null;return {src:"http://127.0.0.1:"+port+"/metro-preview/"+token,token};
+      const src=row.kind==="virtual"?grant.src+".webm":"http://127.0.0.1:"+port+"/metro-preview/"+token;grant=null;return {src,token};
     }finally{if(grant)dropTVGrant(grant.token);}
   });
   ipcMain.handle("dk-live-tv:radio-wheel",async(event,action,value)=>{
@@ -6621,7 +6624,7 @@ function install(originalWindow,originalPlayer){
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
-            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:row.radio?"":"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }

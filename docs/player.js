@@ -2169,7 +2169,7 @@
     const cannotConvert = forcingContainer && !directFormat && !needsRemux;
     media.removeAttribute("crossorigin");
     if(item.kind==="network")media.crossOrigin="anonymous";
-    if (item.file?.dvdToken || item.kind==="network"&&(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback) || needsRemux || cannotConvert) {
+    if(item.fastSrc&&!item.tvReplay){media.src=item.fastSrc;item.playbackMethod="My TV fast WebM";}else if (item.file?.dvdToken || item.kind==="network"&&(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback) || needsRemux || cannotConvert) {
       // Do not play an MKV under an MP4/WebM label before remuxing finishes.
       media.removeAttribute("src");
     } else {
@@ -2221,6 +2221,7 @@
       return;
     }
     if(item.kind==="network"){
+      if(item.fastSrc&&!item.tvReplay){if(autoplay)playCurrent();return;}
       if(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback){const epoch=item.playbackEpoch;void startNetworkDecoder(item,0).then(ok=>{if(!ok&&current()===item&&item.playbackEpoch===epoch&&!state.stopped){if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);}});}
       else if(autoplay)playCurrent();
       return;
@@ -2491,7 +2492,7 @@
   const startNetworkDecoder=async(item,at)=>{
     if(item.networkStarting||current()!==item||state.stopped)return false;
     const epoch=item.playbackEpoch;
-    item.networkStarting=true;
+    item.fastSrc="";item.networkStarting=true;
     try{
       const ok=await tryNativeCodec(item,at);
       if(ok&&current()===item&&item.playbackEpoch===epoch&&media.error){item.networkError="TV stream could not be decoded";return false;}
@@ -4589,7 +4590,7 @@
     const nodes=(root,name)=>Array.from(root.getElementsByTagNameNS("*",name));
     const first=(root,name)=>nodes(root,name)[0]?.textContent?.trim()||"";
     const makeNetworkItem=(grant,name,audio)=>({kind:"network",networkToken:grant.token,networkSource:Object.freeze({networkToken:grant.token}),key:"network:"+grant.token,
-      name:String(name||"Network media").slice(0,250),audio,src:grant.src,networkTransport:grant.transport||"http",
+      name:String(name||"Network media").slice(0,250),audio,src:grant.src,fastSrc:grant.transport==="virtual"&&typeof grant.fastSrc==="string"?grant.fastSrc:"",networkTransport:grant.transport||"http",
       embeddedSubtitles:[],embeddedAudio:[],embeddedVideo:[],chapters:[],mkvInspection:"not-mkv"});
     bridge.onLiveTvAtscError?.(payload=>{
       const item=current();
@@ -5763,7 +5764,7 @@
     if(repeatAB(true))return;
     // A failed or premature end while repeating must not become watched.
     if(activeAB()){clearAB();rememberPosition(true);status("A–B repeat ended unexpectedly.");return;}
-    if(completed.liveChannel){if(completed.tvReplay){returnToLive(completed);return;}if(!recoverNetwork(completed,true))status(networkErrorText(completed),false,true);return;}
+    if(completed.liveChannel){if(completed.tvReplay){returnToLive(completed);return;}if(completed.fastSrc&&completed.autoplayRequested&&!state.stopped&&completed.programme?.end&&Date.now()/1000>=completed.programme.end-3){completed.networkRetries=0;completed.streamPrimed=false;lastProgressAt=Date.now();media.src=completed.fastSrc;media.load();void media.play().catch(()=>{if(current()===completed)recoverNetwork(completed,true);});return;}if(!recoverNetwork(completed,true))status(networkErrorText(completed),false,true);return;}
     if(completed.kind==="network"&&completed.networkKnownDuration>0&&playbackSeconds()+5<completed.networkKnownDuration){
       if(!recoverNetwork(completed))status("Network stream ended unexpectedly.");
       return;

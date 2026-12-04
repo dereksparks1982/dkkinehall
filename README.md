@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.154.3:** Radio reliability pass. Keep the primary radio audible when leaving the Player tile or opening a context menu; cancel deliberate preview audio on context-menu entry and restore prior mute state. Remove Radio Player visualisers and all Player tile visualiser overlays, polling and tile settings; standalone music retains visualisers. Prefer audio-only WebM for local radio even when its recordings use video containers, retaining compatibility fallback. Defer automatic TV preview starts while radio is active unless explicitly hovered/requested. Syntax and mocked audio-policy checks passed; native buffer and audio acceptance pending.
+
 - **1.154.2:** Separate Live TV tile navigation from Watch Live. The Windows home and sidebar Live TV tiles open the Guide, locate their displayed channel and tune in the mini Player if needed. Watch Live (including the classic grid) opens the normal Player view, and reuses an already tuned channel instead of restarting it. Neither path requests fullscreen. Guide/Full Player navigation and Radio behaviour are retained. Mocked routing regression checks passed; native playback acceptance pending.
 
 - **1.154.1:** Keep the Player action bar in one non-wrapping row, sharing available width among visible tiles. Correct the layered CSS rule that revealed hidden Guide buttons during on-demand playback. Metro seek fill and thumb are yellow, chapter marks remain white, volume remains translucent and the Library search stays blue. Static CSS/markup regression checks passed; native visual acceptance pending.
@@ -161,7 +163,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.154.2.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.154.3.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

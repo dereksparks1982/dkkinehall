@@ -61,13 +61,8 @@ function settings(p,apply){
 let tilePrefs=normalize(),polling=false;
 async function tileSettings(){const bridge=globalThis.DKLibraryBridge;try{const data=await bridge?.metroAudioVisualiser?.("sample");if(data?.prefs)tilePrefs=normalize(data.prefs);}catch(_){}settings(tilePrefs,p=>{tilePrefs=p;void bridge?.metroAudioVisualiser?.("settings",p).catch(()=>{});});}
 function startTiles(){
- if(polling)return;polling=true;let busy=false;const selector='#showPlayer.dk-sidebar-live-face, #dkExperimental [data-tile="showPlayer"]';
- async function tick(){if(busy||document.hidden)return;const nodes=[...document.querySelectorAll(selector)].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().width>0);for(const c of document.querySelectorAll(".dk-tile-visualiser"))if(!nodes.includes(c.parentElement))c.remove();if(!nodes.length)return;busy=true;
- try{const data=await globalThis.DKLibraryBridge?.metroAudioVisualiser?.("sample");if(data?.prefs)tilePrefs=normalize(data.prefs);
- for(const n of nodes){let canvas=n.querySelector(".dk-tile-visualiser");const active=!!data?.frame&&tilePrefs.overlay&&tilePrefs.mode!=="off"&&n.isConnected&&n.matches(selector)&&!(n.dataset.tile==="showPlayer"&&!n.querySelector(".dk-exp-live")?.textContent);if(!active){canvas?.remove();continue;}if(!canvas){canvas=document.createElement("canvas");canvas.className="dk-tile-visualiser";canvas.setAttribute("aria-hidden","true");n.append(canvas);}canvas.style.opacity=String(tilePrefs.opacity);render(canvas,data.frame,tilePrefs,true);}
- }catch(_){for(const n of nodes)n.querySelector(".dk-tile-visualiser")?.remove();}finally{busy=false;}}
- setInterval(tick,100);document.addEventListener("visibilitychange",()=>{if(document.hidden)document.querySelectorAll(".dk-tile-visualiser").forEach(n=>n.remove());});
+ if(typeof document!=="undefined")document.querySelectorAll(".dk-tile-visualiser").forEach(n=>n.remove());
 }
 return {modes,colors,normalize,next,spectrum,rms,sampler,render,settings,tileSettings,startTiles};
 });
-if(typeof window!=="undefined"&&document.querySelector('script[src*="library-home.js"]'))window.DKAudioVisualizers.startTiles();
+// Player tiles use artwork only; do not poll decoded audio from the Player.

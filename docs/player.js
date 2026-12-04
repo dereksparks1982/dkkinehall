@@ -1577,7 +1577,6 @@
   const radioIdentity=document.createElement("div");radioIdentity.className="dk-radio-identity";
   const radioNetwork=document.createElement("small"),radioName=document.createElement("strong"),radioTitle=document.createElement("span"),radioClock=document.createElement("small"),radioProgress=document.createElement("progress");
   radioProgress.max=1;radioProgress.value=0;radioProgress.setAttribute("aria-label","Current recording progress");
-  const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";
   const radioWikiButton=document.createElement("button");radioWikiButton.type="button";radioWikiButton.className="btn small";radioWikiButton.textContent="Station Wiki";radioWikiButton.hidden=true;
   const openStationWiki=()=>{const id=current()?.radioStationId;if(id)void window.DKLibraryBridge?.virtualTV?.("radio-wiki",id).catch(e=>status(String(e.message||e)));};
   radioWikiButton.addEventListener("click",event=>{event.stopPropagation();openStationWiki();});
@@ -1612,7 +1611,7 @@
    dlg.addEventListener("close",()=>{dlg.remove();if(wheelDialog===dlg)wheelDialog=null;radioDisplay.focus({preventScroll:true});},{once:true});
    document.body.append(dlg);paint();dlg.showModal();stationButtons[selected]?.focus();
   }
-  radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
+  radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton);radioPanel.append(radioLogo,radioIdentity);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(item?.networkTransport==="virtual"&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
@@ -6248,7 +6247,7 @@
   vizPanel.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();vizApi.settings(vizPrefs,changeViz);});
   const radioVizActive=()=>isLiveRadio(current());
   const effectiveVizMode=()=>vizMode;
-  const audioVizItem=()=>Boolean(current()&&!state.stopped&&!media.ended&&(current()?.audio||radioVizActive()));
+  const audioVizItem=()=>Boolean(current()?.audio&&!radioVizActive()&&!state.stopped&&!media.ended);
   const canViz=()=>desktopVolume&&audioVizItem()&&vizMode!=="off"&&!media.paused;
   const disconnectViz=()=>{vizTap?.close();vizTap=null;vizCached=null;vizCachedAt=0;};
   const stopViz=()=>{if(vizFrame)cancelAnimationFrame(vizFrame);vizFrame=0;disconnectViz();vizCanvas.hidden=true;};
@@ -6262,14 +6261,14 @@
     const now=performance.now();if(vizPrefs.rotate){if(!vizNext)vizNext=now+15000;if(now>=vizNext){vizPrefs=vizApi.normalize({...vizPrefs,mode:vizApi.next(vizMode)});vizMode=vizPrefs.mode;write(vizPrefsKey,vizPrefs);write(vizKey,vizMode);const s=byId("audioVisualization");if(s)s.value=vizMode;vizNext=now+15000;}}
     if(!vizCached||now-vizCachedAt>=30){vizCached=vizTap.sample(vizPrefs,now);vizCachedAt=now;}return vizCached;
   }
-  const drawViz=()=>{vizFrame=0;if(!canViz()||document.hidden){vizCanvas.hidden=true;return;}const frame=sampleViz(),now=performance.now();vizCanvas.hidden=!frame;if(frame&&now-vizLastDraw>=30){vizLastDraw=now;vizApi.render(vizCanvas,frame,vizPrefs);}vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";vizFrame=requestAnimationFrame(drawViz);};
+  const drawViz=()=>{vizFrame=0;if(!canViz()||document.hidden){stopViz();return;}const frame=sampleViz(),now=performance.now();vizCanvas.hidden=!frame;if(frame&&now-vizLastDraw>=30){vizLastDraw=now;vizApi.render(vizCanvas,frame,vizPrefs);}vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";vizFrame=requestAnimationFrame(drawViz);};
   function syncViz(){
-    const mount=radioVizActive()?radioVizSlot:screen.querySelector(".audio-art");if(mount&&vizPanel.parentElement!==mount)mount.append(vizPanel);
+    const mount=screen.querySelector(".audio-art");if(mount&&vizPanel.parentElement!==mount)mount.append(vizPanel);
     vizPanel.hidden=!audioVizItem();vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";
-    if(!canViz()){stopViz();return;}
+    if(!canViz()||document.hidden){stopViz();return;}
     if(!document.hidden&&!vizFrame)vizFrame=requestAnimationFrame(drawViz);
   }
-  window.DKMetroAudioVisualiser=(action,p)=>{if(action==="settings")changeViz(p||{});const frame=vizPrefs.overlay&&canViz()?sampleViz():null;return {prefs:vizPrefs,frame};};
+  window.DKMetroAudioVisualiser=(action,p)=>{if(action==="settings")changeViz(p||{});return {prefs:vizPrefs,frame:null};};
   for(const name of ["play","playing","pause","ended","emptied","loadedmetadata"])media.addEventListener(name,()=>queueMicrotask(syncViz));
   document.addEventListener("visibilitychange",syncViz);
   window.addEventListener("pagehide",stopViz);
@@ -6330,7 +6329,7 @@
     const externalSelected=Boolean(externalAudioControl?.active());
     const separateAudio=Boolean(mkvAudio?.active());
     if(!separateAudio&&!externalSelected&&(volumePercent>100||replayGainFactor!==1||
-      ((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(effectiveVizMode()!=="off"&&(current()?.audio||radioVizActive())))&&current()&&!state.stopped))){
+      ((audioEffectsActive()||explicitStereo()||outputPrefs.mode==="surround"||(effectiveVizMode()!=="off"&&audioVizItem()))&&current()&&!state.stopped))){
       if(!ensureVolumeBoost()&&volumePercent>100)volumePercent=100;
     }
     syncAudioDelay();
@@ -6808,7 +6807,7 @@
     const vizSelect=document.createElement("select");vizSelect.id="audioVisualization";
     for(const [value,text] of vizApi.modes){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
     vizSelect.addEventListener("change",()=>{changeViz({mode:vizSelect.value});applyAudioSettings();});
-    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Shared music and radio visualiser. Click or use arrows to switch; right-click for settings. Frequency filters affect playback, not the original file.";
+    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Music visualiser (disabled for Radio TV). Click or use arrows to switch; right-click for settings. Frequency filters affect playback, not the original file.";
     section.append(frequencyLabel,frequencySelect,vizLabel,vizSelect,visualNote);
     const reset=document.createElement("button");reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset audio enhancements";
     const note=document.createElement("p");note.className="helper";note.textContent="Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.";

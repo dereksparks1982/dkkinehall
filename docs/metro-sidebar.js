@@ -85,7 +85,6 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const action=(label,fn)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.setAttribute("role","menuitem");x.onclick=()=>{close();fn();};menu.append(x);};
   if(t){
    const selection=faces.get(t.id)?.item?.selection,fav=window.DKExperimental?.favoriteLabel(selection,t.id,window.DKCollections);if(fav)action(fav,()=>window.DKExperimental.toggleTileFavorite(selection,t.id,window.DKCollections));
-   if(t.id==="showPlayer")action("Audio visualiser settings",()=>window.DKAudioVisualizers?.tileSettings());
    if(t.id==="dkNavLibrary"){action("Open Library",()=>b.click());if(selection)action("View displayed title",()=>openMedia(selection,t.id));}
    if(liveIDs.has(t.id))action(t.live===false?"Enable live tile":"Disable live tile",()=>{change(()=>{t.live=t.live===false;});if(t.live===false){if(t.id==="libraryLiveTV")stopPreview();clearFace(t.id);}else due.set(t.id,0);});
    if(!layout.locked&&!t.locked){
@@ -194,7 +193,10 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const b=byId.get("libraryLiveTV"),bridge=window.DKLibraryBridge,api=window.DKLiveTV;
   if(!liveActive()||shell.querySelector("main.dk-live-active")||tile("libraryLiveTV")?.live===false||!b||preview||previewPending||!bridge?.metroTVPreview||!api?.nextMetroTV)return;
   previewPending=true;const token=++previewEpoch;syncArrows("libraryLiveTV");
-  try{row=row||await api.nextMetroTV(previewPrevious);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;if(!row){previewDue=Date.now()+30000;return;}
+  try{const playing=await bridge.metroNowPlaying?.(true).catch(()=>null);
+   if(token!==previewEpoch||!liveActive())return;
+   if(playing?.radio&&!b.matches(":hover")&&!row){previewDue=Date.now()+2000;return;}
+   row=row||await api.nextMetroTV(previewPrevious);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;if(!row){previewDue=Date.now()+30000;return;}
    const grant=await bridge.metroTVPreview("start",row);if(token!==previewEpoch||!liveActive()||tile("libraryLiveTV")?.live===false)return;
    const video=document.createElement("video");video.className="dk-sidebar-live-video";video.muted=true;video.defaultMuted=true;video.playsInline=true;video.autoplay=true;video.tabIndex=-1;video.setAttribute("aria-hidden","true");
    const p={row,video,ready:false};preview=p;p.unhover=api.bindPreviewAudio?.(b,video,grant.token);

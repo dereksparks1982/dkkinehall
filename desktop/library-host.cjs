@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.154.2";
+const VERSION="1.154.3";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6510,7 +6510,7 @@ function install(originalWindow,originalPlayer){
     const port=await startNetworkProxy(),token=randomBytes(24).toString("hex"),channel=virtualTV.channels.find(c=>c.id===row.id);
     if(activePage!=="player"||!networkGrants.has(value.token))throw Error("Station changed");
     networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
-    const grant={token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:row.programme?.audioOnly?"http://127.0.0.1:"+port+"/media/"+token+".webm":"",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(channel),radioArtwork:radioWikiCached(channel)};
+    const grant={token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(channel),radioArtwork:radioWikiCached(channel)};
     try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});return true;}catch(e){dropTVGrant(token);throw e;}
   });
   const resumePrompted=new Set();let resumePromptOpen=false;
@@ -6643,7 +6643,7 @@ function install(originalWindow,originalPlayer){
       if(networkGrants.size>=256)throw Error("Network media queue is full");
       const port=await startNetworkProxy(),nextToken=randomBytes(24).toString("hex");
       networkGrants.set(nextToken,{virtual:row.url,virtualId:row.id,clients:new Set()});
-      const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",fastSrc:row.programme?.audioOnly?"http://127.0.0.1:"+port+"/media/"+nextToken+".webm":"",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(virtualTV.channels.find(c=>c.id===row.id)),radioArtwork:radioWikiCached(virtualTV.channels.find(c=>c.id===row.id))};
+      const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+nextToken+".webm",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(virtualTV.channels.find(c=>c.id===row.id)),radioArtwork:radioWikiCached(virtualTV.channels.find(c=>c.id===row.id))};
       try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}
       return {number:row.number,name:row.name};
     }
@@ -6694,7 +6694,7 @@ function install(originalWindow,originalPlayer){
             if(networkGrants.size>=256)throw Error("Network media queue is full");
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
-            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:row.radio&&!row.programme?.audioOnly?"":"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
+            return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
           })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }

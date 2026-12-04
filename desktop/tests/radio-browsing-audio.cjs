@@ -1,0 +1,13 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const {shouldSilencePlayer:silent}=require("../../docs/metro-media-preview.js");
+assert.equal(silent({radio:true,playing:true},false,false,false),false);
+assert.equal(silent({radio:true,playing:true},false,false,true),false);
+assert.equal(silent({radio:false,playing:true},true,false,false),true);
+assert.equal(silent({radio:false,playing:true},true,true,false),false);
+assert.equal(silent({radio:false,playing:true},true,false,true),false);
+const read=n=>fs.readFileSync(path.join(__dirname,"../../",n),"utf8");
+assert.doesNotMatch(read("docs/audio-visualizers.js"),/setInterval\(tick,100\)/);
+assert.doesNotMatch(read("docs/player.js"),/radioVizSlot/);
+assert.doesNotMatch(read("desktop/library-host.cjs"),/fastSrc:row\.programme\?\.audioOnly\?/);
+console.log("Radio browsing audio and visualiser policy: PASS");

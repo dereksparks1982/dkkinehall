@@ -52,3 +52,17 @@ const different=[{id:"small",x:0,y:0,w:1,h:1,color:"red"},{id:"big",x:2,y:0,w:2,
 assert(swapTilePositions(different[0],different[1],pack(different,6)));assert.equal(different[1].w,2);assert.equal(different[0].w,1);
 const unique=new Set();for(const r of pack(different,6,"small").values())for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){assert(x<6&&!unique.has(y*6+x));unique.add(y*6+x);}
 console.log("Direct tile swaps, size and colour retention, locked targets, persistence and unequal-size collision checks PASS");
+
+
+const {planTileDrop,layoutName,readNamedLayouts}=require("../experimental.js");
+const groups={theme:"app",density:"normal",groups:[{id:"a",name:"Media",tiles:[{id:"resume",size:"small",x:0,y:0,color:"#0078c6",live:true},{id:"dkNavLibrary",size:"small",x:1,y:0,color:"#123456",live:false}]},{id:"b",name:"TV",tiles:[{id:"tabMovies",size:"small",x:0,y:0,color:"#a20075",live:true}]},{id:"empty",name:"New section",tiles:[]}]};
+const pos=new Map(groups.groups.flatMap(g=>[...pack(g.tiles.map(t=>({...t,w:1,h:1})),6)])),widths=new Map(groups.groups.map(g=>[g.id,6])),unchanged=JSON.stringify(groups);
+const cross=planTileDrop(groups,"resume","b",0,0,pos,widths,"tabMovies");
+assert(cross);assert.equal(cross.layout.groups[0].tiles.length,1);assert.equal(cross.layout.groups[1].tiles.length,2);assert.equal(cross.positions.get("resume").group,"b");assert.equal(cross.positions.get("tabMovies").group,"b");assert.notDeepEqual(cross.positions.get("resume"),cross.positions.get("tabMovies"));
+assert.equal(JSON.stringify(groups),unchanged);
+const emptyDrop=planTileDrop(groups,"resume","empty",1,0,pos,widths);assert.equal(emptyDrop.positions.get("resume").group,"empty");assert.equal(emptyDrop.positions.get("resume").x,1);
+const swap=planTileDrop(groups,"resume","a",1,0,pos,widths,"dkNavLibrary");assert.equal(swap.positions.get("resume").x,1);assert.equal(swap.positions.get("dkNavLibrary").x,0);assert.equal(swap.layout.groups[0].tiles.find(t=>t.id==="dkNavLibrary").live,false);
+groups.groups[0].tiles[1].locked=true;assert.equal(planTileDrop(groups,"resume","a",1,0,pos,widths,"dkNavLibrary"),null);groups.groups[0].tiles[1].locked=false;
+const record={name:" My Cinema  Layout ",saved:emptyDrop.layout,fit:true,spacing:3,style:"all"};
+const names=readNamedLayouts(JSON.parse(JSON.stringify({"user-a":record,"bad":record})));assert.equal(Object.keys(names).length,1);assert.equal(names["user-a"].name,"My Cinema Layout");assert.equal(names["user-a"].saved.groups[2].tiles[0].id,"resume");assert.equal(names["user-a"].fit,true);assert.equal(names["user-a"].spacing,3);assert.equal(names["user-a"].style,"all");assert.equal(layoutName("  "),"");
+console.log("Cross-category moves, empty sections, stable swap, source immutability, locked targets and named layout persistence PASS");

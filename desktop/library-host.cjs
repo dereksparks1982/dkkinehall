@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.152.2";
+const VERSION="1.153.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1917,7 +1917,7 @@ function serveMetroPreview(req,res){
  if(!p||match?.[1]!==p.token||activePage!=="library"||!["GET","HEAD"].includes(req.method)||p.child){res.writeHead(404);return res.end();}
  const headers={"Content-Type":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"none"};
  if(req.method==="HEAD"){res.writeHead(200,headers);return res.end();}
- let child;try{child=spawn(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-threads","2","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",p.grant.src,"-map","0:v:0","-map","0:a:0?","-c:a","libopus","-b:a","64k","-ac","2","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-b:v","450k","-g","15","-t","105","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){res.writeHead(503);res.end();stopMetroPreview();return;}
+ let child;try{child=spawn(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-threads","2","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",p.grant.src,"-map","0:v:0","-map","0:a:0?","-c:a","libopus","-b:a","64k","-ac","2","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-b:v","450k","-g","15","-t","600","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){res.writeHead(503);res.end();stopMetroPreview();return;}
  p.child=child;p.response=res;res.writeHead(200,headers);child.stderr.resume();child.stdout.pipe(res);child.once("error",()=>{if(metroPreview===p)stopMetroPreview();});child.once("close",()=>{if(metroPreview===p)stopMetroPreview();});res.once("close",()=>{if(metroPreview===p)stopMetroPreview();});
 }
 function dropTVGrant(token){
@@ -6481,7 +6481,7 @@ function install(originalWindow,originalPlayer){
       if(epoch!==metroPreviewEpoch||activePage!=="library")throw Error("Preview cancelled");
       const port=await startNetworkProxy();if(epoch!==metroPreviewEpoch||activePage!=="library")throw Error("Preview cancelled");
       const token=randomBytes(24).toString("hex");
-      metroPreview={token,grant,child:null,response:null,timer:setTimeout(()=>{if(metroPreview?.token===token)stopMetroPreview();},115000)};
+      metroPreview={token,grant,child:null,response:null,timer:setTimeout(()=>{if(metroPreview?.token===token)stopMetroPreview();},610000)};
       const src=row.kind==="virtual"?grant.src+".webm":"http://127.0.0.1:"+port+"/metro-preview/"+token;grant=null;return {src,token};
     }finally{if(grant)dropTVGrant(grant.token);}
   });
@@ -6503,7 +6503,7 @@ function install(originalWindow,originalPlayer){
   });
   const resumePrompted=new Set();let resumePromptOpen=false;
   ipcMain.handle("dk-live-tv:resume-prompt",async(event,token,instance)=>{
-    if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual||resumePromptOpen)return false;
+    if(!onlyPlayer(event)||!(activePage==="player"||guidePlayerCompact)||!networkGrants.get(token)?.virtual||resumePromptOpen)return false;
     const p=virtualTV.currentProgramme(token);if(!p?.id||p.instance!==instance||p.estimated||!["movie","tv"].includes(p.kind)||resumePrompted.has(instance))return false;
     resumePrompted.add(instance);if(resumePrompted.size>200)resumePrompted.delete(resumePrompted.values().next().value);resumePromptOpen=true;
     try{const answer=await dialog.showMessageBox(home,{type:"question",buttons:["Add to Continue Watching","Not now"],defaultId:0,cancelId:1,message:"Add "+String(p.title||"this programme").slice(0,200)+" to Continue Watching?",detail:"Your viewing position will be saved so you can finish it later."});return answer.response===0;}finally{resumePromptOpen=false;}

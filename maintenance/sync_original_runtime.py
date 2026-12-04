@@ -156,6 +156,9 @@ def sync(root, codec_source=None):
                         if host.count(anchor) != 1:
                             raise RuntimeError("Original Chromium window identity marker not found")
                         host = host.replace(anchor, anchor + b"\n" + switch, 1)
+                    autoplay = b'app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");'
+                    if autoplay not in host:
+                        host = host.replace(switch, switch + b"\n" + autoplay, 1)
                     if b'dk-media-player-512.png' not in host:
                         raise RuntimeError("Approved Chromium window icon is not configured")
                     if (b'void win.loadFile(player);' not in host and
@@ -236,6 +239,7 @@ def sync(root, codec_source=None):
                 assert archive.extractfile("./" + PREFIX + name).read() == docs_map[name].read_bytes(), name
             host = archive.extractfile("./resources/app/main.cjs").read()
             assert b'app.commandLine.appendSwitch("class", "dk-kinehall");' in host
+            assert b'app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");' in host
             assert b'dk-media-player-512.png' in host
             assert b'library.html' in host
             assert b'library-host.cjs' in host

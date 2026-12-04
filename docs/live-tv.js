@@ -1050,7 +1050,7 @@ async function playMetroTV(row){if(!row||metroTuning)return;metroTuning=true;try
 function bindPreviewAudio(tile,video,token){
  const api=window.DKMetroMediaPreview;if(!api)return ()=>{};
  const owner={},unhover=api.hover(tile,video,owner,()=>bridge.metroTVPreview("audio",{token,on:true}),()=>bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{}));
- const untrack=api.liveTracker(video,()=>bridge.metroTVPreview("programme",{token}));
+ const untrack=api.liveTracker(video,()=>bridge.metroTVPreview("programme",{token}),null,()=>owner.isAuditioning?.()===true);
  return ()=>{unhover();untrack();};
 }
 window.DKLiveTV={open,close,syncTabs,metroRadioTile,playMetroRadio,nextMetroTV,metroTVFail,playMetroTV,bindPreviewAudio,isRadio:()=>active&&mode==="radio"};

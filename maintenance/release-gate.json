@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Fix out-of-scope virtualTV reference in the main-process WebM response callback; validate owned upstream content type and preserve MPEG-TS fallback. Callback fixtures passed; native acceptance pending.",
+  "reason": "Read-only hover-only resume previews, immediate eligible hover audio, 180-second observed live viewing prompt, extended preview lifetime and Library autoplay policy; native acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.152.2",
+  "development_version": "1.153.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

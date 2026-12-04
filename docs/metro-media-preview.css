@@ -12,3 +12,10 @@
 #dkExperimental .dk-metro-tile:has(.dk-player-live-frame) .dk-metro-copy{position:relative;z-index:2;background:#0008;padding:3px 5px}
 #dkCinemaSidebar #showPlayer:has(.dk-player-live-frame) .dk-sidebar-metro-glyph{opacity:0}
 .dk-metro-floating .dk-player-live-frame,.dk-sidebar-floating .dk-player-live-frame{display:none}
+
+/* A resume tile is artwork until its intentional hover stream is decoding. */
+.dk-resume-preview-video{opacity:0}
+.dk-resume-preview-playing>.dk-resume-preview-video{opacity:1;z-index:1}
+#dkExperimental .dk-resume-preview-playing>.dk-metro-copy{position:relative;z-index:2;background:#0008}
+#dkCinemaSidebar .dk-resume-preview-playing>.dk-sidebar-metro-glyph{opacity:0!important}
+#dkCinemaSidebar .dk-resume-preview-playing>.dk-resume-preview-video{z-index:1}

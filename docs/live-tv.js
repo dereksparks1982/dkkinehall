@@ -1091,7 +1091,14 @@ async function playMetroTV(row){
 }
 function bindPreviewAudio(tile,video,token){
  const api=window.DKMetroMediaPreview;if(!api)return ()=>{};
- const owner={},unhover=api.hover(tile,video,owner,()=>bridge.metroTVPreview("audio",{token,on:true}),()=>bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{}));
+ const owner={},unhover=api.hover(tile,video,owner,async current=>{
+  if(!current())return false;
+  if(video.readyState<2||video.paused){
+   await new Promise(resolve=>{let timer;const done=()=>{clearTimeout(timer);video.removeEventListener("playing",done);resolve();};video.addEventListener("playing",done,{once:true});timer=setTimeout(done,15000);});
+  }
+  if(!current()||video.paused||video.readyState<2)return false;
+  return bridge.metroTVPreview("audio",{token,on:true});
+ },()=>bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{}));
  const untrack=api.liveTracker(video,()=>bridge.metroTVPreview("programme",{token}),null,()=>owner.isAuditioning?.()===true);
  return ()=>{unhover();untrack();};
 }

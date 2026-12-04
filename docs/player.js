@@ -3205,6 +3205,7 @@
     status("Up Next cleared.", true);
   });
   const togglePlayback = () => {
+    metroPreviewPause=null;
     const item=current();if(!item)return;
     if(canOnDemand(item)&&!media.paused&&!state.stopped){void switchOnDemand(true);return;}
     if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else stopCurrent();return;}
@@ -10318,6 +10319,7 @@
       if(!item){respond({ok:false,error:"no-media"});return;}
       if(command==="play"){if(media.paused||media.ended||state.stopped)playCurrent();}
       else if(command==="pause"){
+        metroPreviewPause=null;
         if(!state.stopped){
           if(isStream(item)){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;}
           media.pause();updateButtons();
@@ -10370,6 +10372,21 @@
     publish();
   }
 
+  let metroPreviewPause=null;
+  // Only resume the exact media instance that this preview paused.
+  media.addEventListener("play",()=>{metroPreviewPause=null;});
+  window.DKMetroPreviewPause=on=>{
+    const item=current();
+    if(on){
+      if(metroPreviewPause)return true;
+      if(!item||state.stopped||media.paused||media.ended)return false;
+      metroPreviewPause={item,epoch:item.playbackEpoch,src:media.getAttribute("src")};
+      media.pause();updateButtons();return true;
+    }
+    const ticket=metroPreviewPause;metroPreviewPause=null;
+    if(!ticket||ticket.item!==item||ticket.epoch!==item?.playbackEpoch||ticket.src!==media.getAttribute("src")||state.stopped||media.ended||!media.paused)return false;
+    void media.play().catch(()=>{});updateButtons();return true;
+  };
   let librarySelectionChain=Promise.resolve();
   if(window.DKLibraryBridge?.internalPages)window.DKQueueLibraryItem=id=>{const work=librarySelectionChain.catch(()=>{}).then(()=>openFromLibrary(id,true));librarySelectionChain=work;return work;};
   // Read-only, on-demand snapshot from the existing player. No second decoder.

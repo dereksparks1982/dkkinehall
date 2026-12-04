@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.155.0";
+const VERSION="1.155.1";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1886,16 +1886,23 @@ function tvDecoder(){return path.join(app.getAppPath(),"bin","ffmpeg");}
 function tvInput(source){return ["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0?","-map","0:a:0?","-c","copy"];}
 // One muted, low-resolution preview, isolated from Player and recording state.
 let metroPreview=null,metroPreviewEpoch=0;
-let previewDuck=null,playerTileSilent=false,previewMuteBase=null;
-function syncPreviewMute(){
- if(!installedWindow()){previewMuteBase=null;return;}
- const contents=player.webContents,needed=!!previewDuck;
- if(previewMuteBase&&previewMuteBase.contents!==contents)previewMuteBase=null;
- if(needed){if(!previewMuteBase)previewMuteBase={contents,muted:contents.isAudioMuted()};contents.setAudioMuted(true);}
- else if(previewMuteBase){const old=previewMuteBase;previewMuteBase=null;try{if(!old.contents.isDestroyed())old.contents.setAudioMuted(old.muted);}catch(_){}}
+let previewDuck=null,previewPauseContents=null,previewPauseChain=Promise.resolve();
+function syncPreviewPause(){
+ const desired=!!previewDuck,contents=installedWindow()?player.webContents:null;
+ previewPauseChain=previewPauseChain.catch(()=>{}).then(async()=>{
+  if(previewPauseContents&&(!desired||previewPauseContents!==contents)){
+   const old=previewPauseContents;previewPauseContents=null;
+   if(!old.isDestroyed())await old.executeJavaScript("window.DKMetroPreviewPause?.(false) || false").catch(()=>{});
+  }
+  if(desired&&contents&&!contents.isDestroyed()&&previewPauseContents!==contents){
+   const paused=await contents.executeJavaScript("window.DKMetroPreviewPause?.(true) || false").catch(()=>false);
+   if(paused)previewPauseContents=contents;
+  }
+ });
+ return previewPauseChain;
 }
-function previewAudio(p,on){if(!p)return false;if(on)previewDuck=p;else if(previewDuck===p)previewDuck=null;syncPreviewMute();return true;}
-function setPlayerTileSilent(){playerTileSilent=false;syncPreviewMute();}
+function previewAudio(p,on){if(!p)return false;if(on)previewDuck=p;else if(previewDuck===p)previewDuck=null;return syncPreviewPause().then(()=>true);}
+function setPlayerTileSilent(){}
 const metroTileGrants=new Map();
 function closeMetroTile(token){const p=metroTileGrants.get(token);if(!p)return false;metroTileGrants.delete(token);previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGTERM");}catch(_){}p.response?.destroy();if(p.grant)dropTVGrant(p.grant.token);return true;}
 function serveMetroTile(req,res){

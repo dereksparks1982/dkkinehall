@@ -2308,11 +2308,8 @@ html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[aria-expanded="
 .screen>.volume-overlay{z-index:80!important;top:12px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-7px)!important;padding:8px 11px;min-width:0;width:max-content;max-width:44%;box-sizing:border-box;background:#101a2cef;border:1px solid #f5f7fb;border-radius:8px;color:#fff;font-size:clamp(14px,1.15vw,18px);font-weight:700;line-height:1.3;letter-spacing:normal;text-shadow:none;box-shadow:none;pointer-events:none}
 .screen>.volume-overlay.visible{opacity:1;transform:translateX(-50%)!important}
 
-/* Cursor stage is independent of the existing seek/transport hide stage. */
+/* Cinematic idle hides the cursor and the complete seek/transport overlay. */
 html.dk-standalone body.dk-cinematic-cursor-hidden,html.dk-standalone body.dk-cinematic-cursor-hidden *{cursor:none!important}
 @media(prefers-reduced-motion:reduce){.screen>.controls{transition:none!important}}
 
-/* Paused video hides only the seek row; transport and Metro actions stay accessible. */
-html.dk-standalone .screen .controls>.seek-row{transition:opacity .18s ease,visibility .18s ease}
-html.dk-standalone .screen.dk-paused-seek-hidden .controls>.seek-row{opacity:0;visibility:hidden;pointer-events:none}
-@media(prefers-reduced-motion:reduce){html.dk-standalone .screen .controls>.seek-row{transition:none!important}}
+/* Paused and playing video share .screen.ui-hidden > .controls; app bars are separate. */

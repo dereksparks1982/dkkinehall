@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.145.0:** Paused video now hides the cursor, seek bar and all transport controls together, keeping the top and bottom Metro app bars visible. Mouse or keyboard activity restores the overlay without changing the paused layout. Existing configurable idle delay (six-second default), playback-only cinematic menu collapse, audio/radio behavior and appearance are retained. Native visual acceptance pending.
+
 - **1.144.0:** Live TV hybrid video/guide view uses the existing native player surface and audio, not a second decoder. Tune from a live tile or Watch Live; browse guide while watching, expand to Full Player, stop or locate the tuned channel. Gold tuned-channel highlight is independent of white guide selection; confirmed playback displays PLAYING. Radio remains guide-only. Sidebar TV preview is suspended while the guide is open. Native Electron geometry, tuner and playback acceptance pending.
 
 - **1.143.0:** Metro Obsidian replaces Golden Metro across app workspaces, using the original charcoal palette and subtle angular CSS shapes. Category headings have plain white text, no grey boxes. Home and sidebar live tiles expose Favorites stars and centered previous/next controls; movie/episode library stars sit above the full-card open button. Stars use the existing favorites store; no saved favorites are reset. Actual video remains black-letterboxed. Native visual and input acceptance pending.

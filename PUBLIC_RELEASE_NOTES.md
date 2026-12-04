@@ -1,3 +1,7 @@
+## 1.145.0: Complete paused-player auto-hide
+
+- Hide the entire seek and transport overlay together while paused; keep main Metro app bars visible. Restore on input, preserve existing delay preferences and playing-video behavior. Native visual acceptance pending.
+
 ## 1.132.0: DK Media Window and independent live tiles
 
 - Public application name is now DK Media Window, formerly DK Kinehall; the approved gold icon, Windows workspace, existing installation/executable, repository, application IDs and data remain compatible. Each rotating tile owns an independent timer: most 24–48 seconds, Discover 35–60 seconds, Continue Watching 10 seconds in shelf order, live television 90 seconds of playback, Player snapshots 4 seconds. Small previous/next controls appear on hover or keyboard focus, with bounded history and no layout changes. Live TV can revisit recent channels; Player remains a live snapshot rather than a slideshow.

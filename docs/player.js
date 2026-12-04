@@ -5370,8 +5370,8 @@
     Boolean(document.querySelector("dialog[open]"))||document.body.classList.contains("dk-metro-more-open")||document.body.classList.contains("dk-metro-queue-open")||
     (keyboardControlFocus&&document.activeElement?.matches("button,summary,input,select,textarea,a[href]"));
   const clearCinemaTimers=()=>{clearTimeout(hideControlsTimer);clearTimeout(cursorIdleTimer);clearTimeout(cinemaMenuTimer);};
-  const restoreCinemaLayers=()=>{screen.classList.remove("ui-hidden","cursor-hidden","dk-paused-seek-hidden");document.body.classList.remove("dk-cinematic-cursor-hidden","dk-cinematic-menus-hidden");};
-  const cinemaStage=()=>{if(!idleEligible()||idleBlocked()){keepControlsVisible();return;}screen.classList.add("cursor-hidden");document.body.classList.add("dk-cinematic-cursor-hidden");if(media.paused){screen.classList.add("dk-paused-seek-hidden");}else{screen.classList.add("ui-hidden");document.body.classList.add("dk-cinematic-menus-hidden");}};
+  const restoreCinemaLayers=()=>{screen.classList.remove("ui-hidden","cursor-hidden");document.body.classList.remove("dk-cinematic-cursor-hidden","dk-cinematic-menus-hidden");};
+  const cinemaStage=()=>{if(!idleEligible()||idleBlocked()){keepControlsVisible();return;}screen.classList.add("cursor-hidden");document.body.classList.add("dk-cinematic-cursor-hidden");screen.classList.add("ui-hidden");document.body.classList.toggle("dk-cinematic-menus-hidden",!media.paused);};
   const revealControls = () => {
     screen.classList.remove("ui-hidden");
     clearTimeout(hideControlsTimer);
@@ -5450,7 +5450,7 @@
     function syncCinematicSettings(){enabledInput.checked=cinematic.enabled;for(const {key,choice} of fields)choice.value=String(cinematic[key]);}
     enabledInput.addEventListener("change",()=>{cinematic.enabled=enabledInput.checked;write(cinematicKey,cinematic);revealControls();});
     const reset=document.createElement("button");reset.type="button";reset.className="btn small";reset.textContent="Restore 6-second default";reset.addEventListener("click",()=>{cinematic={...cinematicDefaults};write(cinematicKey,cinematic);syncCinematicSettings();revealControls();});section.append(reset);
-    const note=document.createElement("p");note.className="helper";note.textContent="While playing video, hide cursor, seek bar, controls and menus together. While paused, hide only the cursor and seek bar. Mouse movement or a key restores everything. Radio, audio-only media and open menus stay visible.";section.append(note);
+    const note=document.createElement("p");note.className="helper";note.textContent="While playing video, hide cursor, seek bar, controls and menus together. While paused, hide the cursor, seek bar and all playback buttons, but keep the main app bars visible. Mouse movement or a key restores everything. Radio, audio-only media and open menus stay visible.";section.append(note);
     byId("playerSettingsPanel").append(section);syncCinematicSettings();
     const releaseControl=event=>{
       if(controlPointer!==event.pointerId)return;

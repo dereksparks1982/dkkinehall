@@ -83,7 +83,7 @@
   // The mounted Home needs no header; section creation is in its existing context menu.
   if(!mount){const header=el("header","dk-metro-head");btn(header,"Close",()=>dlg.close());dlg.append(header);}
   const grid=el("div","dk-metro-grid"),status=el("div","dk-metro-status");status.setAttribute("role","status");
-  dlg.append(grid,status);(mount||document.body).append(dlg);
+  const toolbar=el("div","dk-metro-layout-tools");const editButton=btn(toolbar,"Edit layout",()=>setEditing(!editing)),undoButton=btn(toolbar,"Undo",()=>undoLast()),resetButton=btn(toolbar,"Reset Home Layout",resetLayout);dlg.append(toolbar,grid,status);(mount||document.body).append(dlg);
   const groupNodes=new Map(),nodes=new Map(),media=new Map(),urls=new Map(),pending=new Set(),tokens=new Map(),undo=[],tileDue=new Map(),tileHistory=new Map();
   const rotatingTiles=new Set(["tabMovies","tabTV","dkNavWatch","dkNavCollections","discover","resume","next","libraryRadio","dkNavLibrary"]);
   const arm=id=>tileDue.set(id,Date.now()+intervalFor(id));
@@ -97,8 +97,10 @@
    if(id==="libraryLiveTV"){if(tvStarting)return;if(dir<0&&tvCursor<=0)return;const position=tvCursor+dir,known=tvHistory[position];stopTVPreview();void startTVPreview(known||null,known?position:null);return;}
    const h=tileHistory.get(id),i=(h?.index??-1)+dir;if(h&&i>=0&&i<h.items.length){h.index=i;publishMedia(id,h.items[i],false);arm(id);return;}
    if(dir>0)void refreshOne(tile,true);
-  }let disposed=false,drag=null,suppress=0,cols=6,groupCount=1,cell=60,columnStep=66,gap=6,priority=layout.priority||null,menu=null,mediaTimer=null,menuCleanup=null,rotating=false;
+  }let editing=false,disposed=false,drag=null,suppress=0,cols=6,groupCount=1,cell=60,columnStep=66,gap=6,priority=layout.priority||null,menu=null,mediaTimer=null,menuCleanup=null,rotating=false;
   const save=()=>{layout.priority=priority;try{localStorage.setItem(key,JSON.stringify(layout));}catch(_){status.textContent="Layout could not be saved.";}};const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>30)undo.shift();};
+  function setEditing(value){if(drag)endPointer(null,true);editing=value;dlg.classList.toggle("dk-metro-editing",editing);editButton.textContent=editing?"Done":"Edit layout";editButton.setAttribute("aria-pressed",String(editing));undoButton.hidden=!editing;resetButton.hidden=!editing;}
+  function resetLayout(){if(!confirm("Restore all Home tiles to their original layout, sizes and colours?"))return;if(drag)endPointer(null,true);snapshot();layout=defaults();priority=null;seedMissing();save();paint();grid.scrollTop=0;}
   const tiles=()=>layout.groups.flatMap(g=>g.tiles).filter(t=>byId.has(t.id));
   const dimensions=t=>{const a=sizes[t.size]||sizes.medium;return {...t,w:t.w||a[0],h:t.h||a[1]};};
   const clearArt=id=>{if(urls.has(id))URL.revokeObjectURL(urls.get(id));urls.delete(id);};
@@ -108,7 +110,7 @@
   function seedMissing(){for(const g of layout.groups){const packed=pack(g.tiles.map(dimensions),Math.max(6,g.columns||6),priority);for(const tile of g.tiles){const r=packed.get(tile.id);if(!Number.isFinite(tile.x)||!Number.isFinite(tile.y)){tile.x=r.x;tile.y=r.y;}}}}
   function metrics(){if(drag?.moved)return;const width=Math.max(1,(grid.clientWidth||dlg.clientWidth||900)-12),count=width>=1650?3:width>=820?2:1;cols=6;groupCount=count;columnStep=((width-(count-1)*38)/count+gap)/cols;cell=Math.max(54,Math.min(110,Math.floor(columnStep-gap)));grid.style.setProperty("--groups",String(count));grid.style.setProperty("--cols","6");grid.style.setProperty("--unit",cell+"px");}
   function current(active=priority){const out=new Map();for(const g of layout.groups)for(const [id,r] of pack(g.tiles.map(dimensions),groupCols(g),active))out.set(id,r);return out;}
-  function reflow(active=priority){metrics();for(const g of layout.groups){const sub=groupNodes.get(g.id),n=groupCols(g);if(!sub)continue;if(n>6){sub.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;sub.style.width=trackWidth(n);}else{sub.style.removeProperty("grid-template-columns");sub.style.removeProperty("width");}}const p=current(active);for(const [id,r] of p){const n=nodes.get(id);if(!n)continue;n.style.gridColumn=(r.x+1)+" / span "+r.w;n.style.gridRow=(r.y+1)+" / span "+r.h;n.dataset.compact=String(r.w===1||r.h===1);}return p;}
+  function reflow(active=priority){const animate=editing&&drag?.moved&&!matchMedia("(prefers-reduced-motion: reduce)").matches;const before=animate?new Map([...nodes].filter(([id])=>id!==drag.id).map(([id,n])=>[id,n.getBoundingClientRect()])):null;metrics();for(const g of layout.groups){const sub=groupNodes.get(g.id),n=groupCols(g);if(!sub)continue;if(n>6){sub.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`;sub.style.width=trackWidth(n);}else{sub.style.removeProperty("grid-template-columns");sub.style.removeProperty("width");}}const p=current(active);for(const [id,r] of p){const n=nodes.get(id);if(!n)continue;n.style.gridColumn=(r.x+1)+" / span "+r.w;n.style.gridRow=(r.y+1)+" / span "+r.h;n.dataset.compact=String(r.w===1||r.h===1);}if(before)for(const [id,a] of before){const n=nodes.get(id),b=n.getBoundingClientRect();if(Math.abs(a.left-b.left)+Math.abs(a.top-b.top)>1){n.getAnimations().filter(x=>x.id==="metro-move").forEach(x=>x.cancel());const animation=n.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:"none"}],{duration:145,easing:"ease-out"});animation.id="metro-move";}}return p;}
   function closeMenu(){menuCleanup?.();menuCleanup=null;menu?.remove();menu=null;}
   function sectionName(title,value,apply){
    const editor=el("dialog","dk-metro-section-editor"),form=el("form"),heading=el("h2","",title),input=el("input");
@@ -134,11 +136,12 @@
     action(tile.locked?"Unlock tile":"Lock tile",()=>{snapshot();tile.locked=!tile.locked;save();paint();});
     action("Reset tile size",()=>{snapshot();delete tile.w;delete tile.h;tile.size=spec.size;priority=tile.id;save();reflow();});
     action("Reset tile position",()=>{snapshot();const group=defaults().groups.find(g=>g.tiles.some(t=>t.id===tile.id)),d=group&&pack(group.tiles.map(dimensions),6).get(tile.id);if(d){tile.x=d.x;tile.y=d.y;}else{delete tile.x;delete tile.y;}priority=tile.id;seedMissing();save();reflow();});
+    action("Reset tile",()=>{snapshot();const original=defaults().groups.find(g=>g.tiles.some(t=>t.id===tile.id));const target=layout.groups.find(g=>g.id===original?.id)||groupFor(tile.id);if(target!==groupFor(tile.id))moveTiles(layout,[tile.id],target.id);for(const k of Object.keys(tile))delete tile[k];Object.assign(tile,makeTile(spec.id));priority=null;seedMissing();save();paint();});
     action("Reset tile colour",()=>{snapshot();tile.color=spec.color;save();paint();});for(const g of layout.groups.filter(g=>g!==groupFor(tile.id)))action("Move to "+g.name,()=>{snapshot();moveTiles(layout,[tile.id],g.id);delete tile.x;delete tile.y;priority=tile.id;seedMissing();save();paint();});
     action("Unpin tile",()=>{snapshot();for(const g of layout.groups)g.tiles=g.tiles.filter(t=>t.id!==tile.id);save();paint();});
    }else{
     action("Undo layout change",undoLast);const group=e.target.closest(".dk-metro-group")?.dataset.group;if(group){const g=layout.groups.find(x=>x.id===group);if(g){action("Rename section",()=>{sectionName("Rename section",g.name,name=>{snapshot();g.name=name;save();paint();});});if(layout.groups.length>1)action("Remove section",()=>removeGroup(g));}}action("Add section",newGroup);
-    action("Restore default layout",()=>{if(confirm("Restore default Windows tiles?")){snapshot();layout=defaults();priority=null;seedMissing();save();paint();}});
+    action(editing?"Done editing":"Edit layout",()=>setEditing(!editing));action("Reset Home Layout",resetLayout);
     const pinned=new Set(tiles().map(t=>t.id));for(const spec of catalog.filter(t=>!pinned.has(t.id)))action("Pin "+spec.label,()=>{snapshot();layout.groups[0].tiles.push(makeTile(spec.id));seedMissing();save();paint();});
     for(const theme of ["app","charcoal","blue","violet","green"])action("Background: "+theme,()=>{snapshot();layout.theme=theme;save();paint();});
    }
@@ -146,7 +149,7 @@
    const outside=event=>{if(!menu?.contains(event.target))closeMenu();};document.addEventListener("pointerdown",outside,true);menuCleanup=()=>document.removeEventListener("pointerdown",outside,true);
   }
   function undoLast(){if(!undo.length)return;layout=normalize(JSON.parse(undo.pop()));priority=layout.priority||null;save();paint();}
-  function launchTile(id,displayed=true){if(id==="dkNavLibrary"||id==="showPlayer"){if(!mount)dlg.close();launch(id);return;}if(displayed&&id==="libraryLiveTV"&&tvPreview?.ready){const row=tvPreview.row;stopTVPreview();void window.DKLiveTV?.playMetroTV(row);return;}if(displayed&&media.has(id)){openMedia(media.get(id).selection);return;}if(["discover","resume","next"].includes(id)){launch("dkNavLibrary");return;}if(!mount)dlg.close();launch(id);}
+  function launchTile(id,displayed=true){if(id==="dkNavLibrary"||id==="showPlayer"){if(!mount)dlg.close();launch(id);return;}if(displayed&&id==="libraryLiveTV"&&tvPreview?.ready){const row=tvPreview.row;stopTVPreview();void window.DKLiveTV?.playMetroTV(row);return;}if(displayed&&media.has(id)){openMedia(media.get(id).selection,id);return;}if(["discover","resume","next"].includes(id)){launch("dkNavLibrary");return;}if(!mount)dlg.close();launch(id);}
   function live(){const data=getLive()||{};for(const [id,n] of nodes){const l=n.querySelector(".dk-exp-live");if(!l||media.has(id))continue;l.textContent=String(data[id]||"");if(id==="dkSidebarServer")n.dataset.serverState=String(data[id]||"unknown").toLowerCase();}}
   async function applyMediaAction(tile,selection,command){
    try{if(!await mediaAction(command,selection))return;if(disposed)return;
@@ -189,30 +192,33 @@
   }
   const tvVisibility=()=>{if(document.hidden)stopTVPreview();else previewRetry(250);};document.addEventListener("visibilitychange",tvVisibility);
   function startPointer(e,tile,node){
-   if(e.button!==0||tile.locked||drag||e.target.closest(".dk-metro-menu,.dk-tile-arrows"))return;
+   if(!editing||e.button!==0||tile.locked||drag||e.target.closest(".dk-metro-menu,.dk-tile-arrows"))return;
    const resize=e.target.closest(".dk-metro-grip"),positions=current(),r=positions.get(tile.id);if(!r)return;const group=groupFor(tile.id);
-   drag={id:tile.id,tile,node,pointer:e.pointerId,resize:!!resize,rect:r,group,startX:e.clientX,startY:e.clientY,old:{...tile},oldPriority:priority,oldColumns:group.columns,initialPositions:positions,originalTiles:group.tiles.map(t=>({t,old:{...t}})),expanded:false,scrollY:grid.scrollTop,moved:false};node.setPointerCapture(e.pointerId);
+   drag={id:tile.id,tile,node,pointer:e.pointerId,resize:!!resize,rect:r,group,startX:e.clientX,startY:e.clientY,old:{...tile},oldPriority:priority,oldColumns:group.columns,initialPositions:positions,originalTiles:group.tiles.map(t=>({t,old:{...t}})),expanded:false,scrollY:grid.scrollTop,moved:false,frame:0,ghost:null,lastCell:"",bounds:node.getBoundingClientRect()};node.setPointerCapture(e.pointerId);
   }
   function movePointer(e){
    if(!drag||e.pointerId!==drag.pointer)return;
    const d=drag,scale=grid.getBoundingClientRect().width/(grid.offsetWidth||1)||1,dx=(e.clientX-d.startX)/scale,dy=(e.clientY-d.startY)/scale+grid.scrollTop-d.scrollY;
    if(!d.moved&&Math.hypot(dx,dy)<6)return;
-   if(!d.moved){d.moved=true;snapshot();d.node.classList.add("dk-metro-dragging");}
-   e.preventDefault();const deltaX=Math.round(dx/columnStep),deltaY=Math.round(dy/(cell+gap));priority=d.id;
+   if(!d.moved){d.moved=true;snapshot();d.node.classList.add("dk-metro-dragging");if(!d.resize){const ghost=d.node.cloneNode(true);ghost.querySelectorAll("video").forEach(v=>v.remove());ghost.classList.add("dk-metro-floating");ghost.setAttribute("aria-hidden","true");ghost.tabIndex=-1;Object.assign(ghost.style,{position:"fixed",left:d.bounds.left+"px",top:d.bounds.top+"px",width:d.bounds.width+"px",height:d.bounds.height+"px",margin:"0",pointerEvents:"none",zIndex:"10000"});dlg.append(ghost);d.ghost=ghost;}}
+   e.preventDefault();if(d.ghost)d.ghost.style.transform=`translate3d(${e.clientX-d.startX}px,${e.clientY-d.startY}px,0)`;d.latest={dx,dy};if(!d.frame)d.frame=requestAnimationFrame(()=>{d.frame=0;if(drag===d)applyPointer(d);});
+  }
+  function applyPointer(d){const {dx,dy}=d.latest;const deltaX=Math.round(dx/columnStep),deltaY=Math.round(dy/(cell+gap));priority=d.id;
    const limit=groupLimit(d.group),x=d.resize?d.rect.x:Math.max(0,Math.min(limit-d.rect.w,d.rect.x+deltaX)),w=d.resize?Math.max(1,Math.min(limit-x,d.rect.w+deltaX)):d.rect.w;
+   const wantedY=Math.max(0,Math.min(200,d.rect.y+deltaY)),wantedH=Math.max(1,Math.min(12,d.rect.h+deltaY));const cellKey=[x,w,wantedY,wantedH].join(":");if(cellKey===d.lastCell)return;d.lastCell=cellKey;
    const needed=Math.max(6,d.oldColumns||6,x+w);
    if(needed>6&&!d.expanded){d.expanded=true;for(const {t} of d.originalTiles){const p=d.initialPositions.get(t.id);if(p){t.x=p.x;t.y=p.y;}}}
    if(d.expanded){if(needed>6)d.group.columns=needed;else delete d.group.columns;}
    if(d.resize){d.tile.x=x;d.tile.y=d.rect.y;d.tile.w=w;d.tile.h=Math.max(1,Math.min(12,d.rect.h+deltaY));}
-   else{d.tile.x=x;d.tile.y=Math.max(0,Math.min(200,d.rect.y+deltaY));}
+   else{d.tile.x=x;d.tile.y=wantedY;}
    reflow(d.id);
   }
-  function endPointer(e,cancel=false){if(!drag||e&&e.pointerId!==drag.pointer)return;const d=drag;drag=null;d.node.classList.remove("dk-metro-dragging");if(d.node.hasPointerCapture(d.pointer))d.node.releasePointerCapture(d.pointer);if(d.resize)suppress=Date.now()+350;if(d.moved){suppress=Date.now()+350;if(cancel){for(const {t,old} of d.originalTiles){Object.assign(t,old);for(const k of ["x","y","w","h"])if(!(k in old))delete t[k];}if(d.oldColumns===undefined)delete d.group.columns;else d.group.columns=d.oldColumns;priority=d.oldPriority;undo.pop();}else{const dest=!d.resize&&e&&document.elementFromPoint(e.clientX,e.clientY)?.closest(".dk-metro-group");if(dest&&dest.dataset.group!==d.group.id){const target=groupNodes.get(dest.dataset.group),bounds=target.getBoundingClientRect(),scale=bounds.width/(target.offsetWidth||1)||1;moveTiles(layout,[d.id],dest.dataset.group);const targetGroup=groupFor(d.id),targetWidth=groupCols(targetGroup);d.tile.x=Math.max(0,Math.min(Math.max(0,targetWidth-d.rect.w),Math.floor((e.clientX-bounds.left)/scale/columnStep)));d.tile.y=Math.max(0,Math.min(200,Math.floor((e.clientY-bounds.top)/scale/(cell+gap))));save();paint();return;}save();}reflow();}}
+  function endPointer(e,cancel=false){if(!drag||e&&e.pointerId!==drag.pointer)return;const d=drag;if(d.frame){cancelAnimationFrame(d.frame);d.frame=0;if(!cancel&&d.latest)applyPointer(d);}d.ghost?.remove();drag=null;d.node.classList.remove("dk-metro-dragging");if(d.node.hasPointerCapture(d.pointer))d.node.releasePointerCapture(d.pointer);if(d.resize)suppress=Date.now()+350;if(d.moved){suppress=Date.now()+350;if(cancel){for(const {t,old} of d.originalTiles){Object.assign(t,old);for(const k of ["x","y","w","h"])if(!(k in old))delete t[k];}if(d.oldColumns===undefined)delete d.group.columns;else d.group.columns=d.oldColumns;priority=d.oldPriority;undo.pop();}else{const dest=!d.resize&&e&&document.elementFromPoint(e.clientX,e.clientY)?.closest(".dk-metro-group");if(dest&&dest.dataset.group!==d.group.id){const target=groupNodes.get(dest.dataset.group),bounds=target.getBoundingClientRect(),scale=bounds.width/(target.offsetWidth||1)||1;moveTiles(layout,[d.id],dest.dataset.group);const targetGroup=groupFor(d.id),targetWidth=groupCols(targetGroup);d.tile.x=Math.max(0,Math.min(Math.max(0,targetWidth-d.rect.w),Math.floor((e.clientX-bounds.left)/scale/columnStep)));d.tile.y=Math.max(0,Math.min(200,Math.floor((e.clientY-bounds.top)/scale/(cell+gap))));save();paint();return;}const placed=current(d.id);for(const t of d.group.tiles){const r=placed.get(t.id);if(r){t.x=r.x;t.y=r.y;}}priority=null;save();}reflow();}}
   function paint(){
    stopTVPreview();closeMenu();dlg.dataset.theme=layout.theme;grid.replaceChildren();nodes.clear();groupNodes.clear();
    const ids=new Set(tiles().map(t=>t.id));for(const id of new Set([...media.keys(),...pending,...tileDue.keys()]))if(!ids.has(id)||!tiles().find(t=>t.id===id)?.live){media.delete(id);tileHistory.delete(id);tileDue.delete(id);pending.delete(id);clearArt(id);tokens.set(id,(tokens.get(id)||0)+1);}
    for(const group of layout.groups){const section=el("section","dk-metro-group");section.dataset.group=group.id;const heading=el("h2","dk-metro-group-name");const label=btn(heading,group.name,e=>{e.stopPropagation();menuAt(e,null);},"dk-metro-section-label");label.title="Edit section: "+group.name;label.setAttribute("aria-haspopup","menu");section.append(heading);const sub=el("div","dk-metro-group-grid");section.append(sub);grid.append(section);groupNodes.set(group.id,sub);for(const tile of group.tiles){
-    const spec=byId.get(tile.id),node=btn(sub,"",e=>{if(Date.now()<suppress&&e.detail!==0)return;if(e.target.closest(".dk-metro-grip,.dk-tile-arrows"))return;launchTile(tile.id,true);},"dk-exp-tile dk-metro-tile");nodes.set(tile.id,node);node.dataset.tile=tile.id;node.style.setProperty("--tile",tile.color);node.style.setProperty("--metro-role",tile.color);node.title=spec.label;node.setAttribute("aria-label",spec.label);node.draggable=false;
+    const spec=byId.get(tile.id),node=btn(sub,"",e=>{if(editing||Date.now()<suppress&&e.detail!==0)return;if(e.target.closest(".dk-metro-grip,.dk-tile-arrows"))return;launchTile(tile.id,true);},"dk-exp-tile dk-metro-tile");nodes.set(tile.id,node);node.dataset.tile=tile.id;node.style.setProperty("--tile",tile.color);node.style.setProperty("--metro-role",tile.color);node.title=spec.label;node.setAttribute("aria-label",spec.label);node.draggable=false;
     const icon=el("span","dk-exp-icon"),ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d",glyphs[tile.id]||glyphs.showPlayer);path.setAttribute("fill","currentColor");path.setAttribute("fill-rule","evenodd");svg.append(path);icon.append(svg);
     const copy=el("span","dk-metro-copy");copy.append(el("span","dk-exp-label",spec.label),el("span","dk-exp-live"));node.append(icon,copy);
     if(tile.live&&(rotatingTiles.has(tile.id)||tile.id==="libraryLiveTV")){const controls=el("span","dk-tile-arrows");for(const [dir,cls,label,glyph] of [[-1,"dk-tile-prev","Previous title or channel","‹"],[1,"dk-tile-next","Next title or channel","›"]]){const arrow=el("span","dk-tile-arrow "+cls,glyph);arrow.title=label;arrow.setAttribute("aria-hidden","true");arrow.addEventListener("pointerdown",e=>e.stopPropagation());arrow.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();stepTile(tile,dir);});controls.append(arrow);}node.append(controls);node.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();e.stopPropagation();stepTile(tile,e.key==="ArrowLeft"?-1:1);}});}
@@ -224,10 +230,10 @@
    reflow();live();previewRetry(400);
   }
   dlg.oncontextmenu=e=>{e.preventDefault();menuAt(e,null);};
-  const keyboard=e=>{if(e.key==="Escape"){if(drag)endPointer(null,true);else closeMenu();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!document.querySelector("dialog[open]:not(#dkExperimental)")){e.preventDefault();undoLast();}};
+  const keyboard=e=>{if(e.key==="Escape"){if(drag)endPointer(null,true);else closeMenu();}if(editing&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&!document.querySelector("dialog[open]:not(#dkExperimental)")){e.preventDefault();undoLast();}};
   document.addEventListener("keydown",keyboard);const observer=new ResizeObserver(()=>{if(!drag)reflow();});observer.observe(dlg);
-  const timer=setInterval(live,1000);const playerTimer=setInterval(()=>{const t=tiles().find(x=>x.id==="showPlayer");if(t)void refreshOne(t);},4000);mediaTimer=setInterval(rotate,500);
-  dlg.dkDispose=()=>{if(disposed)return;disposed=true;stopTVPreview();document.removeEventListener("visibilitychange",tvVisibility);clearInterval(timer);clearInterval(playerTimer);clearInterval(mediaTimer);observer.disconnect();document.removeEventListener("keydown",keyboard);closeMenu();for(const id of urls.keys())clearArt(id);dlg.remove();onClose();};
+  setEditing(false);const timer=setInterval(live,1000);const playerTimer=setInterval(()=>{const t=tiles().find(x=>x.id==="showPlayer");if(t)void refreshOne(t);},4000);mediaTimer=setInterval(rotate,500);
+  dlg.dkDispose=()=>{if(disposed)return;if(drag)endPointer(null,true);disposed=true;stopTVPreview();document.removeEventListener("visibilitychange",tvVisibility);clearInterval(timer);clearInterval(playerTimer);clearInterval(mediaTimer);observer.disconnect();document.removeEventListener("keydown",keyboard);closeMenu();for(const id of urls.keys())clearArt(id);dlg.remove();onClose();};
   if(!mount)dlg.addEventListener("close",dlg.dkDispose,{once:true});
   seedMissing();paint();save();if(!mount)dlg.showModal();rotate();const firstPlayer=tiles().find(t=>t.id==="showPlayer");if(firstPlayer)void refreshOne(firstPlayer);
  }

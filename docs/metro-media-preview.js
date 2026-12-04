@@ -42,7 +42,7 @@ function liveTracker(video,getProgramme,ask=null,eligible=()=>!document.hidden){
 }
 let audible=null;
 function previewMenuOpen(){return !!document.querySelector?.(".dk-sidebar-tile-menu,.dk-metro-menu,dialog[open]:not(#dkExperimental)");}
-function shouldSilencePlayer(data,isVideo,hovering,menuOpen){return !!(isVideo&&!data?.radio&&data?.playing&&!hovering&&!menuOpen);}
+function shouldSilencePlayer(){return false;}
 function releaseAudition(){audible?.leave();setPlayerGate(false);}
 function hover(tile,video,owner,activate,release){
  let closed=false,wanted=false,epoch=0,active=false,queue=Promise.resolve();
@@ -126,8 +126,7 @@ function attach(tile,id,item){
   }
   if(!g?.token||!g.src||!current()){await closeGrant(g?.token);return false;}
   s.token=g.token;
-  const audio=await bridge().metroTileMedia("audio",{token:s.token,on:true});
-  if(!current()||!audio){await release();return false;}
+  if(!current()){await release();return false;}
   if(id==="resume"){
    tile.prepend(video);video.preload="auto";
    startupTimer=setTimeout(()=>{if(current()&&!tile.classList.contains("dk-resume-preview-playing")){console.warn("[DK Media Window] Resume preview timed out");s.leave?.();}},20000);
@@ -135,7 +134,12 @@ function attach(tile,id,item){
   video.src=g.src;
   return true;
  };
- video.addEventListener("playing",()=>{if(valid()&&s.isAuditioning?.()&&id==="resume"){clearTimeout(startupTimer);tile.classList.remove("dk-resume-preview-loading");tile.classList.add("dk-resume-preview-playing");}});
+ video.addEventListener("playing",()=>{
+  if(!valid()||!s.isAuditioning?.()||!s.token)return;
+  const token=s.token;
+  void bridge().metroTileMedia("audio",{token,on:true}).then(ok=>{if(!ok&&s.token===token)s.leave?.();else if(s.token!==token||!s.isAuditioning?.())void bridge().metroTileMedia("audio",{token,on:false}).catch(()=>{});}).catch(()=>{if(s.token===token)s.leave?.();});
+  if(id==="resume"){clearTimeout(startupTimer);tile.classList.remove("dk-resume-preview-loading");tile.classList.add("dk-resume-preview-playing");}
+ });
  video.addEventListener("ended",()=>s.leave?.());
  video.addEventListener("error",()=>{if(s.token){if(id==="resume")console.warn("[DK Media Window] Resume preview media error",video.error?.code||0);s.leave?.();}});
  s.unhover=hover(tile,video,s,activate,release);

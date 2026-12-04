@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const {shouldSilencePlayer:silent}=require("../../docs/metro-media-preview.js");
 assert.equal(silent({radio:true,playing:true},false,false,false),false);
 assert.equal(silent({radio:true,playing:true},false,false,true),false);
-assert.equal(silent({radio:false,playing:true},true,false,false),true);
+assert.equal(silent({radio:false,playing:true},true,false,false),false);
 assert.equal(silent({radio:false,playing:true},true,true,false),false);
 assert.equal(silent({radio:false,playing:true},true,false,true),false);
 const read=n=>fs.readFileSync(path.join(__dirname,"../../",n),"utf8");

@@ -4497,7 +4497,37 @@ function cinemaFacets(){
 /* Home Live Tiles share the library, Discover taste, identity and details flow.
  * A tile publishes its artwork and exact selection as one immutable pair. */
 let metroPools=null,metroPoolTime=0,metroPoolSource=null,metroOutsideTurn=0;
+const metroStartupSeen=new Set(),metroFaceWrites=new Map(),metroCacheKey=id=>"dk.mediawindow.tile-face.v1."+id;
+function cachedTileData(blob){
+ if(!(blob instanceof Blob))return Promise.resolve("");
+ return (async()=>{let image;try{image=await createImageBitmap(blob);const c=document.createElement("canvas"),ratio=Math.min(1,480/image.width,300/image.height);c.width=Math.max(1,Math.round(image.width*ratio));c.height=Math.max(1,Math.round(image.height*ratio));c.getContext("2d").drawImage(image,0,0,c.width,c.height);const data=c.toDataURL("image/jpeg",.65);return data.length<=150000?data:"";}catch(_){return "";}finally{image?.close?.();}})();
+}
+function rememberMetroFace(id,item){
+ if(id==="showPlayer"||!item?.selection||!item.key||!item.blob)return;
+ const stamp=Symbol();metroFaceWrites.set(id,stamp);
+ void cachedTileData(item.blob).then(art=>{
+  if(!art||metroFaceWrites.get(id)!==stamp)return;
+  const {local,radioArtwork,...selection}=item.selection;
+  try{localStorage.setItem(metroCacheKey(id),JSON.stringify({key:item.key,selection,localId:local?.id||"",art,at:Date.now()}));}catch(_){}
+ });
+}
+async function readMetroFace(id,exclude){
+ if(id==="showPlayer")return null;
+ try{
+  const c=JSON.parse(localStorage.getItem(metroCacheKey(id))||"null");
+  if(!c?.key||!c.selection?.name||exclude.includes(c.key)||Date.now()-c.at>7*86400000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.art)||c.art.length>150000)return null;
+  const row=c.localId?await store.item(c.localId):null;
+  if(c.localId&&(!row||row.missing||row.unavailable||row.userHidden||!connectedLibraryItem(row)))return null;
+  if(id==="resume"&&(!row||row.completed||row.continueHidden||!Number(row.position)))return null;
+  const blob=new Blob([Uint8Array.from(atob(c.art.split(",")[1]),x=>x.charCodeAt(0))],{type:"image/jpeg"});
+  return {key:c.key,selection:{...c.selection,local:row||null},blob,cached:true};
+ }catch(_){return null;}
+}
 async function metroMedia(id,exclude=[],previous){
+ if(!metroStartupSeen.has(id)){metroStartupSeen.add(id);const cached=await readMetroFace(id,exclude);if(cached)return cached;}
+ const result=await resolveMetroMedia(id,exclude,previous);rememberMetroFace(id,result);return result;
+}
+async function resolveMetroMedia(id,exclude=[],previous){
  if(id==="showPlayer"){try{const p=await nativeBridge?.metroNowPlaying?.();if(!p?.name)return null;let blob=null;const dataBlob=src=>{const m=/^data:(image\/(?:jpeg|png|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(src||"");return m&&src.length<400000?new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]}):null;};blob=dataBlob(p.radio?p.art:p.frame)||dataBlob(p.art);const row=p.id&&catalogueItem(p.id);if(!blob&&row){for(const k of [backdropKey(row,row.kind==="tv"?"series":"item"),artId(row,row.kind==="tv"),row.id]){try{const a=await store.artwork(k);if(a?.blob){blob=a.blob;break;}}catch(_){}}}return {key:"player:"+p.key,selection:{name:p.name,radio:p.radio,player:true,local:row||null},blob};}catch(_){return null;}}
  if(id==="libraryRadio")return await window.DKLiveTV?.metroRadioTile(previous);
  if(!metroPools||metroPoolSource!==all||Date.now()-metroPoolTime>60000){
@@ -4530,11 +4560,11 @@ async function metroMedia(id,exclude=[],previous){
  for(let i=0;i<Math.min(12,candidates.length);i++){
   const r=candidates[(start+i)%candidates.length],isTV=r.kind==="tv",d=cinemaDetails(r);
   let art=null;for(const artKey of [backdropKey(r,isTV?"series":"item"),artId(r,isTV),r.id]){try{art=await store.artwork(artKey);if(art?.blob)break;}catch(_){}}
-  if(!art?.blob&&!scanning&&!maintaining&&nativeBridge?.metadataRequest&&i===0){try{
+  if(!art?.blob&&previous&&!scanning&&!maintaining&&nativeBridge?.metadataRequest&&i===0){try{
    const response=await nativeBridge.metadataRequest("dk-jellyfin://catalog/item?"+new URLSearchParams({id:r.id,path:r.nativePath,type:isTV?"Episode":"Movie",scope:isTV?"series":"item",image:"Backdrop"}),"image");
    if(response.ok&&/^image\/(jpeg|png|webp)$/.test(response.mime)){const blob=new Blob([response.bytes],{type:response.mime});await store.saveArtwork(backdropKey(r,isTV?"series":"item"),blob,"Jellyfin");art={blob};}
   }catch(_){}}
-  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume"||id==="next")return result;if(["tabMovies","dkNavLibrary"].includes(id)&&!movieFallback)movieFallback=result;
+  const result={key:key(r),selection:{local:r,name:isTV?cinemaTitle(r)+(r.episodeTitle?" · "+r.episodeTitle:""):cinemaTitle(r),year:cinemaYear(r)||"",genres:cinemaGenres(r),description:localized(r,"description",d.description)||"",kind:isTV?"series":"movie",imdbId:r.manualMatch?.providerIds?.Imdb||r.jellyfinIdentity?.providerIds?.Imdb||""},blob:art?.blob||null};if(art?.blob||id==="resume"||id==="next")return result;if(!movieFallback)movieFallback=result;
  }
  return movieFallback;
 }
@@ -5336,6 +5366,8 @@ function connect(){
     matchResumeCards();
     requestAnimationFrame(matchResumeCards);
   }
+  // Paint Start before awaiting drive probes or the complete library index.
+  if(cinema&&homePage==="start")syncCinema();
   void (async()=>{if(nativeBridge?.librarySources){assignedSources=await nativeBridge.librarySources();await store.applyNativeScope(assignedSources);if(nativeBridge.sourceStatuses)await refreshSourceConnectivity();}await render();})().then(()=>{
     recordNavigation();
     if(nativeBridge?.internalPages){nativeBridge.onMediaChanged?.(()=>requestAutomaticScan());if(nativeBridge.watchMedia)void nativeBridge.watchMedia(autoScanEnabled).catch(()=>{});autoScanNext=Date.now()+1000;setTimeout(()=>void automaticLibraryTick(),1000);setInterval(()=>void automaticLibraryTick(),30000);window.addEventListener("focus",()=>void automaticLibraryTick());document.addEventListener("visibilitychange",()=>{if(!document.hidden)void automaticLibraryTick();});}

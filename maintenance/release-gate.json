@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Radio audio-only decoding preference, no radio/tile visualisers, context menu audio restoration and deferred automatic TV previews; native playback acceptance pending.",
+  "reason": "Independent Player audio, broadcast tile favorites, cached startup faces and bounded refresh; native acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.154.3",
+  "development_version": "1.155.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

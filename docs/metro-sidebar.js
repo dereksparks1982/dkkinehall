@@ -181,7 +181,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
    if(!item?.selection){clearFace(id);return;}
    if(id!=="showPlayer"){let h=histories.get(id)||{items:[],index:-1};if(h.items[h.index]?.key!==item.key){h.items=h.items.slice(0,h.index+1);h.items.push(item);if(h.items.length>5)h.items.shift();h.index=h.items.length-1;}else h.items[h.index]=item;histories.set(id,h);}
    setFace(id,item);
-  }catch(_){}finally{pending.delete(id);due.set(id,Date.now()+delay(id));syncArrows(id);}
+  }catch(_){}finally{pending.delete(id);due.set(id,Date.now()+(!faces.has(id)||faces.get(id)?.item?.cached?1500:delay(id)));syncArrows(id);}
  }
  function stopPreview(){
   previewEpoch++;const old=preview,owned=!!old||previewPending;preview=null;previewPending=false;previewDue=Date.now()+30000;
@@ -201,7 +201,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
    const video=document.createElement("video");video.className="dk-sidebar-live-video";video.muted=true;video.defaultMuted=true;video.playsInline=true;video.autoplay=true;video.tabIndex=-1;video.setAttribute("aria-hidden","true");
    const p={row,video,ready:false};preview=p;p.unhover=api.bindPreviewAudio?.(b,video,grant.token);
    const fail=()=>{if(preview!==p)return;api.metroTVFail(row);stopPreview();};
-   video.onplaying=()=>{if(preview!==p||p.ready)return;p.ready=true;previewPrevious=row.kind+":"+row.value;if(index!==null)previewIndex=index;else if(previewHistory[previewIndex]?.value!==row.value){previewHistory=previewHistory.slice(0,previewIndex+1);previewHistory.push(row);if(previewHistory.length>12)previewHistory.shift();previewIndex=previewHistory.length-1;}setFace("libraryLiveTV",{key:previewPrevious,selection:{name:row.name}});previewDue=Date.now()+90000;syncArrows("libraryLiveTV");};
+   video.onplaying=()=>{if(preview!==p||p.ready)return;p.ready=true;previewPrevious=row.kind+":"+row.value;if(index!==null)previewIndex=index;else if(previewHistory[previewIndex]?.value!==row.value){previewHistory=previewHistory.slice(0,previewIndex+1);previewHistory.push(row);if(previewHistory.length>12)previewHistory.shift();previewIndex=previewHistory.length-1;}setFace("libraryLiveTV",{key:previewPrevious,selection:{name:row.name,tvChannel:row}});previewDue=Date.now()+90000;syncArrows("libraryLiveTV");};
    video.onerror=video.onended=fail;b.prepend(video);video.src=grant.src;previewDue=Date.now()+20000;void video.play().catch(fail);
   }catch(_){previewDue=Date.now()+30000;}finally{if(token===previewEpoch){previewPending=false;syncArrows("libraryLiveTV");}}
  }
@@ -220,8 +220,8 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   for(const id of liveIDs)if(tile(id)?.live===false){if(id==="libraryLiveTV"&&(preview||previewPending))stopPreview();if(faces.has(id))clearFace(id);syncArrows(id);}
   if(shell.querySelector("main.dk-live-active")&&(preview||previewPending))stopPreview();
   const now=Date.now();if(!shell.querySelector("main.dk-live-active")&&byId.has("libraryLiveTV")&&tile("libraryLiveTV")?.live!==false&&now>=previewDue&&!previewPending&&!(preview?.ready&&byId.get("libraryLiveTV")?.matches(":hover"))){if(preview)stopPreview();void startPreview();}
-  if(pending.size)return;
-  for(const id of liveIDs){if(id==="libraryLiveTV"||!byId.has(id)||tile(id)?.live===false)continue;if(!due.has(id))due.set(id,now+Math.random()*1800);if(now>=due.get(id)&&!(id!=="showPlayer"&&byId.get(id)?.matches(":hover"))){void refreshFace(id);break;}}
+  if(pending.size>=2)return;
+  for(const id of liveIDs){if(id==="libraryLiveTV"||!byId.has(id)||tile(id)?.live===false)continue;if(!due.has(id))due.set(id,now);if(now>=due.get(id)&&!(id!=="showPlayer"&&byId.get(id)?.matches(":hover"))){void refreshFace(id);break;}}
  }
  const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);window.removeEventListener("dk-favorites-changed",refreshFavorites);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
  save();new ResizeObserver(draw).observe(wrap);new MutationObserver(draw).observe(shell,{attributes:true,attributeFilter:["class"]});new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-dk-appearance"]});window.addEventListener("resize",draw);draw();

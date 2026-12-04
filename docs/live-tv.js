@@ -71,6 +71,25 @@ function logo(row){
 }
 const entryKey=row=>row.kind==="virtual"?"virtual:"+row.id:row.kind==="atsc"?"atsc:"+row.device+":"+row.number:row.kind==="tuner"?"tuner:"+row.host+":"+row.number:"url:"+row.url;
 const isSaved=row=>row.radio?!!window.DKCollections?.radioHas(row.id):saved.some(x=>entryKey(x)===entryKey(row));
+function tileChannelRow(target){
+ if(!target?.name||!target.value)return null;
+ const found=[...virtualRows,...localChannels,...tuner,...recent,...saved,...imported,...builtinRows.us,...builtinRows.state,...builtinRows.free,...directory].find(r=>!r.radio&&matchesMetroGuide(r,target));
+ if(found)return found;
+ if(target.kind==="virtual")return {kind:"virtual",id:target.value,name:target.name};
+ if(target.kind==="atsc"){const [device,number]=target.value.split("|");return device&&number?{kind:"atsc",device,number,name:target.name}:null;}
+ if(target.kind==="url"&&validURL(target.value))return {kind:"url",url:target.value,name:target.name,httpHeaders:target.headers||null};
+ return null;
+}
+function tileFavoriteLabel(target){const row=tileChannelRow(target);return row?(isSaved(row)?"Remove from":"Add to")+" Saved Channels":"";}
+function toggleTileFavorite(target){
+ const row=tileChannelRow(target);if(!row)return false;
+ saved=read(keys.saved,[]);if(!Array.isArray(saved))saved=[];
+ const removing=isSaved(row);if(!removing&&saved.length>=3000)return false;
+ const next=removing?saved.filter(x=>entryKey(x)!==entryKey(row)):[...saved,{...row}];
+ if(!write(keys.saved,next))return false;
+ saved=next;window.dispatchEvent(new Event("dk-favorites-changed"));
+ if(active&&mode==="saved")render();return true;
+}
 let radioNetworkFilter=read("dk-kinehall.radio.network.v1",""),radioTabs=null,radioHardware=null,radioSettings=null,radioSettingsButton=null,tvSettings=null,tvSettingsButton=null,tvManagement=null,tvManageButton=null;
 function openTVSettings(){if(tvSettings&&!tvSettings.open)tvSettings.showModal();}
 function openRadioSettings(){if(radioSettings&&!radioSettings.open){paintVirtualList();radioSettings.showModal();}}
@@ -90,9 +109,9 @@ function saveRow(row,star){
  saved=read(keys.saved,[]);if(!Array.isArray(saved))saved=[];
  const key=entryKey(row),removing=isSaved(row);
  if(!removing&&saved.length>=3000){report("Saved channel limit reached.","Достигнут предел избранных каналов.");return;}
- const next=removing?saved.filter(x=>entryKey(x)!==key):[...saved,{...row,id:row.kind==="virtual"?row.id:undefined}];
+ const next=removing?saved.filter(x=>entryKey(x)!==key):[...saved,{...row,id:["virtual","tuner"].includes(row.kind)?row.id:undefined}];
  if(!write(keys.saved,next)){report("Could not save channels.","Не удалось сохранить каналы.");return;}
- saved=next;
+ saved=next;window.dispatchEvent(new Event("dk-favorites-changed"));
  // No full grid render: keep existing art, availability requests, focus,
  // card geometry and scroll position stable when saving or unsaving.
  if(mode==="saved"&&removing){
@@ -181,7 +200,7 @@ async function play(row){
   if(!row.radio&&matchesTunedTV(playing,{kind,value}))await bridge.showPlayer();
   else await bridge.liveTvPlay(kind,value,row.name,art,alternates,row.httpHeaders||null,false);
   if(!row.radio&&epoch(rev)){guideSelected={key:entryKey(row),start:guideInfo(row).current?.start??null};void refreshStationStatus();}
-  recent=[{...row,id:row.kind==="virtual"?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
+  recent=[{...row,id:["virtual","tuner"].includes(row.kind)?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
   report("Channel sent to Player.","Channel sent to Player.");
  }catch(error){if(epoch(rev)){
   const cause=String(error?.message||"");
@@ -250,9 +269,9 @@ function render(){
    wiki:row=>radioWiki(row)?()=>openRadioWiki(row):null,
    save:row=>{if(row.radio){window.DKCollections?.radioToggle(row.id);if(radioNetworkFilter==="@favorites"){render();paintVirtualList();}return;}saved=read(keys.saved,[]);if(!Array.isArray(saved))saved=[];const id=entryKey(row),removing=isSaved(row);
     if(!removing&&saved.length>=3000){report("Saved channel limit reached.","Достигнут предел избранных каналов.");return;}
-    const next=removing?saved.filter(x=>entryKey(x)!==id):[...saved,{...row,id:row.kind==="virtual"?row.id:undefined}];
+    const next=removing?saved.filter(x=>entryKey(x)!==id):[...saved,{...row,id:["virtual","tuner"].includes(row.kind)?row.id:undefined}];
     if(!write(keys.saved,next)){report("Could not save channels.","Не удалось сохранить каналы.");return;}
-    saved=next;if(removing&&mode==="saved")render();
+    saved=next;window.dispatchEvent(new Event("dk-favorites-changed"));if(removing&&mode==="saved")render();
    },
    offset:guideShift,selection:guideSelected,onSelect:value=>{guideSelected=value;paintStationStates();},translate:tr,
    onShift:hours=>{guideShift=hours===0?0:Math.max(-48,Math.min(336,guideShift+hours));render();}
@@ -1076,5 +1095,5 @@ function bindPreviewAudio(tile,video,token){
  const untrack=api.liveTracker(video,()=>bridge.metroTVPreview("programme",{token}),null,()=>owner.isAuditioning?.()===true);
  return ()=>{unhover();untrack();};
 }
-window.DKLiveTV={open,close,syncTabs,revealMetroGuide,metroRadioTile,playMetroRadio,nextMetroTV,metroTVFail,playMetroTV,bindPreviewAudio,isRadio:()=>active&&mode==="radio"};
+window.DKLiveTV={open,close,syncTabs,revealMetroGuide,tileFavoriteLabel,toggleTileFavorite,metroRadioTile,playMetroRadio,nextMetroTV,metroTVFail,playMetroTV,bindPreviewAudio,isRadio:()=>active&&mode==="radio"};
 })();

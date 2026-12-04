@@ -146,3 +146,12 @@
 #dkExperimental.dk-metro.dk-metro-editing .dk-metro-grip{opacity:1}
 #dkExperimental.dk-metro button.dk-metro-dragging:not(.dk-metro-floating){outline:2px dashed #fff;opacity:.4}
 #dkExperimental.dk-metro button.dk-metro-floating{position:fixed!important;pointer-events:none!important;opacity:.95!important;box-shadow:0 9px 24px #0009!important;will-change:transform;outline:2px solid #fff!important;z-index:10000!important}
+
+/* Preset density and all-in-one view. Keep the same Metro faces. */
+#dkExperimental.dk-metro .dk-metro-group-grid{gap:var(--tile-gap,6px)}
+#dkExperimental.dk-metro[data-preset="all"] .dk-metro-tile[data-compact="true"] .dk-exp-label,#dkExperimental.dk-metro[data-preset="all"] .dk-metro-tile[data-compact="true"] .dk-exp-live{font-size:clamp(10px,1.15vw,16px)}
+#dkExperimental.dk-metro[data-preset="all"] .dk-metro-tile[data-compact="true"] .dk-exp-icon svg{width:clamp(18px,3vw,40px);height:clamp(18px,3vw,40px)}
+#dkExperimental.dk-metro[data-preset="list"] button.dk-metro-tile{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;background-size:cover!important}
+#dkExperimental.dk-metro[data-preset="list"] .dk-exp-icon{flex:0 0 32px;width:32px}
+#dkExperimental.dk-metro[data-preset="list"] .dk-metro-copy{flex-direction:row;align-items:center;gap:12px;min-width:0}
+#dkExperimental.dk-metro[data-preset="list"] .dk-exp-label,#dkExperimental.dk-metro[data-preset="list"] .dk-exp-live{font-size:14px}

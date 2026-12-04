@@ -859,7 +859,7 @@ function previewMemo(key,work){
  return entry.promise;
 }
 const previewID=value=>/^tt\d{7,10}$/.test(String(value||""))?String(value):"";
-const previewNorm=value=>String(value||"").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const previewNorm=value=>String(value||"").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\babbot{1,2} and costell?o\b/g,"abbott and costello");
 function previewTitle(row){
  if(row.kind==="tv"){
   const edition=seriesEdition(row),record=seriesMetadata.get(seriesIdentity(row))||{};
@@ -917,10 +917,9 @@ async function previewApple(info){
 async function cinemaTrailer(info){
  const key="trailer:"+info.kind+":"+(info.id||previewNorm(info.title)+":"+info.year);
  return previewMemo(key,async()=>{
-  const id=await previewIdentity(info);
+  const [id,direct]=await Promise.all([previewIdentity(info).catch(()=>""),previewApple(info).catch(()=>null)]);
   const meta=id?await previewJSON("https://v3-cinemeta.strem.io/meta/"+info.kind+"/"+id+".json").catch(()=>null):null;
   const youtube=previewTrailerFromMeta(meta?.meta);
-  const direct=await previewApple(info).catch(()=>null);
   return direct||youtube?{direct,youtube}:null;
  });
 }
@@ -935,20 +934,15 @@ function cinemaPreviewMedia(parent,trailer,{hover=false,valid=()=>true}={}){
  const dispose=()=>{dead=true;cleanup();};
  const frame=()=>{
   cleanup();if(dead||!valid())return;
-  if(!trailer.youtube){if(hover)stopCinemaPreview();else parent.textContent="Trailer playback unavailable.";return;}
-  const f=document.createElement("iframe");node=f;f.title="Trailer from YouTube";f.className="dk-cinema-trailer-frame";
-  f.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
-  f.setAttribute("allow","autoplay; encrypted-media; fullscreen; picture-in-picture");
-  f.referrerPolicy="strict-origin-when-cross-origin";
-  f.src="https://www.youtube-nocookie.com/embed/"+trailer.youtube+"?autoplay=1&mute="+(hover?"1":"0")+"&controls="+(hover?"0":"1")+"&playsinline=1&rel=0";
-  parent.append(f);
+  if(hover){queueMicrotask(()=>{if(!dead&&valid())stopCinemaPreview();});return;}
+  const hint=create("p","helper",trailer.youtube?"This trailer is available on YouTube. Use Watch on YouTube below.":"Trailer playback unavailable.");parent.append(hint);node=hint;
  };
  if(trailer.direct){
   const v=document.createElement("video");node=v;v.className="dk-cinema-trailer-frame";v.preload="metadata";v.playsInline=true;v.muted=hover;v.controls=!hover;
   v.src=trailer.direct;
   const fail=()=>{if(node===v&&!dead&&valid())frame();};
   v.addEventListener("error",fail,{once:true});
-  v.addEventListener("playing",()=>clearTimeout(timeout),{once:true});
+  v.addEventListener("playing",()=>{clearTimeout(timeout);if(hover&&valid())parent.classList.add("dk-trailer-playing");},{once:true});
   v.addEventListener("ended",()=>{if(hover)stopCinemaPreview();},{once:true});
   parent.append(v);timeout=setTimeout(fail,8500);void v.play().catch(fail);
  }else frame();
@@ -964,7 +958,7 @@ function attachCinemaPreview(card,box,info){
   state.timer=setTimeout(async()=>{
    if(!valid()){if(activeCinemaPreview===state)stopCinemaPreview();return;}
    const trailer=await cinemaTrailer(info);
-   if(!valid()||!trailer){if(activeCinemaPreview===state)stopCinemaPreview();return;}
+   if(!valid()||!trailer?.direct){if(activeCinemaPreview===state)stopCinemaPreview();return;}
    const layer=create("span","dk-cinema-trailer-hover");layer.setAttribute("aria-hidden","true");
    const badge=create("span","dk-cinema-trailer-label","TRAILER · MUTED");box.append(layer);layer.append(badge);
    const remove=cinemaPreviewMedia(layer,trailer,{hover:true,valid});
@@ -996,9 +990,9 @@ function showCinemaTrailer(info){
  let dispose=()=>{};dialog.addEventListener("close",()=>{dispose();dialog.remove();},{once:true});
  void cinemaTrailer(info).then(trailer=>{
   if(!dialog.open)return;
-  if(!trailer){message.textContent="No matched trailer is available.";return;}
+  if(!trailer){message.textContent="No verified trailer is available.";const search=create("a","btn","Search YouTube for trailer");if(cinemaExternal(search,"https://www.youtube.com/results?search_query="+encodeURIComponent([info.title,info.year,"official trailer"].filter(Boolean).join(" "))))message.after(search);return;}
   dispose=cinemaPreviewMedia(body,trailer,{valid:()=>dialog.open});
-  message.textContent=trailer.direct?"Preview from Apple; availability may vary.":"Trailer from YouTube; embedding may be restricted.";
+  message.textContent=trailer.direct?"Trailer preview from Apple; availability may vary.":"Open the matched trailer on YouTube.";
   if(trailer.youtube){const link=create("a","btn","Watch on YouTube");if(cinemaExternal(link,"https://www.youtube.com/watch?v="+trailer.youtube))message.after(link);}
  });
 }
@@ -1457,6 +1451,7 @@ function configureContextActions(row,fromContinue=false,seriesOnly=false,fromNex
   if(collection){collection.hidden=seriesOnly||row.kind!=="movie"||!window.DKCollections;collection.textContent=say("Manage Collections","Управление коллекциями");}
   if(edition){edition.hidden=seriesOnly||row.kind!=="movie"||!window.DKCollections;edition.textContent=say("Movie Editions","Версии фильма");}
   $("deleteFromDisk").hidden=seriesOnly;
+  const trailerAction=$("watchMovieTrailer");if(trailerAction)trailerAction.hidden=seriesOnly||row.kind!=="movie";
   $("movieDetailsAction").hidden=false;
   $("movieDetailsAction").textContent=row.kind==="movie"?say("Movie Details","О фильме"):seriesOnly?say("Series Details","О сериале"):say("Episode Details","О серии");
   $("refreshMovieMetadata").hidden=!["movie","tv"].includes(row.kind);
@@ -4828,6 +4823,7 @@ function connect(){
   $("manageMovieCollection")?.addEventListener("click",()=>{const row=contextRow;hideContextMenu();collectionDialog(row,"collection");});
   $("manageMovieEdition")?.addEventListener("click",()=>{const row=contextRow;hideContextMenu();collectionDialog(row,"edition");});
   $("movieDetailsAction").addEventListener("click",()=>void showMovieDetails());
+  $("watchMovieTrailer").addEventListener("click",()=>{const row=contextRow;hideContextMenu();if(row?.kind==="movie")showCinemaTrailer(previewTitle(row));});
   $("refreshMovieMetadata").addEventListener("click",()=>void refreshSelection());
   $("fixMatch").addEventListener("click",()=>void showFixMatch());
   $("editLocalMetadata").addEventListener("click",()=>void editMetadataDialog());

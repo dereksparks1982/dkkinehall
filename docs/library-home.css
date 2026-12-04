@@ -1974,7 +1974,7 @@ html.dk-standalone body .library-card>.dk-favorite-star{position:absolute;top:5p
 html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{color:#ffc400;border-color:#ffc400}html.dk-standalone body .library-card>.dk-favorite-star:focus-visible{outline:2px solid white;outline-offset:2px}
 
 /* Cinema previews remain within existing card geometry. */
-.dk-cinema-trailer-hover{position:absolute;inset:0;display:grid;place-items:center;background:#070709;overflow:hidden;z-index:3;pointer-events:none}
+.dk-cinema-trailer-hover{position:absolute;inset:0;visibility:hidden;display:grid;place-items:center;background:#070709;overflow:hidden;z-index:3;pointer-events:none}
 .dk-cinema-trailer-hover .dk-cinema-trailer-frame{display:block;width:100%;height:auto;aspect-ratio:16/9;max-height:100%;object-fit:contain;border:0;background:#000;pointer-events:none}
 .dk-cinema-trailer-label{position:absolute;bottom:9px;left:6px;right:6px;z-index:4;color:#fff;font-weight:700;font-size:10px;text-align:center;text-shadow:0 1px 3px #000;letter-spacing:.04em}
 .dk-cinema-trailer-dialog{width:min(820px,92vw);max-height:90vh;padding:18px;color:#fff;background:#17171c;border:1px solid #777;border-radius:8px}
@@ -1984,3 +1984,5 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 .dk-cinema-trailer-screen .dk-cinema-trailer-frame{width:100%;height:100%;display:block;border:0;object-fit:contain}
 .dk-cinema-trailer-dialog .btn{margin:5px 8px 0 0}
 .dk-movie-watch-options{margin:12px 0}.dk-movie-watch-options summary{cursor:pointer;font-weight:bold}
+
+.dk-cinema-trailer-hover.dk-trailer-playing{visibility:visible}

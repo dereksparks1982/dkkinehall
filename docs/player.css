@@ -2311,3 +2311,8 @@ html.dk-standalone body:has(#media) .topbar .dk-app-menu-trigger[aria-expanded="
 /* Cursor stage is independent of the existing seek/transport hide stage. */
 html.dk-standalone body.dk-cinematic-cursor-hidden,html.dk-standalone body.dk-cinematic-cursor-hidden *{cursor:none!important}
 @media(prefers-reduced-motion:reduce){.screen>.controls{transition:none!important}}
+
+/* Paused video hides only the seek row; transport and Metro actions stay accessible. */
+html.dk-standalone .screen .controls>.seek-row{transition:opacity .18s ease,visibility .18s ease}
+html.dk-standalone .screen.dk-paused-seek-hidden .controls>.seek-row{opacity:0;visibility:hidden;pointer-events:none}
+@media(prefers-reduced-motion:reduce){html.dk-standalone .screen .controls>.seek-row{transition:none!important}}

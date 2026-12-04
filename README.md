@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.167.0:** Abbott and Costello classic-film identity catalog: 36 title/year reference entries, conservative collection-prefix and alternate-spelling normalization, leading/trailing/interleaved release-year recognition, and automatic Abbott and Costello Collection for matching local films. Metadata providers still supply artwork and descriptions; no source filename renames or forced rematches. Reference: https://catalog.afi.com/Person/24655-Bud-Abbott and https://abbottandcostellofanclub.com/movies/. No Home changes. Native acceptance pending.
+
 - **1.166.0:** Local cinema extras: discover same-basename trailers and extras, plus recognised extras subfolders in exact dedicated movie folders; prefer eligible local trailers for movie-card previews and explicit playback. Read-only, bounded, source-root-validated discovery with symlink rejection. Native browser-compatible MP4/M4V/WebM/MOV only; no automatic reclassification or deletion of media. Local extras are opened in separate preview dialogs without changing the main Player history. No Home dashboard changes. Native acceptance pending.
 
 - **1.165.0:** Plex-style smart movie filters: saved and reusable dynamic filter presets with search, category and Favorites state, plus release year, studio, country, age certificate and personal rating facets. Saved filters update against the current library; no files or existing collections changed. Movies page only; no Home dashboard or scan notification changes. Native acceptance pending.
@@ -187,7 +189,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.166.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.167.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

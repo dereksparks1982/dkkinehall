@@ -69,6 +69,7 @@ function rebuildLocal(rows){
   const parsed=window.DKMediaMetadata?.parseFilename(row.filename);
   const title=row.movieMetadataVerified||row.manualMatch||row.manualFields?.title?row.title:parsed?.title||row.title;
   const year=Number(row.movieMetadataVerified||row.manualFields?.year?row.year:parsed?.year||row.year);
+  const classic=window.DKMediaMetadata?.classicMovieIdentity(title,year)||window.DKMediaMetadata?.classicMovieIdentity(parsed?.title,parsed?.year);if(classic)add("Abbott and Costello Collection",row.id);
   const known=franchiseIdentity.get(identityNorm(title)+":"+year);
   const provider=row.movieDetails?.collectionName;
   if(known)add(known,row.id);

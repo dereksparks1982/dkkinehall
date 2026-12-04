@@ -51,6 +51,23 @@
    const episode=Number(match.slice(1).find(v=>v!==undefined));
    return Number.isInteger(episode)&&episode>=1&&episode<=31?{type:"episode",series:"Farouk Omar",season:1,episode,year:2012}:null;
  }
+ // Exact title/year reference from AFI's Bud Abbott filmography, checked against
+ // the Abbott & Costello Fan Club. No fuzzy actor-name or year guessing.
+ const abbottFilms=[["One Night in the Tropics",1940],["Hold That Ghost",1941],["Keep 'Em Flying",1941],["In the Navy",1941],["Buck Privates",1941],["Who Done It?",1942],["Rio Rita",1942],["Pardon My Sarong",1942],["Ride 'Em Cowboy",1942],["It Ain't Hay",1943],["Hit the Ice",1943],["In Society",1944],["Lost in a Harem",1944],["Abbott and Costello in Hollywood",1945],["Here Come the Co-Eds",1945],["The Naughty Nineties",1945],["The Time of Their Lives",1946],["Little Giant",1946],["The Wistful Widow of Wagon Gap",1947],["Buck Privates Come Home",1947],["The Noose Hangs High",1948],["Mexican Hayride",1948],["Abbott and Costello Meet Frankenstein",1948],["Africa Screams",1949],["Abbott and Costello Meet the Killer, Boris Karloff",1949],["Abbott and Costello in the Foreign Legion",1950],["Abbott and Costello Meet the Invisible Man",1951],["Comin' Round the Mountain",1951],["Abbott and Costello Meet Captain Kidd",1952],["Lost in Alaska",1952],["Jack and the Beanstalk",1952],["Abbott and Costello Go to Mars",1953],["Abbott and Costello Meet Dr. Jekyll and Mr. Hyde",1953],["Abbott and Costello Meet the Mummy",1955],["Abbott and Costello Meet the Keystone Kops",1955],["Dance with Me, Henry",1956]];
+ const abbottAliases=new Map();
+ for(const [title,year] of abbottFilms){
+  const n=normalize(title),short=n.replace(/^abbott and costello /,"");
+  const aliases=[n,"abbott and costello "+short,"bud abbott and lou costello "+short];
+  if(n.startsWith("abbott and costello "))aliases.push("abbott and costello "+short);
+  if(n==="abbott and costello meet the keystone kops")aliases.push("abbott and costello meet the keystone cops","meet the keystone cops");
+  if(n==="abbott and costello meet the killer boris karloff")aliases.push("abbott and costello meet the killer");
+  for(const alias of aliases)abbottAliases.set(alias+":"+year,{title,year});
+ }
+ function classicMovieIdentity(title,year){
+  year=Number(year);if(!Number.isInteger(year))return null;
+  const n=normalize(title).replace(/^\d{1,2} /,"").replace(/^abbott and costello (?:collection|complete collection) /,"abbott and costello ");
+  return abbottAliases.get(n+":"+year)||null;
+ }
  function parseFilename(name,{keepSequence=false}={}){
    const known=knownSeriesEpisode(name);if(known)return known;
    const text=cleanTitle(name);
@@ -92,6 +109,7 @@
    const numericTitle=/^(?:12 angry men|12 years a slave|8 mile|8 seconds|9 songs|10 things i hate about you|10 cloverfield lane|13 going on 30|13 hours|16 blocks|17 again|21 jump street|22 jump street|24 hour party people|27 dresses|28 days later|28 weeks later|28 years later|30 days of night|40 days and 40 nights|50 first dates|60 seconds|90 minutes in heaven)(?:\s|$)/i;
    if(!keepSequence&&!collection&&sequence&&!numericTitle.test(canonical))
      canonical=canonical.replace(/^\d{1,2}[\s:–—-]+/,"");
+   const classicYear=normalize(canonical).match(/(?:^| )((?:19|20)\d{2})(?: |$)/);if(classicYear){const candidate=normalize(canonical).replace(new RegExp("(?:^| )"+classicYear[1]+"(?: |$)")," ").trim().replace(/\s+/g," ");const known=classicMovieIdentity(candidate,Number(classicYear[1]));if(known)return {type:"movie",...known};}
    const leading=/^((?:19|20)\d{2})\s*[-:–—]?\s+(.+)$/.exec(canonical);
    const trailing=/^(.+)\s+((?:19|20)\d{2})(?:\s|$)/.exec(canonical);
    let title=trailing?trailing[1]:leading?leading[2]:canonical;
@@ -623,5 +641,5 @@
    }
    return {find,series,searchSeries,episodeTitle,classifyMedia,clear};
  }
- return {normalize,knownSeriesEpisode,parseFilename,findExact,findShow,allowedImage,allowedCredit,applePoster,pickAppleMovie,pickCinemetaMovie,create};
+ return {normalize,classicMovieIdentity,abbottFilms:abbottFilms.map(x=>[...x]),knownSeriesEpisode,parseFilename,findExact,findShow,allowedImage,allowedCredit,applePoster,pickAppleMovie,pickCinemetaMovie,create};
 });

@@ -178,3 +178,11 @@
 #dkExperimental.dk-metro .dk-metro-group-grid:empty::after{content:"Drop tiles here";color:#bbb;grid-column:1/-1;align-self:center;text-align:center;font-size:14px;pointer-events:none;}
 .dk-layout-menu-heading{padding:8px 9px 4px;color:#ffc400;font-size:11px;font-weight:700;letter-spacing:.06em;border-top:1px solid #ffffff33;}
 @media(prefers-reduced-motion:reduce){#dkExperimental.dk-metro .dk-metro-preview-shift{transition:none}}
+
+/* Fixed logical workspace tracks. The viewport scrolls rather than folding tiles. */
+#dkExperimental.dk-metro .dk-metro-grid{position:relative;overflow-x:auto!important;overflow-y:auto;column-gap:var(--tile-gap,6px);row-gap:8px;justify-content:start;align-content:start;overscroll-behavior:contain}
+#dkExperimental.dk-metro .dk-metro-group{width:100%;min-width:0;box-sizing:border-box}
+#dkExperimental.dk-metro .dk-metro-group-grid{width:100%;min-width:0;box-sizing:border-box}
+#dkExperimental.dk-metro .dk-metro-drag-runway{position:absolute;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden}
+#dkExperimental.dk-metro .dk-metro-layout-tools{display:none!important}
+#dkExperimental.dk-metro .dk-metro-grid:focus:not(:focus-visible){outline:none}

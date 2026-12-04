@@ -1,0 +1,13 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=n=>fs.readFileSync(path.join(__dirname,"../../docs",n),"utf8");
+const css=read("appearance.css"),html=read("index.html");
+assert.match(css,/\.dk-metro-player-actions\{display:flex;flex-wrap:nowrap;min-width:0;width:100%/);
+assert.match(css,/\.dk-metro-player-actions>button:not\(\[hidden\]\)\{flex:1 1 0;min-width:0/);
+assert.match(css,/@layer dk-metro-controls\s*\{\s*html[^\n]+\.dk-metro-player-actions>button\[hidden\]\{display:none!important\}/);
+assert.doesNotMatch(css,/\.dk-metro-player-actions>button\{display:flex!important/);
+assert.match(html,/data-action="guide"[^>]* hidden>/);
+assert.match(css,/#dkCinemaSearch\{background:#0078c6!important/);
+assert.match(css,/#seek::-webkit-slider-runnable-track\{background:linear-gradient\(to right,#ffc400/);
+assert.match(css,/button\.dk-chapter-marker::after\{background:#fff!important\}/);
+console.log("Metro action layout, hidden Guide, search, seek and chapter styles: PASS");

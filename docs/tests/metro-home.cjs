@@ -36,3 +36,19 @@ for(const id of Object.keys(presets)){
  for(const group of preset.groups){const packed=pack(group.tiles.map(t=>({...t,w:t.w||sizes[t.size][0],h:t.h||sizes[t.size][1]})),6),occupied=new Set();for(const r of packed.values())for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){assert(x<6&&!occupied.has(y*6+x));occupied.add(y*6+x);}if(id==="all")assert.equal(Math.max(...[...packed.values()].map(r=>r.y+r.h)),3);}
 }
 console.log("All six Home presets contain every tile; no overlap; All-in-One uses three rows PASS");
+
+
+const {swapTilePositions}=require("../experimental.js");
+const allInOne=presetLayout("all"),allTiles=allInOne.groups[0].tiles,library=allTiles.find(t=>t.id==="dkNavLibrary"),resume=allTiles.find(t=>t.id==="resume");
+const positions=pack(allTiles,6),priorLibrary={...library},priorResume={...resume};
+assert(swapTilePositions(resume,library,positions));
+const swapped=pack(allTiles,6,resume.id);
+assert.deepEqual(swapped.get(resume.id),positions.get(library.id));assert.deepEqual(swapped.get(library.id),positions.get(resume.id));
+assert.equal(library.color,priorLibrary.color);assert.equal(resume.color,priorResume.color);assert.equal(resume.live,priorResume.live);assert.equal(resume.w,priorResume.w);assert.equal(resume.h,priorResume.h);
+for(const [id,r] of positions)if(id!==library.id&&id!==resume.id)assert.deepEqual(swapped.get(id),r);
+const savedSwap=normalize(JSON.parse(JSON.stringify(allInOne)));assert.deepEqual([...pack(savedSwap.groups[0].tiles,6)], [...pack(allTiles,6)]);
+library.locked=true;assert(!swapTilePositions(resume,library,swapped));assert(!swapTilePositions(resume,resume,swapped));
+const different=[{id:"small",x:0,y:0,w:1,h:1,color:"red"},{id:"big",x:2,y:0,w:2,h:2,color:"blue"},{id:"other",x:0,y:1,w:2,h:1}];
+assert(swapTilePositions(different[0],different[1],pack(different,6)));assert.equal(different[1].w,2);assert.equal(different[0].w,1);
+const unique=new Set();for(const r of pack(different,6,"small").values())for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){assert(x<6&&!unique.has(y*6+x));unique.add(y*6+x);}
+console.log("Direct tile swaps, size and colour retention, locked targets, persistence and unequal-size collision checks PASS");

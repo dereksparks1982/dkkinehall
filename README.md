@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.142.0:** Six-second cinematic auto-hide default, including migration of the former three-second default; other custom delays and disabled preferences are retained. Paused video hides only cursor and seek bar; playing video hides all in-app controls. Sidebar context menus now save, switch, duplicate, rename, update and delete independent named layouts with saved and working arrangements, preserving width, tile dimensions, positions, colours, locks and live preferences. The existing sidebar layout is migrated without reset. Native visual acceptance pending.
+
 - **1.141.0:** Approved abstract Golden Metro artwork is bundled locally and applied as the shared Metro background on the Windows, library and player workspaces, including radio and television, DVR and other tabs. Dark content panels keep text legible; actual video and cinematic playback retain black letterboxing. Existing explicit Home background choices and other skins remain available. Native visual acceptance pending. Named sidebar layout management is a separate queued change.
 
 - **1.140.0:** Home layout options are accessed by right-clicking the background (keyboard context-menu shortcut also supported); the top toolbar is removed. Categories expand sideways into empty space, up to 36 logical columns, with horizontal scrolling and an edge-drag runway when Fit to Window is off. Fixed workspace bands preserve tile coordinates when resizing the application. Fit to Window scales tracks rather than narrowing or repacking categories. Named layouts retain expanded category widths. Native pointer and visual acceptance pending.

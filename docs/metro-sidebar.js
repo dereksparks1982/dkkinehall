@@ -1,7 +1,7 @@
 /* Metro sidebar: shared Start packing, independent preferences, original navigation nodes. */
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.DKMetroSidebar=api;})(globalThis,function(){
 "use strict";
-const key="dk-kinehall.sidebar.metro.v1";
+const key="dk-kinehall.sidebar.metro.v1",profilesKey=key+".layouts.v1";
 const integer=(x,min,max,fallback)=>Number.isFinite(x)?Math.max(min,Math.min(max,Math.round(x))):fallback;
 const preset={dkNavHome:[0,0,4,2],dkNavLibrary:[0,2,4,2],tabMovies:[0,4,2,2],tabTV:[2,4,2,2],libraryLiveTV:[0,6,4,2],libraryRadio:[0,8,2,2],dkNavWatch:[2,8,2,2],dkNavCollections:[0,10,2,2],dkNavRecordings:[2,10,2,2],showPlayer:[0,12,4,1],dkNavAddons:[0,13,1,1],dkNavSkins:[1,13,1,1],librarySettings:[2,13,1,1],dkSidebarServer:[3,13,1,1]};
 function defaults(ids){return {version:2,width:null,locked:false,priority:null,tiles:ids.map((id,i)=>{const [x,y,w,h]=preset[id]||[0,14+i,2,2];return {id,x,y,w,h,color:null,locked:false,live:true};})};}
@@ -12,17 +12,29 @@ function normalize(raw,ids){
  if(raw?.version!==2&&v.x===0&&v.y===ids.indexOf(t.id)&&v.w===0&&v.h===1)return {...t,color,locked};
  return {id:t.id,x:integer(v.x,0,11,t.x),y:integer(v.y,0,200,t.y),w:integer(v.w,0,12,t.w),h:integer(v.h,1,6,t.h),color,locked,live:v.live!==false};});return d;
 }
+const cleanName=value=>String(value??"").trim().replace(/\s+/g," ").slice(0,60);
+function normalizeProfiles(raw,ids,legacy){
+ const out={active:"default",working:normalize(raw?.working||legacy,ids),layouts:{}};
+ for(const [id,item] of Object.entries(raw?.layouts&&typeof raw.layouts==="object"?raw.layouts:{}).slice(0,100)){
+  if(!/^sidebar-[a-z0-9-]{1,80}$/i.test(id)||!cleanName(item?.name)||!Array.isArray(item?.saved?.tiles))continue;
+  out.layouts[id]={name:cleanName(item.name),saved:normalize(item.saved,ids),working:normalize(item.working||item.saved,ids)};
+ }
+ if(Object.hasOwn(out.layouts,raw?.active))out.active=raw.active;
+ return out;
+}
 function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  if(!shell||!side||!nav||!bottom||typeof pack!=="function"||side.dataset.sidebarInstalled)return;
  side.dataset.sidebarInstalled="true";
  const root=document.documentElement,wrap=document.createElement("div");wrap.className="dk-sidebar-grid";nav.before(wrap);wrap.append(nav,bottom);
  const buttons=[...wrap.querySelectorAll("button.dk-cinema-nav-button,#dkSidebarServer")],byId=new Map(buttons.map(b=>[b.id,b])),ids=[...byId.keys()];
  let layout;try{layout=normalize(JSON.parse(localStorage.getItem(key)),ids);if(localStorage.getItem("dk-kinehall.windows-sidebar-gold.v1")!=="yes"){const t=layout.tiles.find(t=>t.id==="dkNavHome");if(t)t.color=null;localStorage.setItem("dk-kinehall.windows-sidebar-gold.v1","yes");}}catch(_){layout=defaults(ids);}
+ let profiles;try{profiles=normalizeProfiles(JSON.parse(localStorage.getItem(profilesKey)),ids,layout);}catch(_){profiles=normalizeProfiles(null,ids,layout);}
+ layout=normalize(profiles.active==="default"?profiles.working:profiles.layouts[profiles.active].working,ids);
  const grip=document.createElement("div");grip.className="dk-sidebar-width-grip";grip.title="Drag to resize sidebar";grip.tabIndex=0;grip.setAttribute("role","separator");grip.setAttribute("aria-label","Sidebar width");grip.setAttribute("aria-orientation","vertical");side.append(grip);
  let cols=3,step=60,rowStep=60,rects=new Map(),drag=null,wd=null,menu=null,suppress=0,undo=[];
  const active=()=>root.dataset.dkAppearance==="metro"&&!shell.classList.contains("dk-cinema-collapsed")&&!shell.classList.contains("dk-start-shell")&&innerWidth>620;
  const snapshot=()=>{undo.push(JSON.stringify(layout));if(undo.length>25)undo.shift();};
- const save=()=>{try{localStorage.setItem(key,JSON.stringify(layout));}catch(_){}};
+ const save=()=>{const copy=normalize(layout,ids);if(profiles.active==="default")profiles.working=copy;else if(profiles.layouts[profiles.active])profiles.layouts[profiles.active].working=copy;try{localStorage.setItem(profilesKey,JSON.stringify(profiles));localStorage.setItem(key,JSON.stringify(layout));return true;}catch(_){return false;}};
  const tile=id=>layout.tiles.find(t=>t.id===id);
  const liveIDs=new Set(["dkNavLibrary","tabMovies","tabTV","libraryLiveTV","libraryRadio","dkNavWatch","dkNavCollections","showPlayer"]);
  function draw(){
@@ -39,6 +51,35 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  }
  function change(fn){snapshot();fn();save();draw();}
  function close(){menu?.remove();menu=null;}
+ function nameDialog(title,initial,accept){
+  const dialog=document.createElement("dialog"),form=document.createElement("form"),heading=document.createElement("h2"),label=document.createElement("label"),input=document.createElement("input"),actions=document.createElement("div"),cancel=document.createElement("button"),submit=document.createElement("button"),error=document.createElement("p");
+  dialog.className="dk-sidebar-name-dialog";heading.textContent=title;label.textContent="Layout name";input.type="text";input.maxLength=60;input.required=true;input.value=initial;label.append(input);error.setAttribute("role","alert");cancel.type="button";cancel.textContent="Cancel";cancel.onclick=()=>dialog.close();submit.type="submit";submit.textContent="Save";actions.append(cancel,submit);form.append(heading,label,error,actions);dialog.append(form);document.body.append(dialog);
+  form.onsubmit=e=>{e.preventDefault();const name=cleanName(input.value);if(!name){error.textContent="Enter a layout name.";return;}const message=accept(name);if(message){error.textContent=message;return;}dialog.close();};dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();input.focus();input.select();
+ }
+ const currentName=()=>profiles.layouts[profiles.active]?.name||"Default Sidebar";
+ const nameTaken=(name,except)=>name.toLowerCase()==="default sidebar"||Object.entries(profiles.layouts).some(([id,item])=>id!==except&&item.name.toLowerCase()===name.toLowerCase());
+ function activateLayout(id){
+  if(id!=="default"&&!Object.hasOwn(profiles.layouts,id)||id===profiles.active||drag||wd)return;
+  save();profiles.active=id;layout=normalize(id==="default"?profiles.working:profiles.layouts[id].working,ids);undo=[];save();draw();liveTick();
+ }
+ function captureLayout(){const copy=normalize(layout,ids);if(copy.width===null&&side.getBoundingClientRect().width>=170)copy.width=integer(side.getBoundingClientRect().width,170,520,null);return copy;}
+ function saveNamed(duplicate=false){
+  if(Object.keys(profiles.layouts).length>=100){alert("Sidebar layout limit reached (100).");return;}
+  nameDialog(duplicate?"Duplicate sidebar layout":"Save sidebar layout as",duplicate?currentName()+" copy":"",name=>{
+   if(nameTaken(name))return "A layout with this name already exists.";
+   if(drag||wd)return "Finish moving or resizing the tile first.";
+   if(!save())return "Could not save sidebar preferences.";
+   const id="sidebar-"+crypto.randomUUID(),copy=captureLayout(),previous=profiles.active;
+   profiles.layouts[id]={name,saved:normalize(copy,ids),working:normalize(copy,ids)};profiles.active=id;
+   const oldLayout=layout;layout=copy;if(!save()){delete profiles.layouts[id];profiles.active=previous;layout=oldLayout;return "Could not save the named layout.";}
+   undo=[];draw();liveTick();return "";
+  });
+ }
+ function renameNamed(){const id=profiles.active;if(!profiles.layouts[id])return;nameDialog("Rename sidebar layout",currentName(),name=>{if(nameTaken(name,id))return "A layout with this name already exists.";const old=profiles.layouts[id].name;profiles.layouts[id].name=name;if(!save()){profiles.layouts[id].name=old;return "Could not save the new name.";}return "";});}
+ function updateNamed(){const item=profiles.layouts[profiles.active];if(!item)return;const old=item.saved;item.saved=captureLayout();if(!save()){item.saved=old;alert("Could not update the saved layout.");}}
+ function deleteNamed(){const id=profiles.active;if(!profiles.layouts[id]||!confirm("Delete sidebar layout "+currentName()+"?"))return;const old=profiles.layouts[id],oldLayout=layout;delete profiles.layouts[id];profiles.active="default";layout=normalize(profiles.working,ids);if(!save()){profiles.layouts[id]=old;profiles.active=id;layout=oldLayout;alert("Could not delete the layout.");return;}undo=[];draw();liveTick();}
+ function resetCurrent(){if(!confirm("Restore "+currentName()+" to its saved arrangement?"))return;change(()=>{layout=profiles.active==="default"?defaults(ids):normalize(profiles.layouts[profiles.active].saved,ids);});liveTick();}
+
  function openMenu(e,b){
   if(!active())return;e.preventDefault();e.stopPropagation();close();const t=b&&tile(b.id);menu=document.createElement("div");menu.className="dk-sidebar-tile-menu";menu.setAttribute("role","menu");
   const action=(label,fn)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.setAttribute("role","menuitem");x.onclick=()=>{close();fn();};menu.append(x);};
@@ -51,9 +92,15 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
    }
    if(!layout.locked)action(t.locked?"Unlock tile":"Lock tile",()=>change(()=>{t.locked=!t.locked;}));
   }
+  const heading=document.createElement("div");heading.className="dk-sidebar-layout-heading";heading.textContent="SIDEBAR LAYOUTS · "+currentName();menu.append(heading);
+  action((profiles.active==="default"?"✓ ":"")+"Default Sidebar",()=>activateLayout("default"));
+  for(const [id,item] of Object.entries(profiles.layouts).sort((a,b)=>a[1].name.localeCompare(b[1].name)))action((profiles.active===id?"✓ ":"")+item.name,()=>activateLayout(id));
+  action("Save Sidebar Layout As…",()=>saveNamed());
+  action("Duplicate Sidebar Layout…",()=>saveNamed(true));
+  if(profiles.active!=="default"){action("Update Saved Layout",updateNamed);action("Rename Saved Layout…",renameNamed);action("Delete Saved Layout…",deleteNamed);}
   action(layout.locked?"Unlock sidebar":"Lock sidebar",()=>change(()=>{layout.locked=!layout.locked;}));
   action("Undo layout change",()=>{if(undo.length){layout=normalize(JSON.parse(undo.pop()),ids);save();draw();}});
-  action("Reset sidebar layout",()=>change(()=>{layout=defaults(ids);}));
+  action("Reset sidebar layout",resetCurrent);
   document.body.append(menu);const br=b?.getBoundingClientRect(),mr=menu.getBoundingClientRect();menu.style.left=Math.max(4,Math.min(e.clientX||br?.left||8,innerWidth-mr.width-4))+"px";menu.style.top=Math.max(4,Math.min(e.clientY||br?.bottom||8,innerHeight-mr.height-4))+"px";menu.querySelector("button")?.focus();
  }
  for(const b of buttons){
@@ -170,5 +217,5 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
  save();new ResizeObserver(draw).observe(wrap);new MutationObserver(draw).observe(shell,{attributes:true,attributeFilter:["class"]});new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-dk-appearance"]});window.addEventListener("resize",draw);draw();
 }
-return {attach,defaults,normalize};
+return {attach,defaults,normalize,normalizeProfiles,cleanName};
 });

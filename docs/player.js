@@ -5358,10 +5358,12 @@
   let menuOpen = false;
   let cursorIdleTimer = null,cinemaMenuTimer=null;
   let controlPointer=null,keyboardControlFocus=false;
-  const cinematicKey="dk-media-window.cinematic-hide.v2";
-  const cinematicDefaults={enabled:true,delay:3};
-  const normalizeCinematic=raw=>{const p=raw&&typeof raw==="object"?raw:{};const seconds=(n,fallback)=>Number.isFinite(n)?Math.min(60,Math.max(1,Math.round(n))):fallback;return {enabled:p.enabled!==false,delay:seconds(p.delay,3)};};
-  let cinematic=normalizeCinematic(read(cinematicKey,{enabled:read("dk-media-window.cinematic-hide.v1",{}).enabled!==false,delay:3}));
+  const cinematicKey="dk-media-window.cinematic-hide.v3";
+  const cinematicDefaults={enabled:true,delay:6};
+  const normalizeCinematic=raw=>{const p=raw&&typeof raw==="object"?raw:{};const seconds=(n,fallback)=>Number.isFinite(n)?Math.min(60,Math.max(1,Math.round(n))):fallback;return {enabled:p.enabled!==false,delay:seconds(p.delay,6)};};
+  const previousCinematic=read("dk-media-window.cinematic-hide.v2",null)||read("dk-media-window.cinematic-hide.v1",{})||{};
+  let cinematic=normalizeCinematic(read(cinematicKey,{enabled:previousCinematic.enabled!==false,delay:previousCinematic.delay===3?6:previousCinematic.delay}));
+  write(cinematicKey,cinematic);
   const idleEligible=()=>Boolean(cinematic.enabled&&current()&&!current().audio&&!isLiveRadio(current())&&!state.stopped&&!media.ended&&!screen.classList.contains("empty"));
   const idleBlocked=()=>menuOpen||settingsDetails?.open||!infoPanel.hidden||
     (!standaloneChapters&&!chapterPicker.hidden)||controlPointer!==null||
@@ -5447,7 +5449,7 @@
     }
     function syncCinematicSettings(){enabledInput.checked=cinematic.enabled;for(const {key,choice} of fields)choice.value=String(cinematic[key]);}
     enabledInput.addEventListener("change",()=>{cinematic.enabled=enabledInput.checked;write(cinematicKey,cinematic);revealControls();});
-    const reset=document.createElement("button");reset.type="button";reset.className="btn small";reset.textContent="Restore 3-second default";reset.addEventListener("click",()=>{cinematic={...cinematicDefaults};write(cinematicKey,cinematic);syncCinematicSettings();revealControls();});section.append(reset);
+    const reset=document.createElement("button");reset.type="button";reset.className="btn small";reset.textContent="Restore 6-second default";reset.addEventListener("click",()=>{cinematic={...cinematicDefaults};write(cinematicKey,cinematic);syncCinematicSettings();revealControls();});section.append(reset);
     const note=document.createElement("p");note.className="helper";note.textContent="While playing video, hide cursor, seek bar, controls and menus together. While paused, hide only the cursor and seek bar. Mouse movement or a key restores everything. Radio, audio-only media and open menus stay visible.";section.append(note);
     byId("playerSettingsPanel").append(section);syncCinematicSettings();
     const releaseControl=event=>{

@@ -93,3 +93,17 @@ assert.equal(savedWide["user-wide"].saved.groups[2].columns,18);
 assert.equal(workspaceBands([{id:"wide",columns:MAX_COLUMNS}]).width,MAX_COLUMNS);
 console.log("Six medium tiles side by side, horizontal expansion, fixed bands and saved wide layout PASS");
 }
+
+
+{
+ const {normalizeProfiles,cleanName}=require("../metro-sidebar.js");
+ const ids=["dkNavHome","tabMovies","libraryRadio"],legacy=sideDefaults(ids);
+ legacy.width=310;Object.assign(legacy.tiles[1],{w:3,h:2,x:1,y:4,color:"#ffc400",live:false,locked:true});
+ const migrated=normalizeProfiles(null,ids,legacy);assert.deepEqual(migrated.working,legacy);
+ const named={active:"sidebar-cinema",working:legacy,layouts:{"sidebar-cinema":{name:" Cinema  Night ",saved:legacy,working:{...legacy,width:400}},"sidebar-other":{name:"Radio",saved:{...legacy,width:200}},"invalid":{name:"Bad",saved:legacy}}};
+ const recovered=normalizeProfiles(JSON.parse(JSON.stringify(named)),ids,legacy);
+ assert.equal(recovered.active,"sidebar-cinema");assert.equal(recovered.layouts["sidebar-cinema"].name,"Cinema Night");assert.equal(recovered.layouts["sidebar-cinema"].saved.width,310);assert.equal(recovered.layouts["sidebar-cinema"].working.width,400);assert.equal(recovered.layouts["sidebar-other"].working.width,200);assert.deepEqual(recovered.layouts["sidebar-cinema"].saved.tiles[1],legacy.tiles[1]);assert.equal(Object.keys(recovered.layouts).length,2);
+ recovered.layouts["sidebar-cinema"].working.tiles[1].w=1;assert.equal(recovered.layouts["sidebar-cinema"].saved.tiles[1].w,3);assert.equal(recovered.working.tiles[1].w,3);
+ assert.equal(normalizeProfiles({active:"sidebar-missing",layouts:{}},ids,legacy).active,"default");assert.equal(cleanName("  "), "");
+ console.log("Named sidebar profiles, migration, independent working snapshots and persistence PASS");
+}

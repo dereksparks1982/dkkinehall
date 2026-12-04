@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Cinema card hover previews, trailer actions and title-specific US WatchHub availability with honest fallback; native and live provider acceptance pending.",
+  "reason": "Cinema card hover previews and title-specific WatchHub availability with endpoint and playback fallback; native and live provider acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.152.0",
+  "development_version": "1.152.1",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

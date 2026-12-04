@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.152.1:** Restore the movie poster if a direct hover preview fails without a YouTube fallback. Try the official WatchHub endpoint when its US-specific endpoint is unavailable; distinguish the requested US region from network-based fallback. Live endpoint and native acceptance pending.
+
 - **1.152.0:** Cinema Previews: two-second muted movie/series card hover, one active preview, title/year or IMDb identity matching, bounded metadata cache, and Watch Trailer in movie/series and Discover details. Apple direct previews when matched, Cinemeta YouTube trailer fallback. Ways to Watch uses US WatchHub title-specific external offers, labels provider-reported availability and separates JustWatch search; generic service shortcuts removed from results. Native browser opening uses an HTTPS provider allowlist. Series availability is first-episode only. Online provider and native playback acceptance pending; missing or embedding-restricted trailers can remain unavailable.
 
 - **1.151.0:** Programme information separate from technical media details; local My TV can switch to on demand at the observed viewing position or restart, and Pause requests a paused local file. Guide On demand button. Smoked-glass volume and seek sliders. Radio audio-only WebM fast path with compatibility fallback; canonical title/year metadata retry and verified IMDb identity for A Minecraft Movie (2025), tt3566834; Player tiles mirror at up to 10 frames/second with hover audio. Native acceptance pending; external broadcasts cannot become local on demand and exact handover position is subject to stream timing.
@@ -147,7 +149,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.152.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.152.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

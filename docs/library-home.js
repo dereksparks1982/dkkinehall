@@ -933,7 +933,8 @@ function cinemaPreviewMedia(parent,trailer,{hover=false,valid=()=>true}={}){
  const cleanup=()=>{clearTimeout(timeout);if(node?.tagName==="VIDEO"){node.pause();node.removeAttribute("src");node.load();}node?.remove();node=null;};
  const dispose=()=>{dead=true;cleanup();};
  const frame=()=>{
-  cleanup();if(dead||!valid()||!trailer.youtube)return;
+  cleanup();if(dead||!valid())return;
+  if(!trailer.youtube){if(hover)stopCinemaPreview();else parent.textContent="Trailer playback unavailable.";return;}
   const f=document.createElement("iframe");node=f;f.title="Trailer from YouTube";f.className="dk-cinema-trailer-frame";
   f.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation");
   f.setAttribute("allow","autoplay; encrypted-media; fullscreen; picture-in-picture");
@@ -1018,7 +1019,9 @@ async function cinemaOffers(info){
  // A series ID without an episode is not an episode availability claim.
  const target=info.kind==="series"?id+":1:1":id;
  return previewMemo("watchhub:US:"+info.kind+":"+target,async()=>{
-  const data=await previewJSON("https://watchhub-us.strem.io/stream/"+info.kind+"/"+target+".json");
+  const path="/stream/"+info.kind+"/"+target+".json";
+  let data=await previewJSON("https://watchhub-us.strem.io"+path).catch(()=>null);
+  if(!Array.isArray(data?.streams))data=await previewJSON("https://watchhub.strem.io"+path).catch(()=>null);
   return Array.isArray(data?.streams)?watchHubOffers(data):null;
  });
 }
@@ -3674,7 +3677,7 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
   anchor.href=url;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.referrerPolicy="no-referrer";return anchor;
  };
  let offers=null,loaded=false;
- const note=create("p","dk-discovery-source-hint","Checking US streaming availability…");
+ const note=create("p","dk-discovery-source-hint","Checking streaming availability (US)…");
  const search=make("Search JustWatch (not confirmed)","https://www.justwatch.com/us/search?q="+encodeURIComponent(query));
  cinemaExternal(search,search.href);
  const renderServices=()=>{
@@ -3685,7 +3688,7 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
    const label=offer.name+" · "+offer.description,link=make(label,offer.url);
    if(cinemaExternal(link,offer.url))stream.append(link);
   }
-  note.textContent=offers===null?"Availability could not be checked.":offers.length?(kind==="series"?"US provider results for the first episode; other episodes may differ.":"US availability reported by WatchHub; provider terms and catalogues may change."):"No US offers returned; this does not mean the title is unavailable everywhere.";
+  note.textContent=offers===null?"Availability could not be checked.":offers.length?(kind==="series"?"WatchHub reports offers for the first episode only; region and other episodes may differ.":"WatchHub reports these offers for the requested US region or network region; terms and catalogues may change."):"No offers returned for this lookup; this does not mean the title is unavailable everywhere.";
   stream.append(search);
  };
  list.append(note);

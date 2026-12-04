@@ -28,3 +28,11 @@ assert.equal(normalize({groups:[{id:"tools",columns:12,tiles:[]}]}).groups[0].co
 
 const {intervalFor}=require("../experimental.js");
 assert.equal(intervalFor("resume",()=>0),10000);assert.equal(intervalFor("resume",()=>0.99),10000);assert.equal(intervalFor("discover",()=>0),35000);assert.equal(intervalFor("discover",()=>1),60000);assert.equal(intervalFor("tabMovies",()=>0),24000);assert.equal(intervalFor("tabTV",()=>1),48000);assert.notEqual(intervalFor("tabMovies",()=>0.2),intervalFor("tabTV",()=>0.8));console.log("Independent tile intervals PASS");
+
+const {presets,presetLayout,catalog,sizes}=require("../experimental.js");
+for(const id of Object.keys(presets)){
+ const preset=presetLayout(id),ids=preset.groups.flatMap(g=>g.tiles.map(t=>t.id));
+ assert.equal(ids.length,catalog.length);assert.equal(new Set(ids).size,ids.length);
+ for(const group of preset.groups){const packed=pack(group.tiles.map(t=>({...t,w:t.w||sizes[t.size][0],h:t.h||sizes[t.size][1]})),6),occupied=new Set();for(const r of packed.values())for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){assert(x<6&&!occupied.has(y*6+x));occupied.add(y*6+x);}if(id==="all")assert.equal(Math.max(...[...packed.values()].map(r=>r.y+r.h)),3);}
+}
+console.log("All six Home presets contain every tile; no overlap; All-in-One uses three rows PASS");

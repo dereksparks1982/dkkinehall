@@ -202,7 +202,7 @@ function render(){
  mode==="world"?all.filter(x=>x.kind==="url"&&(!country||x.country===country)):all;
  if(mode==="radio")paintRadioTabs();
  if(mode==="all"&&metroGuideRow&&!rows.some(r=>entryKey(r)===entryKey(metroGuideRow)))rows.push(metroGuideRow);
- rows=[...new Map(rows.map(x=>[entryKey(x),x])).values()];
+ rows=[...new Map(rows.map(x=>[entryKey(x),x])).values()].filter(row=>!row.offAir);
  // Count the loaded source/network before search, category, availability or rendering caps.
  const total=rows.length;
  if(guideSource){guideSource.hidden=mode!=="all";guideSource.value=allSource;}
@@ -245,7 +245,7 @@ function render(){
    },
    offset:guideShift,selection:guideSelected,onSelect:value=>{guideSelected=value;paintStationStates();},translate:tr,
    onShift:hours=>{guideShift=hours===0?0:Math.max(-48,Math.min(336,guideShift+hours));render();}
-  });const scroller=grid.querySelector(".dk-classic-rows");if(scroller)scroller.scrollTop=changedPage?0:oldScroll;if(chosenIndex>=0)grid.querySelector(".dk-classic-focused")?.scrollIntoView({block:"nearest",inline:"nearest"});paintStationStates();return;
+  });const scroller=grid.querySelector(".dk-classic-rows");if(scroller)scroller.scrollTop=changedPage?0:oldScroll;if(chosenIndex>=0)grid.querySelector(".dk-station-selected")?.scrollIntoView({block:"center",inline:"nearest"});paintStationStates();return;
  }
  const frag=document.createDocumentFragment();
  for(const row of rows){
@@ -268,7 +268,7 @@ function render(){
   card.append(identity,info,actions);frag.append(card);
  }
  grid.append(frag);paintStationStates();
- grid.scrollTop=changedPage?0:oldScroll;if(chosenIndex>=0)grid.querySelector(".dk-metro-tuned")?.scrollIntoView({block:"nearest"});
+ grid.scrollTop=changedPage?0:oldScroll;if(chosenIndex>=0)grid.querySelector(".dk-metro-tuned")?.scrollIntoView({block:"center",inline:"nearest"});
 }
 function paintCheck(node,result){if(!node)return;const state=result?.state||"unknown";const labels={working:["Played successfully","Воспроизведён успешно"],reachable:["Server responds; playback unverified","Сервер отвечает; воспроизведение не проверено"],denied:["Access denied","Доступ отклонён"],offline:["Unavailable","Недоступен"],unknown:["Not verified","Не проверен"]};node.textContent=tr(...(labels[state]||labels.unknown));node.dataset.state=state;}
 function enqueueCheck(url,node,force=false){
@@ -792,7 +792,7 @@ async function loadVirtual(){
   const state=await bridge.virtualTV("status",scope);
   if(!epoch(rev)||mode!==atMode)return;
   virtualState=state;virtualRows=Array.isArray(state.rows)?state.rows:[];virtualPrograms=new Map(Array.isArray(state.programs)?state.programs:[]);
-  const oldScroll=grid?.querySelector(".dk-classic-rows")?.scrollTop;render();const guideRows=grid?.querySelector(".dk-classic-rows");if(guideRows&&Number.isFinite(oldScroll))guideRows.scrollTop=oldScroll;paintVirtualList();if(atMode==="radio"&&notice?.textContent.startsWith("My Radio unavailable:"))report("","");if(atMode==="virtual")report(state.rows.length+" My TV channels · "+state.catalogCount+" indexed media files","My TV guide ready");
+  render();paintVirtualList();if(atMode==="radio"&&notice?.textContent.startsWith("My Radio unavailable:"))report("","");if(atMode==="virtual")report(state.rows.length+" My TV channels · "+state.catalogCount+" indexed media files","My TV guide ready");
  }catch(error){if(epoch(rev)&&mode===atMode)report((scope==="radio"?"My Radio":"My TV")+" unavailable: "+String(error?.message||error).slice(0,150),"Local channel guide unavailable");}})().finally(()=>{virtualPending.delete(scope);if(active&&mode===atMode&&serial!==rev)void loadVirtual();});
  virtualPending.set(scope,pending);return pending;
 }

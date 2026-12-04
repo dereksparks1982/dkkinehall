@@ -7,7 +7,7 @@
  "use strict";
  const element=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
  function segments(programmes,start,end){
-  const events=(Array.isArray(programmes)?programmes:[]).filter(p=>Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>start&&p.start<end).sort((a,b)=>a.start-b.start||a.end-b.end);
+  const events=(Array.isArray(programmes)?programmes:[]).filter(p=>Number.isFinite(p.start)&&Number.isFinite(p.end)&&p.end>p.start&&p.end>start&&p.start<end).sort((a,b)=>a.start-b.start||a.end-b.end);
   const out=[];let cursor=start;
   for(const p of events){
    const begin=Math.max(cursor,p.start,start),finish=Math.min(end,p.end);
@@ -26,7 +26,7 @@
   const {grid,rows,programmes,attachLogo,play,schedule,save,isSaved,key,onShift,onSelect,selection,offset=0,translate}=o;
   const t=(en,ru)=>translate?translate(en,ru):en;
   const time=seconds=>new Date(seconds*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
-  const from=Math.floor(Date.now()/1800000)*1800+offset*3600,to=from+7200;
+  const now=Date.now()/1000,from=Math.floor(now/1800)*1800+offset*3600,to=from+7200;
   const btn=(label,fn,cls="dk-classic-button")=>{const b=element("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;};
   const root=element("section","dk-classic-guide"),head=element("header","dk-classic-top"),details=element("div","dk-classic-details"),nav=element("div","dk-classic-nav"),slots=element("div","dk-classic-times"),list=element("div","dk-classic-rows");
   const radio=rows.length>0&&rows.every(row=>row.radio);if(radio)root.classList.add("dk-radio-classic");root.setAttribute("aria-label",radio?"Radio schedule grid":t("Programme grid guide","Таблица телепрограммы"));
@@ -42,7 +42,7 @@
     element("strong","dk-classic-programme-title",row.guidePending?"Checking local media…":row.offAir?"Off Air":radio?row.name:event?.title||row.name),
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
    if(event?.desc&&!radio)description.append(element("p","dk-classic-description",event.desc));
-   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":radio?"Listen Live":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>Date.now()/1000&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
+   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":radio?"Listen Live":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>now&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
@@ -61,21 +61,22 @@
    const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
    for(const part of segments(events,from,to)){
     const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":radio&&event?row.name:event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
-    cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";if(event&&event.start<=Date.now()/1000&&event.end>Date.now()/1000)cell.classList.add("dk-classic-now");
+    cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";if(event&&event.start<=now&&event.end>now)cell.classList.add("dk-classic-now");
     cell.title=row.offAir?"Off Air — no matching media":event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
     cell.addEventListener("dblclick",()=>play(row));
     cell.addEventListener("keydown",e=>{if(e.key==="Enter"&&cell.classList.contains("dk-classic-focused")){e.preventDefault();play(row);}});
     strip.append(cell);
     if(selection?.key===rowKey&&selection?.start===(event?.start??null))initialCell=cell;
-    if(!selection&&!initialCell&&row===sorted[0]&&part.start<=Date.now()/1000&&part.end>Date.now()/1000)initialCell=cell;
+    if(!selection&&!initialCell&&row===sorted[0]&&part.start<=now&&part.end>now)initialCell=cell;
    }
    line.append(station,strip);list.append(line);
    if(!initialRow||selection?.key===rowKey){
     initialRow=row;
-    initialEvent=events.find(e=>e.start<=Date.now()/1000&&e.end>Date.now()/1000)||null;
+    initialEvent=events.find(e=>e.start<=now&&e.end>now)||null;
     if(selection?.key===rowKey)initialEvent=events.find(e=>e.start===selection.start)||initialEvent;
    }
   }
+  list.addEventListener("keydown",e=>{if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const cell=e.target.closest(".dk-classic-cell,.dk-classic-station"),row=cell?.closest(".dk-classic-row");if(!row)return;const buttons=[...row.querySelectorAll(".dk-classic-station,.dk-classic-cell")],index=buttons.indexOf(cell);let target;if(e.key==="ArrowLeft"||e.key==="ArrowRight")target=buttons[index+(e.key==="ArrowLeft"?-1:1)];else{const other=e.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;if(other){const candidates=[...other.querySelectorAll(".dk-classic-station,.dk-classic-cell")];if(index===0)target=candidates[0];else{const x=cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2;target=candidates.slice(1).find(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<r.right;})||candidates[Math.min(index,candidates.length-1)];}}}if(target){e.preventDefault();target.focus();target.click();}});
   root.append(head,slots,list);grid.append(root);
   if(initialRow){if(!initialCell&&selection?.key===key(initialRow)){const i=sorted.indexOf(initialRow);initialCell=list.children[i]?.querySelector(".dk-classic-station");}choose(initialRow,initialEvent,initialCell);}
   

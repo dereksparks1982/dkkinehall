@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.158.0:** Guide navigation and programme continuity: keyboard arrow navigation across stations and programme slots, a consistent guide time reference, reject malformed programme ranges, merge new guide coverage without erasing existing nonoverlapping listings, and retry failed guide sources sooner. Defer availability checks until newly rendered cards are mounted. Native acceptance pending.
+
 - **1.157.0:** Live TV and Radio reliability: coalesce duplicate IPTV availability probes, discard stale queued requests when changing guide views, retry transient negative checks after five minutes instead of three hours, back off empty preview inventories and give saved channels and favorite radio stations additional rotation opportunities. Native acceptance pending.
 
 - **1.156.0:** Performance and playback reliability. Improve MP4 seek recovery, protect deliberate tile-preview pauses from network watchdog reconnects, reuse Player snapshot canvas and cached frames, reduce live-frame polling to four requests per second, reduce repeated tile and catalogue workload, limit intermediate scan renders, and back off disconnected-source scans and background TV preview checks during radio playback. Existing Metro layout and playback handoff retained. Native runtime and performance measurements pending.
@@ -171,7 +173,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.157.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.158.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

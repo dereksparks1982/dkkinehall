@@ -307,7 +307,7 @@ function enqueueCheck(url,node,force=false){
  const existing=checkPending.get(url);
  if(existing){existing.listeners.push({node,rev:serial});return;}
  if(checkQueue.length>=100)return;
- const job={url,force,listeners:[{node,rev:serial}]};checkPending.set(url,job);checkQueue.push(job);pumpChecks();
+ const job={url,force,listeners:[{node,rev:serial}]};checkPending.set(url,job);checkQueue.push(job);queueMicrotask(pumpChecks);
 }
 function observeCheck(card,url,node){
  if(!checkObserver&&typeof IntersectionObserver==="function")checkObserver=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){checkObserver.unobserve(e.target);const j=e.target.dkCheck;if(j)enqueueCheck(j.url,j.node);}}, {rootMargin:"100px"});
@@ -644,7 +644,12 @@ function parseGuide(text,fallbackCountry=""){
    if(!items.has(id))items.set(id,[]);items.get(id).push(row);
   }
   for(const rows of items.values())rows.sort((a,b)=>a.start-b.start);
-  for(const [id,rows] of items)programs.set(id,rows);
+  for(const [id,rows] of items){
+   const from=rows[0]?.start,to=rows.reduce((end,p)=>Math.max(end,p.end),0),previous=programs.get(id)||[];
+   const merged=[...previous.filter(p=>p.end<=from||p.start>=to),...rows],unique=new Map();
+   for(const p of merged)unique.set(p.start+":"+p.end+":"+p.title,p);
+   programs.set(id,[...unique.values()].sort((a,b)=>a.start-b.start||a.end-b.end).slice(0,300));
+  }
   for(const [name,id] of names){const old=xmlNames.get(name);if(id&&(!old||old===id||!(programs.get(old)||[]).some(p=>p.end>Date.now()/1000)))xmlNames.set(name,id);else if(id!==old)xmlNames.set(name,null);}
   while(xmlNames.size>40000)xmlNames.delete(xmlNames.keys().next().value);
   while(programs.size>10000)programs.delete(programs.keys().next().value);
@@ -688,8 +693,8 @@ async function fetchGuide(value,manual=false){
  const url=validURL(value);if(!url||guideLoading||!tvActive())return;
  const names=guideTargetNames();if(!names.length)return false;
  const stamp=url+"|"+names.slice().sort().join("|");
- if(!manual&&Date.now()-(guideLast.get(stamp)||0)<30*60*1000)return false;
- guideLast.set(stamp,Date.now());while(guideLast.size>128)guideLast.delete(guideLast.keys().next().value);
+ if(!manual&&Date.now()<(guideLast.get(stamp)||0))return false;
+ guideLast.set(stamp,Date.now()+5*60000);while(guideLast.size>128)guideLast.delete(guideLast.keys().next().value);
  guideLoading=true;const rev=serial,atMode=mode,atCountry=country;report("Loading free programme guide…","Загрузка бесплатной телепрограммы…");
  try{
   const local=guideTargetRows().some(row=>row.kind==="atsc");
@@ -701,7 +706,7 @@ async function fetchGuide(value,manual=false){
   if(!accepted)throw Error("No current programmes matched these channels");
   const useful=guideTargetRows().filter(row=>programRows(enriched(row)).some(p=>p.end>Date.now()/1000)).length;
   if(!useful)throw Error("Guide has no matching current listings for the selected channels");
-  guideLast.set(stamp,Date.now());
+  guideLast.set(stamp,Date.now()+30*60000);
   report(data.matchedChannels?"Local guide: "+data.matchedChannels+" stations, "+data.matchedProgrammes+" listings.":"Guide loaded; available channel matches are shown.","Телепрограмма загружена; показаны найденные соответствия.");
   return true;
  }catch(error){if(epoch(rev)&&mode===atMode&&country===atCountry){

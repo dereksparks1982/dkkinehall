@@ -125,12 +125,12 @@
 #dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-copy{position:relative;z-index:1;align-self:flex-start;background:#398500e8;padding:6px 8px;margin:-6px;text-shadow:0 1px 2px #000}
 
 /* Only reveal the quiet navigation affordance while hovering or keyboard-focused. */
-#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows{position:absolute;bottom:5px;right:25px;display:flex;gap:4px;z-index:6;opacity:0;pointer-events:none;transition:opacity .14s ease}
+#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows{position:absolute;bottom:5px;left:5px;right:auto;display:flex;gap:4px;z-index:6;opacity:0;pointer-events:none;transition:opacity .14s ease}
 #dkExperimental.dk-metro .dk-metro-tile:is(:hover,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrows{opacity:1;pointer-events:auto}
 #dkExperimental.dk-metro .dk-tile-arrow{display:grid;place-items:center;width:23px;height:23px;line-height:1;font-size:23px;font-weight:400;color:#fff;background:#151515c9;border:1px solid #ffffff40;border-radius:2px;cursor:pointer;text-shadow:none}
 #dkExperimental.dk-metro .dk-tile-arrow:hover{background:#353535e8;border-color:#fff}
 #dkExperimental.dk-metro .dk-tile-arrow[aria-disabled="true"]{opacity:.35;cursor:default;pointer-events:none}
-#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrows{bottom:3px;right:17px;gap:2px}
+#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrows{bottom:3px;left:3px;right:auto;gap:2px}
 #dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrow{width:16px;height:17px;font-size:17px}
 @media(prefers-reduced-motion:reduce){#dkExperimental .dk-tile-arrows{transition:none!important}}
 
@@ -141,8 +141,14 @@
 #dkExperimental.dk-metro .dk-metro-layout-tools button[aria-pressed="true"]{background:#fff!important;color:#111!important}
 #dkExperimental.dk-metro .dk-metro-layout-tools button[hidden]{display:none!important}
 #dkExperimental.dk-metro:not(.dk-metro-editing) button.dk-metro-tile{cursor:pointer;touch-action:pan-y}
-#dkExperimental.dk-metro:not(.dk-metro-editing) .dk-metro-grip{display:none!important}
-#dkExperimental.dk-metro.dk-metro-editing .dk-tile-arrows{display:none!important}
+#dkExperimental.dk-metro .dk-metro-tile .dk-metro-grip{display:block!important;position:absolute;right:0;left:auto;bottom:0;width:24px;height:24px;z-index:8;opacity:.78;pointer-events:auto;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 48%,#0008 49%);color:white}
+#dkExperimental.dk-metro .dk-metro-grip::after{content:"";position:absolute;inset:4px 3px 3px 4px;background:linear-gradient(135deg,transparent 47%,white 48%,white 54%,transparent 55%,transparent 65%,white 66%,white 72%,transparent 73%,transparent 83%,white 84%,white 90%,transparent 91%);clip-path:polygon(100% 0,100% 100%,0 100%);pointer-events:none}
+#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-metro-grip{width:19px;height:19px}
+#dkExperimental.dk-metro .dk-metro-tile:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:28px}
+#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"]:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:20px}
+#dkExperimental.dk-metro[data-preset="list"] .dk-metro-tile:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:0;margin-left:42px;padding-right:20px}
+#dkExperimental.dk-metro.dk-metro-editing .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1;pointer-events:auto}
+#dkExperimental.dk-metro .dk-metro-tile.dk-metro-dragging .dk-tile-arrows{opacity:0;pointer-events:none}
 #dkExperimental.dk-metro.dk-metro-editing .dk-metro-grip{opacity:1}
 #dkExperimental.dk-metro button.dk-metro-dragging:not(.dk-metro-floating){outline:2px dashed #fff;opacity:.4}
 #dkExperimental.dk-metro button.dk-metro-floating{position:fixed!important;pointer-events:none!important;opacity:.95!important;box-shadow:0 9px 24px #0009!important;will-change:transform;outline:2px solid #fff!important;z-index:10000!important}

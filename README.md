@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.169.0:** Plex-inspired custom Skip Intro and Skip Credits markers: save per-file start/end positions in existing Player settings, capture current position or file end, clear individual markers, and prefer explicitly approved markers over inferred named chapters of the same type. Automatic skipping remains opt-in and never skips final credits automatically. No Home layout changes. Native acceptance pending.
+
 - **1.168.0:** YouTube trailer integration: registered Linux desktop ID Referer on narrowly scoped Library embed requests; official IFrame API isolated in a sandboxed opaque-origin document, ready/error/playing events, muted hover for sufficiently visible cards, manual audible trailers, and external-link fallback. Direct and local trailer sources remain preferred. No Home layout changes. Source syntax checks passed; actual Electron/YouTube playback and request-header acceptance pending.
 
 - **1.167.0:** Abbott and Costello classic-film identity catalog: 36 title/year reference entries, conservative collection-prefix and alternate-spelling normalization, leading/trailing/interleaved release-year recognition, and automatic Abbott and Costello Collection for matching local films. Metadata providers still supply artwork and descriptions; no source filename renames or forced rematches. Reference: https://catalog.afi.com/Person/24655-Bud-Abbott and https://abbottandcostellofanclub.com/movies/. No Home changes. Native acceptance pending.
@@ -191,7 +193,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.168.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.169.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

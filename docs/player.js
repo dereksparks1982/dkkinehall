@@ -1485,6 +1485,7 @@
   if(standaloneChapters&&window.DKSegmentSkip){
     const key="dk-kinehall.segment-skip.v1",stored=read(key,{});
     const options={enabled:stored?.enabled!==false,autoIntro:stored?.autoIntro===true,autoCredits:stored?.autoCredits===true,autoCommercial:stored?.autoCommercial===true};
+    const markerKey="dk-kinehall.manual-segments.v1";let manual=read(markerKey,{});if(!manual||Array.isArray(manual)||typeof manual!=="object")manual={};
     const commercialKey="dk-kinehall.commercial-markers.v1";let commercial=read(commercialKey,{});if(!commercial||Array.isArray(commercial)||typeof commercial!=="object")commercial={};
     const local=(en,ru)=>window.DKLocale?.pair(en,ru)??(document.documentElement.lang==="ru"?ru:en);
     const overlay=document.createElement("button");overlay.type="button";overlay.id="dkSegmentSkip";overlay.className="dk-segment-skip";overlay.hidden=true;screen.append(overlay);
@@ -1500,8 +1501,22 @@
     setting("autoSkipIntro","autoIntro","Automatically skip marked intros","Автоматически пропускать отмеченные заставки");
     setting("autoSkipCredits","autoCredits","Automatically skip bounded credits","Автоматически пропускать титры с известной границей");
     setting("autoSkipCommercial","autoCommercial","Automatically skip approved commercial breaks","Автоматически пропускать подтверждённую рекламу");
-    const note=document.createElement("p");note.className="helper";note.textContent=local("Skipping is manual by default. Only named chapter boundaries are supported. Final credits are never skipped automatically.","По умолчанию пропуск выполняется вручную. Поддерживаются только именованные главы. Финальные титры не пропускаются автоматически.");
+    const note=document.createElement("p");note.className="helper";note.textContent=local("Skipping is manual by default. Named chapter boundaries and your saved markers are supported. Final credits are never skipped automatically.","По умолчанию пропуск выполняется вручную. Поддерживаются только именованные главы. Финальные титры не пропускаются автоматически.");
     section.append(note);byId("playerSettingsPanel").append(section);
+    const markerBox=document.createElement("div"),markerHeading=document.createElement("strong"),markerKind=document.createElement("select"),markerStart=document.createElement("input"),markerEnd=document.createElement("input"),markerStatus=document.createElement("p");
+    markerBox.dataset.mediaOnly="true";markerHeading.textContent="Custom intro and credits markers";markerStatus.className="helper";markerKind.setAttribute("aria-label","Marker type");
+    for(const [value,label] of [["intro","Intro"],["credits","Credits"]]){const o=document.createElement("option");o.value=value;o.textContent=label;markerKind.append(o);}
+    for(const [input,label] of [[markerStart,"Start seconds"],[markerEnd,"End seconds"]]){input.type="number";input.min="0";input.step=".1";input.placeholder=label;input.setAttribute("aria-label",label);}
+    const markerButton=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=label;b.addEventListener("click",fn);return b;};
+    const markerEligible=item=>!!(item?.file&&!item.file.dvdToken&&!item.audio&&!state.stopped&&Number.isFinite(playbackDuration())&&playbackDuration()>0);
+    let markerItem=null,markerEpoch=null;
+    function paintMarkerEditor(force=false){const item=current();if(!force&&markerItem===item&&markerEpoch===item?.playbackEpoch)return;markerItem=item;markerEpoch=item?.playbackEpoch;const saved=markerEligible(item)?window.DKSegmentSkip.manual(manual[item.key],playbackDuration()).find(s=>s.kind===markerKind.value):null;markerStart.value=saved?String(saved.start):"";markerEnd.value=saved?String(saved.end):"";markerStatus.textContent=saved?"Saved: "+time(saved.start)+" – "+time(saved.end):"Choose start and end positions for this file.";}
+    markerKind.addEventListener("change",()=>paintMarkerEditor(true));
+    const capture=input=>{const item=current();if(!markerEligible(item))return;const at=playbackSeconds();if(Number.isFinite(at))input.value=String(Math.round(at*10)/10);};
+    const saveMarker=markerButton("Save marker",()=>{const item=current(),length=playbackDuration();if(!markerEligible(item)||!markerStart.value||!markerEnd.value){markerStatus.textContent="Open a local video and choose both positions.";return;}const kind=markerKind.value,validated=window.DKSegmentSkip.manual([{kind,start:Number(markerStart.value),end:Number(markerEnd.value)}],length)[0];if(!validated){markerStatus.textContent="Invalid marker. End must be within this file and at least 3 seconds after start.";return;}const existing=Array.isArray(manual[item.key])?manual[item.key]:[];manual[item.key]=[...existing.filter(s=>s.kind!==kind),validated].slice(0,2);const keys=Object.keys(manual);for(const k of keys.slice(0,Math.max(0,keys.length-1000)))delete manual[k];write(markerKey,manual);paintMarkerEditor(true);refreshSegmentSkip();});
+    const clearMarker=markerButton("Clear selected marker",()=>{const item=current();if(!markerEligible(item))return;const list=Array.isArray(manual[item.key])?manual[item.key]:[];const next=list.filter(s=>s.kind!==markerKind.value);if(next.length)manual[item.key]=next;else delete manual[item.key];write(markerKey,manual);paintMarkerEditor(true);refreshSegmentSkip();});
+    const endFile=markerButton("Use file end",()=>{if(markerEligible(current()))markerEnd.value=String(playbackDuration());});
+    markerBox.append(markerHeading,markerKind,markerStart,markerButton("Use current start",()=>capture(markerStart)),markerEnd,markerButton("Use current end",()=>capture(markerEnd)),endFile,saveMarker,clearMarker,markerStatus);section.append(markerBox);
     const scanAds=document.createElement("button"),adResults=document.createElement("div");scanAds.type="button";scanAds.className="btn small";scanAds.dataset.mediaOnly="true";adResults.dataset.mediaOnly="true";
     scanAds.textContent=local("Find possible commercial breaks","Найти возможные рекламные паузы");section.append(scanAds,adResults);
     let adBusy=false;
@@ -1526,6 +1541,7 @@
     const hide=()=>{shown=null;overlay.hidden=true;};
     function refresh(){
       const item=current(),at=playbackSeconds(),length=playbackDuration();
+      paintMarkerEditor();
       if(item!==lastItem||item?.playbackEpoch!==lastEpoch){
         lastItem=item;lastEpoch=item?.playbackEpoch;lastAt=NaN;used.clear();cachedRows=null;cachedLength=null;hide();
       }
@@ -1534,7 +1550,8 @@
       const signature=rows.map(c=>[c.startTime,c.endTime,c.text,c.virtual].join("\u0001")).join("\u0002");
       if(signature!==cachedRows||length!==cachedLength){cachedRows=signature;cachedLength=length;cachedSegments=window.DKSegmentSkip.identify(rows,length);}
       const approved=(Array.isArray(commercial[item.key])?commercial[item.key]:[]).filter(s=>Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.start>=0&&s.end>s.start&&s.end<length-.5).map(s=>({...s,kind:"commercial",autoSafe:true}));
-      const segment=[...cachedSegments,...approved].find(s=>at>=s.start&&at<s.end-.1);
+      const customSegments=window.DKSegmentSkip.manual(manual[item.key],length),overridden=new Set(customSegments.map(s=>s.kind));
+      const segment=[...customSegments,...cachedSegments.filter(s=>!overridden.has(s.kind)),...approved].find(s=>at>=s.start&&at<s.end-.1);
       const prior=lastAt;lastAt=at;
       if(!segment){hide();return;}
       const tag=segment.kind+":"+segment.start+":"+segment.end;

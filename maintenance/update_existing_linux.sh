@@ -3,7 +3,9 @@
 # No compilation, custom GitHub Actions, or replacement application.
 set -euo pipefail
 
-APP="${DK_KINEHALL_DIR:-$HOME/DKLab/Projects/DK Kinehall}"
+DEFAULT_APP="$HOME/DKLab/Projects/DK Media Window"
+[[ -d "$DEFAULT_APP" ]] || DEFAULT_APP="$HOME/DKLab/Projects/DK Kinehall"
+APP="${DK_KINEHALL_DIR:-$DEFAULT_APP}"
 if [[ ! -f "$APP/DK Kinehall" ||
       ! -f "$APP/_internal/runtime.tar.gz.000" ||
       ! -f "$APP/docs/index.html" ]]; then
@@ -98,7 +100,7 @@ trap cleanup EXIT
 
 echo "Fetching DK Kinehall source from GitHub main..."
 git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
-  https://github.com/dereksparks1982/dkkinehall.git "$WORK/repo"
+  https://github.com/dereksparks1982/dkmediawindow.git "$WORK/repo"
 git -C "$WORK/repo" sparse-checkout set docs maintenance desktop assets/images assets/sound
 
 # A normal installed-player update always synchronizes all application code.

@@ -174,11 +174,15 @@ async function play(row){
   const localArt=logo(row),logoURL=validURL(row.logo||"");
   const art=localArt?"./assets/channel_logos/builtin/"+encodeURIComponent(localArt):logoCache.get(logoURL)||"";
   const alternates=row.kind==="url"&&row.guideId?[...new Set([...builtinRows.us,...builtinRows.state,...builtinRows.free,...imported,...directory].filter(x=>x.guideId===row.guideId&&x.url!==row.url&&validURL(x.url)).map(x=>x.url))].slice(0,2):[];
+  const kind=row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":row.kind==="virtual"?"virtual":"url",value=row.kind==="url"?row.url:id;
   if(!row.radio){guideVideoPending=row;paintGuideVideo(guideVideoState);}
-  await bridge.liveTvPlay(row.kind==="atsc"?"atsc":row.kind==="tuner"?"tuner":row.kind==="virtual"?"virtual":"url",row.kind==="url"?row.url:id,row.name,art,alternates,row.httpHeaders||null,!row.radio);
+  const playing=!row.radio?await bridge.metroNowPlaying?.(true).catch(()=>null):null;
+  if(!epoch(rev))return;
+  if(!row.radio&&matchesTunedTV(playing,{kind,value}))await bridge.showPlayer();
+  else await bridge.liveTvPlay(kind,value,row.name,art,alternates,row.httpHeaders||null,false);
   if(!row.radio&&epoch(rev)){guideSelected={key:entryKey(row),start:guideInfo(row).current?.start??null};void refreshStationStatus();}
   recent=[{...row,id:row.kind==="virtual"?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
-  report(row.radio?"Channel sent to Player.":"Tuning "+row.name+" in the guide…","Channel sent to Player.");
+  report("Channel sent to Player.","Channel sent to Player.");
  }catch(error){if(epoch(rev)){
   const cause=String(error?.message||"");
   if(row.kind==="atsc")report(
@@ -1046,7 +1050,26 @@ async function nextMetroTV(previous){
  if(!available.length)return null;for(let i=0;i<available.length;i++){const row=available[metroTVIndex++%available.length];if(row.kind+":"+row.value!==previous||available.length===1)return row;}return available[0];
 }
 function metroTVFail(row){if(row)metroTVFailed.set(row.kind+":"+row.value,Date.now());while(metroTVFailed.size>2000)metroTVFailed.delete(metroTVFailed.keys().next().value);}
-async function playMetroTV(row){if(!row||metroTuning)return;metroTuning=true;try{await bridge.metroTVPreview?.("stop");const playing=await bridge.metroNowPlaying?.(true);if(playing?.liveChannel&&!playing.radio&&playing.tuned?.kind===row.kind&&playing.tuned?.value===row.value){await bridge.showPlayer();}else await bridge.liveTvPlay(row.kind,row.value,row.name,"",[],row.headers||null,false);}catch(error){window.alert("Channel unavailable: "+String(error?.message||error));}finally{metroTuning=false;guideVideoPending=null;void refreshStationStatus();}}
+function matchesTunedTV(playing,row){return !!(playing?.liveChannel&&!playing.radio&&playing.tuned?.kind===row.kind&&playing.tuned?.value===row.value);}
+async function playMetroTV(row){
+ if(!row||metroTuning)return;
+ metroTuning=true;
+ try{
+  // A home or sidebar TV tile is an entrance to the Guide, not the Player.
+  // Preserve the selected channel even when it lies on another guide page.
+  revealMetroGuide(row,false);
+  const rev=serial;
+  await bridge.metroTVPreview?.("stop");
+  if(!epoch(rev))return;
+  const playing=await bridge.metroNowPlaying?.(true).catch(()=>null);
+  if(!epoch(rev))return;
+  if(!matchesTunedTV(playing,row)){
+   guideVideoPending=row;paintGuideVideo(guideVideoState);
+   await bridge.liveTvPlay(row.kind,row.value,row.name,"",[],row.headers||null,true);
+  }
+ }catch(error){if(active)report("Channel unavailable: "+String(error?.message||error),"Channel unavailable.");}
+ finally{metroTuning=false;guideVideoPending=null;void refreshStationStatus();}
+}
 function bindPreviewAudio(tile,video,token){
  const api=window.DKMetroMediaPreview;if(!api)return ()=>{};
  const owner={},unhover=api.hover(tile,video,owner,()=>bridge.metroTVPreview("audio",{token,on:true}),()=>bridge.metroTVPreview("audio",{token,on:false}).catch(()=>{}));

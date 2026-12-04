@@ -137,7 +137,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;
   const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="showPlayer")return;
    if(id==="dkNavLibrary"&&b.getAttribute("aria-current")!=="page")return;
-  if(id==="libraryLiveTV"&&preview?.ready){const row=preview.row;e.preventDefault();e.stopImmediatePropagation();stopPreview();void window.DKLiveTV?.playMetroTV(row);return;}
+  if(id==="libraryLiveTV"){if(preview?.ready){const row=preview.row;e.preventDefault();e.stopImmediatePropagation();stopPreview();void window.DKLiveTV?.playMetroTV(row);}else stopPreview();return;}
   const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();if(id==="libraryRadio"||id==="resume")void window.DKMetroMediaPreview.open(b,()=>openMedia(item.selection,id));else openMedia(item.selection,id);}
  },true);
  side.addEventListener("contextmenu",e=>{if(!e.target.closest("button"))openMenu(e,null);});

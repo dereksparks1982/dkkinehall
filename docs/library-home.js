@@ -3606,9 +3606,13 @@ async function discoveryRows(genre,kind="movie",skip=0){
  const extras=[...(genre?["genre="+encodeURIComponent(genre)]:[]),...(skip?["skip="+skip]:[])];
  const url="https://v3-cinemeta.strem.io/catalog/"+kind+"/top"+(extras.length?"/"+extras.join("&"):"")+".json";
  if(!nativeBridge?.metadataRequest)return [];
- const response=await nativeBridge.metadataRequest(url,"json");if(!response.ok)return [];
- const data=JSON.parse(response.text),rows=Array.isArray(data.metas)?data.metas.slice(0,100):[];
- discoveryCache.set(key,{time:Date.now(),rows});return rows;
+ try{
+  const response=await nativeBridge.metadataRequest(url,"json");
+  if(!response.ok)return cached?.rows||[];
+  const data=JSON.parse(response.text),rows=Array.isArray(data.metas)?data.metas.slice(0,100):[];
+  if(rows.length){discoveryCache.set(key,{time:Date.now(),rows});while(discoveryCache.size>120)discoveryCache.delete(discoveryCache.keys().next().value);}
+  return rows.length?rows:cached?.rows||[];
+ }catch(_){return cached?.rows||[];}
 }
 const discoverySources=[
  // Public archives are offered ahead of less-trusted community indexes.
@@ -3740,16 +3744,21 @@ async function discover(ticket,kind="movie"){
   // Fetch more than the current popular 100 so decade preferences can find
   // older films, not only today's most popular titles. Cache each page.
   const pages=kind==="movie"?[0,100,200,300,400]:[0,100];
-  const batches=await Promise.all(pages.map(skip=>discoveryRows(genre,kind,skip).catch(()=>[])));
-  rows=batches.flat();
+  for(let i=0;i<pages.length;i+=2){
+    if(ticket!==featureEpoch||homePage!=="home")break;
+    const batches=await Promise.all(pages.slice(i,i+2).map(skip=>discoveryRows(genre,kind,skip).catch(()=>[])));
+    rows.push(...batches.flat());
+   }
   if(!rows.length&&genre)rows=await discoveryRows(null,kind);
   // Genre catalog pages can skew contemporary. Search the broader catalog
   // before falling back to other pre-2000 classics.
   if(kind==="movie"&&(!targetEra||targetEra[1]<2000)&&
    !rows.some(item=>{const y=discoverTasteApi.year(item);return targetEra?
     y>=targetEra[0]&&y<=targetEra[1]:y>=1900&&y<2000;})){
-   const classicPages=await Promise.all([0,100,200,300,400].map(skip=>discoveryRows(null,kind,skip).catch(()=>[])));
-   rows=rows.concat(...classicPages);
+   for(const skip of [0,100,200,300,400]){
+     if(ticket!==featureEpoch||homePage!=="home")break;
+     rows.push(...await discoveryRows(null,kind,skip).catch(()=>[]));
+    }
   }
  }catch(_){} 
  if(ticket!==featureEpoch||homePage!=="home"){externalBusy=false;return;}
@@ -4905,6 +4914,13 @@ function connect(){
     $("scanLibrary").classList.add("dk-scan");
     nativeBridge.onScanRequest(()=>void scan(true));
     nativeBridge.onMaintenanceRequest?.(action=>void libraryMaintenance(action));
+    nativeBridge.onOpenTunedGuide?.(target=>{
+      if(!target||!window.DKLiveTV?.revealMetroGuide)return;
+      $("dkStudio")?.close();window.DKDVR?.close();
+      clearFeature();homePage=null;selectedSeries=null;selectedSeason=null;collectionBrowseId=null;
+      window.DKLiveTV.revealMetroGuide(target,false);
+      if(cinema)syncCinema();recordNavigation();
+    });
     nativeBridge.onRestoreNavigation?.(value=>{
       restoringNavigation=true;
       $("dkStudio")?.close();

@@ -86,6 +86,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(t){
    const selection=faces.get(t.id)?.item?.selection,fav=window.DKExperimental?.favoriteLabel(selection,t.id,window.DKCollections);if(fav)action(fav,()=>window.DKExperimental.toggleTileFavorite(selection,t.id,window.DKCollections));
    if(t.id==="showPlayer")action("Audio visualiser settings",()=>window.DKAudioVisualizers?.tileSettings());
+   if(t.id==="dkNavLibrary"){action("Open Library",()=>b.click());if(selection)action("View displayed title",()=>openMedia(selection,t.id));}
    if(liveIDs.has(t.id))action(t.live===false?"Enable live tile":"Disable live tile",()=>{change(()=>{t.live=t.live===false;});if(t.live===false){if(t.id==="libraryLiveTV")stopPreview();clearFace(t.id);}else due.set(t.id,0);});
    if(!layout.locked&&!t.locked){
     const p=rects.get(t.id);if(p)window.DKExperimental?.resizeMenu(menu,{width:p.w,height:p.h,maxWidth:cols,maxHeight:6,close,apply:(w,h)=>{if(layout.locked||t.locked)return;const before=new Map(buttons.map(n=>[n.id,n.getBoundingClientRect()]));snapshot();for(const item of layout.tiles){const r=rects.get(item.id);if(r)Object.assign(item,{x:r.x,y:r.y});}t.w=w;t.h=h;t.x=Math.min(p.x,cols-w);layout.priority=t.id;draw();for(const item of layout.tiles){const r=rects.get(item.id);if(r)Object.assign(item,{x:r.x,y:r.y});}layout.priority=null;save();window.DKExperimental?.animateTilePositions(byId,before);}});
@@ -134,7 +135,8 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  side.addEventListener("click",e=>{
   if(Date.now()<suppress||e.target.closest(".dk-sidebar-tile-grip")){e.preventDefault();e.stopImmediatePropagation();return;}
   if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;
-  const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="dkNavLibrary"||id==="showPlayer")return;
+  const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="showPlayer")return;
+   if(id==="dkNavLibrary"&&b.getAttribute("aria-current")!=="page")return;
   if(id==="libraryLiveTV"&&preview?.ready){const row=preview.row;e.preventDefault();e.stopImmediatePropagation();stopPreview();void window.DKLiveTV?.playMetroTV(row);return;}
   const item=faces.get(id)?.item;if(item?.selection&&typeof openMedia==="function"){e.preventDefault();e.stopImmediatePropagation();if(id==="libraryRadio"||id==="resume")void window.DKMetroMediaPreview.open(b,()=>openMedia(item.selection,id));else openMedia(item.selection,id);}
  },true);

@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Remove same-title hidden Player veto from read-only resume hover; improve loading, sidebar race protection and local decoder diagnostics. Native acceptance pending.",
+  "reason": "Library navigation, live tile selection, tuned Guide routing, bounded Discover pagination and Metro search colour; native acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.153.1",
+  "development_version": "1.154.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.153.1";
+const VERSION="1.154.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -3883,7 +3883,7 @@ function approvedCinemetaCatalog(url){
   if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash)return false;
   if(!["v3-cinemeta.strem.io","cinemeta-catalogs.strem.io"].includes(url.hostname))return false;
   const name=url.hostname==="cinemeta-catalogs.strem.io"?url.pathname.replace(/^\/top(?=\/catalog\/)/,""):url.pathname;
-  return /^\/catalog\/(?:movie|series)\/top(?:\/genre=(?:Action|Adventure|Animation|Biography|Comedy|Crime|Documentary|Drama|Family|Fantasy|History|Horror|Music|Mystery|Romance|Sci-Fi|Sport|Thriller|War|Western))?\.json$/.test(name)||
+  return /^\/catalog\/(?:movie|series)\/top(?:\/(?:genre=(?:Action|Adventure|Animation|Biography|Comedy|Crime|Documentary|Drama|Family|Fantasy|History|Horror|Music|Mystery|Romance|Sci-Fi|Sport|Thriller|War|Western)(?:&skip=(?:100|200|300|400))?|skip=(?:100|200|300|400)))?\.json$/.test(name)||
     /^\/catalog\/(?:movie|series)\/top\/search=[^/]{1,180}\.json$/.test(name);
 }
 function identicalCinemetaPath(a,b){
@@ -7383,6 +7383,17 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:delete-video",(event,id,filePath,trashOnly)=>{
     if(!allowed(event))throw Error("Native deletion rejected");
     return native.deleteVideo(id,filePath,{dialog,shell,window:home,trashOnly:trashOnly===true});
+  });
+  ipcMain.handle("dk-library:show-tuned-guide",(event,token)=>{
+    if(!onlyPlayer(event)||typeof token!=="string"||!home||home.isDestroyed())return false;
+    const entry=networkGrants.get(token);
+    const target=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);
+    if(!target||!["url","atsc","virtual","tuner"].includes(target.kind))return false;
+    if(home.isFullScreen())home.setFullScreen(false);
+    libraryView={...libraryView,homePage:null,series:null,season:null,collectionBrowseId:null,live:true,radio:false,dvr:false,scroll:0,mainScroll:0,homeScroll:0};
+    const result=showPage("library");
+    if(result)home.webContents.send("dk-library:open-tuned-guide",{kind:target.kind,value:target.value,name:target.name||""});
+    return result;
   });
   ipcMain.handle("dk-library:show-home",(event,category)=>{
     if(!home||home.isDestroyed())return false;

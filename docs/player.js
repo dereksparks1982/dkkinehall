@@ -2066,7 +2066,17 @@
     item.networkToken=item.tvOriginal.token;item.networkSource=Object.freeze({networkToken:item.networkToken});item.src=item.tvOriginal.src;item.tvOriginal=null;item.tvReplay=false;item.tvPaused=false;
     load(state.queue.indexOf(item),true);
   }
-  function refreshLiveControls(){if(livePanel)livePanel.hidden=!current()?.liveChannel||state.stopped||["udp","rtp","rtsp","rtmp","rtmps","srt","rist","atsc","virtual"].includes(current()?.networkTransport);}
+  function refreshLiveControls(){
+    const item=current(),live=!!item?.liveChannel&&!isLiveRadio(item)&&!state.stopped;
+    if(livePanel)livePanel.hidden=!item?.liveChannel||state.stopped||["udp","rtp","rtsp","rtmp","rtmps","srt","rist","atsc","virtual"].includes(item?.networkTransport);
+    const guide=document.querySelector('.dk-metro-player-actions [data-action="guide"]');if(guide)guide.hidden=!live;
+    const overlay=byId("dkPlayerTunedGuide");if(overlay)overlay.hidden=!live;
+  }
+  async function openTunedGuide(){
+    const item=current(),token=item?.tvOriginal?.token||item?.networkToken;
+    if(!item?.liveChannel||!token)return;
+    try{if(!await liveControlBridge?.showTunedGuide?.(token))status("The current channel could not be located in the Guide.");}catch(_){status("Could not open the TV Guide.");}
+  }
   if(liveControlBridge?.liveTvBuffer){
     livePanel=document.createElement("div");livePanel.className="dk-live-player-tools";livePanel.hidden=true;screen.append(livePanel);
     const controls=[];
@@ -2086,6 +2096,7 @@
     add("Go Live","К прямому эфиру",async item=>{if(item.tvOriginal)returnToLive(item);else{item.tvPaused=false;load(state.queue.indexOf(item),true);}});
     const translate=()=>{for(const {b,en,ru} of controls)b.textContent=say(en,ru);};translate();new MutationObserver(translate).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
     livePanel.addEventListener("pointerdown",e=>e.stopPropagation());livePanel.addEventListener("dblclick",e=>e.stopPropagation());
+    const guide=document.createElement("button");guide.type="button";guide.id="dkPlayerTunedGuide";guide.className="btn small dk-player-tuned-guide";guide.textContent="Guide";guide.hidden=true;guide.title="Open TV Guide at the current channel";guide.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});guide.addEventListener("pointerdown",e=>e.stopPropagation());screen.append(guide);
   }
   const load = (index, autoplay = true) => {
     cancelUserSeek();
@@ -10289,7 +10300,7 @@
     more?.addEventListener("click",()=>setMore(!document.body.classList.contains("dk-metro-more-open")));open?.addEventListener("click",()=>void openLocalFiles("open"));
     queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));revealControls();});
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
-    appbar?.addEventListener("click",event=>{const tile=event.target.closest("button[data-action]"),action=tile?.dataset.action;if(action==="library"){if(window.DKLibraryBridge?.showLibrary)void window.DKLibraryBridge.showLibrary("home");else byId("returnToLibrary")?.click();}else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
+    appbar?.addEventListener("click",event=>{const tile=event.target.closest("button[data-action]"),action=tile?.dataset.action;if(action==="library"){if(window.DKLibraryBridge?.showLibrary)void window.DKLibraryBridge.showLibrary("home");else byId("returnToLibrary")?.click();}else if(action==="guide")void openTunedGuide();else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
     const recording=byId("recordVideo"),recordTile=appbar?.querySelector('[data-action="record"]');if(recording&&recordTile){const sync=()=>{recordTile.disabled=recording.disabled;recordTile.setAttribute("aria-pressed",recording.getAttribute("aria-pressed")||"false");};new MutationObserver(sync).observe(recording,{attributes:true,attributeFilter:["disabled","aria-pressed"]});sync();}
   }
   // Local remote controls invoke the existing playback handlers, so queue,
@@ -10373,7 +10384,7 @@
         try{const c=document.createElement("canvas"),ratio=Math.min(1,480/media.videoWidth,270/media.videoHeight);c.width=Math.max(1,Math.round(media.videoWidth*ratio));c.height=Math.max(1,Math.round(media.videoHeight*ratio));c.getContext("2d").drawImage(media,0,0,c.width,c.height);frame=c.toDataURL("image/jpeg",.72);}catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
     };
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
   }

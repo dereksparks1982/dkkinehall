@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.154.0:** Fix Player-to-Library routing by forwarding explicit Home/Windows destinations. The selected sidebar Library tile opens its displayed title, while Library navigation from elsewhere remains intact. Add a live-only Guide tile and a non-Metro Guide button that locate the current channel and retain its playback. Permit bounded Cinemeta pagination through the existing redirect policy, limit simultaneous Discover requests and cache successful catalog results. Metro search field uses solid blue and white. Original yellow icon retained; native acceptance pending.
+
 - **1.153.1:** Continue Watching hover no longer rejects the selected title when it is already playing in the hidden Player. Its dedicated decoder remains read-only, opens at the saved position, shows a loading state, times out on startup failure and releases on mouse exit or click. Sidebar refreshes cannot replace an actively hovered title. Local WebM proxy waits for encoded bytes before sending success and logs decoder failures. Yellow Metro icon unchanged. Native playback acceptance pending.
 
 - **1.153.0:** Continue Watching Home and sidebar previews start only on mouse hover, stop and release the decoder on exit, and are read-only: no resume position, last-played, watched time or completion updates. Audio unmutes without a fixed delay after a valid preview grant; the original Electron Library enables hover autoplay. Live programme prompt now requires 180 seconds of observed eligible playback; background tiles do not count until audibly hovered. The preview hard limit is extended to allow long deliberate hovers; normal channel rotation remains 90 seconds. Native audio and visual acceptance pending.
@@ -155,7 +157,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.153.1.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.154.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

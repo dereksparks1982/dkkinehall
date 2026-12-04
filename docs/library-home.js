@@ -866,7 +866,7 @@ function previewTitle(row){
   return {title:record.title||edition.title||row.series,year:Number(record.year||edition.year)||0,kind:"series",
    id:previewID(record.details?.imdbId||record.providerIds?.Imdb||record.imdbId)};
  }
- return {title:row.movieTitle||row.title,year:Number(row.movieYear||row.year)||0,kind:"movie",
+ return {title:row.movieTitle||row.title,year:Number(row.movieYear||row.year)||0,kind:"movie",localId:row.source==="native"?row.id:null,localPath:row.source==="native"?row.nativePath:null,
   id:previewID(row.manualMatch?.providerIds?.Imdb||row.movieDetails?.imdbId||row.jellyfinIdentity?.providerIds?.Imdb||row.jellyfinIdentity?.imdbId)};
 }
 const previewYear=value=>Number(String(value||"").match(/^\d{4}/)?.[0])||0;
@@ -914,7 +914,10 @@ async function previewApple(info){
   return urls.length===1?urls[0]:null;
  });
 }
+const localExtraCache=new Map();
+async function localMovieExtras(info){if(!nativeBridge?.localExtras||!info?.localId||!info.localPath)return [];const key=info.localId+":"+info.localPath,old=localExtraCache.get(key);if(old&&old.until>Date.now())return old.work;const work=Promise.resolve(nativeBridge.localExtras(info.localId,info.localPath)).then(rows=>Array.isArray(rows)?rows.filter(r=>typeof r.url==="string"&&r.url.startsWith("file://")&&typeof r.title==="string").slice(0,40):[]).catch(()=>[]);localExtraCache.set(key,{until:Date.now()+60000,work});while(localExtraCache.size>128)localExtraCache.delete(localExtraCache.keys().next().value);return work;}
 async function cinemaTrailer(info){
+ const extras=await localMovieExtras(info),local=extras.find(r=>r.kind==="Trailer");if(local)return {direct:local.url,local:true,title:local.title};
  const key="trailer:"+info.kind+":"+(info.id||previewNorm(info.title)+":"+info.year);
  return previewMemo(key,async()=>{
   const [id,direct]=await Promise.all([previewIdentity(info).catch(()=>""),previewApple(info).catch(()=>null)]);
@@ -992,7 +995,7 @@ function showCinemaTrailer(info){
   if(!dialog.open)return;
   if(!trailer){message.textContent="No verified trailer is available.";const search=create("a","btn","Search YouTube for trailer");if(cinemaExternal(search,"https://www.youtube.com/results?search_query="+encodeURIComponent([info.title,info.year,"official trailer"].filter(Boolean).join(" "))))message.after(search);return;}
   dispose=cinemaPreviewMedia(body,trailer,{valid:()=>dialog.open});
-  message.textContent=trailer.direct?"Trailer preview from Apple; availability may vary.":"Open the matched trailer on YouTube.";
+  message.textContent=trailer.local?"Local trailer · no internet required":trailer.direct?"Trailer preview from Apple; availability may vary.":"Open the matched trailer on YouTube.";
   if(trailer.youtube){const link=create("a","btn","Watch on YouTube");if(cinemaExternal(link,"https://www.youtube.com/watch?v="+trailer.youtube))message.after(link);}
  });
 }
@@ -1677,6 +1680,14 @@ function mediaDetailActions(dialog,row){
  }
  return actions;
 }
+function showLocalExtra(extra){
+ stopCinemaPreview();const dialog=create("dialog","dk-cinema-trailer-dialog"),title=create("h2",null,extra.title),body=create("div","dk-cinema-trailer-screen"),note=create("p","helper",extra.kind+" · Local media"),close=cinemaButton("Close","Close",()=>dialog.close());dialog.append(title,body,note,close);document.body.append(dialog);dialog.showModal();const dispose=cinemaPreviewMedia(body,{direct:extra.url,local:true},{valid:()=>dialog.open});dialog.addEventListener("close",()=>{dispose();dialog.remove();},{once:true});
+}
+function localExtrasPanel(dialog,row){
+ const section=create("details","dk-local-movie-extras"),summary=create("summary",null,"Local trailers and special features");section.append(summary);
+ section.addEventListener("toggle",async()=>{if(!section.open||section.dataset.loaded)return;section.dataset.loaded="1";const note=create("p","helper","Checking this movie's folder…");section.append(note);const rows=await localMovieExtras(previewTitle(row));if(!section.isConnected||!dialog.open)return;note.textContent=rows.length?rows.length+" local extra(s)":"No matching local extras found. Use same-name trailer files or a dedicated movie folder with Trailers, Extras, Featurettes or Deleted Scenes subfolders.";for(const extra of rows){const b=cinemaButton(extra.kind+" · "+extra.title,extra.kind+" · "+extra.title,()=>showLocalExtra(extra));b.classList.add("dk-local-extra-button");section.append(b);}});
+ return section;
+}
 function personalMoviePanel(row){
  const api=window.DKCollections,section=create("section","dk-personal-movie-panel");if(!api?.personalRating)return section;
  const heading=create("h3",null,"Your rating"),line=create("div","dk-personal-rating"),note=create("span","helper");line.setAttribute("role","group");line.setAttribute("aria-label","Your personal movie rating");
@@ -1705,7 +1716,7 @@ function displayMovieDetails(row){
   $("movieDetailsTitle").textContent=localized(row,"title",row.title)+(row.year?" ("+row.year+")":"");
   $("movieDetailsDescription").textContent=localized(row,"description",data.description)||say("No description available.","Описание недоступно.");
   const list=$("movieDetailsFields");list.replaceChildren();
-  if(changed||!d.querySelector(".dk-personal-movie-panel")){d.querySelector(".dk-personal-movie-panel")?.remove();d.querySelector(".dk-related-movies")?.remove();list.after(personalMoviePanel(row),relatedMoviePanel(d,row));}
+  if(changed||!d.querySelector(".dk-personal-movie-panel")){d.querySelector(".dk-personal-movie-panel")?.remove();d.querySelector(".dk-related-movies")?.remove();d.querySelector(".dk-local-movie-extras")?.remove();list.after(personalMoviePanel(row),relatedMoviePanel(d,row),localExtrasPanel(d,row));}
   const add=(label,value)=>{if(value){list.append(create("dt",null,label),create("dd",null,value));}};
   const addLinks=(label,kind,values)=>{
     if(!window.DKCollections||!Array.isArray(values)||!values.length){add(label,values?.join(", "));return;}

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.165.0";
+const VERSION="1.166.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -7275,6 +7275,43 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:read-range",(event,id,filePath,start,end)=>{
     if(!onlyPlayer(event))throw Error("Native media access rejected");
     return readPlayableRange(id,filePath,start,end);
+  });
+  ipcMain.handle("dk-library:local-extras",async(event,id,filePath)=>{
+    if(!allowed(event)||typeof id!=="string"||typeof filePath!=="string")throw Error("Local extras request rejected");
+    const {target}=await native.checkVideo(id,filePath);
+    const source=getLibrarySources().find(s=>s.kind==="movie"&&inSource(s.path,target));
+    if(!source||!sourceMounted(source)||await fs.promises.realpath(target)!==target)return [];
+    const parent=path.dirname(target),base=path.basename(target,path.extname(target));
+    const norm=s=>String(s).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const stem=norm(base),folder=norm(path.basename(parent)),dedicated=parent!==source.path&&folder===stem;
+    const kinds={trailer:"Trailer",trailers:"Trailer","behind the scenes":"Behind the scenes",featurette:"Featurette",featurettes:"Featurette","deleted scene":"Deleted scenes","deleted scenes":"Deleted scenes",bloopers:"Bloopers",interviews:"Interview",interview:"Interview","shorts":"Short",extras:"Extra","bonus":"Extra"};
+    const found=[],seen=new Set(),exts=new Set([".mp4",".m4v",".webm",".mov"]);
+    async function inspect(dir,kind=null,matchSibling=false){
+      if(found.length>=40||!inSource(source.path,dir))return;
+      let handle;try{
+        const st=await fs.promises.lstat(dir);if(!st.isDirectory()||st.isSymbolicLink()||await fs.promises.realpath(dir)!==dir)return;
+        handle=await fs.promises.opendir(dir);let count=0;
+        for await(const entry of handle){
+          if(++count>1000||found.length>=40)break;
+          if(!entry.isFile()||entry.isSymbolicLink())continue;
+          const ext=path.extname(entry.name).toLowerCase();if(!exts.has(ext))continue;
+          const name=path.basename(entry.name,ext),n=norm(name);
+          let label=kind;
+          if(matchSibling){if(!n.startsWith(stem+" "))continue;const suffix=n.slice(stem.length+1);label=Object.keys(kinds).sort((a,b)=>b.length-a.length).find(k=>suffix===k||suffix.startsWith(k+" "));label=kinds[label];}
+          else if(!label)label=kinds[n];
+          if(!label)continue;
+          const file=path.join(dir,entry.name);if(file===target||seen.has(file)||!inSource(source.path,file))continue;
+          try{const s=await fs.promises.lstat(file);if(!s.isFile()||s.isSymbolicLink()||!s.size||await fs.promises.realpath(file)!==file)continue;seen.add(file);found.push({title:name.slice(0,200),kind:label,url:pathToFileURL(file).href});}catch(_){}
+        }
+      }catch(_){}finally{if(handle)await handle.close().catch(()=>{});}
+    }
+    await inspect(parent,null,true);
+    if(dedicated){
+      await inspect(parent);
+      const dirs=[["Trailers","Trailer"],["trailers","Trailer"],["Featurettes","Featurette"],["featurettes","Featurette"],["Behind the Scenes","Behind the scenes"],["behind the scenes","Behind the scenes"],["Deleted Scenes","Deleted scenes"],["deleted scenes","Deleted scenes"],["Bloopers","Bloopers"],["bloopers","Bloopers"],["Interviews","Interview"],["interviews","Interview"],["Extras","Extra"],["extras","Extra"],["Bonus","Extra"],["bonus","Extra"]];
+      for(const [name,kind] of dirs)await inspect(path.join(parent,name),kind);
+    }
+    return found.sort((a,b)=>Number(b.kind==="Trailer")-Number(a.kind==="Trailer")||a.title.localeCompare(b.title));
   });
   ipcMain.handle("dk-library:sidecar-metadata",async(event,id,filePath,action,payload)=>{
     if(!allowed(event)||!["read","write-nfo","write-art"].includes(action))throw Error("Metadata sidecar request rejected");

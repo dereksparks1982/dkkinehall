@@ -23,7 +23,8 @@
  let panel=null,tbody=null,inspector=null,sidebar=null,summary=null,footer=null,notice=null,empty=null;
  let workspace=null,draggingSize=null,restoreWindowSize=()=>{},resizeObserver=null;
  const sizeKey="dk-kinehall.dvr-centre-size.v2";
- let address=null,quality=null,refreshTimer=null,loading=false,acting=false,requestId=0,error="";
+ let address=null,quality=null,refreshTimer=null,loading=false,refreshAgain=false,changeTimer=null,acting=false,requestId=0,error="";
+ const tableRows=new Map();
  let downloads=null,tv=null,jobs=[],chosen=null,filter="all",tab="general",sortKey="added",sortDirection=-1;
  let detailHeight=250,trackers=new Map(),previewLinks=new Map(),pendingStreamWatch=null,transferQuery="";
  const active=()=>panel&&!panel.hidden;
@@ -301,24 +302,29 @@
  function paintTable(){
   if(!tbody)return;
   const scroll=tbody.closest(".dk-dvr-table-area"),top=scroll?.scrollTop||0,left=scroll?.scrollLeft||0;
-  tbody.replaceChildren();const rows=ordered();
+  const rows=ordered(),shown=rows.slice(0,500),visibleKeys=new Set(shown.map(byId));
   empty.hidden=rows.length>0;empty.textContent=jobs.length?(transferQuery.trim()?"No matching transfers.":"No DVR jobs in this category."):"No DVR jobs yet. Add a URL, magnet, torrent, or schedule from the TV Guide.";
-  for(const job of rows.slice(0,500)){
-   const row=el("tr","dk-dvr-row");row.tabIndex=0;row.dataset.job=byId(job);row.setAttribute("aria-selected",String(chosen===byId(job)));
-   row.addEventListener("click",()=>{if(chosen!==byId(job)){chosen=byId(job);tab="general";trackers.clear();paintTable();paintInspector();}});
-   row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();chosen=byId(job);tab="general";paintTable();paintInspector();}});
-   for(const [key] of columns){
-    const cell=el("td","dk-dvr-cell dk-dvr-cell-"+key);
-    if(key==="name"){cell.append(el("strong","",value(job,key)));cell.title=job.name;}
-    else if(key==="progress"){
-     const meter=el("div","dk-dvr-meter");const fill=el("div","dk-dvr-meter-fill");
-     fill.style.width=job.progress+"%";meter.append(fill);
-     cell.append(meter,el("span","",value(job,key)));
-    }else if(key==="state"){const pill=el("span","dk-dvr-status",value(job,key));pill.dataset.state=job.state;cell.append(pill);}
-    else cell.textContent=value(job,key);
-    row.append(cell);
+  for(const [key,record] of tableRows)if(!visibleKeys.has(key)){record.row.remove();tableRows.delete(key);}
+  for(let i=0;i<shown.length;i++){
+   const job=shown[i],id=byId(job);let record=tableRows.get(id);
+   if(!record){
+    const row=el("tr","dk-dvr-row");row.tabIndex=0;row.dataset.job=id;
+    const select=()=>{if(chosen!==id){chosen=id;tab="general";trackers.clear();paintTable();paintInspector();}};
+    row.addEventListener("click",select);
+    row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select();}});
+    const cells=new Map();
+    for(const [key] of columns){
+     const cell=el("td","dk-dvr-cell dk-dvr-cell-"+key);let text=cell,fill=null;
+     if(key==="name"){text=el("strong");cell.append(text);}
+     else if(key==="progress"){const meter=el("div","dk-dvr-meter");fill=el("div","dk-dvr-meter-fill");meter.append(fill);text=el("span");cell.append(meter,text);}
+     else if(key==="state"){text=el("span","dk-dvr-status");cell.append(text);}
+     cells.set(key,{cell,text,fill});row.append(cell);
+    }
+    record={row,cells};tableRows.set(id,record);
    }
-   tbody.append(row);
+   const {row,cells}=record;row.setAttribute("aria-selected",String(chosen===id));
+   for(const [key,{cell,text,fill}] of cells){const next=value(job,key);if(text.textContent!==next)text.textContent=next;if(key==="name")cell.title=job.name;if(key==="state")text.dataset.state=job.state;if(fill)fill.style.width=job.progress+"%";}
+   if(tbody.children[i]!==row)tbody.insertBefore(row,tbody.children[i]||null);
   }
   for(const b of panel.querySelectorAll("[data-sort]")){b.setAttribute("aria-sort",sortKey===b.dataset.sort?(sortDirection===1?"ascending":"descending"):"none");b.textContent=columns.find(x=>x[0]===b.dataset.sort)[1]+(sortKey===b.dataset.sort?(sortDirection===1?" ↑":" ↓"):"");}
   if(scroll){scroll.scrollTop=top;scroll.scrollLeft=left;}
@@ -624,19 +630,25 @@
    el("span","",(downloads?.engines?.youtube?"yt-dlp ready":"yt-dlp missing")+" · "+(downloads?.engines?.p2p?"P2P ready":"P2P unavailable")));
  }
  async function draw(force=false){
-  if(!active()||loading)return;
-  if(panel.contains(document.activeElement)&&document.activeElement.matches(".dk-dvr-settings input,.dk-dvr-file-priority,.dk-dvr-rss input,.dk-dvr-rss select"))return;
+  if(!active())return;
+  if(loading){if(force)refreshAgain=true;return;}
+  if(!force&&document.hidden)return;
   const seq=++requestId;loading=true;
   try{
-   const [nextDownloads,nextTV]=await Promise.all([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);
+   const [nextDownloads,nextTV]=await Promise.allSettled([bridge.dvrCenter("status"),bridge.liveTvDVR("status")]);
    if(!active()||seq!==requestId)return;
-   downloads=nextDownloads||{};tv=nextTV||{};jobs=normalizeStatus(downloads,tv);
+   if(nextDownloads.status==="rejected"&&nextTV.status==="rejected")throw Error("Both DVR status services are temporarily unavailable.");
+   if(nextDownloads.status==="fulfilled")downloads=nextDownloads.value||{};
+   if(nextTV.status==="fulfilled")tv=nextTV.value||{};
+   if(nextDownloads.status==="rejected"||nextTV.status==="rejected")showError("One DVR service is temporarily unavailable; showing its last known status.");
+   else if(error.startsWith("One DVR service")||error.startsWith("Both DVR status")){error="";notice.hidden=true;}
+   jobs=normalizeStatus(downloads,tv);
    if(chosen&&!jobs.some(x=>byId(x)===chosen)){chosen=null;tab="general";}
    if(pendingStreamWatch){
     const pending=jobs.find(x=>x.kind==="p2p"&&x.id===pendingStreamWatch);
-    if(!pending||["failed","cancelled"].includes(pending.state)){
+    if(nextDownloads.status==="fulfilled"&&(!pending||["failed","cancelled"].includes(pending.state))){
      pendingStreamWatch=null;showError("Temporary torrent could not start.");
-    }else if(Array.isArray(pending.files)&&pending.files.length){
+    }else if(nextDownloads.status==="fulfilled"&&Array.isArray(pending?.files)&&pending.files.length){
      if(!pending.files.some(file=>file.video)){
       pendingStreamWatch=null;showError("Torrent contains no supported video file.");
      }else if(["downloading","seeding"].includes(pending.state)){
@@ -647,10 +659,10 @@
    }
    const newest=jobs.filter(x=>matches(x,filter));
    if(!chosen&&newest.length){chosen=byId(newest.sort((a,b)=>b.added-a.added)[0]);}
-   summary.textContent=(downloads.folder||tv.folder||"Choose a recording folder");
+   summary.textContent=(downloads?.folder||tv?.folder||"Choose a recording folder");
    paintGroups();paintTable();paintInspector();paintFooter();
   }catch(err){showError(err);}
-  finally{loading=false;}
+  finally{loading=false;if(refreshAgain){refreshAgain=false;if(active())queueMicrotask(()=>void draw(true));}}
  }
  function open(){
   init();window.DKLiveTV?.close();
@@ -661,11 +673,12 @@
   void draw(true);
  }
  function close(){
-  if(!panel)return;draggingSize=null;pendingStreamWatch=null;clearInterval(refreshTimer);refreshTimer=null;requestId++;panel.hidden=true;
+  if(!panel)return;draggingSize=null;pendingStreamWatch=null;refreshAgain=false;clearTimeout(changeTimer);changeTimer=null;clearInterval(refreshTimer);refreshTimer=null;requestId++;panel.hidden=true;
   panel.parentElement.classList.remove("dk-dvr-active");
   window.dispatchEvent(new Event("dk-live-route-change"));
  }
  bridge.onDVRIncoming?.(()=>open());
- bridge.onDVRChanged?.(()=>{if(active())void draw(true);});
+ bridge.onDVRChanged?.(()=>{if(!active()||changeTimer!==null)return;changeTimer=setTimeout(()=>{changeTimer=null;void draw(true);},250);});
+ document.addEventListener("visibilitychange",()=>{if(active()&&!document.hidden)void draw(true);});
  window.DKDVR={open,close};
 })();

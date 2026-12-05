@@ -4,10 +4,6 @@
 
 **DK Kinehall** is a free, offline-first media player and personal cinema library from **DK Softworks**. Watch movies and TV episodes, enjoy music, manage your collection and use built-in media tools in one desktop application.
 
-![DK Kinehall home library](assets/images/Screenshot%20From%202026-11-30%2002-36-45.png)
-
-![DK Kinehall player interface](assets/images/Screenshot%20From%202026-11-30%2002-41-33.png)
-
 ## Features
 
 - **1.173.0:** Dedicated custom movie collection manager: create empty collections, rename, edit descriptions, choose release/title sorting, search and stage multiple membership changes, and delete custom collections without touching media. Keep disconnected saved members and collection art across renames. Automatic franchise/provider collections and Favorites protected from custom deletion; artwork remains available in collection toolbar. No Home layout or scan-notification changes. Native acceptance pending.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register the approved gold Metro DK icon for the existing Chromium player.
+"""Register the approved charcoal-and-gold DK icon for the existing Chromium player.
 
 Creates a Linux application launcher; never replaces or rebuilds the ELF.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 # New identity bypasses GNOME's cached black-corner icon.
 DESKTOP_ID = "dk-kinehall-metro-gold.desktop"
 OLD_DESKTOP_IDS = ("dk-kinehall.desktop", "dk-kinehall-approved.desktop", "dk-kinehall-faceted.desktop")
-APP_ICON_NAME = "dk-kinehall-metro-gold-v1"
+APP_ICON_NAME = "dk-media-window-standard-v1"
 
 def optional(*args):
     try:
@@ -66,7 +66,7 @@ def pin_to_dock():
         print("GNOME favorites not modified because format is unknown.")
         return
     # Migrate the old dock favorite in place, preserving the user's order.
-    # Changing the desktop ID forces GNOME to resolve the NEW gold Metro icon
+    # Changing the desktop ID forces GNOME to resolve the NEW charcoal-and-gold DK icon
     # instead of recycling the old opaque icon texture from its cache.
     revised = []
     for entry in favorites:
@@ -77,7 +77,7 @@ def pin_to_dock():
     if DESKTOP_ID not in revised:
         revised.append(DESKTOP_ID)
     if revised == favorites:
-        print("DK Media Window already pinned using the gold Metro icon.")
+        print("DK Media Window already pinned using the charcoal-and-gold DK icon.")
         return
     updated = optional("gsettings", "set", "org.gnome.shell", "favorite-apps", repr(revised))
     if updated and updated.returncode == 0:
@@ -114,7 +114,7 @@ def install(app_dir):
         icon, palette = calendar.icon_for(home)
         print("Calendar icon:", palette)
     except Exception as error:
-        print("Calendar icon unavailable; using original gold icon:", error)
+        print("Calendar icon unavailable; using packaged charcoal-and-gold icon:", error)
     content = launcher_entry(binary, icon, app_dir)
     project_launcher = app_dir / "DK Kinehall.desktop"
     menu_launcher = home / ".local" / "share" / "applications" / DESKTOP_ID

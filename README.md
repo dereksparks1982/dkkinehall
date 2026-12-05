@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.200.0  
+**Current version:** 1.201.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -15,7 +15,7 @@ Local playback does not require an account, a subscription or an internet connec
 
 - Play local video and audio in a wide range of modern and legacy formats, subject to available codec support.
 - Playback queues, resume positions, chapter navigation, frame stepping, playback speed, A–B repeat, zoom, fullscreen and picture-in-picture.
-- Embedded and external subtitles, audio track selection, picture adjustments, equalizer and volume up to 200%. External plain-text import includes PJS, AQTitle, MPSub, VPlayer, basic RealText and basic JACOSub, plus UTF/WebVTT aliases. Explicit sidecar extensions are discovered automatically; ambiguous TXT/SUB variants are manual imports. Frame-based subtitles use the selected source FPS.
+- Embedded and external subtitles, audio track selection, picture adjustments, equalizer and volume up to 200%. External plain-text import includes PJS, AQTitle, MPSub, VPlayer, basic RealText and basic JACOSub, plus UTF/WebVTT aliases. Explicit sidecar extensions are discovered automatically; ambiguous TXT/SUB variants are manual imports. Frame-based subtitles use the selected source FPS. Expanded manual subtitle encodings include UTF-16, Central European, Greek, Turkish, Hebrew, Baltic, Vietnamese, Thai, KOI8, Big5, EUC-JP and DOS Cyrillic.
 - Network playback and playlist imports for supported streams.
 - Bright yellow playback timeline and handle with a charcoal remaining track; chapter ticks and existing seek controls are retained.
 
@@ -108,4 +108,4 @@ Disconnected native volumes are excluded from the visible library, including Fav
 
 ### Calendar icon
 
-The existing window silhouette with a DK monogram is generated from one master, not separately designed holiday artwork. On ordinary days the gold icon appears from 07:00 until 19:00 local time, then charcoal/gold until 07:00. Calendar events override day/night: Christmas on 24–25 December and 7 January uses the same red/green design; Russian, British, American and other holiday palettes are built in. Toggle Seasonal and day/night icon in Settings > Appearance. The original Ubuntu desktop launcher identity is retained. Tile scrolling no longer changes volume; the main Player wheel control remains intact.
+The existing window silhouette with a DK monogram is generated from one master, not separately designed holiday artwork. Charcoal and gold is the permanent standard icon at every hour; the previous yellow artwork and day/night switching have been retired. Optional calendar events override the standard icon: Christmas on 24–25 December and 7 January uses the same red/green design; Russian, British, American and other holiday palettes are built in. Toggle Holiday Icons in Settings > Appearance. Disabling holidays always uses the standard charcoal-and-gold icon. The original Ubuntu desktop launcher identity is retained. Tile scrolling no longer changes volume; the main Player wheel control remains intact.

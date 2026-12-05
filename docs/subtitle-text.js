@@ -7,7 +7,7 @@
 })(typeof window !== "undefined" ? window : globalThis, function () {
   "use strict";
   const clean = input => String(input || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const cueTime = String.raw`(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{1,3})`;
+  const cueTime = String.raw`(?:(\d{1,6}):)?(\d{2}):(\d{2})[,.](\d{1,3})`;
   const pattern = new RegExp("^\\s*" + cueTime + "\\s*-->\\s*" + cueTime + "(.*)$");
   const format = (hours, minutes, seconds, ms) =>
     String(Number(hours || 0)).padStart(2, "0") + ":" + minutes + ":" +
@@ -44,8 +44,10 @@
   function decodeBytes(bytes,encoding="auto"){
     const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
     if(encoding!=="auto")return new TextDecoder(encoding,{fatal:true}).decode(data);
-    if(data[0]===255&&data[1]===254)return new TextDecoder("utf-16le").decode(data);
-    if(data[0]===254&&data[1]===255)return new TextDecoder("utf-16be").decode(data);
+    if((data[0]===255&&data[1]===254&&data[2]===0&&data[3]===0)||(data[0]===0&&data[1]===0&&data[2]===254&&data[3]===255))
+      throw Error("UTF-32 subtitles are unsupported; convert to UTF-8");
+    if(data[0]===255&&data[1]===254)return new TextDecoder("utf-16le",{fatal:true}).decode(data);
+    if(data[0]===254&&data[1]===255)return new TextDecoder("utf-16be",{fatal:true}).decode(data);
     return new TextDecoder("utf-8",{fatal:true}).decode(data);
   }
   function stamp(seconds){

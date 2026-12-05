@@ -12,8 +12,7 @@ import zlib
 
 # The three colours are background, window panes and the DK monogram.
 PALETTES = {
-    "day": ("#ffc400", "#fcfcfc", "#916900"),
-    "night": ("#24262e", "#e7b832", "#24262e"),
+    "standard": ("#24262e", "#e7b832", "#24262e"),
     "christmas": ("#b91c2b", "#16834a", "#ffffff"),
     "halloween": ("#ff7917", "#171717", "#ff9b40"),
     "thanksgiving": ("#bd571e", "#efc568", "#713415"),
@@ -70,7 +69,7 @@ def thanksgiving(year):
 
 def palette_for(now,enabled=True):
     if not enabled:
-        return "day"
+        return "standard"
     day=now.date()
     if (day.month,day.day) in FIXED:
         return FIXED[(day.month,day.day)]
@@ -80,7 +79,7 @@ def palette_for(now,enabled=True):
         return "easter"
     if -55<=(day-orthodox_easter(day.year)).days<=-49:
         return "maslenitsa"
-    return "day" if 7<=now.hour<19 else "night"
+    return "standard"
 
 # Exact silhouette proportions measured from the existing 512px logo.
 WINDOW=(
@@ -186,17 +185,21 @@ def refresh(home,enabled=None):
 
 def self_test():
     for date,expected in (
-        ((2026,12,5,18,59),"day"),((2026,12,5,19,0),"night"),
-        ((2026,12,23,23,59),"night"),((2026,12,24,0,0),"christmas"),
-        ((2026,12,25,23,59),"christmas"),((2026,12,26,0,0),"night"),
+        ((2026,12,5,18,59),"standard"),((2026,12,5,19,0),"standard"),
+        ((2026,12,23,23,59),"standard"),((2026,12,24,0,0),"christmas"),
+        ((2026,12,25,23,59),"christmas"),((2026,12,26,0,0),"standard"),
         ((2027,1,7,12,0),"christmas"),((2026,11,26,12,0),"thanksgiving"),
         ((2026,4,5,12,0),"easter"),((2026,4,12,12,0),"easter"),
         ((2026,2,16,12,0),"maslenitsa"),((2026,5,9,12,0),"victory"),
         ((2026,6,12,12,0),"russia"),((2026,10,31,12,0),"halloween"),
-        ((2026,12,5,7,0),"day"),
+        ((2026,12,5,7,0),"standard"),
     ):
         assert palette_for(dt.datetime(*date))==expected,(date,expected)
-    assert palette_for(dt.datetime(2026,12,24),False)=="day"
+    assert palette_for(dt.datetime(2026,12,24),False)=="standard"
+    for hour in range(24):
+        assert palette_for(dt.datetime(2026,12,5,hour))=="standard"
+        assert palette_for(dt.datetime(2026,12,24,hour),False)=="standard"
+        assert palette_for(dt.datetime(2026,12,24,hour))=="christmas"
     for key in PALETTES:
         png=render_png(key,32)
         assert png.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",png[16:24])==(32,32)

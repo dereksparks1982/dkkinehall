@@ -8632,7 +8632,7 @@
     edge:{default:"Source / system",outline:"Outline",shadow:"Shadow",none:"None"},
     position:{default:"Original placement",bottom:"Bottom",middle:"Middle",top:"Top"},
     sourceFps:{"23.976":"23.976 fps","24":"24 fps","25":"25 fps","29.97":"29.97 fps","30":"30 fps","50":"50 fps","59.94":"59.94 fps","60":"60 fps"},
-    encoding:{auto:"Automatic (Unicode)", "utf-8":"UTF-8","windows-1252":"Western European","windows-1251":"Cyrillic","iso-8859-6":"Arabic","windows-1256":"Arabic (Windows)","shift_jis":"Japanese","gb18030":"Chinese","euc-kr":"Korean"}
+    encoding:{auto:"Automatic (Unicode)", "utf-8":"UTF-8","windows-1252":"Western European","windows-1251":"Cyrillic","iso-8859-6":"Arabic","windows-1256":"Arabic (Windows)","shift_jis":"Japanese","gb18030":"Chinese","euc-kr":"Korean","utf-16le":"UTF-16 LE","utf-16be":"UTF-16 BE","windows-1250":"Central European","windows-1253":"Greek","windows-1254":"Turkish","windows-1255":"Hebrew","windows-1257":"Baltic","windows-1258":"Vietnamese","windows-874":"Thai","koi8-r":"Russian (KOI8-R)","koi8-u":"Ukrainian (KOI8-U)","big5":"Traditional Chinese","euc-jp":"Japanese (EUC-JP)","ibm866":"DOS Cyrillic"}
   };
   const savedSubtitleStyle=read(subtitleStyleKey,{})||{};
   const subtitleStyle={...subtitleStyleDefaults};

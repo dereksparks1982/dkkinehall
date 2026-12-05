@@ -5594,7 +5594,7 @@ function connect(){
       if(!target||!window.DKLiveTV?.revealMetroGuide)return;
       $("dkStudio")?.close();window.DKDVR?.close();
       clearFeature();homePage=null;selectedSeries=null;selectedSeason=null;collectionBrowseId=null;
-      window.DKLiveTV.revealMetroGuide(target,false);
+      window.DKLiveTV.revealMetroGuide(target,target.radio===true);
       if(cinema)syncCinema();recordNavigation();
     });
     nativeBridge.onRestoreNavigation?.(value=>{

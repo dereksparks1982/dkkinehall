@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.237.0";
+const VERSION="1.238.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -7090,7 +7090,7 @@ function install(originalWindow,originalPlayer){
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
             return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
-          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],station?null:httpHeaders,detected);if(station){grant.radio=true;grant.radioStationId=station.id;grant.transport="http";}selected=i;break;
+          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],station?null:httpHeaders,detected);if(station){grant.radio=true;grant.radioStationId=station.id;grant.transport="http";grant.programme={kind:"radio",audioOnly:true,internet:true,network:"World Radio",channel:station.name,title:"Live broadcast",start:0,end:0};}selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");
@@ -7100,10 +7100,10 @@ function install(originalWindow,originalPlayer){
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);
       if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");
-      if(stayInGuide!==true)showPage("player");
+      if(stayInGuide!==true&&!grant.radio)showPage("player");
       const art=typeof artwork==="string"&&artwork.length<=400000&&(/^(?:data:image\/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]+|\.\/assets\/channel_logos\/builtin\/[A-Za-z0-9_.%()-]+\.bmp)$/.test(artwork))?artwork:"";
       const channel=kind==="url"?{kind,url:value,name,httpHeaders:sanitizeTVHeaders(httpHeaders)}:kind==="virtual"?{kind,id:value,name}:kind==="atsc"?{kind,device:value.split("|")[0],number:value.split("|")[1],name}:kind==="tuner"&&liveLineup.has(value)?{kind,id:value,host:new URL(liveLineup.get(value).url).hostname,number:liveLineup.get(value).number,name}:null;
-      player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art,surf:stayInGuide===true,channel});
+      player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art,surf:stayInGuide===true||grant.radio===true,channel});
       grant=null;
       return true;
     }finally{if(grant)dropTVGrant(grant.token);}
@@ -7825,11 +7825,12 @@ function install(originalWindow,originalPlayer){
     if(!onlyPlayer(event)||typeof token!=="string"||!home||home.isDestroyed())return false;
     const entry=networkGrants.get(token);
     const target=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);
-    if(!target||!["url","atsc","virtual","tuner"].includes(target.kind))return false;
+    if(!target||!["url","atsc","virtual","tuner","radio"].includes(target.kind))return false;
+    const radio=target.kind==="radio"||!!entry?.hardwareRadio||!!(entry?.virtualId&&virtualTV.channels.find(c=>c.id===entry.virtualId&&c.kind==="radio"));
     if(home.isFullScreen())home.setFullScreen(false);
-    libraryView={...libraryView,homePage:null,series:null,season:null,collectionBrowseId:null,live:true,radio:false,dvr:false,scroll:0,mainScroll:0,homeScroll:0};
+    libraryView={...libraryView,homePage:null,series:null,season:null,collectionBrowseId:null,live:!radio,radio,dvr:false,scroll:0,mainScroll:0,homeScroll:0};
     const result=showPage("library");
-    if(result)home.webContents.send("dk-library:open-tuned-guide",{kind:target.kind,value:target.value,name:target.name||""});
+    if(result)home.webContents.send("dk-library:open-tuned-guide",{kind:target.kind,value:target.value,name:target.name||"",radio});
     return result;
   });
   ipcMain.handle("dk-library:show-home",(event,category)=>{

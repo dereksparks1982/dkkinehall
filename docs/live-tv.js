@@ -24,7 +24,7 @@ let host=read(keys.host,"");if(typeof host!=="string")host="";
 const builtinRows={us:[],free:[],state:[],worldwide:[]},builtinLoading=new Set(),builtinAt=new Map();
 let selectedState=read(keys.state,"");
 if(typeof selectedState!=="string"||!builtin?.states?.[selectedState])selectedState="";
-let worldRadioRows=[],worldRadioPending=null,worldRadioAt=0,worldRadioError="";
+let worldRadioRows=[],worldRadioPending=null,worldRadioAt=0,worldRadioError="",radioCountry="",radioRegion="",radioGenre="",radioLanguage="",radioDecade="";
 const worldRadioEndpoint="https://de1.api.radio-browser.info/json/stations/search?hidebroken=true&order=votes&reverse=true&limit=20000";
 const allRadioRows=()=>[...virtualRows.filter(r=>r.radio),...worldRadioRows];
 let virtualRows=[],virtualPrograms=new Map(),virtualState=null,virtualList=null,radioRefreshBusy=false;const virtualPending=new Map();
@@ -192,7 +192,7 @@ function programBlock(label,translated,p){
 }
 let guideTuneBusy=false,guideTuneNext=null;
 async function play(row,stayInGuide=false){
- stayInGuide=stayInGuide===true&&!row.radio;
+ stayInGuide=row.radio===true||stayInGuide===true;
  if(row.guidePending){report("Checking local media for this channel…","Checking local media for this channel…");return;}
  if(row.offAir){report("Off Air — no matching media.","Off Air");return;}
  if(guideTuneBusy){guideTuneNext={row,stayInGuide,rev:serial};return;}
@@ -307,7 +307,7 @@ function render(){
  mode==="free"?[...builtinRows.free,...builtinRows.us,...builtinRows.state].map(enriched):
  mode==="antenna"?[...tuner,...localChannels]:mode==="virtual"?virtualRows.filter(r=>!r.radio).map(enriched):mode==="radio"?allRadioRows().filter(r=>radioMatches(r)).sort(radioSort):mode==="mine"?imported.map(enriched):
  mode==="world"?all.filter(x=>x.kind==="url"&&(!country||x.country===country)):all;
- if(mode==="radio"){paintRadioTabs();paintRadioRecents();}
+ if(mode==="radio"){paintRadioTabs();paintRadioRecents();rows=rows.filter(r=>(!radioCountry||r.country===radioCountry)&&(!radioRegion||r.region===radioRegion)&&(!radioGenre||r.categories?.includes(radioGenre))&&(!radioLanguage||r.languages?.includes(radioLanguage))&&(!radioDecade||r.categories?.some(t=>t.includes(radioDecade))));}
  if(mode==="all"&&metroGuideRow&&!rows.some(r=>entryKey(r)===entryKey(metroGuideRow)))rows.push(metroGuideRow);
  rows=[...new Map(rows.map(x=>[entryKey(x),x])).values()].filter(row=>!row.offAir);
  // Count the loaded source/network before search, category, availability or rendering caps.
@@ -327,7 +327,7 @@ function render(){
  else heading.textContent+=" ("+total.toLocaleString("en-US")+")";
  const candidates=rows;logoObserver?.disconnect();checkObserver?.disconnect();logoGeneration++;logoQueue=[];for(const job of checkQueue)checkPending.delete(job.url);checkQueue=[];
  if(availableOnly){rows=rows.filter(x=>x.kind==="atsc"||x.kind==="tuner"||x.kind==="virtual"||["working","reachable"].includes(checks.get(x.url)?.state));for(const row of candidates.slice(0,60))if(row.kind==="url"&&!checks.has(row.url))enqueueCheck(row.url,null); }
- const pageKey=JSON.stringify([mode,country,query,categoryFilter,languageFilter,availableOnly,mode==="all"?allSource:"",mode==="radio"?radioNetworkFilter:""]);
+ const pageKey=JSON.stringify([mode,country,query,categoryFilter,languageFilter,availableOnly,mode==="all"?allSource:"",mode==="radio"?[radioNetworkFilter,radioCountry,radioRegion,radioGenre,radioLanguage,radioDecade]:""]);
  const changedPage=pageKey!==guidePageKey;if(changedPage){guidePage=0;guideSelected=null;guidePageKey=pageKey;}
  rows.sort(mode==="radio"?radioSort:stationSort);const target=metroGuideTarget,chosenIndex=target?rows.findIndex(row=>matchesMetroGuide(row,target)):-1;if(chosenIndex>=0){const chosen=rows[chosenIndex];guidePage=Math.floor(chosenIndex/PAGE_SIZE);guideSelected={key:entryKey(chosen),start:guideInfo(chosen).current?.start??null};metroGuideTarget=null;}const filtered=rows.length,pages=Math.max(1,Math.ceil(filtered/PAGE_SIZE));guidePage=Math.min(guidePage,pages-1);
  rows=rows.slice(guidePage*PAGE_SIZE,(guidePage+1)*PAGE_SIZE);guidePageRows=rows;
@@ -935,7 +935,10 @@ function paintRadioTabs(){
  if(!radioTabs||mode!=="radio")return;
  const networks=[...new Set((virtualState?.channels||[]).filter(c=>c.kind==="radio").map(c=>c.network||"Personal Radio"))].sort();
  if(virtualState?.scope==="radio"&&radioNetworkFilter&&!["@favorites","@amfm","World Radio",...networks].includes(radioNetworkFilter))radioNetworkFilter="";
- radioTabs.replaceChildren();const autoplay=button("Home autoplay: "+(metroRadioAutoplay()?"On":"Off"),"Automatically play the station selected on Home",()=>{write(metroRadioAutoplayKey,!metroRadioAutoplay());paintRadioTabs();},"dk-live-small dk-radio-autoplay");autoplay.setAttribute("aria-pressed",String(metroRadioAutoplay()));radioTabs.append(autoplay);for(const [id,label] of [["","All Stations"],["World Radio","World Radio"],["@favorites","Favourites"],...networks.filter(n=>n!=="World Radio").map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
+ radioTabs.replaceChildren();const autoplay=button("Home autoplay: "+(metroRadioAutoplay()?"On":"Off"),"Automatically play the station selected on Home",()=>{write(metroRadioAutoplayKey,!metroRadioAutoplay());paintRadioTabs();},"dk-live-small dk-radio-autoplay");autoplay.setAttribute("aria-pressed",String(metroRadioAutoplay()));radioTabs.append(autoplay);for(const [id,label] of [["","All Stations"],["World Radio","World Radio"],["@favorites","Favourites"],...networks.filter(n=>n!=="World Radio").map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;radioCountry=radioRegion=radioGenre=radioLanguage=radioDecade="";write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
+ const filter=(label,value,choices,set)=>{const s=el("select","dk-live-input");s.setAttribute("aria-label",label);for(const [id,name] of [["",label],...choices]){const o=el("option","",name);o.value=id;s.append(o);}s.value=value;s.onchange=()=>{set(s.value);render();};radioTabs.append(s);};
+ const pool=worldRadioRows,values=(rs,fn)=>[...new Set(rs.flatMap(fn).filter(Boolean))].sort().map(x=>[x,x]);
+ if(!radioNetworkFilter||radioNetworkFilter==="World Radio"){filter("All countries",radioCountry,values(pool,r=>[r.country]).map(([x])=>[x,countryLabel(x)]),(x)=>{radioCountry=x;radioRegion="";});filter("All regions",radioRegion,values(pool.filter(r=>!radioCountry||r.country===radioCountry),r=>[r.region]),x=>radioRegion=x);filter("All genres",radioGenre,values(pool,r=>r.categories||[]),x=>radioGenre=x);filter("All languages",radioLanguage,values(pool,r=>r.languages||[]),x=>radioLanguage=x);filter("All decades",radioDecade,["50s","60s","70s","80s","90s","2000s","2010s","2020s"].map(x=>[x,x]),x=>radioDecade=x);radioTabs.append(button("Clear filters","Clear filters",()=>{radioCountry=radioRegion=radioGenre=radioLanguage=radioDecade="";render();}));}
  if(worldRadioPending)radioTabs.append(el("span","dk-live-muted","Loading World Radio…"));else {const reload=button(worldRadioError?"Retry World Radio":"Refresh World Radio","Refresh World Radio",()=>{void loadWorldRadio(true);paintRadioTabs();});radioTabs.append(reload);if(worldRadioError)radioTabs.append(el("span","dk-live-muted",worldRadioError));}
  if(radioNetworkFilter==="GTA Vice City")radioTabs.append(button("Network Source","Network Source",()=>void bridge.virtualTV("radio-network-source","GTA Vice City").catch(e=>report(String(e.message||e),"Source unavailable"))));
  if(radioHardware){radioHardware.hidden=false;if(radioNetworkFilter==="@amfm")radioHardware.open=true;}
@@ -1132,7 +1135,7 @@ window.addEventListener("dk-radio-favorites-changed",()=>{if(!active||mode!=="ra
 
 let metroRadioPending=null,metroGuideTarget=null,metroGuideRow=null;
 function matchesMetroGuide(row,target){return target&&(target.kind==="radio"?row.internetRadio&&row.id===target.value:target.kind==="virtual"?row.kind==="virtual"&&row.id===target.value:target.kind==="atsc"?row.kind==="atsc"&&row.device+"|"+row.number===target.value:target.kind==="tuner"?row.kind==="tuner"&&row.id===target.value:row.kind==="url"&&row.url===target.value);}
-function revealMetroGuide(target,radio){if(!target?.kind||!target.value)return;$(radio?"libraryRadio":"libraryLiveTV")?.click();metroGuideTarget=target;metroGuideRow=!radio&&target.kind==="url"?{kind:"url",url:target.value,name:target.name||"Current channel",httpHeaders:target.headers||null}:null;availableOnly=false;categoryFilter=languageFilter="";if(search)search.value="";if(radio){radioNetworkFilter="";write("dk-kinehall.radio.network.v1","");render();void loadVirtual();}else{clearTimeout(startupTimer);startupTimer=null;allSource="all";showAll(true);void refreshStationStatus();}}
+function revealMetroGuide(target,radio){if(!target?.kind||!target.value)return;$(radio?"libraryRadio":"libraryLiveTV")?.click();metroGuideTarget=target;metroGuideRow=!radio&&target.kind==="url"?{kind:"url",url:target.value,name:target.name||"Current channel",httpHeaders:target.headers||null}:null;availableOnly=false;categoryFilter=languageFilter="";if(search)search.value="";if(radio){radioNetworkFilter="";radioCountry=radioRegion=radioGenre=radioLanguage=radioDecade="";write("dk-kinehall.radio.network.v1","");render();void loadVirtual();void loadWorldRadio();}else{clearTimeout(startupTimer);startupTimer=null;allSource="all";showAll(true);void refreshStationStatus();}}
 async function metroRadioTile(previous){
  if(!bridge.virtualTV)return null;
  if(!metroRadioPending)metroRadioPending=Promise.resolve(bridge.virtualTV("status","radio")).finally(()=>{metroRadioPending=null;});

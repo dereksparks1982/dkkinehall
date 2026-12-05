@@ -1726,19 +1726,19 @@
    dlg.addEventListener("close",()=>{dlg.remove();if(wheelDialog===dlg)wheelDialog=null;radioDisplay.focus({preventScroll:true});},{once:true});
    document.body.append(dlg);paint();dlg.showModal();stationButtons[selected]?.focus();
   }
-  radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton);radioPanel.append(radioLogo,radioIdentity);radioDisplay.append(radioPanel);screen.append(radioDisplay);
+  const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";const radioBack=document.createElement("button");radioBack.type="button";radioBack.className="btn small";radioBack.textContent="← Radio Guide";radioBack.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton,radioBack);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
-   const on=!!(item?.networkTransport==="virtual"&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
+   const on=!!(isLiveRadio(item)&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
    radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);if(!on){if(wheelDialog?.open)wheelDialog.close();return;}radioWikiButton.hidden=!item.radioWiki;
    queueMicrotask(()=>{if(current()===item&&!state.stopped){syncViz();}});
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
-   radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"","MY RADIO"].filter(Boolean).join(" · ");
+   radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"",p.internet?"INTERNET RADIO":"MY RADIO"].filter(Boolean).join(" · ");
    radioName.textContent=p.channel||item.name;radioTitle.textContent=p.music?[p.music.artist,p.music.title].join(" · "):p.title||"";radioTitle.title=p.music?[p.music.album,p.music.year,p.music.source==="tags"?"Embedded music tags":"Timed track list"].filter(Boolean).join(" · "):"";
    const span=Math.max(0,p.end-p.start),elapsed=Math.max(0,Math.min(span,Date.now()/1000-p.start));radioProgress.value=span?elapsed/span:0;
-   radioProgress.hidden=!!p.hardware;radioClock.textContent=p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
+   radioProgress.hidden=!!(p.hardware||p.internet);radioClock.textContent=p.internet?(media.paused?"TUNING":"ON AIR")+" · LIVE":p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
   }
-  const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"?item.programme:null;paintRadio(item,p);programmeOverlay.hidden=!p||state.stopped||!radioDisplay.hidden;if(!p||state.stopped)return;const name=p.kind==="radio"&&p.music?[p.music.artist,p.music.title].join(" · "):programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+(p.kind==="radio"?" · My Radio":" · Live TV");byId("nowSource").hidden=false;};
+  const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"||isLiveRadio(item)?item.programme:null;paintRadio(item,p);programmeOverlay.hidden=!p||state.stopped||!radioDisplay.hidden;if(!p||state.stopped)return;const name=p.kind==="radio"&&p.music?[p.music.artist,p.music.title].join(" · "):programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+(p.kind==="radio"?(p.internet?" · World Radio":" · My Radio"):" · Live TV");byId("nowSource").hidden=false;};
   // Never count a late tune-in, partial watch or a mere clock-based guide event.
   // Only an encoder-confirmed full programme and continuous decoded playback
   // can set watched status. Ambiguous decoder discontinuities fail closed.
@@ -1773,7 +1773,7 @@
     liveWatch=p.offsetAtStart===0&&!p.estimated&&p.id&&["movie","tv"].includes(p.kind)?{item,epoch:item.playbackEpoch,instance:p.instance,first:null,last:0,at:0,played:0,invalid:false}:null;
     observeLiveWatch();
   }
-  let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
+  let programmePending=false;const pollProgramme=async()=>{const item=current();if(isLiveRadio(item)&&item.networkTransport!=="virtual"&&!state.stopped){paintProgramme();return;}if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
   setInterval(()=>void pollProgramme(),1500);
   window.DKMetroMediaPreview?.liveTracker(media,()=>{const item=current();return item?.networkTransport==="virtual"&&!state.stopped?Promise.resolve(item.programme):null;},p=>window.DKLibraryBridge?.liveTvResumePrompt?.(current()?.networkToken,p.instance));
   const paintQueueFavorite=star=>{if(star.dkRadioId){const active=window.DKCollections?.radioHas(star.dkRadioId);star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" radio Favourites";star.setAttribute("aria-label",star.title);return;}if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favourites";star.setAttribute("aria-label",star.title);};
@@ -2187,9 +2187,9 @@
     load(state.queue.indexOf(item),true);
   }
   function refreshLiveControls(){
-    const item=current(),live=!!item?.liveChannel&&!isLiveRadio(item)&&!state.stopped;
+    const item=current(),live=!!item?.liveChannel&&!state.stopped;
     if(livePanel)livePanel.hidden=!item?.liveChannel||state.stopped||["udp","rtp","rtsp","rtmp","rtmps","srt","rist","atsc","virtual"].includes(item?.networkTransport);
-    const guide=document.querySelector('#page-player [data-action="guide"],.header-tools [data-action="guide"]');if(guide)guide.hidden=!live;
+    const guide=document.querySelector('#page-player [data-action="guide"],.header-tools [data-action="guide"]');if(guide){guide.hidden=!live;const label=guide.querySelector(".visually-hidden,.dk-metro-action-label");if(label)label.textContent=isLiveRadio(item)?"Radio Guide":"Guide";guide.title=isLiveRadio(item)?"Return to Radio Guide":"Open TV Guide";}
     const overlay=byId("dkPlayerTunedGuide");if(overlay)overlay.hidden=!live;
   }
   async function openTunedGuide(){
@@ -4833,7 +4833,7 @@
       if(!grant?.token||!grant?.src)return;
       deferStartup=false;settingsDetails.open=false;
       const item=makeNetworkItem(grant,payload.name||"Live TV",grant.radio===true);
-      item.tvFavoriteChannel=payload.channel||null;item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;item.radioStationId=grant.radioStationId||"";item.radioWiki=grant.radioWiki===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
+      item.tvFavoriteChannel=payload.channel||null;item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;item.radioStationId=grant.radioStationId||"";item.radioWiki=grant.radioWiki===true;if(grant.transport==="virtual"||grant.radio)item.programme=grant.programme||null;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
       if(item.radioStationId&&!item.radioStationId.startsWith("rb:"))void bridge.virtualTV?.("radio-artwork",item.radioStationId).then(art=>{if(state.queue.includes(item)&&radioArtAllowed(art)&&item.channelArtwork!==art){item.channelArtwork=art;renderQueue();if(current()===item)paintProgramme();}}).catch(()=>{});
@@ -6469,9 +6469,9 @@
   vizPanel.addEventListener("click",e=>{e.stopPropagation();if(!e.target.closest("button"))changeViz({mode:vizApi.next(vizMode)});});
   vizPanel.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();vizApi.settings(vizPrefs,changeViz);});
   const radioVizActive=()=>isLiveRadio(current());
-  const effectiveVizMode=()=>vizMode;
-  const audioVizItem=()=>Boolean(current()?.audio&&!radioVizActive()&&!state.stopped&&!media.ended);
-  const canViz=()=>desktopVolume&&audioVizItem()&&vizMode!=="off"&&!media.paused;
+  const effectiveVizMode=()=>radioVizActive()&&vizMode==="circular"?"spectrum":vizMode;
+  const audioVizItem=()=>Boolean((current()?.audio||radioVizActive())&&!state.stopped&&!media.ended);
+  const canViz=()=>desktopVolume&&audioVizItem()&&effectiveVizMode()!=="off"&&!media.paused;
   const disconnectViz=()=>{vizTap?.close();vizTap=null;vizCached=null;vizCachedAt=0;};
   const stopViz=()=>{if(vizFrame)cancelAnimationFrame(vizFrame);vizFrame=0;disconnectViz();vizCanvas.hidden=true;};
   function changeViz(p){vizPrefs=vizApi.normalize({...vizPrefs,...p});vizMode=vizPrefs.mode;write(vizPrefsKey,vizPrefs);write(vizKey,vizMode);vizNext=performance.now()+15000;const s=byId("audioVisualization");if(s)s.value=vizMode;syncViz();}
@@ -6484,9 +6484,9 @@
     const now=performance.now();if(vizPrefs.rotate){if(!vizNext)vizNext=now+15000;if(now>=vizNext){vizPrefs=vizApi.normalize({...vizPrefs,mode:vizApi.next(vizMode)});vizMode=vizPrefs.mode;write(vizPrefsKey,vizPrefs);write(vizKey,vizMode);const s=byId("audioVisualization");if(s)s.value=vizMode;vizNext=now+15000;}}
     if(!vizCached||now-vizCachedAt>=30){vizCached=vizTap.sample(vizPrefs,now);vizCachedAt=now;}return vizCached;
   }
-  const drawViz=()=>{vizFrame=0;if(!canViz()||document.hidden){stopViz();return;}const frame=sampleViz(),now=performance.now();vizCanvas.hidden=!frame;if(frame&&now-vizLastDraw>=30){vizLastDraw=now;vizApi.render(vizCanvas,frame,vizPrefs);}vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";vizFrame=requestAnimationFrame(drawViz);};
+  const drawViz=()=>{vizFrame=0;if(!canViz()||document.hidden){stopViz();return;}const frame=sampleViz(),now=performance.now();vizCanvas.hidden=!frame;if(frame&&now-vizLastDraw>=30){vizLastDraw=now;vizApi.render(vizCanvas,frame,{...vizPrefs,mode:effectiveVizMode()});}vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";vizFrame=requestAnimationFrame(drawViz);};
   function syncViz(){
-    const mount=screen.querySelector(".audio-art");if(mount&&vizPanel.parentElement!==mount)mount.append(vizPanel);
+    const radio=radioVizActive(),mount=radio?radioVizSlot:screen.querySelector(".audio-art");if(mount&&vizPanel.parentElement!==mount)mount.append(vizPanel);radioVizSlot.hidden=!radio||effectiveVizMode()==="off";
     vizPanel.hidden=!audioVizItem();vizName.textContent=vizApi.modes.find(x=>x[0]===vizMode)?.[1]||"";
     if(!canViz()||document.hidden){stopViz();return;}
     if(!document.hidden&&!vizFrame)vizFrame=requestAnimationFrame(drawViz);
@@ -7035,7 +7035,7 @@
     const vizSelect=document.createElement("select");vizSelect.id="audioVisualization";
     for(const [value,text] of vizApi.modes){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
     vizSelect.addEventListener("change",()=>{changeViz({mode:vizSelect.value});applyAudioSettings();});
-    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Music visualiser (disabled for Radio TV). Click or use arrows to switch; right-click for settings. Frequency filters affect playback, not the original file.";
+    const visualNote=document.createElement("p");visualNote.className="helper";visualNote.textContent="Music and radio visualiser. Click or use arrows to switch; right-click for settings. Frequency filters affect playback, not the original file.";
     section.append(frequencyLabel,frequencySelect,vizLabel,vizSelect,visualNote);
     const reset=document.createElement("button");reset.type="button";reset.className="btn small dk-picture-reset";reset.textContent="Reset audio enhancements";
     const note=document.createElement("p");note.className="helper";note.textContent="Equalizer affects playback only. Stereo balance may downmix surround audio. Headroom reduces estimated filter boost, not all clipping.";

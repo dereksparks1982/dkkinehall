@@ -2357,3 +2357,7 @@ html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button
 html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite:is(:hover,:focus,:focus-visible,:active,[aria-pressed="true"]){background:transparent!important;background-image:none!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;color:#fff!important;text-shadow:none!important;filter:none!important}
 html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite[aria-pressed="true"]{color:#ffda36!important}
 html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite:focus-visible{text-shadow:0 0 5px currentColor!important;text-decoration:underline!important;text-underline-offset:3px}
+
+/* Reuse the decoded audio visualiser inside the radio face, not a separate audio source. */
+.dk-radio-viz-slot[hidden]{display:none!important}
+.dk-radio-viz-slot>.dk-viz-panel{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;transform:none!important;pointer-events:auto}

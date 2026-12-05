@@ -2381,3 +2381,7 @@ html.dk-standalone body:has(#page-player) .dk-radio-heading button#dkNowFavourit
 html.dk-standalone body:has(#page-player) .dk-radio-heading button#dkNowFavourite[aria-pressed="true"]{color:#ffda36!important}
 html.dk-standalone body:has(#page-player) .dk-radio-heading button#dkNowFavourite:focus-visible{outline:2px solid currentColor!important;outline-offset:2px!important}
 html.dk-standalone body .dk-radio-heading button#dkNowFavourite[hidden]{display:none!important}
+
+/* Keep radio replay controls reachable while the radio face is visible. */
+html.dk-standalone .screen.dk-radio-playing:not(.stopped)>.dk-live-player-tools:not([hidden]){display:flex!important;max-width:95%!important;right:10px!important;left:10px!important;justify-content:center;z-index:15}
+.dk-radio-buffer-status{flex-basis:100%;text-align:center;font-size:.78rem;color:#fff}.dk-radio-buffer-status[hidden]{display:none!important}

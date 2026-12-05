@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.241.0";
+const VERSION="1.242.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -2243,17 +2243,22 @@ function stopBuffer(){
  if(b.child&&b.child.exitCode===null&&b.child.signalCode===null)b.child.once("close",remove);else remove();return true;
 }
 async function startBuffer(token){
- const entry=networkGrants.get(token);if(!entry?.url||entry.snapshot||bufferStarting)throw Error("Live stream unavailable");
+ const entry=networkGrants.get(token);if(!entry||(!entry.url&&!entry.virtual)||entry.snapshot||bufferStarting)throw Error("Live stream unavailable");
+ const radio=!!(entry.internetRadio||entry.virtual&&entry.guideChannel?.kind==="virtual"&&entry.radioBufferEligible);if(entry.virtual&&!radio)throw Error("Live stream unavailable");
  if(bufferJob?.source===token)return true;
  bufferStarting=true;stopBuffer();let grant=null,dir=null;
  try{
   const root=path.join(tvData(),"timeshift");fs.mkdirSync(root,{recursive:true,mode:0o700});
   const space=fs.statfsSync(root);if(Number(space.bavail)*Number(space.bsize)<2*1024**3)throw Error("Insufficient buffer space");
-  dir=fs.mkdtempSync(path.join(root,"session-"));grant=await grantExplicitLiveStream(entry.url.href);const source=await resolveNetworkMedia(grant.token);
+  dir=fs.mkdtempSync(path.join(root,"session-"));
+  if(entry.virtual){const port=await startNetworkProxy(),id=randomBytes(24).toString("hex");if(networkGrants.size>=256)throw Error("Network media queue is full");networkGrants.set(id,{virtual:entry.virtual,virtualId:entry.virtualId,clients:new Set()});grant={token:id,src:"http://127.0.0.1:"+port+"/media/"+id+".webm"};}
+  else grant=await grantExplicitLiveStream(entry.url.href,entry.httpHeaders,{hls:entry.hls});
+  const source=entry.virtual?grant.src:await resolveNetworkMedia(grant.token);
   if(dvrStopping||!networkGrants.has(token))throw Error("Live stream ended");
-  const args=[...tvInput(source),"-f","hls","-hls_time","6","-hls_list_size","60","-hls_flags","delete_segments+temp_file+omit_endlist","-hls_segment_filename",path.join(dir,"seg-%08d.ts"),path.join(dir,"live.m3u8")];
+  const input=tvInput(source),radioInput=[...input.slice(0,input.indexOf("-map")),"-map","0:a:0","-vn","-c:a","aac","-b:a","128k"];
+  const args=[...(radio?radioInput:input),"-f","hls","-hls_time","6","-hls_list_size","60","-hls_flags","delete_segments+temp_file+omit_endlist","-hls_segment_filename",path.join(dir,"seg-%08d.ts"),path.join(dir,"live.m3u8")];
   const child=spawn(tvDecoder(),args,{env:tvCodecEnv(),stdio:["ignore","ignore","ignore"],shell:false});
-  const b={source:token,input:grant.token,dir,child,snapshots:[],timer:null};bufferJob=b;
+  const b={source:token,input:grant.token,dir,child,radio,snapshots:[],timer:null};bufferJob=b;
   child.once("error",()=>{if(bufferJob===b)stopBuffer();});child.once("close",()=>{if(bufferJob===b)stopBuffer();try{fs.rmSync(b.dir,{recursive:true,force:true});}catch(_){}});
   b.timer=setInterval(()=>{try{let size=0;for(const n of fs.readdirSync(dir)){const st=fs.statSync(path.join(dir,n));if(st.isFile())size+=st.size;}const free=fs.statfsSync(dir);if(size>1024**3||Number(free.bavail)*Number(free.bsize)<512*1024**2)stopBuffer();}catch(_){stopBuffer();}},5000);return true;
  }catch(error){if(grant)dropTVGrant(grant.token);if(dir)fs.rmSync(dir,{recursive:true,force:true});throw error;}finally{bufferStarting=false;}
@@ -2262,21 +2267,30 @@ async function snapshotBuffer(sourceToken){
  const b=bufferJob;if(!b||b.source!==sourceToken)throw Error("Live buffer unavailable");
  const raw=fs.readFileSync(path.join(b.dir,"live.m3u8"),"utf8"),lines=raw.split(/\r?\n/),segments=lines.filter(x=>/^seg-\d{8}\.ts$/.test(x));
  if(!segments.length)throw Error("Live buffer is not ready");
+ if(segments.length>60)throw Error("Replay segment limit exceeded");
  const id=randomBytes(24).toString("hex"),files=new Map(),snap=path.join(b.dir,"snap-"+id);fs.mkdirSync(snap,{mode:0o700});
  try{
   let bytes=0;for(const name of segments){const file=path.join(b.dir,name);bytes+=fs.statSync(file).size;if(bytes>512*1024**2)throw Error("Replay buffer too large");const target=path.join(snap,name);fs.linkSync(file,target);files.set(name,target);}
+  if(b.radio){
+   // Only internally generated segment basenames enter the concat list.
+   const list=path.join(snap,"segments.txt"),output=path.join(snap,"radio.webm");
+   fs.writeFileSync(list,segments.map(name=>"file '"+name+"'").join("\n")+"\n",{mode:0o600});
+   await new Promise((resolve,reject)=>require("node:child_process").execFile(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","file","-f","concat","-safe","1","-i",list,"-map","0:a:0","-vn","-c:a","libopus","-b:a","96k","-t","370","-f","webm","-n",output],{env:tvCodecEnv(),timeout:45000,maxBuffer:65536},error=>error?reject(Error("Radio replay encoding failed")):resolve()));
+   if(!fs.statSync(output).size)throw Error("Radio replay is empty");
+   for(const file of files.values())fs.unlinkSync(file);fs.unlinkSync(list);files.clear();files.set("radio.webm",output);
+  }
   const port=await startNetworkProxy();if(bufferJob!==b)throw Error("Buffer stopped");
   const manifest=lines.filter(x=>!/^#EXT-X-ENDLIST/.test(x)).map(x=>files.has(x)?"http://127.0.0.1:"+port+"/buffer/"+id+"/"+x:x).join("\n")+"\n#EXT-X-ENDLIST\n";
   while(b.snapshots.length>=1){const old=b.snapshots.shift(),e=networkGrants.get(old);dropTVGrant(old);if(e?.snapshot?.dir)fs.rmSync(e.snapshot.dir,{recursive:true,force:true});}
-  networkGrants.set(id,{clients:new Set(),snapshot:{manifest,files,dir:snap}});b.snapshots.push(id);return {token:id,src:"http://127.0.0.1:"+port+"/media/"+id};
+  networkGrants.set(id,{clients:new Set(),snapshot:{manifest,files,dir:snap}});b.snapshots.push(id);return {token:id,src:b.radio?"http://127.0.0.1:"+port+"/buffer/"+id+"/radio.webm":"http://127.0.0.1:"+port+"/media/"+id,radio:b.radio};
  }catch(error){fs.rmSync(snap,{recursive:true,force:true});throw error;}
 }
 function serveBuffer(req,res){
- const m=/^\/buffer\/([a-f0-9]{48})\/(seg-\d{8}\.ts)$/.exec(req.url||"");if(!m)return false;
+ const m=/^\/buffer\/([a-f0-9]{48})\/(seg-\d{8}\.ts|radio\.webm)$/.exec(req.url||"");if(!m)return false;
  const file=networkGrants.get(m[1])?.snapshot?.files.get(m[2]);
  if(!file||!["GET","HEAD"].includes(req.method)){res.writeHead(404);res.end();return true;}
  try{const st=fs.statSync(file);let start=0,end=st.size-1;const r=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||"");if(r){start=+r[1];end=r[2]?Math.min(+r[2],end):end;if(start>end){res.writeHead(416);res.end();return true;}}
- const headers={"Content-Type":"video/mp2t","Content-Length":end-start+1,"Accept-Ranges":"bytes","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"};if(r)headers["Content-Range"]="bytes "+start+"-"+end+"/"+st.size;
+ const headers={"Content-Type":m[2]==="radio.webm"?"audio/webm":"video/mp2t","Content-Length":end-start+1,"Accept-Ranges":"bytes","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"};if(r)headers["Content-Range"]="bytes "+start+"-"+end+"/"+st.size;
  res.writeHead(r?206:200,headers);if(req.method==="HEAD")res.end();else{const stream=fs.createReadStream(file,{start,end});stream.on("error",()=>res.destroy());res.on("close",()=>stream.destroy());stream.pipe(res);}
  }catch(_){res.destroy();}return true;
 }
@@ -7037,6 +7051,7 @@ function install(originalWindow,originalPlayer){
     if(!onlyPlayer(event))throw Error("Buffer request rejected");
     if(action==="start")return startBuffer(token);
     if(action==="snapshot")return snapshotBuffer(token);
+    if(action==="status"){const b=bufferJob;if(!b||b.source!==token)return {active:false,segments:0};let segments=0;try{segments=fs.readFileSync(path.join(b.dir,"live.m3u8"),"utf8").split(/\r?\n/).filter(x=>/^seg-\d{8}\.ts$/.test(x)).length;}catch(_){}return {active:true,segments};}
     if(action==="stop"){if(bufferJob?.source===token)return stopBuffer();return false;}
     throw Error("Invalid buffer action");
   });
@@ -7146,7 +7161,7 @@ function install(originalWindow,originalPlayer){
       }
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");
       const entry=networkGrants.get(grant.token);
-      if(entry){entry.guideChannel={kind,value,name};if(station){entry.internetRadio=true;entry.radioProgramme=grant.programme;}}
+      if(entry){entry.guideChannel={kind,value,name};entry.radioBufferEligible=grant.radio===true;if(station){entry.internetRadio=true;entry.radioProgramme=grant.programme;}}
       if(kind==="url"&&entry?.url&&!grant.radio){entry.iptvCompatibleSource=grant.src;grant.iptvCompatibleSrc="http://127.0.0.1:"+(new URL(grant.src)).port+"/iptv-compatible/"+grant.token;}
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);

@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.241.0  
+**Current version:** 1.242.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -263,3 +263,7 @@ World Radio live song information: request ICY metadata on initial direct HTTP(S
 ### 1.241.0 · Radio cleanup, track chapters and audio recording
 
 Radio Player cleanup: hide duplicate Now Playing footer during radio, relocate the existing favourite button to the station heading, retire Player resize/reset buttons without changing other dialog sizing, and keep the radio visualiser and Guide return. My Radio reads embedded timed artist/title chapters in addition to existing .musicid.json track sheets and single-song tags. No guessed track names; recordings with no track metadata display Song information unavailable. Record now selects audio-only WebM/Opus for radio using the existing player capture and recording finalization. Installed playback, recording and UI acceptance pending. Full radio replay and recognition of untagged recordings are not yet implemented. Home layout unchanged.
+
+### 1.242.0 · Radio replay and timeshift
+
+Radio replay stage: extend the existing bounded 60-segment rolling buffer to World Radio and eligible My Radio grants. Encode audio-only segments; build seekable local WebM/Opus snapshots from completed segments; add buffer status, pause live, replay and return-to-live controls. Do not label old audio with current live song metadata. No Home layout changes. Buffer uses an additional upstream connection for internet streams; replay snapshot is finite and returns to live at its end. Installed FFmpeg encoder, station and UI tests pending; live tiles, song recognition and independently sourced directory scanning remain outstanding.

@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8"><title>TTML sequential timing regression</title>
+<script src="../subtitle-text.js"></script>
+<pre id="result"></pre>
+<script>
+const api=window.DKSubtitleText;
+const check=(body,expected)=>{const text='<tt xmlns="http://www.w3.org/ns/ttml"><body>'+body+'</body></tt>';const v=api.ttmlToVTT(text);for(const cue of expected)if(!v.includes(cue))throw Error(cue+" missing in "+v);};
+try {
+check('<div timeContainer="seq" begin="1s"><p dur="2s">One</p><p begin=".5s" dur="1s">Two</p></div>'.replace('=".5s"','="0.5s"'),["00:00:01.000 --> 00:00:03.000\nOne","00:00:03.500 --> 00:00:04.500\nTwo"]);
+check('<div timeContainer="seq"><div><p begin="1s" dur="2s">Nested</p></div><p dur="2s">Next</p></div>',["00:00:01.000 --> 00:00:03.000\nNested","00:00:03.000 --> 00:00:05.000\nNext"]);
+check('<div timeContainer="seq" dur="3s"><p dur="2s">First</p><p dur="4s">Clipped</p></div>',["00:00:02.000 --> 00:00:03.000\nClipped"]);
+check('<div><p begin="1s" end="3s">Parallel</p><p begin="2s" end="4s">Overlap</p></div>',["00:00:01.000 --> 00:00:03.000\nParallel","00:00:02.000 --> 00:00:04.000\nOverlap"]);
+let rejected=false;try{check('<div timeContainer="seq"><p>Unknown</p></div>',[])}catch(e){rejected=/finite end or duration/.test(e.message)}if(!rejected)throw Error("Untimed paragraph accepted");
+document.getElementById("result").textContent="PASS: TTML sequential and parallel timing";
+}catch(e){document.getElementById("result").textContent="FAIL: "+e.message;throw e;}
+</script>

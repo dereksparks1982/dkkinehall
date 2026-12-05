@@ -2184,3 +2184,7 @@ First historical format increment: Autodesk Animator FLI and FLC animation. Acce
 Five complete JavaScript syntax checks and filename classification checks passed. A generated three-frame palette-based FLC sample was probed and decoded/transcoded by this environment's system FFmpeg to VP9 WebM; FFprobe confirmed all three decoded output frames. This validates a representative codec path, not installed Kinehall playback, the existing installed decoder inventory, or every FLI/FLC variant. Installed acceptance remains pending. No tag published through available connector.
 
 Radio mini bar volume: bare speaker glyph before favourite; transient slider shares the Player's actual volume, including the supported boost range. No extra permanent row or independent audio level.
+
+### 1.251.0 · VLC TTML sequential timing
+
+Support finite sequential TTML body/div paragraph blocks in the original plain-text subtitle decoder. Each sequential child starts relative to the previous active end; nested containers, explicit duration/end and ancestor clipping are handled, retaining parallel timing. Reject untimed sequential paragraphs rather than guessing their duration. Timed inline spans, styling, animation and non-media time bases remain unsupported. Reference: W3C TTML1 third edition §10.2.4 and media time semantics, https://www.w3.org/TR/ttml1/. No player or Home layout changes. Browser regression fixtures added; installed acceptance pending. Synchronize host version with development gate after intervening 1.250.0 changes.

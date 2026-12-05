@@ -161,23 +161,39 @@
       }
       return out;
     };
-    const visit=(node,parentBegin,parentEnd,depth=0)=>{
+    // TTML media time: seq children are relative to the preceding active end.
+    // Keep plain-text paragraphs; timed inline spans remain deliberately unsupported.
+    const visit=(node,referenceBegin,parentEnd,depth=0,inSequence=false)=>{
       if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
-      if(node.getAttribute("timeContainer")&&node.getAttribute("timeContainer")!=="par")throw Error("Sequential TTML timing is not supported");
-      const offset=parseTime(node.getAttribute("begin"))??0,start=parentBegin+offset;
+      const container=node.getAttribute("timeContainer")||"par";
+      if(!["par","seq"].includes(container))throw Error("Unsupported TTML time container");
+      const offset=parseTime(node.getAttribute("begin"))??0,start=referenceBegin+offset;
       const endOffset=parseTime(node.getAttribute("end")),duration=parseTime(node.getAttribute("dur"));
-      const end=Math.min(parentEnd,endOffset===null?Infinity:parentBegin+endOffset,duration===null?Infinity:start+duration);
-      if(start>=end)return;
+      const explicit=endOffset!==null||duration!==null;
+      const end=Math.min(parentEnd,endOffset===null?Infinity:referenceBegin+endOffset,duration===null?Infinity:start+duration);
+      if(!Number.isFinite(start))throw Error("Invalid TTML start time");
+      if(start>=end)return Math.min(start,parentEnd);
       if(node.localName==="p"){
+        if(container==="seq")throw Error("Sequential TTML inline spans are not supported");
+        if(inSequence&&!explicit)throw Error("Sequential TTML paragraph requires a finite end or duration");
         if(!Number.isFinite(end))throw Error("TTML paragraph has no finite end time");
         const body=extract(node).replace(/\r/g,"").trim();
         if(body&&Math.round(end*1000)>Math.round(start*1000)){
           if(cues.length>=100000)throw Error("Too many TTML cues");
           cues.push({start,end,body:body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")});
         }
-        return;
+        return end;
       }
-      for(const child of node.children)if(["body","div","p"].includes(child.localName))visit(child,start,end,depth+1);
+      let cursor=start,last=start;
+      for(const child of node.children){
+        if(!["body","div","p"].includes(child.localName))continue;
+        const sequential=container==="seq",reference=sequential?cursor:start;
+        if(reference>=end)break;
+        const childEnd=visit(child,reference,end,depth+1,sequential);
+        last=Math.max(last,childEnd);
+        if(sequential){if(!Number.isFinite(childEnd))throw Error("Sequential TTML child has no finite end time");cursor=childEnd;}
+      }
+      return explicit?end:last;
     };
     visit(root,0,Infinity);
     cues.sort((a,b)=>a.start-b.start||a.end-b.end);

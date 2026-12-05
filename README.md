@@ -303,3 +303,7 @@ Replace the connected MW hourglass with the owner-approved upright M and reflect
 ### 1.250.0 · Clickable live tile favourites
 
 Home and sidebar live tile stars now subscribe to radio-specific favourite events as well as ordinary library/TV favourite events, including changes originating in the guide or another window. Repaint immediately after mouse/touch and keyboard favourite actions. Sidebar click suppression no longer intercepts a visible favourite. Raise the transparent hit target above live artwork and arrows without adding a box or changing the tile layout. Installed Chromium pointer/touch acceptance pending.
+
+### 1.251.0 · VLC TTML sequential timing
+
+Support finite sequential TTML body/div paragraph blocks in the original plain-text subtitle decoder. Each sequential child starts relative to the previous active end; nested containers, explicit duration/end and ancestor clipping are handled, retaining parallel timing. Reject untimed sequential paragraphs rather than guessing their duration. Timed inline spans, styling, animation and non-media time bases remain unsupported. Reference: W3C TTML1 third edition §10.2.4 and media time semantics, https://www.w3.org/TR/ttml1/. No player or Home layout changes. Browser regression fixtures added; installed acceptance pending. Synchronize host version with development gate after intervening 1.250.0 changes.

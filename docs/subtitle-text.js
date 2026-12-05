@@ -59,6 +59,7 @@
       return parts.join("");
     }
     if(encoding!=="auto")return new TextDecoder(encoding,{fatal:true}).decode(data);
+    if(data.length>8*1024*1024)throw Error("Subtitle exceeds 8 MiB");
     if(data[0]===255&&data[1]===254)return new TextDecoder("utf-16le",{fatal:true}).decode(data);
     if(data[0]===254&&data[1]===255)return new TextDecoder("utf-16be",{fatal:true}).decode(data);
     return new TextDecoder("utf-8",{fatal:true}).decode(data);
@@ -117,49 +118,71 @@
   // VLC parity: external TTML/DFXP/IMSC timed-text interchange.
   function ttmlToVTT(text){
     // No HTML is rendered from source captions. Keep WebVTT output text-only.
+    if(typeof text!=="string"||text.length>8*1024*1024)throw Error("TTML exceeds 8 MiB");
     if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error("TTML document declarations are not supported");
     const xml=new DOMParser().parseFromString(text,"application/xml");
     if(xml.querySelector("parsererror"))throw Error("Malformed TTML subtitle XML");
     const root=xml.documentElement;
     if(root.localName!=="tt")throw Error("Invalid TTML root");
+    const parameter=name=>root.getAttributeNS("http://www.w3.org/ns/ttml#parameter",name)||root.getAttribute("ttp:"+name)||"";
+    if(parameter("timeBase")&&parameter("timeBase")!=="media")throw Error("Only TTML media time is supported");
+    if(parameter("dropMode")&&parameter("dropMode")!=="nonDrop")throw Error("TTML drop-frame timing is not supported");
+    const integer=(v,fallback,max)=>{if(!v)return fallback;if(!/^\d+$/.test(v)||+v<1||+v>max)throw Error("Invalid TTML timing parameter");return +v;};
+    const nominal=integer(parameter("frameRate"),30,240),subframes=integer(parameter("subFrameRate"),1,1000);
+    const multiplier=parameter("frameRateMultiplier")||"1 1",pair=/^(\d+)\s+(\d+)$/.exec(multiplier.trim());
+    if(!pair||+pair[1]<1||+pair[2]<1||+pair[1]>1000000||+pair[2]>1000000)throw Error("Invalid TTML frame rate multiplier");
+    const fps=nominal*+pair[1]/+pair[2];
+    if(fps<.01||fps>1000)throw Error("Unsupported TTML frame rate");
+    const tick=integer(parameter("tickRate"),null,1000000);
     const parseTime=value=>{
-      if(!value)return null;
+      if(value===null||value==="")return null;
       const input=String(value).trim();
-      const clock=/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$/.exec(input);
-      if(clock){
-        if(+clock[2]>59||+clock[3]>59)return null;
-        return +(clock[1]||0)*3600 + +clock[2]*60 + +clock[3] + +(clock[4]||"0").padEnd(3,"0")/1000;
-      }
-      const offset=/^(\d+(?:\.\d+)?)(h|m|s|ms)$/i.exec(input);
-      if(offset){const scale={h:3600,m:60,s:1,ms:.001};return +offset[1]*scale[offset[2].toLowerCase()];}
-      return null;
+      const frames=/^(\d{2,6}):([0-5]\d):([0-5]\d):(\d{2,3})(?:\.(\d+))?$/.exec(input);
+      if(frames){const f=+frames[4],sf=+(frames[5]||0);if(f>=nominal||sf>=subframes)throw Error("Invalid TTML frame time");return +frames[1]*3600+ +frames[2]*60+ +frames[3]+(f+sf/subframes)/fps;}
+      const clock=/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,9}))?$/.exec(input);
+      if(clock){if(+clock[2]>59||+clock[3]>59)throw Error("Invalid TTML clock time");return +(clock[1]||0)*3600+ +clock[2]*60+ +clock[3]+Number("0."+(clock[4]||"0"));}
+      const offset=/^(\d+(?:\.\d+)?)(ms|h|m|s|f|t)$/.exec(input);
+      if(offset){const scale={h:3600,m:60,s:1,ms:.001,f:1/fps,t:tick===null?NaN:1/tick};const time=+offset[1]*scale[offset[2]];if(Number.isFinite(time))return time;}
+      throw Error("Unsupported TTML time expression");
     };
     const cues=[];
-    const paragraphs=[...root.getElementsByTagName("*")].filter(node=>node.localName==="p");
-    for(const p of paragraphs){
-      const start=parseTime(p.getAttribute("begin"));
-      let end=parseTime(p.getAttribute("end"));
-      const duration=parseTime(p.getAttribute("dur"));
-      if(end===null&&start!==null&&duration!==null)end=start+duration;
-      if(start===null||end===null||start<0||end<=start)continue;
-      const extract=node=>{
-        let out="";
-        for(const child of node.childNodes){
-          if(child.nodeType===3||child.nodeType===4)out+=child.nodeValue;
-          else if(child.nodeType===1){
-            if(child.localName==="br")out+="\n";
-            else out+=extract(child);
-          }
+    let visited=0;
+    const timed=node=>["begin","end","dur"].some(name=>node.hasAttribute(name));
+    const extract=(node,depth=0)=>{
+      if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
+      let out="";
+      for(const child of node.childNodes){
+        if(child.nodeType===3||child.nodeType===4)out+=child.nodeValue;
+        else if(child.nodeType===1){
+          if(timed(child)||child.getAttribute("timeContainer")==="seq"||child.localName==="set")throw Error("Timed TTML spans and animations are not supported");
+          if(child.localName==="br")out+="\n";
+          else out+=extract(child,depth+1);
         }
-        return out;
-      };
-      const body=extract(p).replace(/\r/g,"").trim();
-      if(!body)continue;
-      const safe=body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-      cues.push(stamp(start)+" --> "+stamp(end)+"\n"+safe);
-    }
+      }
+      return out;
+    };
+    const visit=(node,parentBegin,parentEnd,depth=0)=>{
+      if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
+      if(node.getAttribute("timeContainer")&&node.getAttribute("timeContainer")!=="par")throw Error("Sequential TTML timing is not supported");
+      const offset=parseTime(node.getAttribute("begin"))??0,start=parentBegin+offset;
+      const endOffset=parseTime(node.getAttribute("end")),duration=parseTime(node.getAttribute("dur"));
+      const end=Math.min(parentEnd,endOffset===null?Infinity:parentBegin+endOffset,duration===null?Infinity:start+duration);
+      if(start>=end)return;
+      if(node.localName==="p"){
+        if(!Number.isFinite(end))throw Error("TTML paragraph has no finite end time");
+        const body=extract(node).replace(/\r/g,"").trim();
+        if(body&&Math.round(end*1000)>Math.round(start*1000)){
+          if(cues.length>=100000)throw Error("Too many TTML cues");
+          cues.push({start,end,body:body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")});
+        }
+        return;
+      }
+      for(const child of node.children)if(["body","div","p"].includes(child.localName))visit(child,start,end,depth+1);
+    };
+    visit(root,0,Infinity);
+    cues.sort((a,b)=>a.start-b.start||a.end-b.end);
     if(!cues.length)throw Error("No readable TTML subtitle cues");
-    return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
+    return "WEBVTT\n\n"+cues.map(c=>stamp(c.start)+" --> "+stamp(c.end)+"\n"+c.body).join("\n\n")+"\n";
   }
   // VLC parity: synchronized LRC lyrics, including multiple tags per line
   // and optional millisecond offset. Lyrics are converted to plain-text cues.

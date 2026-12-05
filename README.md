@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.233.0  
+**Current version:** 1.234.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -226,3 +226,8 @@ Live TV Favourites: show a white outline / yellow filled star beside the tuned c
 ### 1.233.0 · VLC automation and shortcuts
 
 VLC automation and hotkey parity increment: use the existing Player/Library shortcut editors and declarative playback-script panel. Add profile-scoped shortcut and script storage (legacy owner keys retained), seven optional Library navigation actions, Library search, individual reset and validated versioned import/export, optional Player favourite and tuned-guide hotkeys, mute/unmute and relative volume script commands, full existing 0.25–3× speed list, dry validation and stale-media editor cancellation. Existing default shortcuts remain unchanged; imports never auto-run. No arbitrary new global accelerators or native engine changes. No Home layout changes. Source syntax and isolated validation fixtures passed; installed acceptance pending.
+
+
+### 1.234.0 · Subtitle timing and disc navigation
+
+VLC subtitle and optical navigation increment: TTML/DFXP plain-text captions support media-clock frame/subframe times, frame-rate multipliers, frame and explicit tick offsets, inherited parallel-container timing, ancestor end clipping and finite durations. Reject unsupported sequential, drop-frame, non-media and timed-span/animation semantics instead of silently mistiming. Keep bounded XML, escaped plain text and existing renderer. Blu-ray preserves authoritative chapter counts even when duration is unknown and suppresses times from malformed, duplicate or unordered marks; longest-playlist shortcut requires known duration. DVD VM actions remain bound to the originally opened media item. Full native interactive menus, live teletext decoding, TTML styling and physical disc verification remain open. Reference: https://www.w3.org/TR/ttml1/. No Home layout changes. Source syntax and isolated model fixtures passed; installed acceptance pending.

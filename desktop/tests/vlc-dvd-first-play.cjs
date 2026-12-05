@@ -1,0 +1,10 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+const host=read("desktop/codec-host.cjs"),player=read("docs/player.js"),worker=read("docs/dvdnav-session.py");
+for(const action of ["first-play","resume-menu","mouse-select"])for(const code of [host,player,worker])assert(code.includes('"'+action+'"'));
+assert(worker.includes('dvdnav_mouse_select'));assert(worker.includes('dvdnav_get_angle_info'));
+assert(host.includes('r.angle>9'));assert(player.includes('r.title,r.chapter,r.angle||1'));
+assert(player.includes('if(vmHoverBusy){vmQueuedClick=p;return;}'));
+assert(player.includes('vmHoverBusy=false;vmQueuedClick=null;vmResult=null'));
+console.log("PASS DVD first-play/pointer/angle source wiring");

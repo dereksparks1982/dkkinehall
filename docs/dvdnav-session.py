@@ -41,6 +41,8 @@ class Navigator:
             raise RuntimeError("Bundled libdvdnav is unavailable")
         self.open = self.bind("dvdnav_open", I, C.POINTER(P), C.c_char_p)
         self.close = self.bind("dvdnav_close", I, P)
+        self.reset = self.bind("dvdnav_reset", I, P)
+        self.angle_info = self.bind("dvdnav_get_angle_info", I, P, C.POINTER(I), C.POINTER(I))
         self.next = self.bind("dvdnav_get_next_block", I, P, P, C.POINTER(I), C.POINTER(I))
         self.menu = self.bind("dvdnav_menu_call", I, P, I)
         self.title_play = self.bind("dvdnav_title_play", I, P, I)
@@ -57,6 +59,7 @@ class Navigator:
                          ("left", "left_button_select"), ("right", "right_button_select"),
                          ("activate", "button_activate"))}
         self.mouse = self.bind("dvdnav_mouse_activate", I, P, P, I, I)
+        self.mouse_select = self.bind("dvdnav_mouse_select", I, P, P, I, I)
         if self.open(C.byref(self.handle), os.fsencode(disc)) != OK:
             raise RuntimeError("Cannot open the selected DVD in libdvdnav")
 
@@ -69,7 +72,11 @@ class Navigator:
         title, part = I(), I()
         if self.in_title(self.handle) and self.title_info(self.handle, C.byref(title), C.byref(part)) == OK:
             if 1 <= title.value <= 99 and 1 <= part.value <= 999:
-                return {"kind": "title", "title": title.value, "chapter": part.value}
+                result = {"kind": "title", "title": title.value, "chapter": part.value}
+                angle, count = I(), I()
+                if self.angle_info(self.handle, C.byref(angle), C.byref(count)) == OK and 1 <= angle.value <= count.value <= 9:
+                    result["angle"] = angle.value
+                return result
         return None
 
     def highlight_area(self):
@@ -149,25 +156,42 @@ class Navigator:
 
     def command(self, cmd):
         action = cmd.get("action")
+        if action == "first-play":
+            self.picture = ""
+            self.pci = None
+            if self.reset(self.handle) != OK:
+                raise RuntimeError("Cannot restart authored DVD navigation")
+            return self.advance()
+        if action == "resume-menu":
+            self.picture = ""
+            self.pci = None
+            if self.menu(self.handle, 0) != OK:
+                raise RuntimeError("DVD resume command unavailable")
+            return self.advance()
         if action in MENU_IDS:
             title = cmd.get("title")
             if type(title) is not int or not 1 <= title <= 99:
                 raise RuntimeError("Invalid DVD title")
+            self.picture = ""
+            self.pci = None
             # Establish the chosen title set before requesting its menu.
             if self.title_play(self.handle, title) != OK or self.menu(self.handle, MENU_IDS[action]) != OK:
                 raise RuntimeError("Requested authored DVD menu is unavailable")
             self.picture = ""
             self.pci = None
             return self.advance()
-        if action not in (*self.actions, "mouse") or not self.pci or not self.highlight_area():
+        if action not in (*self.actions, "mouse", "mouse-select") or not self.pci or not self.highlight_area():
             raise RuntimeError("Select an interactive DVD menu first")
         pci = self.nav(self.handle)
-        if action == "mouse":
+        if action in ("mouse", "mouse-select"):
             x, y = cmd.get("x"), cmd.get("y")
             area = self.highlight_area()
             if not isinstance(x, (int,float)) or not isinstance(y, (int,float)) or not 0 <= x < 1 or not 0 <= y < 1:
                 raise RuntimeError("Invalid menu coordinates")
-            ok = self.mouse(self.handle, pci, int(x*area["sourceWidth"]), int(y*area["sourceHeight"]))
+            fn = self.mouse_select if action == "mouse-select" else self.mouse
+            ok = fn(self.handle, pci, int(x*area["sourceWidth"]), int(y*area["sourceHeight"]))
+            if action == "mouse-select" and ok != OK:
+                return self.state()
         else:
             ok = self.actions[action](self.handle, pci)
         if ok != OK:

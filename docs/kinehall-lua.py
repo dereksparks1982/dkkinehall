@@ -32,7 +32,7 @@ vlc = {
     stop=function() return command('stop') end,
     next=function() return command('next') end,
     prev=function() return command('previous') end,
-    status=function() return status('state') end,
+    status=function() local s=status('state'); if s=='playing' or s=='paused' then return s end; if s=='idle' or s=='stopped' then return 'stopped' end; return 'unknown' end,
   },
   volume = {
     get=function() return math.floor((status('volume') or 0)*256/100+0.5) end,
@@ -84,7 +84,7 @@ function vlc.config.datadir_list(name)
   name=tostring(name or '')
   return {ncall('config-path','userdatadir',name),ncall('config-path','datadir',name)}
 end
-vlc.io={}
+vlc.io={open=io.open}
 function vlc.io.readdir(path)
   local count=ncall('fs-dir-count',path)
   local rows={}
@@ -125,22 +125,76 @@ function vlc.net.listen_tcp(host,port)
   function listener:close() if fd then ncall('net-close',fd);fd=nil end end
   return setmetatable(listener,{__gc=listener.close})
 end
+local stream_ids=setmetatable({},{__mode='k'})
 local function stream_object(id,err)
   if not id then return nil,err end
   local stream={}
+  stream_ids[stream]=id
   function stream:read(n) return ncall('stream-read',id,n) end
   function stream:readline() return ncall('stream-line',id) end
   function stream:getsize() return ncall('stream-size',id) end
   function stream:seek(offset) return native('stream-seek',id,offset) end
-  function stream:close() if id then ncall('stream-close',id);id=nil end end
+  function stream:close() if id then ncall('stream-close',id);id=nil;stream_ids[self]=nil end end
   return setmetatable(stream,{__gc=stream.close})
 end
 function vlc.stream(uri) return stream_object(native('stream-open',uri)) end
 function vlc.memory_stream(data) return stream_object(native('stream-memory',data)) end
+function vlc.directory_stream(path)
+  local id,err=native('directory-open',path)
+  if not id then return nil,err end
+  local directory={}
+  function directory:readdir(filter,hidden)
+    local rows={}
+    local count=ncall('directory-refresh',id,filter or '',not not hidden)
+    for i=1,count do
+      local name=ncall('directory-field',id,i,'name')
+      local uri=ncall('directory-field',id,i,'uri')
+      local kind=ncall('directory-field',id,i,'type')
+      rows[i]={name=function() return name end,uri=function() return uri end,
+        type=function() return kind end,duration=function() return 0 end,
+        metas=function() return {title=name} end}
+    end
+    return rows
+  end
+  function directory:close() if id then ncall('stream-close',id);id=nil end end
+  return setmetatable(directory,{__gc=directory.close})
+end
+function vlc.xml()
+  local xml={}
+  function xml:create_reader(stream)
+    local sid=stream_ids[stream]
+    if not sid then return nil,'Expected an open byte stream' end
+    local id,err=native('xml-open',sid)
+    if not id then return nil,err end
+    local reader={}
+    function reader:read()
+      local kind=ncall('xml-read',id)
+      if kind<=0 then return kind end
+      return kind,ncall('xml-value',id)
+    end
+    function reader:next_attr()
+      local name=ncall('xml-attr',id)
+      if name~=nil then return name,ncall('xml-attr-value',id) end
+    end
+    function reader:name() local kind=ncall('xml-kind',id);if kind==1 or kind==2 then return ncall('xml-value',id) end end
+    function reader:value() return ncall('xml-value',id) end
+    function reader:node_empty() return ncall('xml-empty',id) end
+    function reader:close() if id then ncall('xml-close',id);id=nil end end
+    return setmetatable(reader,{__gc=reader.close})
+  end
+  return xml
+end
 vlc.strings={}
-function vlc.strings.resolve_xml_special_chars(value) return ncall('xml-unescape',value) end
-function vlc.strings.convert_xml_special_chars(value) return ncall('xml-escape',value) end
-function vlc.strings.from_charset(charset,value) return native('charset-decode',charset,value) end
+local function string_list(op,...)
+  local a=table.pack(...)
+  for i=1,a.n do a[i]=ncall(op,a[i]) end
+  return table.unpack(a,1,a.n)
+end
+function vlc.strings.resolve_xml_special_chars(...) return string_list('xml-unescape',...) end
+function vlc.strings.convert_xml_special_chars(...) return string_list('xml-escape',...) end
+function vlc.strings.make_path(uri) return native('url-path',uri) end
+function vlc.strings.from_charset(charset,value) local result=native('charset-decode',charset,value);return result or '' end
+vlc.rand={number=function() return ncall('rand-number') end,bytes=function(size) return ncall('rand-bytes',size) end}
 function vlc.strings.decode_uri(...)
   local a={...};for i,v in ipairs(a) do a[i]=ncall('url-decode',v) end;return table.unpack(a)
 end
@@ -279,10 +333,13 @@ class Lua:
         self.type = bind('lua_type', I, P, I)
         self.string = bind('lua_tolstring', P, P, I, C.POINTER(Z))
         self.number = bind('lua_tonumberx', C.c_double, P, I, P)
+        self.isinteger = bind('lua_isinteger', I, P, I)
+        self.integer = bind('lua_tointegerx', C.c_int64, P, I, P)
         self.boolean = bind('lua_toboolean', I, P, I)
         self.pushnil = bind('lua_pushnil', None, P)
         self.pushbool = bind('lua_pushboolean', None, P, I)
         self.pushnum = bind('lua_pushnumber', None, P, C.c_double)
+        self.pushint = bind('lua_pushinteger', None, P, C.c_int64)
         self.pushstr = bind('lua_pushlstring', P, P, S, Z)
         callback_type = C.CFUNCTYPE(I, P)
         self.pushcallback = bind('lua_pushcclosure', None, P, callback_type, I)
@@ -297,13 +354,14 @@ class Lua:
         t = self.type(L, i)
         if t == 0: return None
         if t == 1: return bool(self.boolean(L,i))
-        if t == 3: return self.number(L,i,None)
+        if t == 3: return self.integer(L,i,None) if self.isinteger(L,i) else self.number(L,i,None)
         if t == 4:
             n=Z(); p=self.string(L,i,C.byref(n)); data=C.string_at(p,n.value); return data if binary else data.decode('utf-8','replace')
         raise ValueError('Expected a scalar VLC API argument')
     def push(self,L,v):
         if v is None: self.pushnil(L)
         elif isinstance(v,bool): self.pushbool(L,v)
+        elif isinstance(v,int) and -(1<<63)<=v<(1<<63): self.pushint(L,v)
         elif isinstance(v,(int,float)): self.pushnum(L,v)
         else:
             data=v if isinstance(v,bytes) else str(v).encode(); self.pushstr(L,data,len(data))
@@ -368,6 +426,13 @@ def main():
                 return re.sub(r'&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);',entity,args[0])
             if op=='charset-decode':
                 return args[1].decode(args[0])
+            if op=='rand-number':
+                import secrets
+                return secrets.randbits(31)
+            if op=='rand-bytes':
+                if isinstance(args[0],bool) or not isinstance(args[0],int) or not 0<=args[0]<=8*1024*1024:
+                    raise ValueError('Invalid random byte count')
+                return os.urandom(args[0])
             if op=='fs-dir-count':
                 dir_entries[:] = os.listdir(os.path.expanduser(args[0]))
                 return len(dir_entries)
@@ -410,8 +475,11 @@ def main():
                 if not image.is_absolute(): image=Path(__file__).resolve().parent.parent/image
                 mime=mimetypes.guess_type(str(image))[0]
                 if not mime or not mime.startswith('image/'): raise ValueError('Unsupported image type')
-                return 'data:'+mime+';base64,'+base64.b64encode(image.read_bytes()).decode('ascii')
-            if op.startswith(('net-','stream-','url-')): return network.dispatch(op,*args)
+                with image.open('rb') as handle:
+                    data=handle.read(8*1024*1024+1)
+                if len(data)>8*1024*1024: raise ValueError('Extension image exceeds 8 MiB')
+                return 'data:'+mime+';base64,'+base64.b64encode(data).decode('ascii')
+            if op.startswith(('net-','stream-','url-','directory-','xml-')): return network.dispatch(op,*args)
             return rpc(op,*args)
         request=receive(); lua=Lua(runtime(),dispatch)
         lua.execute(BOOT,'bridge'); lua.execute(request['source']); lua.execute('__dk_activate()','activate')

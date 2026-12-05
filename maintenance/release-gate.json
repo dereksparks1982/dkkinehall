@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Existing continuous music handoff safeguards and Blu-ray authored chapter/directory validation; installed acceptance pending.",
+  "reason": "Expanded existing VLC Lua worker with XML reader, directory streams, file and URI compatibility, integer handling and network/resource resilience; installed acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.188.0",
+  "development_version": "1.189.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

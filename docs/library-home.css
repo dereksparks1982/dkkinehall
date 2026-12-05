@@ -1847,7 +1847,7 @@ html.dk-standalone body .dk-cinema-collapsed #dkCinemaSidebar #dkSidebarServerLi
 
 /* Visible gold viewing progress on all movie and television artwork. */
 html.dk-standalone .library-card .library-progress,.dk-cinema .library-progress{height:8px!important;background:#111820!important;z-index:5!important;box-shadow:0 -1px 3px #0009;pointer-events:none}
-.library-progress>span{background:#ffd700!important;box-shadow:0 0 4px #ffd70077}
+.library-progress>span{background:#a855f7!important;box-shadow:0 0 4px #a855f777}
 .dk-duplicate-dialog{width:min(850px,90vw);max-height:85vh;overflow:auto}
 .dk-duplicate-list{max-height:58vh;overflow:auto;padding:6px}
 .dk-duplicate-group{padding:10px 8px;border-bottom:1px solid #7893ad}
@@ -1865,7 +1865,7 @@ html.dk-standalone body:has(.library-shell) #libraryStatus.library-status:empty,
 html.dk-standalone body:has(.library-shell) #libraryStatus.library-status.dk-status-active{padding-bottom:22px!important;overflow:hidden}
 #libraryStatus.dk-status-active::after{
  content:"";position:absolute;bottom:0;left:0;height:6px;width:var(--dk-status-progress,32%);
- background:#ffd700;border-radius:0 3px 3px 0;box-shadow:0 0 6px #ffd70066;
+ background:#a855f7;border-radius:0 3px 3px 0;box-shadow:0 0 6px #a855f766;
  animation:dk-status-activity 1.8s ease-in-out infinite alternate;
 }
 #libraryStatus.dk-status-active.dk-status-determinate::after{animation:none;transition:width .2s ease}
@@ -1971,7 +1971,7 @@ html.dk-standalone main.dk-start-active>#libraryStatus.dk-cinema-idle{display:no
 
 /* The favorite is a sibling of the full-card open button, above its hit area. */
 html.dk-standalone body .library-card>.dk-favorite-star{position:absolute;top:5px;left:5px;right:auto;z-index:12;display:grid;place-items:center;width:27px;height:27px;min-width:0;min-height:0;padding:0;margin:0;border:1px solid #fff8;border-radius:0;background:#17171cdb;color:#fff;font-size:21px;line-height:1;cursor:pointer;pointer-events:auto;box-shadow:none}
-html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{color:#ffc400;border-color:#ffc400}html.dk-standalone body .library-card>.dk-favorite-star:focus-visible{outline:2px solid white;outline-offset:2px}
+html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{color:#a855f7;border-color:#a855f7}html.dk-standalone body .library-card>.dk-favorite-star:focus-visible{outline:2px solid white;outline-offset:2px}
 
 /* Cinema previews remain within existing card geometry. */
 .dk-cinema-trailer-hover{position:absolute;inset:0;visibility:hidden;display:grid;place-items:center;background:#070709;overflow:hidden;z-index:3;pointer-events:none}
@@ -1988,7 +1988,7 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 .dk-cinema-trailer-hover.dk-trailer-playing{visibility:visible}
 
 /* Library movie details only; no dashboard styling. */
-.dk-personal-movie-panel,.dk-related-movies{margin:12px 0}.dk-personal-rating{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.dk-personal-rating [data-rating]{color:#ffc400;font-size:20px;min-width:32px}.dk-related-movie-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}.dk-related-movie{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal}.dk-related-movie .helper{margin:4px 0 0}
+.dk-personal-movie-panel,.dk-related-movies{margin:12px 0}.dk-personal-rating{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.dk-personal-rating [data-rating]{color:#a855f7;font-size:20px;min-width:32px}.dk-related-movie-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}.dk-related-movie{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal}.dk-related-movie .helper{margin:4px 0 0}
 
 .dk-local-movie-extras{margin:12px 0}.dk-local-extra-button{display:block;margin:6px 0;text-align:left;white-space:normal}
 
@@ -1999,7 +1999,7 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 .dk-library-filter-dialog{width:min(760px,92vw);max-height:88vh;overflow:auto;background:#202020;color:#fff;border:1px solid #777;padding:18px}.dk-library-filter-dialog::backdrop{background:#000a}.dk-library-filter-form{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}.dk-library-filter-form .select{min-width:140px;flex:1 1 170px}.dk-library-history-list{max-height:55vh;overflow:auto}.dk-library-history-row{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #555}.dk-library-history-row>div{flex:1;min-width:0}.dk-library-history-row .helper{margin:4px 0}
 
 /* Artwork dialog only; no dashboard or library card styling. */
-.dk-art-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.dk-art-comparison-panel{min-width:0;border:1px solid #777;padding:10px}.dk-art-comparison-panel h3{margin:0 0 8px}.dk-art-comparison-panel .dk-art-preview{max-height:32vh}.dk-art-comparison-panel .helper{overflow-wrap:anywhere}.dk-art-dropzone{border:1px dashed #888;padding:10px;margin:10px 0}.dk-art-dropzone p{margin:0 0 8px}.dk-art-drop-active{outline:2px solid #ffc400;outline-offset:-2px}.dk-online-art-grid[data-aspect=wide]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}@media(max-width:520px){.dk-art-comparison{grid-template-columns:1fr}}
+.dk-art-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.dk-art-comparison-panel{min-width:0;border:1px solid #777;padding:10px}.dk-art-comparison-panel h3{margin:0 0 8px}.dk-art-comparison-panel .dk-art-preview{max-height:32vh}.dk-art-comparison-panel .helper{overflow-wrap:anywhere}.dk-art-dropzone{border:1px dashed #888;padding:10px;margin:10px 0}.dk-art-dropzone p{margin:0 0 8px}.dk-art-drop-active{outline:2px solid #a855f7;outline-offset:-2px}.dk-online-art-grid[data-aspect=wide]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}@media(max-width:520px){.dk-art-comparison{grid-template-columns:1fr}}
 
 /* Large, always-visible history shelf arrows. Keep card geometry intact. */
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{width:64px!important;min-width:64px!important;max-width:64px!important;height:64px!important;min-height:64px!important;font-size:48px!important;border-radius:3px!important;touch-action:manipulation}

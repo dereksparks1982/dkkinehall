@@ -1675,17 +1675,17 @@ html.dk-standalone body :is(#scanLibrary,#playerScanLibrary).btn:not(:disabled):
 /* Owner-approved yellow timeline. Retain the native range input for mouse,
    touch, keyboard and accessibility; the 16px thumb aligns with chapter ticks. */
 html.dk-standalone body .screen .controls #seek{
-  -webkit-appearance:none;appearance:none;accent-color:#FFC400!important;
+  -webkit-appearance:none;appearance:none;accent-color:#a855f7!important;
   box-sizing:border-box;height:17px;padding:0;border:0;background:transparent;
   cursor:pointer;
 }
 html.dk-standalone body .screen .controls #seek::-webkit-slider-runnable-track{
   height:7px;border-radius:4px;
-  background:linear-gradient(to right,#FFC400 0%,#FFC400 var(--dk-seek-progress,0%),#3a3a3a var(--dk-seek-progress,0%),#3a3a3a 100%);
+  background:linear-gradient(to right,#a855f7 0%,#a855f7 var(--dk-seek-progress,0%),#3a3a3a var(--dk-seek-progress,0%),#3a3a3a 100%);
 }
 html.dk-standalone body .screen .controls #seek::-webkit-slider-thumb{
   -webkit-appearance:none;appearance:none;width:16px;height:16px;
-  margin-top:-4.5px;border:0;border-radius:50%;background:#FFC400;
+  margin-top:-4.5px;border:0;border-radius:50%;background:#a855f7;
   box-shadow:0 0 0 1px #211d11;
 }
 html.dk-standalone body .screen .controls #seek:disabled{cursor:default;opacity:.65;}

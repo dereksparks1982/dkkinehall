@@ -23,7 +23,7 @@ html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls :is(#p
 html.dk-standalone[data-dk-appearance] body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]){background:#393f48!important;border-color:#7c8796!important;}
 
 /* Metro desktop palette */
-html.dk-standalone[data-dk-appearance="metro"] #dkNavHome{--metro-role:#a855f7;}
+html.dk-standalone[data-dk-appearance="metro"] #dkNavHome{--metro-role:#7935b8;}
 html.dk-standalone[data-dk-appearance="metro"] #dkNavLibrary{--metro-role:#0078c6;}
 html.dk-standalone[data-dk-appearance="metro"] #tabMovies{--metro-role:#a20075;}
 html.dk-standalone[data-dk-appearance="metro"] #tabTV{--metro-role:#008577;}
@@ -259,7 +259,7 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body .dk-settings-category-nav button:is([aria-current="page"],[aria-pressed="true"],[aria-selected="true"],.dk-settings-selected){background:#008577!important;border-color:#fff!important}
 }
 
-/* Windows navigation: approved white four-pane/play glyph on gold. */
+/* Windows navigation: approved white three-pane/play glyph on purple. */
 @layer dk-metro-controls {
  html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar #dkNavHome :is(.dk-cinema-nav-icon,.dk-sidebar-metro-glyph),html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary svg{color:#fff!important;fill:#fff!important}
  html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{background:var(--dk-home-custom,#a855f7)!important;color:var(--dk-home-ink,#101722)!important}
@@ -487,4 +487,10 @@ html.dk-standalone[data-dk-appearance="metro"]{--dk-brand-purple:#a855f7;--dk-br
  html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page :is(.dk-radio-network-tabs button[aria-pressed="true"],.dk-live-card-actions .dk-live-watch){background:#7935b8!important;color:white!important;border-color:#a855f7!important}
  html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-radio-card{background:#25212d!important;border-color:#493b55!important;border-radius:12px!important}
  html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-radio-card.dk-station-tuned{outline-color:#a855f7!important}
+}
+
+@layer dk-metro-controls{
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-guide-view-mode{border-radius:7px!important;min-height:44px!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-guide-view-mode[aria-pressed="true"]{background:#7935b8!important;color:white!important;border-color:#a855f7!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-radio-recent-card{background:#30213f!important;border-radius:8px!important}
 }

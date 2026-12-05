@@ -282,10 +282,10 @@ html.dk-standalone #liveTvPanel .dk-radio-autoplay[aria-pressed="false"]{backgro
 #liveTvPanel .dk-guide-video-info>strong{font-size:clamp(15px,2vw,24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #liveTvPanel .dk-guide-video-status{font-size:13px;color:#ddd;overflow-wrap:anywhere}
 #liveTvPanel .dk-guide-video-actions{display:flex;flex-wrap:wrap;gap:5px}
-html.dk-standalone #liveTvPanel :is(.dk-classic-row,.dk-live-card).dk-station-tuned{outline:3px solid #ffc400!important;outline-offset:-3px;box-shadow:inset 5px 0 #ffc400!important}
+html.dk-standalone #liveTvPanel :is(.dk-classic-row,.dk-live-card).dk-station-tuned{outline:3px solid #a855f7!important;outline-offset:-3px;box-shadow:inset 5px 0 #a855f7!important}
 html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected:not(.dk-station-tuned){outline:2px solid #fff!important;outline-offset:-2px}
-html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-tuned .dk-classic-station{background:#57491e!important;color:#fff!important}
-html.dk-standalone #liveTvPanel .dk-station-tuned .dk-station-onair{color:#ffc400!important}
+html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-tuned .dk-classic-station{background:#30213f!important;color:#fff!important}
+html.dk-standalone #liveTvPanel .dk-station-tuned .dk-station-onair{color:#a855f7!important}
 @media(max-height:600px){#liveTvPanel .dk-guide-video-slot{width:clamp(125px,20vw,220px)}}
 
 /* App-first Radio workspace. The original TV guide and Home grid are not changed. */
@@ -315,3 +315,33 @@ html.dk-standalone #liveTvPanel .dk-station-tuned .dk-station-onair{color:#ffc40
 .dk-radio-mini-action{background:#7935b8;color:#fff;border:1px solid #a855f7;border-radius:8px;min-height:44px;padding:6px 12px;cursor:pointer;font-weight:650}
 .dk-radio-mini-action[hidden]{display:none!important}
 @media(max-width:560px){.dk-radio-mini{flex-wrap:wrap;gap:6px}.dk-radio-mini-info{flex-basis:calc(100% - 70px)}.dk-radio-mini-action{flex:1 1 auto}.dk-radio-recent-card{flex-basis:108px}}
+
+/* Radio uses the Movie poster geometry, with separate controls and captions.
+   The artwork is contained rather than cropped, regardless of source aspect. */
+#liveTvPanel .dk-guide-view-mode[hidden]{display:none!important}
+#liveTvPanel.dk-radio-page>.dk-live-grid.dk-radio-poster-grid{
+ display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--dk-library-card-width,160px)),1fr))!important;
+ grid-auto-rows:max-content;align-items:start;align-content:start;gap:16px 12px!important;padding:10px!important
+}
+.dk-radio-poster-card{position:relative;display:grid;grid-template-rows:auto 2.6em 1.3em;gap:4px;min-width:0;width:100%;box-sizing:border-box;align-self:start}
+.dk-radio-poster-face{position:relative;aspect-ratio:2/3;min-width:0;overflow:hidden;border-radius:7px;background:#211c29;border:1px solid #4d4257}
+.dk-radio-poster-tune{position:absolute;inset:0;display:grid!important;place-items:center;width:100%;height:100%;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#211c29!important;color:white!important;cursor:pointer;touch-action:pan-y}
+.dk-radio-poster-art{position:absolute;inset:14% 7% 18%;display:grid;place-items:center;overflow:hidden}
+#liveTvPanel .dk-radio-poster-art :is(img,svg){display:block;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important}
+.dk-radio-poster-play{position:absolute;bottom:9%;left:50%;transform:translateX(-50%);width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#7935b8;color:#fff;font-size:20px;padding-left:2px;box-sizing:border-box}
+#liveTvPanel .dk-radio-poster-star,#liveTvPanel .dk-radio-poster-more{position:absolute;top:6px;width:38px;height:38px;min-width:0!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border:1px solid #9b8da9!important;border-radius:5px!important;background:#17141de8!important;color:#fff!important;font-size:24px;line-height:1;cursor:pointer}
+.dk-radio-poster-star{left:6px}.dk-radio-poster-more{right:6px}
+#liveTvPanel .dk-radio-poster-star[aria-pressed="true"]{color:#c084fc!important;border-color:#c084fc!important}
+.dk-radio-poster-title{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:white;overflow-wrap:anywhere}
+.dk-radio-poster-detail{font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c9b8d7}
+.dk-radio-poster-state{position:absolute;left:7px;bottom:calc(4.2em + 8px);background:#17141de8;color:#d8b4fe;border:1px solid #a855f7;border-radius:4px;padding:3px 5px;font-size:10px;font-weight:750;pointer-events:none}
+.dk-radio-poster-state[hidden]{display:none!important}
+.dk-radio-poster-card.dk-station-tuned .dk-radio-poster-face{outline:3px solid #a855f7;outline-offset:-3px}
+.dk-radio-poster-menu{width:min(360px,90vw);padding:16px;background:#24202c;color:white;border:1px solid #76549a;border-radius:12px;box-sizing:border-box}
+.dk-radio-poster-menu::backdrop{background:#0008}.dk-radio-poster-menu h3{margin:0 0 12px}
+.dk-radio-poster-menu-action{display:block;width:100%;min-height:44px;margin:6px 0;padding:8px;border:1px solid #665078;border-radius:7px;color:#fff;background:#30213f;cursor:pointer}
+#liveTvPanel .dk-radio-recent-card{width:124px!important;min-width:124px!important;max-width:124px!important;flex:0 0 124px!important;box-sizing:border-box;overflow:hidden}
+#liveTvPanel .dk-radio-recent-art{position:relative;width:100%;height:68px;min-width:0;overflow:hidden}
+#liveTvPanel .dk-radio-recent-art :is(img,svg){position:absolute;inset:0;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important}
+#liveTvPanel .dk-radio-recent-card strong{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:560px){#liveTvPanel.dk-radio-page>.dk-live-grid.dk-radio-poster-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr))!important}.dk-radio-poster-play{width:38px;height:38px}}

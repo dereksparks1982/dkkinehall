@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.217.0  
+**Current version:** 1.218.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -146,3 +146,8 @@ My Radio uses locally embedded song title/artist tags and optional timestamped `
 ### 1.217.0 · Three-pane DK identity and Radio app workspace
 
 Approved purple three-pane logo replaces the old four-pane vector master and Windows navigation glyphs. The Linux updater regenerates the installed PNG/ICO, calendar and desktop artwork from this master, keeping the desktop launcher ID and seasonal colours. Radio now has a recent-station shelf, artwork cards by default for new preferences, searchable known song metadata and a compact Now Playing bar with station favourite, Full Player and Stop controls. It uses the existing player and station audio; no additional decoder. Existing Home arrangements and explicit Radio view selections remain. Second-instance activation restores and focuses the existing window; installed startup and touch acceptance are still required. The full-library mini-player, song favourites and fingerprint recognition remain planned.
+
+
+### 1.218.0 · Radio poster cards and list-first navigation
+
+Radio migrates to Channel List by default, with only List and Cards choices; Live TV keeps its grid guide and separate preference. Radio cards have a uniform 2:3 artwork face, contained station logos, top-left favourites and a tap-to-listen surface, with right-click, long-press, keyboard and overflow access to Schedule and Station Wiki. Recently Played artwork is contained in fixed-size cards. Purple replaces residual gold highlights in the shared seek bar, viewing progress, favourites and tuned indicators. Windows tile colour is migrated once to the approved royal purple without changing other tile geometry or colours. Runtime visual and touch acceptance remain required.

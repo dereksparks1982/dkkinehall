@@ -47,3 +47,5 @@ P01 source scaffolding started at v1.204.0. Shared model, mouse drag/drop, touch
 ## Tablet-first cross-cutting requirement
 
 Automatic/Desktop/Tablet/Large control density, native posture detection where available, larger menus and touch targets, reliable long-press and keyboard alternatives. See [Tablet roadmap](TABLET_ROADMAP.md). Keep all existing controls and user layouts; never scale the video itself to simulate a touch UI.
+
+P02 initial delivery at 1.212.0: Player button labels and colours with contrast and individual reset. Stable action IDs and old layout migration retained. Home/sidebar/TV/Radio/DVR unified registry and custom icons remain subsequent work.

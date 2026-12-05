@@ -1,3 +1,7 @@
+# DK Media Window 1.212.0 — P02 Player action personalisation
+
+Extend the stable Player layout registry with validated individual labels and colour overrides, automatic contrast, original action/ARIA identity, appearance reset and profile-local persistence. Existing layout version migrates without rewriting order or lock. Right-click/long-press uses the existing customisation dialog; non-Metro restores original styling. Home/sidebar and other surfaces retain their original editors. Source model fixtures and JS syntax checks passed; installed acceptance pending. No local update.
+
 # DK Media Window 1.211.0 — T07 orientation and touch gestures
 
 Track screen orientation and viewport aspect independently; portrait adapts guide details, history/poster columns and menu bounds in touch modes. Keep tile previews visible in touch modes even with an attached mouse. Player toolbar long-press opens existing context controls, drag threshold/cancel/resize guards; Home/sidebar retain their existing native context menus. OS rotation must be enabled; no sensor privilege or display rotation commands. JS syntax and four orientation fixtures passed. Installed physical rotation and touch acceptance pending. No local update.

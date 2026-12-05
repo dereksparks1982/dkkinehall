@@ -448,7 +448,7 @@ html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden]){
   display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:7px!important;padding:3px 6px!important;
   height:var(--dk-metro-action-height)!important;min-height:var(--dk-metro-action-height)!important;max-height:var(--dk-metro-action-height)!important;
-  background:var(--dk-personal-role)!important;color:#fff!important;border:2px solid transparent!important;box-shadow:none!important;
+  background:var(--dk-personal-custom,var(--dk-personal-role))!important;color:var(--dk-personal-custom-ink,#fff)!important;border:2px solid transparent!important;box-shadow:none!important;
   font-size:clamp(11px,1.3vw,15px)!important;white-space:nowrap!important;
  }
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action][hidden]{display:none!important}
@@ -471,3 +471,5 @@ html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button
 .dk-player-personal-menu[open]{display:grid;gap:5px}
 .dk-player-personal-menu button{padding:7px 10px;text-align:left}
 .dk-player-personal-menu::backdrop{background:#0005}
+
+.dk-player-personal-menu label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.dk-player-personal-menu input[type=text]{max-width:100%;min-width:0;flex:1}

@@ -9,6 +9,18 @@ const elements={open:document.getElementById("dkMetroOpen"),queue:document.getEl
 for(const id of ["library","guide","picture","audio","record"])elements[id]=bottom.querySelector('[data-action="'+id+'"]');
 if(api.ids.some(id=>!elements[id]))return;
 const guide=elements.guide;
+const original=Object.fromEntries(api.ids.map(id=>[id,{label:elements[id].querySelector("span")?.textContent||elements[id].getAttribute("aria-label")||id,aria:elements[id].getAttribute("aria-label"),title:elements[id].title}]));
+function applyAppearance(layout){
+ for(const id of api.ids){
+  const n=elements[id],s=layout.appearance[id]||{},o=original[id],span=n.querySelector("span");
+  if(span)span.textContent=s.label||o.label;
+  if(s.label)n.setAttribute("aria-label",s.label+" ("+(o.aria||o.label)+")");
+  else if(o.aria)n.setAttribute("aria-label",o.aria);
+  n.title=s.label?s.label+" · "+o.title:o.title;
+  if(s.color){n.style.setProperty("--dk-personal-custom",s.color);n.style.setProperty("--dk-personal-custom-ink",api.ink(s.color));}
+  else{n.style.removeProperty("--dk-personal-custom");n.style.removeProperty("--dk-personal-custom-ink");}
+ }
+}
 let state=api.defaults(),drag=null,touch=null,suppressUntil=0,holdTimer=null;
 const cancelHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
 try{state=api.normalize(JSON.parse(localStorage.getItem(key)||"null"));}catch(_){}
@@ -31,7 +43,7 @@ function apply(){
   const full=api.rows(layout,true),row=full.top.includes("guide")?"top":"bottom";
   p[row].splice(Math.min(p[row].length,full[row].indexOf("guide")),0,"guide");
  }
- arrange(top,p.top);arrange(bottom,p.bottom);
+ arrange(top,p.top);arrange(bottom,p.bottom);applyAppearance(layout);
  top.dataset.dkPersonalToolbar="top";bottom.dataset.dkPersonalToolbar="bottom";
  for(const id of api.ids){const n=elements[id];n.draggable=metro()&&!state.locked;n.dataset.dkDragUnlocked=String(n.draggable);}
  root.dataset.dkPersonalPlayer=active?"ready":"off";
@@ -86,6 +98,16 @@ function openMenu(id){
  add("Move left",()=>persist(api.move(state,id,row,i-1,live())),state.locked||i<=0);
  add("Move right",()=>persist(api.move(state,id,row,i+2,live())),state.locked||i>=parts[row].length-1);
  add("Move to "+other,()=>persist(api.move(state,id,other,parts[other].length,live())),state.locked);
+
+ const style=state.appearance[id]||{},nameField=document.createElement("input"),colourField=document.createElement("input"),enableColour=document.createElement("input");
+ nameField.type="text";nameField.maxLength=36;nameField.value=style.label||"";nameField.placeholder=original[id].label;
+ colourField.type="color";colourField.value=style.color||"#0078c6";enableColour.type="checkbox";enableColour.checked=!!style.color;colourField.disabled=!enableColour.checked;
+ enableColour.onchange=()=>{colourField.disabled=!enableColour.checked;};
+ const nameLabel=document.createElement("label");nameLabel.textContent="Button label ";nameLabel.append(nameField);
+ const colourLabel=document.createElement("label");colourLabel.append(enableColour,document.createTextNode(" Custom colour "),colourField);
+ menu.append(nameLabel,colourLabel);
+ add("Apply appearance",()=>persist(api.customise(state,id,{label:nameField.value,color:enableColour.checked?colourField.value:""})));
+ add("Restore original button appearance",()=>persist(api.customise(state,id,{})));
  add(state.locked?"Unlock buttons":"Lock buttons",()=>persist({...state,locked:!state.locked}));
  add("Restore original layout",()=>persist(api.defaults()));
  add("Close",()=>{});

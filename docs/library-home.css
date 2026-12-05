@@ -2000,3 +2000,8 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 
 /* Artwork dialog only; no dashboard or library card styling. */
 .dk-art-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.dk-art-comparison-panel{min-width:0;border:1px solid #777;padding:10px}.dk-art-comparison-panel h3{margin:0 0 8px}.dk-art-comparison-panel .dk-art-preview{max-height:32vh}.dk-art-comparison-panel .helper{overflow-wrap:anywhere}.dk-art-dropzone{border:1px dashed #888;padding:10px;margin:10px 0}.dk-art-dropzone p{margin:0 0 8px}.dk-art-drop-active{outline:2px solid #ffc400;outline-offset:-2px}.dk-online-art-grid[data-aspect=wide]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}@media(max-width:520px){.dk-art-comparison{grid-template-columns:1fr}}
+
+/* Large, always-visible history shelf arrows. Keep card geometry intact. */
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{width:64px!important;min-width:64px!important;max-width:64px!important;height:64px!important;min-height:64px!important;font-size:48px!important;border-radius:3px!important;touch-action:manipulation}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:0}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:0}

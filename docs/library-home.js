@@ -4991,16 +4991,21 @@ function setupCinema(){
   });
  }
  applyHomeShelfFolds();
- // Wheel over the resume shelf scrolls horizontally; at either end the
- // normal vertical page scroll resumes. Do not intercept Ctrl+wheel zoom.
- for(const shelf of [resume,$("libraryUpNext")]){attachShelfArrows(shelf);shelf.addEventListener("wheel",event=>{
-  if(event.ctrlKey||event.metaKey||event.defaultPrevented)return;
-  if(Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
-  const max=shelf.scrollWidth-shelf.clientWidth;if(max<=1||!event.deltaY)return;
-  const delta=event.deltaY*(event.deltaMode===1?24:event.deltaMode===2?shelf.clientWidth:1);
-  if((delta<0&&shelf.scrollLeft<=1)||(delta>0&&shelf.scrollLeft>=max-1))return;
-  event.preventDefault();shelf.scrollLeft+=delta;
- },{passive:false});}
+ // Arrows and direct touch panning navigate these shelves. Mouse wheel
+ // stays vertical, including on a trackpad; Ctrl+wheel still zooms.
+ for(const shelf of [resume,$("libraryUpNext")]){
+  attachShelfArrows(shelf);
+  shelf.addEventListener("wheel",event=>{
+   if(event.ctrlKey||event.metaKey||event.defaultPrevented)return;
+   if(Math.abs(event.deltaX)>0||event.shiftKey&&event.deltaY){
+    if(!event.cancelable)return;
+    event.preventDefault();
+    const scroller=shelf.closest(".library-shell")?.querySelector("main");
+    if(scroller&&event.deltaY&&!event.shiftKey)
+      scroller.scrollTop+=event.deltaY*(event.deltaMode===1?24:event.deltaMode===2?scroller.clientHeight:1);
+   }
+  },{passive:false});
+ }
  main.prepend($("libraryStatus"));$("libraryStatus").after(discoverSection);discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
  cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,clearCollection:clearCollectionButton,forgetFolder,rescan,fullScan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,advanced,advancedTV,history,watchLater,creditsBrowser,metadataAudit,playlists,shelves,movies,tv,episodes,collection};

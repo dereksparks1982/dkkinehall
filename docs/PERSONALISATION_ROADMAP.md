@@ -43,3 +43,7 @@ Future .dktheme manifest: schema version, metadata, surface layouts, validated a
 ## Current delivery
 
 P01 source scaffolding started at v1.204.0. Shared model, mouse drag/drop, touch gesture, context menu and keyboard movement/reset are present in source. Installed UI and touch tests remain required. P02–P09 planned. VLC parity remains a separate parallel roadmap; this is not a claim of completion.
+
+## Tablet-first cross-cutting requirement
+
+Automatic/Desktop/Tablet/Large control density, native posture detection where available, larger menus and touch targets, reliable long-press and keyboard alternatives. See [Tablet roadmap](TABLET_ROADMAP.md). Keep all existing controls and user layouts; never scale the video itself to simulate a touch UI.

@@ -1,3 +1,7 @@
+# DK Media Window 1.205.0 — T01 tablet navigation
+
+Large 64px history shelf arrows, 52px maximum preview arrows (bounded by tile size), white search inputs, no wheel-to-horizontal history shelf navigation. Preserve direct touchscreen pan, Ctrl+wheel zoom, card geometry and saved Home layout. Source JS parsed; installed layout pending. See TABLET_ROADMAP.md for the ten-build batch. No local update.
+
 # DK Media Window 1.204.0 — Personalisation Studio P01 scaffolding
 
 Add a versioned profile-local toolbar model and original-button drag/drop controller, unlocked by default. Keep four normal actions per row and one conditional live Guide action; either row can hold five in TV mode. Rebalance at row boundary, preserve all identities, keep original handlers attached independent of row, and allow right-click/keyboard move, lock and reset. Restore original placement in non-Metro themes. Add detailed P01–P09 roadmap and document restricted future HTML/CSS/action architecture. No Home, playback, live guide or DVD engine changes. Model permutation and capacity fixtures plus JavaScript syntax checks exercised; installed touch, mouse and control acceptance pending. No local update or release tag. VLC Blu-ray work remains next in its separate track.

@@ -411,8 +411,9 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player .dk-metro-player-act
 .dk-metro-player-actions [data-action="guide"]{--role:#398500}
 .dk-player-tuned-guide{position:absolute;top:12px;left:12px;z-index:15}
 .dk-player-tuned-guide[hidden],.screen.ui-hidden .dk-player-tuned-guide,html[data-dk-appearance="metro"] .dk-player-tuned-guide,html.dk-guide-mini-player .dk-player-tuned-guide{display:none!important}
-html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSearch{background:#0078c6!important;color:#fff!important;border:1px solid #55a9e0!important;border-radius:0!important}
-html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSearch::placeholder{color:#eaf6ff!important;opacity:1}
+html.dk-standalone body :is(input[type="search"],#dkCinemaSearch,#dkLiveSearch,#dkDvrSearch){background:#fff!important;background-image:none!important;color:#111!important;border:1px solid #aaa!important;caret-color:#111!important}
+html.dk-standalone body :is(input[type="search"],#dkCinemaSearch,#dkLiveSearch,#dkDvrSearch)::placeholder{color:#666!important;opacity:1}
+html.dk-standalone body :is(input[type="search"],#dkCinemaSearch,#dkLiveSearch,#dkDvrSearch):focus-visible{outline:2px solid #a7a7a7!important;outline-offset:1px;box-shadow:none!important}
 
 /* Yellow playback progress, not a yellow library search field. */
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek{accent-color:#ffc400!important}

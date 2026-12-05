@@ -877,7 +877,7 @@ html.dk-standalone .folder-actions #playerScanLibrary{
 }
 html.dk-standalone .folder-actions #forgetFolder{grid-column:1;grid-row:2}
 
-/* Gold chapter ticks contrast against the red seek track.
+/* White chapter ticks contrast against the yellow and charcoal seek track.
    The larger transparent hit area does not change its visible thickness. */
 html.dk-standalone .screen .controls .dk-chapter-markers{
   position:absolute;left:8px;right:8px;top:50%;height:5px;
@@ -1672,7 +1672,28 @@ html.dk-standalone body :is(#scanLibrary,#playerScanLibrary).btn:not(:disabled):
 html.dk-standalone body :is(#scanLibrary,#playerScanLibrary).btn:not(:disabled):is(:hover,:focus-visible){
   outline:2px solid var(--dk-russian-red,#8b2332)!important;outline-offset:-3px!important;
 }
-html.dk-standalone body .screen .controls #seek{accent-color:var(--dk-russian-red,#8b2332)!important}
+/* Owner-approved yellow timeline. Retain the native range input for mouse,
+   touch, keyboard and accessibility; the 16px thumb aligns with chapter ticks. */
+html.dk-standalone body .screen .controls #seek{
+  -webkit-appearance:none;appearance:none;accent-color:#FFC400!important;
+  box-sizing:border-box;height:17px;padding:0;border:0;background:transparent;
+  cursor:pointer;
+}
+html.dk-standalone body .screen .controls #seek::-webkit-slider-runnable-track{
+  height:7px;border-radius:4px;
+  background:linear-gradient(to right,#FFC400 0%,#FFC400 var(--dk-seek-progress,0%),#3a3a3a var(--dk-seek-progress,0%),#3a3a3a 100%);
+}
+html.dk-standalone body .screen .controls #seek::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:16px;height:16px;
+  margin-top:-4.5px;border:0;border-radius:50%;background:#FFC400;
+  box-shadow:0 0 0 1px #211d11;
+}
+html.dk-standalone body .screen .controls #seek:disabled{cursor:default;opacity:.65;}
+@media(forced-colors:active){
+  html.dk-standalone body .screen .controls #seek{-webkit-appearance:auto;appearance:auto;accent-color:auto!important;}
+  html.dk-standalone body .screen .controls #seek::-webkit-slider-runnable-track{background:revert;height:revert;border-radius:revert;}
+  html.dk-standalone body .screen .controls #seek::-webkit-slider-thumb{-webkit-appearance:auto;appearance:auto;background:revert;box-shadow:none;width:revert;height:revert;margin-top:revert;border:revert;border-radius:revert;}
+}
 html.dk-standalone body :is(button:not(.library-card):not(.dk-library-open-card):not(.dk-chapter-marker):not(.dk-cinema-shelf-toggle),a.btn,summary[role="button"],summary.icon-btn,.playback-settings summary):not(:disabled):is(:hover,:focus-visible){
   outline-color:var(--dk-russian-red,#8b2332)!important;
 }

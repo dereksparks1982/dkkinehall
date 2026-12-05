@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.205.0";
+const VERSION="1.206.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -5988,6 +5988,27 @@ function allowed(event){
   const frame=event.senderFrame?.url||"";
   return frame.startsWith("file://")&&frame.includes("/library.html");
 }
+
+let postureCache={mode:"unknown",source:"not-checked"},postureAt=0,posturePending=null;
+function tabletPosture(){
+ if(process.platform!=="linux")return Promise.resolve({mode:"unknown",source:"unsupported-platform"});
+ if(Date.now()-postureAt<2000)return Promise.resolve(postureCache);
+ if(posturePending)return posturePending;
+ posturePending=new Promise(resolve=>{
+  let child,done=false,timer,output="";
+  const finish=value=>{if(done)return;done=true;clearTimeout(timer);postureCache=value;postureAt=Date.now();resolve(value);};
+  const unknown=()=>finish({mode:"unknown",source:"native-unavailable"});
+  try{
+   child=spawn("/usr/bin/python3",["-I",path.join(app.getAppPath(),"docs","tablet-posture.py")],{stdio:["ignore","pipe","ignore"],windowsHide:true});
+   timer=setTimeout(()=>{child.kill("SIGKILL");unknown();},1500);
+   child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{output+=chunk;if(output.length>2048){child.kill("SIGKILL");unknown();}});
+   child.once("error",unknown);
+   child.once("close",code=>{if(code!==0){unknown();return;}try{const p=JSON.parse(output);if(!["tablet","desktop","unknown"].includes(p.mode)||!["tablet-switch","surface-cover","surface-cover-unconfirmed","switch-unavailable","no-posture-signal"].includes(p.source))throw Error("Invalid posture");finish({mode:p.mode,source:p.source});}catch(_){unknown();}});
+  }catch(_){unknown();}
+ }).finally(()=>{posturePending=null;});
+ return posturePending;
+}
+
 function installedWindow(){
   return player&&!player.webContents.isDestroyed();
 }
@@ -6512,6 +6533,7 @@ function install(originalWindow,originalPlayer){
   const iconTimer=setInterval(safeIconRefresh,30000);
   const iconFocus=safeIconRefresh;home.on("focus",iconFocus);
   home.once("closed",()=>{iconClosed=true;clearInterval(iconTimer);home?.removeListener("focus",iconFocus);});
+  ipcMain.handle("dk-library:tablet-posture",event=>{if(!allowed(event)&&!onlyPlayer(event))throw Error("Posture request rejected");return tabletPosture();});
   ipcMain.handle("dk-library:calendar-icon",(event,enabled)=>{
     if(!allowed(event)||!(enabled===null||typeof enabled==="boolean"))throw Error("Calendar icon request rejected");
     return refreshCalendarIcon(enabled);

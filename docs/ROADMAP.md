@@ -1,3 +1,7 @@
+# DK Media Window 1.206.0 — T02 native posture bridge
+
+Read-only Linux switch state via bounded Python helper, Surface Pro cover attachment evidence, unknown fallback, allowlisted IPC for existing library/player windows, shared 2-second cache and subprocess timeout. No root or permission changes; no raw input events, filenames or serial numbers sent to renderer. No automatic UI switching until T03. Helper self-test added but not executed here; JS syntax checked. No local update.
+
 # DK Media Window 1.205.0 — T01 tablet navigation
 
 Large 64px history shelf arrows, 52px maximum preview arrows (bounded by tile size), white search inputs, no wheel-to-horizontal history shelf navigation. Preserve direct touchscreen pan, Ctrl+wheel zoom, card geometry and saved Home layout. Source JS parsed; installed layout pending. See TABLET_ROADMAP.md for the ten-build batch. No local update.

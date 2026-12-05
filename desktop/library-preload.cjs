@@ -11,6 +11,7 @@ const subscribe=(channel,callback)=>{
 };
 const nativeLibrary=Object.freeze({
   internalPages:true,
+  tabletPosture:()=>libIpc.invoke("dk-library:tablet-posture"),
   profileContext:()=>libIpc.sendSync("dk-library:profile-context"),
   profiles:(action,data=null)=>libIpc.invoke("dk-library:profiles",String(action),data),
   viewerRemoteMode:mode=>libIpc.invoke("dk-library:viewer-remote-mode",String(mode)),

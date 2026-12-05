@@ -94,7 +94,7 @@ function groups(){
 }
 const groupNames=row=>groups().filter(g=>g.members.some(id=>(versionIds.get(row.id)||[row.id]).includes(id))).map(g=>g.name);
 function setMembership(row,name,enabled){
- const title=String(name||"").trim().slice(0,100);if(!title||row.kind!=="movie"||typeof row.id!=="string")return false;
+ const title=String(name||"").trim().slice(0,100);if(!title||row.kind!=="movie"||typeof row.id!=="string"||smartCollectionNameTaken(title))return false;
  const ids=versionIds.get(row.id)||[row.id];const key=norm(canonicalName(title)),auto=[...automatic,...localAutomatic].some(g=>norm(canonicalName(g.name))===key&&g.members.some(id=>ids.includes(id)));
  const next=manualGroups(),existing=next.find(g=>norm(g.name)===key);
  if(auto){
@@ -115,7 +115,7 @@ function isReservedCollection(name){const key=collectionNameKey(name);return !ke
 function editableCollection(name){const key=collectionNameKey(name);return !isReservedCollection(name)&&custom.groups.some(g=>collectionNameKey(g.name)===key);}
 function saveCustomCollection(original,fields){
  const title=String(fields?.name||"").trim(),description=String(fields?.description||"").trim().slice(0,3000),order=["release","title","newest"].includes(fields?.order)?fields.order:"release";
- if(!title||title.length>100||isReservedCollection(title))return false;
+ if(!title||title.length>100||isReservedCollection(title)||smartCollectionNameTaken(title))return false;
  const next=manualGroups(),oldKey=collectionNameKey(original),index=original?next.findIndex(g=>collectionNameKey(g.name)===oldKey):-1;
  if(original&&(index<0||!editableCollection(original)))return false;
  if(next.some((g,i)=>i!==index&&collectionNameKey(g.name)===collectionNameKey(title)))return false;
@@ -218,5 +218,63 @@ const smartKey="dk-kinehall.library.smart-filters.v1",smartKinds=new Set(["","ge
 function smartFilters(){try{const data=JSON.parse(localStorage.getItem(smartKey)||"[]");return Array.isArray(data)?data.filter(x=>x&&typeof x.name==="string"&&x.name.trim()&&smartKinds.has(x.kind)&&typeof x.value==="string"&&typeof x.query==="string").slice(0,100):[];}catch(_){return [];}}
 function saveSmartFilter(name,f){name=String(name||"").trim().slice(0,60);if(!name||!smartKinds.has(f.kind))return false;const rows=smartFilters().filter(x=>norm(x.name)!==norm(name));if(rows.length>=100)return false;rows.push({name,kind:f.kind,value:String(f.value||"").slice(0,250),query:String(f.query||"").slice(0,250),saved:!!f.saved});try{localStorage.setItem(smartKey,JSON.stringify(rows));return true;}catch(_){return false;}}
 function deleteSmartFilter(name){try{localStorage.setItem(smartKey,JSON.stringify(smartFilters().filter(x=>norm(x.name)!==norm(name))));return true;}catch(_){return false;}}
-window.DKCollections=Object.freeze({smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,editableCollection,saveCustomCollection,deleteCustomCollection,setEdition,editionOverride,preferredVersion,setPreferredVersion,choosePreferredVersion,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+
+const smartCollectionKey="dk-kinehall.library.smart-collections.v1";
+const smartCollectionFields=new Set(["title","genre","decade","year","actor","director","studio","country","certificate","edition","personalRating","favorite","watched"]);
+function normalizeSmartCollection(input){
+ if(!input||typeof input.name!=="string"||!input.name.trim()||input.name.trim().length>100||!Array.isArray(input.rules)||input.rules.length<1||input.rules.length>12)return null;
+ const rules=[];
+ for(const r of input.rules){
+  if(!r||!smartCollectionFields.has(r.field)||typeof r.value!=="string"||!r.value.trim()||r.value.length>250)return null;
+  const allowed=r.field==="title"?["contains","notContains"]:["is","isNot"];
+  if(!allowed.includes(r.op))return null;
+  if(r.field==="favorite"||r.field==="watched"){if(!["yes","no"].includes(r.value))return null;}
+  rules.push({field:r.field,op:r.op,value:r.value.trim()});
+ }
+ return {name:input.name.trim(),description:String(input.description||"").trim().slice(0,3000),match:input.match==="any"?"any":"all",order:["release","title","newest"].includes(input.order)?input.order:"release",rules,artName:typeof input.artName==="string"?input.artName:input.name.trim()};
+}
+function smartCollections(){
+ const raw=localStorage.getItem(smartCollectionKey);if(raw===null)return [];
+ const data=JSON.parse(raw);if(!Array.isArray(data)||data.length>100)throw Error("Invalid smart collections");
+ const rows=data.map(normalizeSmartCollection);
+ if(rows.some(x=>!x)||new Set(rows.map(x=>norm(x.name))).size!==rows.length)throw Error("Invalid smart collections");
+ return rows;
+}
+function saveSmartCollection(original,input){
+ const record=normalizeSmartCollection(input);if(!record)return false;
+ try{
+  const rows=smartCollections(),index=original?rows.findIndex(g=>norm(g.name)===norm(original)):-1,key=norm(record.name);
+  if(original&&index<0||index<0&&rows.length>=100||isReservedCollection(record.name)||groups().some(g=>norm(g.name)===key)||rows.some((g,i)=>i!==index&&norm(g.name)===key))return false;
+  record.artName=index>=0?rows[index].artName:"smart:"+record.name;
+  if(index>=0)rows[index]=record;else rows.push(record);
+  localStorage.setItem(smartCollectionKey,JSON.stringify(rows));return true;
+ }catch(_){return false;}
+}
+function deleteSmartCollection(name){
+ try{const rows=smartCollections(),next=rows.filter(g=>norm(g.name)!==norm(name));if(next.length===rows.length)return false;localStorage.setItem(smartCollectionKey,JSON.stringify(next));return true;}catch(_){return false;}
+}
+function smartCollectionMembers(rows,record,ratings=readRatings()){
+ const g=normalizeSmartCollection(record);if(!g)return [];
+ return rows.filter(row=>{
+  if(row.kind!=="movie"||row.userHidden||row.scopeExcluded||row.resetArchived||row.missing||row.unavailable)return false;
+  const match=r=>{
+   const target=norm(r.value);
+   if(r.field==="title"){const yes=norm(row.title).includes(target);return r.op==="notContains"?!yes:yes;}
+   if(r.field==="favorite"||r.field==="watched"){const yes=r.field==="favorite"?has(row):row.completed===true;const equal=yes===(r.value==="yes");return r.op==="isNot"?!equal:equal;}
+   const actual=values(row,r.field,ratings);
+   if(!actual.length)return false;
+   const equal=actual.some(v=>norm(v)===target);return r.op==="isNot"?!equal:equal;
+  };
+  return g.match==="any"?g.rules.some(match):g.rules.every(match);
+ });
+}
+function smartCollectionGroups(rows){
+ let definitions;try{definitions=smartCollections();}catch(_){return [];}
+ const ratings=readRatings();return definitions.map(g=>({...g,smart:true,members:smartCollectionMembers(rows,g,ratings).map(r=>r.id)}));
+}
+function smartCollectionNameTaken(name){
+ try{return smartCollections().some(g=>norm(g.name)===norm(name));}catch(_){return true;}
+}
+
+window.DKCollections=Object.freeze({smartCollections,saveSmartCollection,deleteSmartCollection,smartCollectionMembers,smartCollectionGroups,smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,editableCollection,saveCustomCollection,deleteCustomCollection,setEdition,editionOverride,preferredVersion,setPreferredVersion,choosePreferredVersion,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

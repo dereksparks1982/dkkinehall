@@ -2344,3 +2344,10 @@ html body .now-playing .dk-now-title-line #dkNowFavourite[aria-pressed="true"]{c
 
 /* Native DVD VM snapshot browser, scoped to the disc dialog. */
 .dk-dvd-vm{display:grid;gap:7px;margin:8px 0;padding:8px;border:1px solid #ffffff45}.dk-dvd-vm[hidden],.dk-dvd-vm [hidden]{display:none!important}.dk-dvd-vm-frame{position:relative;width:min(100%,480px);margin-inline:auto;cursor:pointer}.dk-dvd-vm-frame img{display:block;width:100%;height:auto}.dk-dvd-vm-highlight{position:absolute;box-sizing:border-box;border:2px solid #ffcf35;background:#ffcf3520;pointer-events:none}
+
+/* Live TV: same Now Playing star in full mode and over the compact guide player. */
+html body .now-playing .dk-now-title-line #dkNowFavourite:not([aria-pressed="true"]){color:#fff!important}
+html body .now-playing .dk-now-title-line #dkNowFavourite[hidden]{display:none!important}
+html body #screen #dkMiniTVFavourite{display:none!important}
+html.dk-guide-mini-player body #screen #dkMiniTVFavourite:not([hidden]){position:absolute!important;top:8px!important;left:8px!important;right:auto!important;bottom:auto!important;z-index:10001!important;display:grid!important;place-items:center;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;margin:0!important;background:#171717d9!important;color:white!important;border:1px solid #ffffff80!important;border-radius:4px!important;font-size:28px!important;line-height:1!important;cursor:pointer!important;transform:none!important;pointer-events:auto!important}
+html.dk-guide-mini-player body #screen #dkMiniTVFavourite[aria-pressed="true"]{color:#ffda36!important}

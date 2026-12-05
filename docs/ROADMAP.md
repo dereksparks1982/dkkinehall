@@ -1,3 +1,7 @@
+# DK Media Window 1.232.0 — Live TV Favourites
+
+Live TV Favourites: show a white outline / yellow filled star beside the tuned channel title in the full Player, and directly over the existing guide mini player. Remove the separate TV grid-guide Save action; retain channel card/list stars. Reuse the current profile's Saved Channels store and stable channel identity for IPTV, antenna, tuner and My TV, including antenna channel stepping. Cross-window storage changes refresh guide/card and tile favourite state. No Home layout or logo changes. Installed visual and playback acceptance pending.
+
 # DK Media Window 1.231.0 — Shared colour personalisation
 
 1.231.0: Shared transactional colour picker for Home tiles, Library sidebar tiles, both Player toolbars, Windows button settings and custom background. Common native colour input, preview, preset swatches, Apply appearance, Cancel changes and Restore original appearance. Draft changes are not saved until applied. Existing saved layouts and colours preserved; no logo changes. Draft validation and JavaScript syntax checked; installed visual acceptance pending.

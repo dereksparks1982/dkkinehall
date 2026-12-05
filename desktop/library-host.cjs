@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.231.0";
+const VERSION="1.232.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -7023,7 +7023,7 @@ function install(originalWindow,originalPlayer){
       "33.1":"cw","33.2":"catchy","33.3":"365blk","33.4":"starttv"};
     const artworkName=logos[named]||(isWichita?regional[selected.number]:null);
     const artwork=artworkName?"./assets/channel_logos/builtin/"+artworkName+".bmp":"";
-    try{player.webContents.send("dk-live-tv:play-channel",{grant,name:selected.name,artwork,surf:true});}
+    try{player.webContents.send("dk-live-tv:play-channel",{grant,name:selected.name,artwork,surf:true,channel:{kind:"atsc",device,number:selected.number,name:selected.name}});}
     catch(error){dropTVGrant(grant.token);throw error;}
     return {number:selected.number,name:selected.name};
   });
@@ -7060,7 +7060,8 @@ function install(originalWindow,originalPlayer){
       if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");
       if(stayInGuide!==true)showPage("player");
       const art=typeof artwork==="string"&&artwork.length<=400000&&(/^(?:data:image\/(?:png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]+|\.\/assets\/channel_logos\/builtin\/[A-Za-z0-9_.%()-]+\.bmp)$/.test(artwork))?artwork:"";
-      player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art,surf:stayInGuide===true});
+      const channel=kind==="url"?{kind,url:value,name,httpHeaders:sanitizeTVHeaders(httpHeaders)}:kind==="virtual"?{kind,id:value,name}:kind==="atsc"?{kind,device:value.split("|")[0],number:value.split("|")[1],name}:kind==="tuner"&&liveLineup.has(value)?{kind,id:value,host:new URL(liveLineup.get(value).url).hostname,number:liveLineup.get(value).number,name}:null;
+      player.webContents.send("dk-live-tv:play-channel",{grant,name,artwork:art,surf:stayInGuide===true,channel});
       grant=null;
       return true;
     }finally{if(grant)dropTVGrant(grant.token);}

@@ -1106,6 +1106,19 @@ function open(page="tv"){
 }
 
 function close(){closeRadioPosterMenu();if(radioMini)radioMini.hidden=true;radioMiniState=null;hideGuideVideo();clearInterval(guideVideoTimer);guideVideoTimer=null;guideVideoState=null;guideVideoPending=null;locateOnOpen=false;tunedStationKey="";clearInterval(stationStatusTimer);stationStatusTimer=null;playingStationKey="";metroGuideTarget=null;metroGuideRow=null;if(!active)return;clearTimeout(startupTimer);startupTimer=null;logoObserver?.disconnect();checkObserver?.disconnect();logoQueue=[];for(const job of checkQueue)checkPending.delete(job.url);checkQueue=[];clearInterval(guideRefreshTimer);if(atscRunning){atscCancelled=true;void bridge.liveTvAtscCancel?.().catch(()=>{});}active=false;serial++;if(radioSettings?.open)radioSettings.close();if(tvSettings?.open)tvSettings.close();if(tvManagement?.open)tvManagement.close();panel.hidden=true;panel.parentElement.classList.remove("dk-live-active");$("libraryLiveTV")?.setAttribute("aria-selected","false");$("libraryRadio")?.setAttribute("aria-selected","false");panel.classList.remove("dk-radio-page");}
+window.addEventListener("storage",event=>{
+ if(event.key!==keys.saved)return;
+ saved=read(keys.saved,[]);if(!Array.isArray(saved))saved=[];
+ window.dispatchEvent(new Event("dk-favorites-changed"));
+ if(!active||mode==="radio")return;
+ if(mode==="saved"){render();return;}
+ const ids=new Set(saved.map(entryKey));
+ for(const card of grid?.querySelectorAll(".dk-live-card[data-station-key]")||[]){
+  const star=card.querySelector(".dk-live-save");if(!star)continue;
+  const selected=ids.has(card.dataset.stationKey),label=selected?"Remove from saved channels":"Save channel";
+  star.textContent=selected?"★":"☆";star.setAttribute("aria-pressed",String(selected));star.setAttribute("aria-label",label);star.title=label;
+ }
+});
 window.addEventListener("dk-radio-favorites-changed",()=>{if(!active||mode!=="radio")return;if(radioNetworkFilter==="@favorites"){render();paintVirtualList();return;}for(const card of grid.querySelectorAll("[data-station-key]")){const row=virtualRows.find(r=>entryKey(r)===card.dataset.stationKey),star=card.querySelector("[data-radio-star],.dk-live-save");if(row&&star)paintSavedStar(star,row);}});
 
 let metroRadioPending=null,metroGuideTarget=null,metroGuideRow=null;

@@ -4833,7 +4833,7 @@
       if(!grant?.token||!grant?.src)return;
       deferStartup=false;settingsDetails.open=false;
       const item=makeNetworkItem(grant,payload.name||"Live TV",grant.radio===true);
-      item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;item.radioStationId=grant.radioStationId||"";item.radioWiki=grant.radioWiki===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
+      item.tvFavoriteChannel=payload.channel||null;item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;item.radioStationId=grant.radioStationId||"";item.radioWiki=grant.radioWiki===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
       if(item.radioStationId)void bridge.virtualTV?.("radio-artwork",item.radioStationId).then(art=>{if(state.queue.includes(item)&&radioArtAllowed(art)&&item.channelArtwork!==art){item.channelArtwork=art;renderQueue();if(current()===item)paintProgramme();}}).catch(()=>{});
@@ -10688,9 +10688,24 @@
   const nowFavourite=byId("dkNowFavourite");
   if(nowFavourite&&window.DKCollections&&window.DKLibraryStore){
     let selection=null,identity=null,serial=0,retryAt=0;
+    const tvKey=window.DKProfile?.key("dk-kinehall.live.saved.v1")||"dk-kinehall.live.saved.v1";
+    const recentKey=window.DKProfile?.key("dk-kinehall.live.recent.v1")||"dk-kinehall.live.recent.v1";
+    const channelKey=row=>!row?"":row.kind==="url"&&row.url?"url:"+row.url:row.kind==="virtual"&&row.id?"virtual:"+row.id:row.kind==="atsc"&&row.device&&row.number?"atsc:"+row.device+":"+row.number:row.kind==="tuner"&&row.host&&row.number?"tuner:"+row.host+":"+row.number:"";
+    const channelRows=key=>{try{const rows=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(rows)?rows.filter(Boolean):[];}catch(_){return [];}};
+    const tvSaved=row=>channelRows(tvKey).some(x=>channelKey(x)===channelKey(row));
+    const toggleTV=row=>{
+      const key=channelKey(row);if(!key)return false;
+      const rows=channelRows(tvKey),removing=rows.some(x=>channelKey(x)===key);
+      if(!removing&&rows.length>=3000)return false;
+      const known=channelRows(recentKey).find(x=>channelKey(x)===key);
+      const next=removing?rows.filter(x=>channelKey(x)!==key):[...rows,{...row,...known}];
+      try{localStorage.setItem(tvKey,JSON.stringify(next));window.dispatchEvent(new Event("dk-favorites-changed"));return true;}catch(_){return false;}
+    };
+    const miniFavourite=document.createElement("button");miniFavourite.type="button";miniFavourite.id="dkMiniTVFavourite";miniFavourite.hidden=true;miniFavourite.textContent="☆";screen.append(miniFavourite);
     const target=()=>{
       const item=current();if(!item||state.stopped||media.ended)return null;
       if(isLiveRadio(item)&&item.radioStationId)return {item,key:"radio:"+item.radioStationId,radio:item.radioStationId};
+      if(item.liveChannel&&!isLiveRadio(item)&&channelKey(item.tvFavoriteChannel))return {item,key:channelKey(item.tvFavoriteChannel),channel:item.tvFavoriteChannel};
       const programme=item.programme;
       if(programme?.id&&["movie","tv"].includes(programme.kind))return {item,key:"programme:"+programme.id+":"+programme.instance,id:programme.id};
       if(item.kind==="file"&&!item.audio&&!item.file?.dvdToken)return {item,key:"file:"+(item.libraryId||item.file?.nativeId||item.key||""),id:item.libraryId||item.file?.nativeId,file:item.file};
@@ -10698,32 +10713,37 @@
     };
     const same=(a,b)=>!!a&&!!b&&a.item===b.item&&a.key===b.key;
     const paint=()=>{
-      const row=selection?.row,radio=selection?.radio,api=window.DKCollections;
-      nowFavourite.hidden=!row&&!radio;if(nowFavourite.hidden)return;
+      const row=selection?.row,radio=selection?.radio,channel=selection?.channel,api=window.DKCollections;
+      miniFavourite.hidden=!channel;
+      nowFavourite.hidden=!row&&!radio&&!channel;if(nowFavourite.hidden)return;
       api.reloadFavorites?.();
-      const saved=radio?api.radioHas(radio):api.has(row,"series");
-      const subject=radio?"radio station":row.kind==="tv"?"series":"film";
-      nowFavourite.textContent=saved?"★":"☆";nowFavourite.setAttribute("aria-pressed",String(!!saved));
-      nowFavourite.title=(saved?"Remove ":"Add ")+subject+(saved?" from Favourites":" to Favourites");nowFavourite.setAttribute("aria-label",nowFavourite.title);
+      const saved=channel?tvSaved(channel):radio?api.radioHas(radio):api.has(row,"series");
+      const subject=channel?"TV channel":radio?"radio station":row.kind==="tv"?"series":"film";
+      for(const star of channel?[nowFavourite,miniFavourite]:[nowFavourite]){
+        star.textContent=saved?"★":"☆";star.setAttribute("aria-pressed",String(!!saved));
+        star.title=(saved?"Remove ":"Add ")+subject+(saved?" from Favourites":" to Favourites");star.setAttribute("aria-label",star.title);
+      }
     };
     const refresh=async()=>{
       const next=target();
       if(!next){if(identity||selection){identity=null;selection=null;++serial;paint();}return;}
       if(same(next,identity)&&(selection||Date.now()<retryAt))return;
       identity=next;selection=null;retryAt=Date.now()+5000;const token=++serial;paint();
-      if(next.radio){selection=next;paint();return;}
+      if(next.radio||next.channel){selection=next;paint();return;}
       try{let row=next.id?await window.DKLibraryStore.item(next.id):null;
         if(!row&&next.file)row=await window.DKLibraryStore.resolvePlaybackEntry?.(next.file,next.id);
         if(token!==serial||!same(next,target())||!row||!["movie","tv"].includes(row.kind))return;
         selection={...next,row};paint();
       }catch(_){}
     };
-    nowFavourite.addEventListener("click",event=>{
-      event.stopPropagation();if(!selection||!same(selection,target())){void refresh();return;}
+    const toggleNow=event=>{
+      event.preventDefault();event.stopPropagation();if(!selection||!same(selection,target())){void refresh();return;}
       const api=window.DKCollections;
-      if(!(selection.radio?api.radioToggle(selection.radio):api.toggle(selection.row,"series")))status("Could not save favourite.");
+      if(!(selection.channel?toggleTV(selection.channel):selection.radio?api.radioToggle(selection.radio):api.toggle(selection.row,"series")))status("Could not save favourite.");
       paint();revealControls();
-    });
+    };
+    for(const star of [nowFavourite,miniFavourite]){star.addEventListener("click",toggleNow);star.addEventListener("pointerdown",e=>e.stopPropagation());star.addEventListener("dblclick",e=>{e.preventDefault();e.stopPropagation();});}
+    window.addEventListener("storage",event=>{if(event.key===tvKey)paint();});
     window.addEventListener("dk-favorites-changed",paint);window.addEventListener("dk-radio-favorites-changed",paint);
     window.addEventListener("focus",()=>{void refresh();paint();});
     const favouriteTimer=setInterval(()=>void refresh(),500);window.addEventListener("pagehide",()=>clearInterval(favouriteTimer),{once:true});void refresh();

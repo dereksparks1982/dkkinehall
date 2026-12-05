@@ -44,10 +44,10 @@
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
    if(event?.desc&&!radio){description.title=event.desc;description.append(element("p","dk-classic-description",event.desc));}
    const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":radio?"Listen Live":t("Watch Live","Смотреть"),()=>radio||row.radio?play(row):typeof tune==="function"?tuneRow(row):play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>now&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
-   const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
+   if(row.radio){const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
-   });
-   controls.append(favorite);const wiki=o.wiki?.(row);if(wiki)controls.append(btn("Station Wiki",wiki));details.append(description,controls);
+   });controls.append(favorite);}
+   const wiki=o.wiki?.(row);if(wiki)controls.append(btn("Station Wiki",wiki));details.append(description,controls);
    focused?.classList.remove("dk-classic-focused");focused=cell;focused?.classList.add("dk-classic-focused");for(const line of list.children){const selected=line.dataset.stationKey===key(row);line.classList.toggle("dk-station-selected",selected);line.querySelector(".dk-classic-station")?.setAttribute("aria-pressed",String(selected));}
    onSelect({key:key(row),start:event?.start??null});
   }

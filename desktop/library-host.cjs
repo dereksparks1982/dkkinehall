@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.186.0";
+const VERSION="1.187.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -507,12 +507,17 @@ function castPlan(info,quality){
  const audio=streams.find(x=>x.codec_type==="audio"&&x.disposition?.default)||streams.find(x=>x.codec_type==="audio");
  if(!video&&!audio)throw Error("No playable media tracks");
  const format=String(info.format?.format_name||"").split(",");
- const safeAudio=!audio||(audio.codec_name==="aac"&&Number(audio.channels)<=2&&(!audio.profile||audio.profile==="LC"));
- const safeVideo=video&&video.codec_name==="h264"&&video.pix_fmt==="yuv420p"&&Number(video.height)<=1080&&Number(video.width)<=1920&&Number(video.height)>0&&!["smpte2084","arib-std-b67"].includes(video.color_transfer);
+ const safeAudio=!audio||(audio.codec_name==="aac"&&Number(audio.channels)>0&&Number(audio.channels)<=2&&(!audio.profile||audio.profile==="LC"));
+ const safeVideo=video&&video.codec_name==="h264"&&video.pix_fmt==="yuv420p"&&Number(video.height)<=1080&&Number(video.width)<=1920&&Number(video.height)>0&&Number(video.width)>0&&!["smpte2084","arib-std-b67"].includes(video.color_transfer);
  const direct=quality==="auto"&&(safeVideo&&safeAudio&&format.includes("mp4")||!video&&audio?.codec_name==="mp3"&&format.includes("mp3"));
  return {direct,video:video?.index,audio:audio?.index,hasVideo:!!video,hasAudio:!!audio,hdr:["smpte2084","arib-std-b67"].includes(video?.color_transfer),primaries:video?.color_primaries,matrix:video?.color_space,duration:Number(info.format?.duration)};
 }
 async function castEncoder(plan){
+ if(plan.hdr){
+  if(plan.primaries!=="bt2020"||!["bt2020nc","bt2020c"].includes(plan.matrix))throw Error("Cast HDR colour metadata unavailable");
+  const filters=await castExec(tvDecoder(),["-hide_banner","-filters"]);
+  if(!/\bzscale\s+V->V\b/.test(filters)||!/\btonemap\s+V->V\b/.test(filters))throw Error("Bundled HDR conversion filters unavailable");
+ }
  const listing=await castExec(tvDecoder(),["-hide_banner","-encoders"]);
  const has=name=>new RegExp("^\\s*[VAS][A-Z.]{5}\\s+"+name+"(?:\\s|$)","m").test(listing);
  const encoder=has("libopenh264")?"libopenh264":has("libx264")?"libx264":null;
@@ -522,12 +527,13 @@ async function castEncoder(plan){
 function castEncodeArgs(plan,encoder,quality,output=null){
  const [height,rate]=castProfiles[quality];
  const args=["-hide_banner","-loglevel","error","-nostdin","-protocol_whitelist","file,pipe","-format_whitelist",editInputFormats,"-i","/proc/self/fd/3"];
- if(plan.hasVideo)args.push("-map","0:"+plan.video,"-vf",(output&&plan.hdr?"zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius,zscale=t=bt709:m=bt709:r=tv,":"")+"scale=w='min(iw,"+Math.round(height*16/9)+")':h='min(ih,"+height+")':force_original_aspect_ratio=decrease:force_divisible_by=2","-pix_fmt","yuv420p","-c:v",encoder,...(encoder==="libopenh264"?["-complexity","low"]:["-preset","ultrafast","-tune","zerolatency"]),"-b:v",rate+"k","-maxrate",rate+"k","-bufsize",rate*2+"k","-g","48");
+ if(plan.hasVideo)args.push("-map","0:"+plan.video,"-vf",(plan.hdr?"zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius,zscale=t=bt709:m=bt709:r=tv,":"")+"scale=w='min(iw,"+Math.round(height*16/9)+")':h='min(ih,"+height+")':force_original_aspect_ratio=decrease:force_divisible_by=2","-pix_fmt","yuv420p","-c:v",encoder,...(encoder==="libopenh264"?["-complexity","low"]:["-preset","ultrafast","-tune","zerolatency"]),"-b:v",rate+"k","-maxrate",rate+"k","-bufsize",rate*2+"k","-g","48");
  else args.push("-vn");
  if(plan.hasAudio)args.push("-map","0:"+plan.audio,"-c:a","aac","-b:a","160k","-ac","2","-ar","48000");
  else args.push("-an");
  const clean=[...args,"-sn","-dn","-map_metadata","-1","-map_chapters","-1"];
- if(output){if(plan.hdr)clean.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range","tv");return [...clean,"-n","-fs",String(8*1024**3),"-movflags","+faststart","-f","mp4",output];}
+ if(plan.hdr)clean.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range","tv");
+ if(output){return [...clean,"-n","-fs",String(8*1024**3),"-movflags","+faststart","-f","mp4",output];}
  return [...clean,"-mpegts_flags","+resend_headers","-f","mpegts","pipe:1"];
 }
 async function castTranscode(session,req,res,handle){
@@ -577,15 +583,11 @@ async function castSoap(device,action,args={}){
 }
 // Cast's default receiver is given a finite, byte-range-capable MP4, not
 // the DLNA MPEG-TS encoder stream. Preparation is private and cancellable.
-async function prepareGoogleMedia(target,stat,plan,encoder,quality){
+async function prepareGoogleMedia(target,stat,plan,encoder,quality,pending){
  if(!Number.isFinite(plan.duration)||plan.duration<=0||plan.duration>12*3600)throw Error("Cast conversion requires known media duration");
- if(plan.hdr){
-  if(plan.primaries!=="bt2020"||!["bt2020nc","bt2020c"].includes(plan.matrix))throw Error("Cast HDR colour metadata unavailable");
-  const filters=await castExec(tvDecoder(),["-hide_banner","-filters"]);
-  if(!/\bzscale\s+V->V\b/.test(filters)||!/\btonemap\s+V->V\b/.test(filters))throw Error("Bundled HDR conversion filters unavailable");
- }
+ assertCastPending(pending);
  const dir=await fs.promises.mkdtemp(path.join(require("node:os").tmpdir(),"dk-cast-")),output=path.join(dir,"media.mp4");
- const pending={child:null,cancelled:false};castPreparation=pending;let handle;
+ let handle;
  try{
   if(castClosing)throw Error("Player closing");
   handle=await fs.promises.open(target,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
@@ -607,9 +609,10 @@ async function prepareGoogleMedia(target,stat,plan,encoder,quality){
   if(plan.hasVideo&&!streams.some(s=>s.codec_type==="video"&&s.codec_name==="h264"&&s.pix_fmt==="yuv420p")||plan.hasAudio&&!streams.some(s=>s.codec_type==="audio"&&s.codec_name==="aac"))throw Error("Incompatible Cast conversion");
   return {dir,target:output,stat:prepared,mime:plan.hasVideo?"video/mp4":"audio/mp4"};
  }catch(e){await fs.promises.rm(dir,{recursive:true,force:true}).catch(()=>{});throw e;}
- finally{if(handle)await handle.close().catch(()=>{});if(castPreparation===pending)castPreparation=null;}
+ finally{if(handle)await handle.close().catch(()=>{});}
 }
-function cancelCastPreparation(){if(!castPreparation)return false;castPreparation.cancelled=true;try{castPreparation.child?.kill("SIGKILL");}catch(_){}return true;}
+function assertCastPending(pending){if(castClosing||pending.cancelled||castPreparation!==pending)throw Error("Cast preparation cancelled");}
+function cancelCastPreparation(){const pending=castPreparation;if(!pending)return false;pending.cancelled=true;try{pending.child?.kill("SIGKILL");}catch(_){}try{pending.session?.google?.close();}catch(_){}return true;}
 
 function castRelease(){
  cancelCastPreparation();
@@ -623,42 +626,48 @@ async function castStart(id,source,quality="auto"){
  if(!Object.prototype.hasOwnProperty.call(castProfiles,quality))throw Error("Invalid casting quality");
  if(castClosing||castBusy||castSession)throw Error("Disconnect the current playback device first");
  const device=castDevices.get(id);if(!device)throw Error("Find playback devices again");
- castBusy=true;let prepared=null;
+ castBusy=true;let prepared=null;const pending={child:null,cancelled:false,session:null};castPreparation=pending;
  try{
   const selected=await require("./codec-source.cjs").resolveSource(source,checkPlayableSource);
+  assertCastPending(pending);
   const target=await fs.promises.realpath(selected),stat=await fs.promises.stat(target),originalMime=castTypes[path.extname(target).toLowerCase()];
   if(!stat.isFile()||!stat.size)throw Error("Unsupported local casting file");
   const info=JSON.parse(await castExec(path.join(app.getAppPath(),"bin","ffprobe"),["-v","error","-protocol_whitelist","file","-format_whitelist",editInputFormats,"-show_streams","-show_format","-of","json",target]));
+  assertCastPending(pending);
   const plan=castPlan(info,quality);
   let mode=plan.direct&&["video/mp4","audio/mpeg"].includes(originalMime)?"direct":device.kind==="googlecast"?"prepared":"convert";
   const encoder=mode!=="direct"?await castEncoder(plan):null;
-  if(mode==="prepared")prepared=await prepareGoogleMedia(target,stat,plan,encoder,quality);
+  assertCastPending(pending);
+  if(mode==="prepared")prepared=await prepareGoogleMedia(target,stat,plan,encoder,quality,pending);
+  assertCastPending(pending);
   const host=await castRoute(device.host);
-  if(castClosing)throw Error("Player closing");
+  assertCastPending(pending);
   const session={device,target:prepared?.target||target,stat:prepared?.stat||stat,preparedDir:prepared?.dir||null,mime:prepared?.mime||(mode==="direct"?originalMime:"video/mp2t"),route:"/media/"+randomBytes(24).toString("hex")+(mode==="prepared"?".mp4":mode==="direct"?path.extname(target).toLowerCase():".ts"),streams:new Set(),closed:false,mode,encodeArgs:mode==="convert"?castEncodeArgs(plan,encoder,quality):null,failure:""};
   session.server=netHTTP.createServer((req,res)=>void castServe(session,req,res));
-  castSession=session;
+  castSession=session;pending.session=session;
   await new Promise((resolve,reject)=>{session.server.once("error",reject);session.server.listen(0,host,resolve);});
   session.server.on("error",()=>{if(castSession===session)castRelease();});
-  if(castClosing||castSession!==session)throw Error("Player closing");
+  assertCastPending(pending);if(castSession!==session)throw Error("Player closing");
   const requestPlayback=async()=>{
   const mime=session.mime,uri="http://"+host+":"+session.server.address().port+session.route;
-  if(device.kind==="googlecast"){session.google=new GoogleLocalClient(device.host);await session.google.connect();if(castSession!==session)throw Error("Playback device disconnected");googleStatus(session,await session.google.load(uri,mime,path.basename(target).slice(0,180)));return;}
+  if(device.kind==="googlecast"){session.google=new GoogleLocalClient(device.host);await session.google.connect();assertCastPending(pending);if(castSession!==session)throw Error("Playback device disconnected");googleStatus(session,await session.google.load(uri,mime,path.basename(target).slice(0,180)));return;}
   const meta='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeNetworkXML(path.basename(target))+'</dc:title><upnp:class>'+(plan.hasVideo?"object.item.videoItem":"object.item.audioItem.musicTrack")+'</upnp:class><res protocolInfo="http-get:*:'+mime+':*">'+escapeNetworkXML(uri)+'</res></item></DIDL-Lite>';
   await castSoap(device,"SetAVTransportURI",{CurrentURI:uri,CurrentURIMetaData:meta});
-  if(castSession!==session)throw Error("Playback device disconnected");
+  assertCastPending(pending);if(castSession!==session)throw Error("Playback device disconnected");
   await castSoap(device,"Play",{Speed:"1"});
   if(castSession!==session)throw Error("Playback device disconnected");
   };
   try{await requestPlayback();}catch(error){
-   if(device.kind==="googlecast"||mode!=="direct"||castClosing||castSession!==session)throw error;
-   const fallbackEncoder=await castEncoder(plan);if(castClosing||castSession!==session)throw error;
+   if(device.kind==="googlecast"||mode!=="direct"||castClosing||pending.cancelled||castSession!==session)throw error;
+   const fallbackEncoder=await castEncoder(plan);assertCastPending(pending);if(castSession!==session)throw error;
    for(const stream of session.streams)stream.destroy();
    session.mode=mode="convert";session.mime="video/mp2t";session.route="/media/"+randomBytes(24).toString("hex")+".ts";session.encodeArgs=castEncodeArgs(plan,fallbackEncoder,quality);
    await requestPlayback();
   }
+  assertCastPending(pending);
+  castPreparation=null;
   return castSnapshot(session);
- }catch(error){castRelease();if(prepared)await fs.promises.rm(prepared.dir,{recursive:true,force:true}).catch(()=>{});throw error;}finally{castBusy=false;}
+ }catch(error){const cancelled=pending.cancelled;castRelease();if(prepared)await fs.promises.rm(prepared.dir,{recursive:true,force:true}).catch(()=>{});throw cancelled?Error("Cast preparation cancelled"):error;}finally{if(castPreparation===pending)castPreparation=null;castBusy=false;}
 }
 function castTime(value){
  const m=/^(\d{1,5}):([0-5]\d):([0-5]\d)(?:\.\d+)?$/.exec(String(value||"").trim());
@@ -676,20 +685,21 @@ function castSnapshot(session){
 }
 async function castPoll(session){
  if(session.polling||Date.now()-(session.polledAt||0)<1800)return;
- session.polling=true;session.polledAt=Date.now();
+ session.polling=true;session.polledAt=Date.now();const revision=session.commandRevision||0;
+ const current=()=>castSession===session&&!castBusy&&(session.commandRevision||0)===revision;
  try{
-  if(session.google){const m=await session.google.command("GET_STATUS");if(castSession===session)googleStatus(session,m);return;}
+  if(session.google){const m=await session.google.command("GET_STATUS");if(current())googleStatus(session,m);return;}
   const transport=await castSoap(session.device,"GetTransportInfo");
-  if(castSession!==session)return;
+  if(!current())return;
   const state=castField(transport,"CurrentTransportState");
   session.transport=["STOPPED","PLAYING","TRANSITIONING","PAUSED_PLAYBACK","NO_MEDIA_PRESENT"].includes(state)?state:"";
   session.reachable=true;
   try{
    const position=await castSoap(session.device,"GetPositionInfo");
-   if(castSession!==session)return;
+   if(!current())return;
    session.position=castTime(castField(position,"RelTime"));session.duration=castTime(castField(position,"TrackDuration"));
-  }catch(_){session.position=session.duration=null;}
- }catch(_){if(castSession===session){session.reachable=false;session.transport="";session.position=session.duration=null;}}
+  }catch(_){if(current())session.position=session.duration=null;}
+ }catch(_){if(current()){session.reachable=false;session.transport="";session.position=session.duration=null;}}
  finally{session.polling=false;}
 }
 async function castControl(action,value){
@@ -699,7 +709,7 @@ async function castControl(action,value){
  if(castBusy)throw Error("Playback device busy");
  if(!session)throw Error("No playback device connected");
  if(!["play","pause","stop","disconnect","seek"].includes(action))throw Error("Invalid playback command");
- castBusy=true;
+ castBusy=true;session.commandRevision=(session.commandRevision||0)+1;
  try{
   if(action==="disconnect"){try{if(session.google){if(!session.google.closed)await session.google.command("STOP");}else await castSoap(session.device,"Stop");}catch(_){}finally{castRelease();}return castSnapshot(null);}
   if(action==="seek"){

@@ -4881,7 +4881,7 @@ async function refreshAutomaticCollections(force=false){
 }
 // Collection art is deliberately isolated from all member movie artwork.
 const collectionArtPending=new Map(),collectionArtMisses=new Set();
-const collectionArtKey=group=>"collection-cover:v2:"+String(group.name).normalize("NFKC").trim().toLowerCase();
+const collectionArtKey=group=>"collection-cover:v2:"+String(group.artName||group.name).normalize("NFKC").trim().toLowerCase();
 const collectionPosterURL=value=>typeof value==="string"&&/^https:\/\/image\.tmdb\.org\/t\/p\/(?:w\d+|original)\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)$/i.test(value)?value:null;
 // TMDb collection 645. Historical collection metadata provides the poster path;
 // do not confuse this collection poster with a member's poster_path.
@@ -4966,6 +4966,35 @@ async function collectionArtworkDialog(group){
  const actions=create("div","dk-collection-art-dialog");actions.append(save,refresh,close);
  dialog.append(create("strong",null,window.DKCollections.displayName(group.name)),source,preview,message,actions);dialog.showModal();
 }
+
+function manageCustomCollection(group=null){
+ const api=window.DKCollections;if(!api||group&&!api.editableCollection(group.name))return;
+ const dlg=create("dialog","dk-library-filter-dialog"),form=create("div","dk-library-filter-form"),name=create("input","select"),description=create("textarea","select"),order=create("select","select"),search=create("input","select"),only=create("input"),onlyLabel=create("label","dk-watchlist-filter"),list=create("div","dk-library-history-list"),msg=create("p","helper"),count=create("p","helper"),actions=create("div","dk-media-detail-actions");
+ name.placeholder="Collection name";name.maxLength=100;name.value=group?.name||"";name.setAttribute("aria-label","Collection name");
+ description.placeholder="Collection description (optional)";description.maxLength=3000;description.rows=3;description.value=group?.description||"";description.setAttribute("aria-label","Collection description");
+ for(const [v,t] of [["release","Release year, oldest first"],["title","Title A–Z"],["newest","Release year, newest first"]]){const o=create("option",null,t);o.value=v;order.append(o);}order.value=group?.order||"release";order.setAttribute("aria-label","Collection movie order");
+ search.type="search";search.placeholder="Find movies to add";search.setAttribute("aria-label","Search movies to add");only.type="checkbox";onlyLabel.append(only,create("span",null,"Selected only"));
+ const selected=new Set(group?.members||[]),rows=new Map();
+ for(const r of catalogueKind("movie")){if(r.userHidden||r.scopeExcluded||r.resetArchived||!cinemaEligible(r))continue;const id=preferredId(r.id);if(!rows.has(id))rows.set(id,catalogueItem(id)||r);}
+ const movies=[...rows.values()].sort((a,b)=>nameSort(a.title,b.title)||Number(a.year||0)-Number(b.year||0)),movieIds=new Set(rows.keys());
+ const isSelected=r=>[...selected].some(id=>preferredId(id)===preferredId(r.id));
+ let limit=100,searchTimer=null;
+ const more=cinemaButton("Show more","Show more",()=>{limit+=100;draw();});
+ function draw(){
+  const activeIds=new Set([...selected].map(preferredId)),q=seriesKey(search.value);
+  const visible=movies.filter(r=>(!only.checked||activeIds.has(preferredId(r.id)))&&(!q||seriesKey([r.title,r.year,r.filename].filter(Boolean).join(" ")).includes(q)));
+  list.replaceChildren();
+  for(const r of visible.slice(0,limit)){const line=create("label","dk-collection-membership"),check=create("input");check.type="checkbox";check.checked=activeIds.has(preferredId(r.id));check.onchange=()=>{if(check.checked)selected.add(r.id);else for(const id of [...selected])if(preferredId(id)===preferredId(r.id))selected.delete(id);draw();};line.append(check,create("span",null,r.title+(r.year?" ("+r.year+")":"")));list.append(line);}
+  const unavailable=[...selected].filter(id=>!movieIds.has(preferredId(id))).length;count.textContent=activeIds.size+" selected · "+unavailable+" unavailable saved file reference(s) retained · "+Math.min(limit,visible.length)+" of "+visible.length+" matching movies.";
+  more.hidden=visible.length<=limit;if(!visible.length)list.append(create("p","helper","No matching local movies."));
+ }
+ search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{limit=100;draw();},120);};only.onchange=()=>{limit=100;draw();};
+ const save=cinemaButton("Save Collection","Save Collection",()=>{if(!api.saveCustomCollection(group?.name||"",{name:name.value,description:description.value,order:order.value,members:[...selected]})){msg.textContent="Could not save. Choose a unique name not reserved by an automatic collection, and keep membership within 10,000 files.";return;}collectionBrowseId=seriesKey(name.value.trim());dlg.close();void render();});
+ actions.append(save);
+ if(group){actions.append(cinemaButton("Delete Collection","Delete Collection",()=>{if(!confirm("Delete the collection "+group.name+"? Your movie files, Favorites and viewing history will not be deleted."))return;if(!api.deleteCustomCollection(group.name)){msg.textContent="Could not delete collection.";return;}collectionBrowseId=null;dlg.close();void render();}));}
+ actions.append(cinemaButton("Cancel","Cancel",()=>dlg.close()));form.append(name,description,order,search,onlyLabel);dlg.append(create("h2",null,group?"Manage collection":"Create collection"),create("p","helper","Choose local movies and save all changes together. Unavailable saved members are retained. Automatic collections are managed separately."),form,count,list,more,msg,actions);document.body.append(dlg);dlg.addEventListener("close",()=>{clearTimeout(searchTimer);dlg.remove();},{once:true});draw();dlg.showModal();
+}
+
 function renderCollections(){
  const list=$("libraryCollection"),section=cinema.collection,api=window.DKCollections;
  $("seriesDetail").hidden=true;$("emptyLibrary").hidden=true;$("loadMoreLibrary").hidden=true;
@@ -4975,19 +5004,20 @@ function renderCollections(){
  if(!toolbar){toolbar=create("div","dk-boxset-tools");toolbar.id="dkBoxSetTools";list.before(toolbar);}
  toolbar.hidden=false;toolbar.replaceChildren();
  const favoriteRows=[...all.filter(r=>r.kind==="movie"&&api.has(r)),...uniqueSeries(all.filter(r=>r.kind==="tv"&&api.has(r,"series"))),...all.filter(r=>r.kind==="tv"&&api.has(r,"episode"))].filter(cinemaEligible);const favoriteGroup={name:"Favorites",favorite:true,rows:favoriteRows,members:favoriteRows.map(r=>r.id)};
- const allGroups=[favoriteGroup,...api.groups().filter(g=>seriesKey(g.name)!=="favorites").map(g=>({...g,rows:collectionRows(g)})).filter(g=>g.rows.length).sort((a,b)=>nameSort(a.name,b.name))];
+ const allGroups=[favoriteGroup,...api.groups().filter(g=>seriesKey(g.name)!=="favorites").map(g=>({...g,rows:collectionRows(g)})).filter(g=>!g.automatic||g.rows.length).sort((a,b)=>nameSort(a.name,b.name))];
  const q=seriesKey(homeFilters.query);const predicate=makeCinemaPredicate({query:homeFilters.query});
  const groups=allGroups.filter(g=>!q||seriesKey(g.name).includes(q)||g.rows.some(predicate));
  const chosen=allGroups.find(g=>seriesKey(g.name)===collectionBrowseId);
  list.replaceChildren();
  const refresh=cinemaButton("Refresh Collections","Обновить коллекции",()=>void refreshAutomaticCollections(true));
  refresh.disabled=collectionFetchBusy;
- toolbar.append(refresh);
+ toolbar.append(refresh,cinemaButton("Create Collection","Create Collection",()=>manageCustomCollection()));
  if(chosen){
   toolbar.prepend(cinemaButton("All Collections","Все коллекции",()=>{collectionBrowseId=null;void render();}));
+  if(!chosen.favorite){if(api.editableCollection(chosen.name))toolbar.append(cinemaButton("Manage Collection","Manage Collection",()=>manageCustomCollection(chosen)));toolbar.append(cinemaButton("Collection Artwork","Collection Artwork",()=>void collectionArtworkDialog(chosen)));}
   if(chosen.description)toolbar.append(create("p","helper",chosen.description));
   $("collectionTitle").textContent=api.displayName(chosen.name);
-  const matching=chosen.rows.filter(predicate);$("collectionCount").textContent=matching.length+(chosen.favorite?" favorites":" movies");
+  const matching=chosen.rows.filter(predicate);if(chosen.order==="title")matching.sort((a,b)=>nameSort(a.title,b.title));else if(chosen.order==="newest")matching.sort((a,b)=>(Number(b.year)||0)-(Number(a.year)||0)||nameSort(a.title,b.title));$("collectionCount").textContent=matching.length+(chosen.favorite?" favorites":" movies");
   virtualGrid(list,matching,row=>createCard(row,{series:!!(chosen.favorite&&row.kind==="tv"&&api.has(row,"series")&&!api.has(row,"episode"))}),row=>artId(row,!!(chosen.favorite&&row.kind==="tv"&&api.has(row,"series")&&!api.has(row,"episode"))));if(!matching.length)list.append(create("p","helper",chosen.favorite?"No matching favorites.":"No matching movies."));
  }else{
   collectionBrowseId=null;$("collectionTitle").textContent=say("Your Collections","Ваши коллекции");$("collectionCount").textContent=say(groups.length+" collections",groups.length+" коллекций");

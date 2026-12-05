@@ -10,6 +10,8 @@
 
 ## Features
 
+- **1.173.0:** Dedicated custom movie collection manager: create empty collections, rename, edit descriptions, choose release/title sorting, search and stage multiple membership changes, and delete custom collections without touching media. Keep disconnected saved members and collection art across renames. Automatic franchise/provider collections and Favorites protected from custom deletion; artwork remains available in collection toolbar. No Home layout or scan-notification changes. Native acceptance pending.
+
 - **1.172.0:** Advanced TV series filters and independently saved reusable presets. Filter by genre, decade, release year, cast, director, studio, country, age rating, local season count, Favorite series and aggregate viewing status. Count duplicate numbered episodes once, distinguish partial viewing from all indexed episodes watched, and leave opened episode/season views unaffected. Active filter is session-local; presets persist locally. No Home layout, notification or media-file changes. Native acceptance pending.
 
 - **1.171.0:** Local-library Watchlist, independent of Favorites and viewing history. Add/remove movies, complete TV series and individual episodes from their Library card menus or details; open the Watchlist from the dedicated Movies/TV filter bar. Search, media-type filters, recent/title/oldest sorting, pagination, direct details and local movie/episode playback. Retain temporarily unavailable entries until explicitly removed. No cloud accounts, external-title tracking, Home layout or scan-notification changes. Native acceptance pending.
@@ -199,7 +201,7 @@ python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urll
 
 ## Development status
 
-**Current version: 1.172.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
+**Current version: 1.173.0.** Owner-authorized build. Testing is optional and does not block versioning, releases or local updates. Verification results describe only checks actually performed. Existing codec binaries are retained unless a separately approved, checksum-pinned replacement is available.
 
 DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
 

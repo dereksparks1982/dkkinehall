@@ -33,7 +33,7 @@ function reload(){
  try{const x=JSON.parse(localStorage.getItem(autoKey)||'[]');automatic=Array.isArray(x)?x:[];}catch(_){}
  try{const x=JSON.parse(localStorage.getItem(excludedKey)||'{}');excluded=x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch(_){}
 }
-const manualGroups=()=>custom.groups.map(g=>({name:g.name,members:[...g.members]}));
+const manualGroups=()=>custom.groups.map(g=>({...g,name:g.name,members:[...g.members]}));
 // Exact title/year identities provide offline collections even before a server
 // has indexed the library. Provider collection metadata adds other franchises.
 const franchiseRows=[
@@ -90,7 +90,7 @@ function groups(){
   result.set(key,{...g,name:canonicalName(g.name),members:g.members.filter(id=>!blocked.includes(id)),automatic:true});
  }
  for(const g of manualGroups()){const key=norm(g.name),prev=result.get(key);if(prev)prev.members=[...new Set([...prev.members,...g.members])];else result.set(key,g);}
- return [...result.values()].filter(g=>g.members.length);
+ return [...result.values()].filter(g=>!g.automatic||g.members.length);
 }
 const groupNames=row=>groups().filter(g=>g.members.some(id=>(versionIds.get(row.id)||[row.id]).includes(id))).map(g=>g.name);
 function setMembership(row,name,enabled){
@@ -106,8 +106,31 @@ function setMembership(row,name,enabled){
  if(existing){existing.members=enabled?[...new Set([...existing.members,row.id])]:existing.members.filter(x=>!ids.includes(x));}
  else if(enabled&&next.length<200)next.push({name:title,members:[row.id]});else return false;
  if(next.some(g=>g.members.length>10000))return false;
- return persist({...custom,groups:next.filter(g=>g.members.length)});
+ return persist({...custom,groups:next});
 }
+
+function collectionNameKey(name){return norm(canonicalName(name));}
+function isAutomaticCollection(name){const key=collectionNameKey(name);return [...automatic,...localAutomatic].some(g=>g&&collectionNameKey(g.name)===key);}
+function isReservedCollection(name){const key=collectionNameKey(name);return !key||["favorites","favourites","watchlist"].includes(key)||isAutomaticCollection(name)||franchiseRows.some(g=>collectionNameKey(g[0])===key)||key===norm("Abbott and Costello Collection");}
+function editableCollection(name){const key=collectionNameKey(name);return !isReservedCollection(name)&&custom.groups.some(g=>collectionNameKey(g.name)===key);}
+function saveCustomCollection(original,fields){
+ const title=String(fields?.name||"").trim(),description=String(fields?.description||"").trim().slice(0,3000),order=["release","title","newest"].includes(fields?.order)?fields.order:"release";
+ if(!title||title.length>100||isReservedCollection(title))return false;
+ const next=manualGroups(),oldKey=collectionNameKey(original),index=original?next.findIndex(g=>collectionNameKey(g.name)===oldKey):-1;
+ if(original&&(index<0||!editableCollection(original)))return false;
+ if(next.some((g,i)=>i!==index&&collectionNameKey(g.name)===collectionNameKey(title)))return false;
+ const old=index>=0?next[index]:null,ids=fields?.members;
+ if(!Array.isArray(ids)||ids.some(x=>typeof x!=="string"||!x||x.length>512)||ids.length>10000)return false;
+ const members=[...new Set(ids)];
+ const item={...old,name:title,description,order,members,artName:old?.artName||old?.name||title};
+ if(index>=0)next[index]=item;else{if(next.length>=200)return false;next.push(item);}
+ return persist({...custom,groups:next});
+}
+function deleteCustomCollection(name){
+ if(!editableCollection(name))return false;
+ return persist({...custom,groups:manualGroups().filter(g=>collectionNameKey(g.name)!==collectionNameKey(name))});
+}
+
 function setEdition(row,value){
  const allowed=["director","extended","theatrical","unrated","special","standard",""];
  if(!allowed.includes(value)||row.kind!=="movie"||typeof row.id!=="string")return false;
@@ -182,5 +205,5 @@ const smartKey="dk-kinehall.library.smart-filters.v1",smartKinds=new Set(["","ge
 function smartFilters(){try{const data=JSON.parse(localStorage.getItem(smartKey)||"[]");return Array.isArray(data)?data.filter(x=>x&&typeof x.name==="string"&&x.name.trim()&&smartKinds.has(x.kind)&&typeof x.value==="string"&&typeof x.query==="string").slice(0,100):[];}catch(_){return [];}}
 function saveSmartFilter(name,f){name=String(name||"").trim().slice(0,60);if(!name||!smartKinds.has(f.kind))return false;const rows=smartFilters().filter(x=>norm(x.name)!==norm(name));if(rows.length>=100)return false;rows.push({name,kind:f.kind,value:String(f.value||"").slice(0,250),query:String(f.query||"").slice(0,250),saved:!!f.saved});try{localStorage.setItem(smartKey,JSON.stringify(rows));return true;}catch(_){return false;}}
 function deleteSmartFilter(name){try{localStorage.setItem(smartKey,JSON.stringify(smartFilters().filter(x=>norm(x.name)!==norm(name))));return true;}catch(_){return false;}}
-window.DKCollections=Object.freeze({smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+window.DKCollections=Object.freeze({smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,editableCollection,saveCustomCollection,deleteCustomCollection,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.194.0  
+**Current version:** 1.195.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -30,7 +30,8 @@ Local playback does not require an account, a subscription or an internet connec
 ### Live TV and My TV
 
 - Watch supported antenna broadcasts, IPTV and network television streams.
-- Worldwide public IPTV directory (IPTV-org) is preconfigured and loaded automatically on opening Live TV, alongside the existing national and free directories. No manual playlist import needed; internet access is required for the first download and playback. Channel availability and programme listings vary.
+- Worldwide public IPTV directory (IPTV-org) and national and Free-TV directories are preconfigured, with automatic loading from the Home live tile or TV guide. No manual playlist import needed; internet access is required for the first download and playback. Channel availability and programme listings vary.
+- Live TV Home and sidebar tiles feature eligible stations for two minutes, using a saved shuffled rotation across the available channel pool. Failed channels are temporarily skipped and hovering holds the current preview.
 - Browse a programme guide with channel artwork, current programmes and upcoming listings where guide data is available.
 - Create personal My TV channels using your own media, with independent schedules and continuous programming.
 - Record supported broadcasts and use available live replay controls.

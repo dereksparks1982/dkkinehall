@@ -12,5 +12,20 @@ function stateSource(value){const code=String(value||"").toUpperCase();return Ob
 function decorate(rows,source){return Array.isArray(rows)?rows.filter(x=>x&&x.kind==="url"&&typeof x.url==="string").slice(0,30000).map(x=>({...x,country:x.country||source.country||"",sourceId:source.id,region:source.region||""})):[];}
 function merge(rows){const map=new Map();for(const row of rows||[])if(row&&row.kind==="url"&&typeof row.url==="string"&&row.url)map.set(row.url,row);return [...map.values()];}
 function due(last,force=false,now=Date.now()){return Boolean(force)||!Number.isFinite(last)||last<=0||now-last>=12*3600000;}
-return Object.freeze({sources,states,stateSource,decorate,merge,due});
+// Seeded rotation resumes across restarts and catalogue refreshes.
+const previewDurationMs=120000;
+const rotationKey=row=>row.kind+":"+row.value;
+function rotationRank(key,seed){let h=(2166136261^seed)>>>0;for(let i=0;i<key.length;i++){h=Math.imul(h^key.charCodeAt(i),16777619)>>>0;}h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);return (h^(h>>>16))>>>0;}
+function pickRotation(rows,state,previous="",random=Math.random){
+ const unique=new Map();for(const row of rows||[])if(row?.kind&&row.value)unique.set(rotationKey(row),row);
+ if(!unique.size)return null;
+ const seedFor=()=>Math.floor(random()*4294967296)>>>0;
+ const valid=state&&Number.isInteger(state.seed)&&state.seed>=0&&state.seed<=4294967295&&Number.isInteger(state.rank)&&state.rank>=0&&state.rank<=4294967295&&typeof state.key==="string";
+ let seed=valid?state.seed:seedFor();
+ const sorted=()=>[...unique].map(([key,row])=>({key,row,rank:rotationRank(key,seed)})).sort((a,b)=>a.rank-b.rank||(a.key<b.key?-1:a.key>b.key?1:0));
+ let ordered=sorted(),selected=valid?ordered.find(x=>(x.rank>state.rank||x.rank===state.rank&&x.key>state.key)&&x.key!==previous):ordered.find(x=>x.key!==previous);
+ if(!selected){seed=seedFor();ordered=sorted();selected=ordered.find(x=>x.key!==previous)||ordered[0];}
+ return {row:selected.row,state:{seed,rank:selected.rank,key:selected.key}};
+}
+return Object.freeze({sources,states,stateSource,decorate,merge,due,previewDurationMs,rotationKey,pickRotation});
 });

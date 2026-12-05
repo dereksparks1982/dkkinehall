@@ -753,9 +753,9 @@ async function loadBuiltin(id,force=false){
  const key=builtinCacheKey(id),cache=id==="worldwide"?null:read(key,null);
  if(cache&&Array.isArray(cache.rows)&&cache.rows.length<=4500){
   builtinRows[id]=cache.rows.filter(x=>x&&x.kind==="url"&&validURL(x.url)&&typeof x.name==="string").map(x=>({...x,sourceId:source.id,region:source.region||""}));
-  if(tvActive())render();
+  metroTVAt=0;if(tvActive())render();
  }
- if(!builtin.due(builtinAt.get(id)||cache?.at,force)&&builtinRows[id].length)return;
+ if(!builtin.due(builtinAt.get(id)||cache?.at,force)&&builtinRows[id].length){builtinAt.set(id,builtinAt.get(id)||cache.at);return;}
  builtinLoading.add(id);
  try{
   const data=await bridge.liveTvResource(source.url,"playlist",[]);
@@ -764,7 +764,7 @@ async function loadBuiltin(id,force=false){
   const rows=builtin.decorate(parsePlaylist(data.text,validURL(data.url)||source.url),source);
   if(!rows.length)throw Error("Empty directory");
   if(id==="state"&&stateAtStart!==selectedState)return;
-  builtinRows[id]=rows;builtinAt.set(id,Date.now());if(id!=="worldwide")write(key,{at:Date.now(),rows:rows.slice(0,4500)});
+  builtinRows[id]=rows;builtinAt.set(id,Date.now());metroTVAt=0;if(id!=="worldwide")write(key,{at:Date.now(),rows:rows.slice(0,4500)});
   if(tvActive())render();
  }catch(_){
   if(active&&!builtinRows[id].length&&(mode==="us"||mode==="free"))report("Public "+source.name+" directory unavailable; saved channels still work.","Список "+source.name+" недоступен; избранные каналы сохранены.");
@@ -1055,8 +1055,20 @@ async function playMetroRadio(selection){
  catch(error){const status=document.getElementById("libraryStatus");if(status){status.classList.remove("dk-cinema-idle","dk-scan-quiet");status.classList.add("error");status.textContent="Radio station unavailable: "+String(error?.message||error).slice(0,150);}}
  finally{metroTuning=false;}
 }
-let metroTVCache=[],metroTVAt=0,metroTVPending=null,metroTVIndex=0;const metroTVFailed=new Map();
+let metroTVCache=[],metroTVAt=0,metroTVPending=null,metroSourceWarmup=null;const metroTVFailed=new Map();
+const rotationStorage=window.DKProfile.key("dk-kinehall.live.rotation.v2");
+let rotationState=read(rotationStorage,null);
+// Prepare public sources from Home without requiring the guide to be opened.
+function warmMetroSources(){
+ if(metroSourceWarmup)return metroSourceWarmup;
+ const ids=["worldwide","us","free",...(selectedState?["state"]:[])].filter(id=>!builtinLoading.has(id)&&builtin.due(builtinAt.get(id)));
+ if(!ids.length)return Promise.resolve();
+ metroSourceWarmup=Promise.allSettled(ids.map(id=>loadBuiltin(id))).finally(()=>{metroSourceWarmup=null;});
+ return metroSourceWarmup;
+}
 async function metroTVRows(){
+ const warming=warmMetroSources();
+ if(!metroTVCache.length&&!builtinRows.worldwide.length)await Promise.race([warming,new Promise(resolve=>setTimeout(resolve,1500))]);
  if(metroTVAt&&Date.now()-metroTVAt<(metroTVCache.length?120000:15000))return metroTVCache;
  if(metroTVPending)return metroTVPending;
  metroTVPending=(async()=>{
@@ -1072,10 +1084,11 @@ async function metroTVRows(){
  })().finally(()=>{metroTVPending=null;});return metroTVPending;
 }
 async function nextMetroTV(previous){
- const rows=await metroTVRows(),available=rows.filter(r=>Date.now()-(metroTVFailed.get(r.kind+":"+r.value)||0)>180000);
- if(!available.length)return null;const favorites=available.filter(r=>r.kind+":"+r.value!==previous&&tileFavoriteLabel(r).startsWith("Remove"));if(favorites.length&&metroTVIndex++%3===0)return favorites[Math.floor(Math.random()*favorites.length)];for(let i=0;i<available.length;i++){const row=available[metroTVIndex++%available.length];if(row.kind+":"+row.value!==previous||available.length===1)return row;}return available[0];
+ const rows=await metroTVRows(),now=Date.now(),available=rows.filter(r=>now-(metroTVFailed.get(builtin.rotationKey(r))||0)>180000);
+ if(!available.length)return null;const picked=builtin.pickRotation(available,rotationState,previous);if(!picked)return null;
+ rotationState=picked.state;write(rotationStorage,rotationState);return picked.row;
 }
-function metroTVFail(row){if(row)metroTVFailed.set(row.kind+":"+row.value,Date.now());while(metroTVFailed.size>2000)metroTVFailed.delete(metroTVFailed.keys().next().value);}
+function metroTVFail(row){if(row)metroTVFailed.set(builtin.rotationKey(row),Date.now());while(metroTVFailed.size>30000)metroTVFailed.delete(metroTVFailed.keys().next().value);}
 function matchesTunedTV(playing,row){return !!(playing?.liveChannel&&!playing.radio&&playing.tuned?.kind===row.kind&&playing.tuned?.value===row.value);}
 async function playMetroTV(row){
  if(!row||metroTuning)return;

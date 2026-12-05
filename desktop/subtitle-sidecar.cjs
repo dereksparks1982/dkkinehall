@@ -5,7 +5,7 @@
  */
 const fs=require("node:fs"),path=require("node:path");
 const MAX_BYTES=1536*1024,MAX_ENTRIES=6000;
-const formats=new Set(["srt","vtt","sbv","ttml","dfxp","smi","sami","mpl","mpl2","lrc","ass","ssa"]);
+const formats=new Set(["srt","vtt","sbv","ttml","dfxp","smi","sami","mpl","mpl2","lrc","ass","ssa","pjs","aqt","mpsub","rt","jss","vplayer","utf","webvtt"]);
 const languageCodes=new Set(["en","eng","english","en-us","en-gb","fr","fra","french","es","spa","spanish","de","ger","german","it","ita","pt","por","ru","rus","ja","jpn","ko","kor","zh","chi","ar","ara","und"]);
 function choose(video,names){
  if(typeof video!=="string"||!path.isAbsolute(video)||!Array.isArray(names))return [];
@@ -20,7 +20,7 @@ function choose(video,names){
   const ext=parts.pop();if(!formats.has(ext))continue;
   if(parts.length>3||parts.some(x=>!languageCodes.has(x)&&!["forced","sdh","cc","hi","default"].includes(x)))continue;
   const isEnglish=parts.some(p=>["en","eng","english","en-us","en-gb"].includes(p));
-  const extensionRank={srt:0,vtt:1,ass:2,ssa:3,sbv:4,ttml:5,dfxp:6,smi:7,sami:8,mpl:9,mpl2:10,lrc:11}[ext];
+  const extensionRank={srt:0,vtt:1,ass:2,ssa:3,sbv:4,ttml:5,dfxp:6,smi:7,sami:8,mpl:9,mpl2:10,lrc:11,pjs:12,aqt:13,mpsub:14,rt:15,jss:16,vplayer:17,utf:18,webvtt:19}[ext];
   const score=(parts.length===0?0:isEnglish?1:2)*100+extensionRank+(parts.length?parts.length:0);
   ranked.push({name,language:parts.find(p=>languageCodes.has(p))||"und",score});
  }

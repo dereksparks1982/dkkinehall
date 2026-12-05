@@ -8195,7 +8195,7 @@
           "No embedded subtitle tracks found", () => {}, {disabled: true});
       }
     }
-    addMenuItem("＋ Load SRT / VTT…", () => byId("subtitlePicker").click());
+    addMenuItem("＋ Load subtitle file…", () => byId("subtitlePicker").click());
 
     addMenuHeading("Audio tracks");
     if (codecPlayback?.isActive(current())) {
@@ -8676,7 +8676,7 @@
   const subtitleSection=byId("subtitleTrackSelect").closest(".player-settings-section");
   const subtitleStyleBox=document.createElement("div");subtitleStyleBox.className="player-settings-section dk-subtitle-appearance";
   const styleTitle=document.createElement("strong");styleTitle.textContent="Subtitle appearance and encoding";subtitleStyleBox.append(styleTitle);
-  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",position:"Vertical position",encoding:"External file encoding",sourceFps:"MicroDVD source FPS (if not declared)"};
+  const styleLabels={size:"Text size",font:"Font",foreground:"Text colour",background:"Background",edge:"Text edge",position:"Vertical position",encoding:"External file encoding",sourceFps:"Frame-based subtitle FPS"};
   const styleInputs={};
   for(const [key,options] of Object.entries(subtitleStyleOptions)){
     const label=document.createElement("label"),input=document.createElement("select");input.id="dkSubtitleStyle-"+key;label.htmlFor=input.id;label.textContent=styleLabels[key];

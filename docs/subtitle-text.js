@@ -102,6 +102,7 @@
   // VLC parity: external TTML/DFXP/IMSC timed-text interchange.
   function ttmlToVTT(text){
     // No HTML is rendered from source captions. Keep WebVTT output text-only.
+    if(/<!DOCTYPE|<!ENTITY/i.test(text))throw Error("TTML document declarations are not supported");
     const xml=new DOMParser().parseFromString(text,"application/xml");
     if(xml.querySelector("parsererror"))throw Error("Malformed TTML subtitle XML");
     const root=xml.documentElement;
@@ -179,18 +180,109 @@
     }
     return "WEBVTT\n\n"+result.join("\n\n")+"\n";
   }
+
+  // Plain-text interchange for older players. Never execute markup or scripts.
+  function archiveToVTT(text,kind,options={}){
+    const lines=text.split("\n"),rows=[];
+    const fps=Number(options.fps);
+    const clock=value=>{
+      const m=/^(?:(\d+):)?(\d{1,2}):([0-5]\d)(?:[.,](\d{1,3}))?$/.exec(value.trim());
+      return m&&+m[2]<60?+(m[1]||0)*3600+ +m[2]*60+ +m[3]+Number("0."+(m[4]||"0")):NaN;
+    };
+    const body=s=>plain(s.replace(/\|/g,"\n"));
+    const add=(start,end,value)=>{
+      if(Number.isFinite(start)&&start>=0&&(end===null||Number.isFinite(end)&&end>start))
+        rows.push({start,end,body:body(value),order:rows.length});
+    };
+    if(kind==="pjs"){
+      for(const line of lines){
+        const m=/^\s*(\d+)\s*,\s*(\d+)\s*,\s*"((?:[^"]|"")*)"\s*$/.exec(line);
+        if(m)add(+m[1]/10,+m[2]/10,m[3].replace(/""/g,'"'));
+      }
+    }else if(kind==="vplayer"){
+      for(const line of lines){
+        const m=/^\s*(\d+:[0-5]\d:[0-5]\d)[:=;](.*)$/.exec(line);
+        if(m)add(clock(m[1]),null,m[2]);
+      }
+    }else if(kind==="aqt"){
+      if(!(fps>=1&&fps<=240))throw Error("Select the source frame rate for AQTitle");
+      let frame=null,parts=[];
+      const flush=()=>{if(frame!==null)add(frame/fps,null,parts.join("\n"));};
+      for(const line of lines){
+        const m=/^\s*-->>\s*(\d+)\s*$/.exec(line);
+        if(m){flush();frame=+m[1];parts=[];}else if(frame!==null)parts.push(line);
+      }
+      flush();
+    }else if(kind==="mpsub"){
+      const header=lines.findIndex(line=>/^\s*FORMAT\s*=/i.test(line));
+      if(header<0)throw Error("Missing MPSub FORMAT header");
+      const unit=lines[header].split("=")[1].trim(),rate=/^TIME$/i.test(unit)?1:Number(unit);
+      if(!(rate>=1&&rate<=240))throw Error("Invalid MPSub frame rate");
+      let previous=0;
+      for(let i=header+1;i<lines.length;i++){
+        const m=/^\s*((?:\d+(?:\.\d+)?|\.\d+))\s+((?:\d+(?:\.\d+)?|\.\d+))\s*$/.exec(lines[i]);
+        if(!m)continue;
+        const start=previous+ +m[1]/rate,end=start+ +m[2]/rate,parts=[];
+        previous=end;
+        while(i+1<lines.length&&lines[i+1].trim())parts.push(lines[++i]);
+        add(start,end,parts.join("\n"));
+      }
+    }else if(kind==="rt"){
+      const marks=[...text.matchAll(/<time\b([^>]*)\/?>/gi)];
+      const attr=(s,key)=>new RegExp("\\b"+key+"\\s*=\\s*([\"'])(.*?)\\1","i").exec(s)?.[2];
+      for(let i=0;i<marks.length;i++){
+        const m=marks[i],a=attr(m[1],"begin"),b=attr(m[1],"end");
+        if(!a)continue;
+        add(clock(a),b?clock(b):null,text.slice(m.index+m[0].length,marks[i+1]?.index??text.length));
+      }
+    }else if(kind==="jss"){
+      // Basic timestamped JACOSub dialogue; refuse SHIFT rather than mistime it.
+      if(lines.some(line=>/^\s*#(?:SHIFT|S)\b/i.test(line)))throw Error("JACOSub SHIFT directives are not supported");
+      let resolution=30;
+      const time=value=>{
+        if(/^@\d+$/.test(value))return +value.slice(1)/resolution;
+        const m=/^(\d+):([0-5]\d):([0-5]\d)\.(\d+)$/.exec(value);
+        return m&&+m[4]<resolution?+m[1]*3600+ +m[2]*60+ +m[3]+ +m[4]/resolution:NaN;
+      };
+      for(const line of lines){
+        const directive=/^\s*#(?:TIMERES|T)\s+(\d+)\s*$/i.exec(line);
+        if(directive){resolution=+directive[1];if(resolution<1||resolution>100000)throw Error("Invalid JACOSub time resolution");continue;}
+        const m=/^\s*(@\d+|\d+:\d{2}:\d{2}\.\d+)\s+(@\d+|\d+:\d{2}:\d{2}\.\d+)\s+(.*)$/.exec(line);
+        if(m)add(time(m[1]),time(m[2]),m[3].replace(/^D\s+/i,"").replace(/\\[nN]/g,"\n").replace(/\{[^}]*\}/g,""));
+      }
+    }
+    rows.sort((a,b)=>a.start-b.start||a.order-b.order);
+    const cues=[];
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i];
+      if(!r.body)continue; // Empty markers still terminate the preceding cue.
+      let next=i+1;
+      while(next<rows.length&&rows[next].start<=r.start)next++;
+      const end=r.end??(rows[next]?.start??r.start+3);
+      if(end>r.start)cues.push(stamp(r.start)+" --> "+stamp(end)+"\n"+r.body);
+    }
+    if(!cues.length)throw Error("No readable "+kind+" subtitle cues");
+    return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
+  }
+
   function toWebVTT(input, filename, options={}) {
     const text = clean(input);
+    if(text.length>8*1024*1024)throw Error("Subtitle text exceeds 8 MiB");
+    const ext=String(filename||"").split(".").pop().toLowerCase();
+    if(["pjs","aqt","mpsub","rt","jss","vplayer"].includes(ext))return archiveToVTT(text,ext,options);
+    if(["sub","txt"].includes(ext)&&/^\s*FORMAT\s*=/im.test(text))return archiveToVTT(text,"mpsub",options);
+    if(["sub","txt"].includes(ext)&&/^\s*\d+:[0-5]\d:[0-5]\d[:=;]/m.test(text))return archiveToVTT(text,"vplayer",options);
+    if(ext==="txt"&&/^\s*-->>\s*\d+\s*$/m.test(text))return archiveToVTT(text,"aqt",options);
     if(/\.(ass|ssa)$/i.test(filename))return assToVTT(text);
     if(/\.sbv$/i.test(filename))return sbvToVTT(text);
     if(/\.lrc$/i.test(filename))return lrcToVTT(text);
     if(/\.(ttml|dfxp|xml)$/i.test(filename))return ttmlToVTT(text);
     if(/\.(sub|smi|sami|mpl|mpl2)$/i.test(filename))return legacyToVTT(text,filename,options.fps);
-    if (/\.vtt$/i.test(filename)) {
+    if (/\.(vtt|webvtt)$/i.test(filename)) {
       if (!/^WEBVTT(?:[ \t].*)?(?:\n|$)/.test(text)) throw new Error("Invalid WebVTT header");
       return text;
     }
-    if (!/\.srt$/i.test(filename)) throw new Error("Unsupported subtitle type");
+    if (!/\.(srt|utf|webvtt)$/i.test(filename)) throw new Error("Unsupported subtitle type");
     let cues = 0;
     const lines = text.split("\n").map(line => {
       const found = pattern.exec(line);

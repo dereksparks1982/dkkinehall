@@ -1676,11 +1676,11 @@
    queueMicrotask(()=>{if(current()===item&&!state.stopped){syncViz();}});
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"","MY RADIO"].filter(Boolean).join(" · ");
-   radioName.textContent=p.channel||item.name;radioTitle.textContent=p.title||"";
+   radioName.textContent=p.channel||item.name;radioTitle.textContent=p.music?[p.music.artist,p.music.title].join(" · "):p.title||"";radioTitle.title=p.music?[p.music.album,p.music.year,p.music.source==="tags"?"Embedded music tags":"Timed track list"].filter(Boolean).join(" · "):"";
    const span=Math.max(0,p.end-p.start),elapsed=Math.max(0,Math.min(span,Date.now()/1000-p.start));radioProgress.value=span?elapsed/span:0;
    radioProgress.hidden=!!p.hardware;radioClock.textContent=p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
   }
-  const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"?item.programme:null;paintRadio(item,p);programmeOverlay.hidden=!p||state.stopped||!radioDisplay.hidden;if(!p||state.stopped)return;const name=programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+(p.kind==="radio"?" · My Radio":" · Live TV");byId("nowSource").hidden=false;};
+  const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"?item.programme:null;paintRadio(item,p);programmeOverlay.hidden=!p||state.stopped||!radioDisplay.hidden;if(!p||state.stopped)return;const name=p.kind==="radio"&&p.music?[p.music.artist,p.music.title].join(" · "):programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+(p.kind==="radio"?" · My Radio":" · Live TV");byId("nowSource").hidden=false;};
   // Never count a late tune-in, partial watch or a mere clock-based guide event.
   // Only an encoder-confirmed full programme and continuous decoded playback
   // can set watched status. Ambiguous decoder discontinuities fail closed.
@@ -10598,7 +10598,7 @@
         }catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,music:radio?p?.music||null:null,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
     };
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
   }

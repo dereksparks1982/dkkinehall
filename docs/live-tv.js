@@ -301,7 +301,7 @@ function render(){
   identity.append(art,name,star);
   if(!row.radio){identity.addEventListener("click",e=>{if(!e.target.closest("button")&&e.detail<=1)void play(row,true);});identity.addEventListener("dblclick",e=>{if(!e.target.closest("button"))void play(row,false);});}
   const {current,next}=guideInfo(row);
-  const info=el("div","dk-live-programs");if(row.guidePending)info.append(el("strong","dk-live-muted","Checking local media…"));else if(row.offAir)info.append(el("strong","dk-live-muted","Off Air — no matching media"));else if(row.radio){const label=el("strong","dk-radio-now",current?.title||"On Air");label.title=current?.title||"On Air";info.append(label);}else info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
+  const info=el("div","dk-live-programs");if(row.guidePending)info.append(el("strong","dk-live-muted","Checking local media…"));else if(row.offAir)info.append(el("strong","dk-live-muted","Off Air — no matching media"));else if(row.radio){const song=row.programme?.music,nowTitle=song?[song.artist,song.title].join(" · "):current?.title||"On Air";const label=el("strong","dk-radio-now",nowTitle);label.title=nowTitle;info.append(label);}else info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
   const watch=button(row.guidePending?"Checking media…":row.offAir?"Off Air":row.radio?"Listen Live":"Watch Live","Смотреть",()=>void play(row,!row.radio),"dk-live-small dk-live-watch");watch.disabled=!!(row.offAir||row.guidePending);
   const actions=el("div","dk-live-card-actions");actions.append(watch,button("Schedule","Расписание",()=>showSchedule(row)));if(row.radio&&radioWiki(row))actions.append(button("Station Wiki","Station Wiki",()=>openRadioWiki(row)));
   if(!row.radio){const record=button("Record","Запись",()=>showRecord(row));record.disabled=row.kind!=="url";actions.append(record);}
@@ -1052,7 +1052,7 @@ async function metroRadioTile(previous){
  if(!rows.length)return null;
  const fresh=rows.filter(r=>"radio:"+r.id!==previous),pool=fresh.length?fresh:rows,favorites=pool.filter(r=>window.DKCollections?.radioHas(r.id)),eligible=favorites.length&&Math.random()<.5?favorites:pool,row=eligible[Math.floor(Math.random()*eligible.length)];
  let src="",blob=null;try{const cacheKey=[row.id,row.name,row.artworkRevision||""].join(":"),cached=radioArtCache.get(cacheKey);src=cached&&Date.now()-cached.at<cached.ttl?cached.src:await bridge.virtualTV("radio-artwork",row.id);if(validRadioArt(src)){const m=/^data:(image\/(?:png|webp|svg\+xml));base64,(.+)$/.exec(src);if(m){blob=new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]});radioArtCache.set(cacheKey,{src,at:Date.now(),ttl:60000});while(radioArtCache.size>128)radioArtCache.delete(radioArtCache.keys().next().value);}}}catch(_){}
- return {key:"radio:"+row.id,selection:{radioStationId:row.id,name:row.name,radioArtwork:validRadioArt(src)?src:""},blob};
+ return {key:"radio:"+row.id,selection:{radioStationId:row.id,name:row.name,music:row.programme?.music||null,radioArtwork:validRadioArt(src)?src:""},blob};
 }
 let metroTuning=false;
 const metroRadioAutoplayKey="dk-kinehall.radio.home-autoplay.v1";

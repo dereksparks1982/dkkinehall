@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.215.0  
+**Current version:** 1.216.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -136,3 +136,8 @@ The existing window silhouette with a DK monogram is generated from one master, 
 ### 1.215.0 · Purple identity and Player toolbar repair
 
 Default top: Windows, Picture, Audio, More. Default bottom: Up Next, Library, Open Files, Record. Guide stays conditional. Existing customised orders and per-button appearances remain profile-local; old untouched defaults migrate. One pointer gesture handles mouse, pen and touch, with a visible insertion target and durable drop commit. Windows uses purple, Picture teal, Audio rust, More charcoal, Up Next green, Library blue, Open Files burnt orange and Record red. Gold Metro accents and the standard calendar launcher artwork change to purple; holiday colours and launcher identity are preserved. No Home tile arrangement changes. Installed mouse/touch and launcher validation still required.
+
+
+### 1.216.0 · DK MusicID phase 1
+
+My Radio uses locally embedded song title/artist tags and optional timestamped `.musicid.json` files beside long recordings. Song data appears on the Player, Radio cards and existing live tile captions. Unidentified gaps retain the station recording title. No microphone, network recognition service or extra audio decoder is used. Acoustic fingerprint matching and automatic broadcast analysis are still planned. See [MusicID roadmap](docs/MUSICID_ROADMAP.md).

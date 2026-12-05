@@ -10,6 +10,32 @@ const {randomBytes}=require("node:crypto");
 const {EventEmitter}=require("node:events");
 const CHANNEL_LIMIT=1024,CLIENT_LIMIT=4;
 const RADIO_GROUPS=[["GTA Vice City",150,["Wildstyle","Flash FM","Fever 105","V-Rock","Radio Espantoso","Emotion 98.3","Wave 103","K-Chat","VCPR","Custom Radio"]],["GTA V",400,["Los Santos Rock Radio","Non-Stop-Pop FM","Radio Los Santos","Channel X","Rebel Radio","Soulwax FM","East Los FM","West Coast Classics","Blue Ark","Worldwide FM","FlyLo FM","The Lowdown 91.1","Radio Mirror Park","Space 103.2","Vinewood Boulevard Radio","WCTR","Blaine County Radio","The Lab","blonded Los Santos 97.8 FM","Los Santos Underground Radio","iFruit Radio","Still Slipping Los Santos","Kult FM","The Music Locker Radio","MOTOMAMI Los Santos","Media Player","Self Radio"]]];
+// MusicID: local metadata and timestamped track lists; no external requests.
+function musicText(value){return typeof value==="string"?value.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,180):"";}
+function musicTags(tags,seconds){
+ if(!tags||typeof tags!=="object"||!Number.isFinite(seconds)||seconds<=0||seconds>1200)return null;
+ const t=Object.fromEntries(Object.entries(tags).map(([k,v])=>[k.toLowerCase(),v]));
+ const title=musicText(t.title),artist=musicText(t.artist);
+ if(!title||!artist)return null;
+ return {title,artist,album:musicText(t.album),year:/^\d{4}/.exec(String(t.date||t.year||""))?.[0]||"",source:"tags"};
+}
+function musicTrackSheet(raw){
+ if(!raw||raw.version!==1||!Array.isArray(raw.tracks)||raw.tracks.length>2000)return [];
+ const tracks=[];
+ for(const t of raw.tracks){
+  if(!t||typeof t.start!=="number"||typeof t.end!=="number"||!Number.isFinite(t.start)||!Number.isFinite(t.end)||t.start<0||t.end<=t.start||t.end>86400)return [];
+  const title=musicText(t.title),artist=musicText(t.artist);
+  if(!title||!artist)return [];
+  tracks.push({start:t.start,end:t.end,title,artist,album:musicText(t.album),year:/^\d{4}$/.test(String(t.year||""))?String(t.year):"",source:"track-sheet"});
+ }
+ tracks.sort((a,b)=>a.start-b.start);
+ return tracks.some((t,i)=>i&&tracks[i-1].end>t.start)?[]:tracks;
+}
+function musicAt(tracks,tags,offset,span){
+ if(!Number.isFinite(offset)||offset<0||offset>=span)return null;
+ if(tracks.length){const t=tracks.find(t=>t.start<=offset&&offset<t.end&&t.end<=span+1);return t?{...t,end:Math.min(t.end,span)}:null;}
+ return tags&&span<=1200?{...tags,start:0,end:span}:null;
+}
 const STATION_AUDIO=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac)$/i;
 const STATION_MEDIA=/\.(?:mp3|flac|m4a|aac|ogg|opus|wav|wma|aiff|aif|alac|mp4|mkv|webm|avi|mov|mpeg|mpg|m4v)$/i;
 // Keep partial downloader/encoder outputs out of radio rotations.
@@ -472,7 +498,7 @@ class VirtualTV{
   this.hardwareRadio=new Map();this.hardwareClient=null;this.statusPending=new Map();this.radioRevision=0;this.radioFingerprint="";this.radioMonitorTimer=null;this.radioMonitorBusy=false;
   this.radioReceiptFile=path.join(this.base,"radio-parent-imports-v1.json");this.radioReceipts=new Map();
   try{const st=fs.statSync(this.radioReceiptFile);if(st.size<16*1024*1024){const rows=JSON.parse(fs.readFileSync(this.radioReceiptFile,"utf8"));if(Array.isArray(rows))this.radioReceipts=new Map(rows.filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string").slice(0,20000));}}catch(_){}
-  this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;this.durationDirty=false;this.durationSaveTimer=null;
+  this.musicSheets=new Map();this.radioProbeRetry=new Map();this.probeQueue=[];this.probeQueued=new Set();this.probeActive=0;this.closed=false;this.durationDirty=false;this.durationSaveTimer=null;
   try{const data=JSON.parse(fs.readFileSync(this.file,"utf8"));if(Array.isArray(data))this.channels=data.filter(c=>c&&/^[a-f0-9]{16}$/.test(c.id)&&typeof c.name==="string").slice(0,CHANNEL_LIMIT);}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.durationFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.durations=data;}catch(_){}
   try{const data=JSON.parse(fs.readFileSync(this.scheduleFile,"utf8"));if(data&&typeof data==="object"&&!Array.isArray(data))this.schedules=data;}catch(_){}
@@ -818,28 +844,33 @@ class VirtualTV{
  }
  duration(item){
   const existing=this.durations[item.path];
-  if(existing&&existing.mtime===item.mtime&&existing.seconds>0)return {seconds:existing.seconds,estimated:false};
+  const valid=existing&&existing.mtime===item.mtime&&existing.seconds>0;
+  const needsMusic=item.kind==="radio"&&(!valid||!Object.hasOwn(existing,"music"));
+  if(valid&&!needsMusic)return {seconds:existing.seconds,estimated:false};
   // Never spawnSync from Electron's main process: repeated 1200ms probes
   // made live tuning and EPG refresh block for many seconds.
-  if(!this.closed&&!this.probeQueued.has(item.path)&&this.probeQueue.length<128){
+  if(!this.closed&&!this.probeQueued.has(item.path)&&this.probeQueue.length<128&&(!needsMusic||(this.radioProbeRetry.get(item.path)||0)<=Date.now())){
    this.probeQueued.add(item.path);this.probeQueue.push(item);this.pumpProbes();
   }
-  return {seconds:item.kind==="movie"?7200:1800,estimated:true};
+  return valid?{seconds:existing.seconds,estimated:false}:{seconds:item.kind==="movie"?7200:1800,estimated:true};
  }
  pumpProbes(){
   while(!this.closed&&this.probeActive<2&&this.probeQueue.length){
    const item=this.probeQueue.shift(),probe=this.executable("ffprobe");
    if(!probe){this.probeQueued.delete(item.path);return;}
    this.probeActive++;
-   execFile(probe,["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path],
+   const radio=item.kind==="radio",args=radio?["-v","error","-show_entries","format=duration:format_tags=title,artist,album,date,year","-of","json","--",item.path]:["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path];
+   execFile(probe,args,
     {encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(error,stdout)=>{
       if(!this.closed&&!error){
-       const seconds=Math.ceil(Number(String(stdout||"").trim()));
-       if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600&&this.durations[item.path]?.mtime!==item.mtime){
-        this.durations[item.path]={mtime:item.mtime,seconds};
+       let format=null;try{if(radio)format=JSON.parse(stdout||"{}").format;}catch(_){}
+       const seconds=Math.ceil(Number(radio?format?.duration:String(stdout||"").trim()));
+       if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600&&(radio||this.durations[item.path]?.mtime!==item.mtime)){
+        this.durations[item.path]={mtime:item.mtime,seconds,...(radio?{music:musicTags(format?.tags,seconds)}:{})};
         this.queueDurationSave();
        }
       }
+      if(radio){const d=this.durations[item.path];if(!d||d.mtime!==item.mtime||!Object.hasOwn(d,"music")){this.radioProbeRetry.set(item.path,Date.now()+60000);while(this.radioProbeRetry.size>4096)this.radioProbeRetry.delete(this.radioProbeRetry.keys().next().value);}else this.radioProbeRetry.delete(item.path);}
       this.probeQueued.delete(item.path);this.probeActive--;this.pumpProbes();
     });
   }
@@ -889,8 +920,22 @@ class VirtualTV{
   }).finally(()=>{this.listening=null;});
   return this.listening;
  }
- programme(channel,point){return point?{channel:channel.name,network:channel.network||"",number:String(channel.number),audioOnly:!!point.audioOnly,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated}:null;}
- currentProgramme(token){const session=[...this.fastSessions.values()].find(s=>[...s.subscribers.values()].some(x=>x.token===token));const clients=[...this.clients].filter(c=>c.token===(session?.producerToken||token)&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,completed:c.completed||null}:null;}
+ musicAtPoint(point,offset){
+  if(!point||point.kind!=="radio"||point.estimated)return null;
+  const file=point.path+".musicid.json";let tracks=[];
+  try{
+   const st=fs.lstatSync(file);
+   if(st.isFile()&&!st.isSymbolicLink()&&st.size<=512*1024){
+    const old=this.musicSheets.get(file);
+    if(old&&old.mtime===st.mtimeMs&&old.size===st.size)tracks=old.tracks;
+    else {tracks=musicTrackSheet(JSON.parse(fs.readFileSync(file,"utf8")));this.musicSheets.set(file,{mtime:st.mtimeMs,size:st.size,tracks});while(this.musicSheets.size>512)this.musicSheets.delete(this.musicSheets.keys().next().value);}
+   }
+  }catch(_){}
+  const d=this.durations[point.path],tags=d?.mtime===point.mtime?d.music:null;
+  return musicAt(tracks,tags,offset,point.end-point.start);
+ }
+ programme(channel,point){return point?{channel:channel.name,network:channel.network||"",number:String(channel.number),audioOnly:!!point.audioOnly,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated,...(point.kind==="radio"?{music:this.musicAtPoint(point,point.offset)}:{})}:null;}
+ currentProgramme(token){const session=[...this.fastSessions.values()].find(s=>[...s.subscribers.values()].some(x=>x.token===token));const clients=[...this.clients].filter(c=>c.token===(session?.producerToken||token)&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,...(c.radioPoint?{music:this.musicAtPoint(c.radioPoint,Math.max(0,c.radioPoint.offset+(Date.now()-c.radioStarted)/1000))}:{}),completed:c.completed||null}:null;}
  async tuningRow(channel){
   const scope=channel.kind==="radio"?"radio":"tv",port=await this.ensureServer(),now=Math.floor(Date.now()/1000);
   const catalog=scope==="radio"?[]:await this.catalogAsync(),{pools,plans}=this.tuneSchedule(catalog,now,scope,channel),items=pools.get(channel.id)||[];
@@ -1102,7 +1147,7 @@ class VirtualTV{
    child.stderr.on("data",value=>{stderr=(stderr+value).slice(-1600);});
    child.stdout.on("data",buf=>{
     if(client.stopped||res.destroyed)return;
-    if(!produced)client.programme={...this.programme(channel,point),offsetAtStart:point.offset,instance:randomBytes(8).toString("hex")};
+    if(!produced){client.programme={...this.programme(channel,point),offsetAtStart:point.offset,instance:randomBytes(8).toString("hex")};client.radioPoint=point.kind==="radio"?point:null;client.radioStarted=Date.now();}
     produced=true;clearTimeout(startup);
      if(!startedOutput){startedOutput=true;
      res.writeHead(200,{"Content-Type":audioFast?"audio/webm":fast?"video/webm":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});
@@ -1129,4 +1174,4 @@ class VirtualTV{
   this.clients.clear();this.server?.close();this.server=null;
  }
 }
-module.exports={radioPlan,VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile,LiveWebMJoiner,clusterKeyframe};
+module.exports={musicTags,musicTrackSheet,musicAt,radioPlan,VirtualTV,findItem,guide,programmeKey,planSchedules,scheduledPoint,scheduledGuide,presetMatches,holidays,PRESET_CHANNELS,matchRadioStation,readyRadioFile,LiveWebMJoiner,clusterKeyframe};

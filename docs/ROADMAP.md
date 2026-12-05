@@ -1,3 +1,7 @@
+# DK Media Window 1.207.0 — T03 control density framework
+
+Profile-local Automatic/Desktop/Tablet/Large preferences; shared density tokens; two consecutive native posture readings before changing effective mode; touch fallback, periodic and focus refresh, live storage propagation, Appearance selector. No playback restart or Home layout change. Surface-specific styles follow in T04–T06. Source decision tests and JS syntax checks passed; installed hardware acceptance pending. No local update.
+
 # DK Media Window 1.206.0 — T02 native posture bridge
 
 Read-only Linux switch state via bounded Python helper, Surface Pro cover attachment evidence, unknown fallback, allowlisted IPC for existing library/player windows, shared 2-second cache and subprocess timeout. No root or permission changes; no raw input events, filenames or serial numbers sent to renderer. No automatic UI switching until T03. Helper self-test added but not executed here; JS syntax checked. No local update.

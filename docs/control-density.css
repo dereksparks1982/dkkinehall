@@ -1,0 +1,7 @@
+/* Density tokens, scoped to installed application. Desktop appearance unchanged. */
+html.dk-standalone[data-dk-control-density="tablet"]{--dk-touch-target:44px;--dk-touch-font:16px;--dk-touch-gap:6px}
+html.dk-standalone[data-dk-control-density="large"]{--dk-touch-target:56px;--dk-touch-font:18px;--dk-touch-gap:8px}
+.dk-control-density-settings{display:grid;gap:5px;min-width:0;margin:8px 0}
+.dk-control-density-settings label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.dk-control-density-settings select{max-width:100%}
+.dk-control-density-settings small{color:inherit;opacity:.85}

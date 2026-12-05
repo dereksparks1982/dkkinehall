@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.226.0";
+const VERSION="1.227.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1625,7 +1625,7 @@ function stopTVBackground(){for(const c of tvBackground)c.abort();tvBackground.c
 const tvChecks=new Map(),tvCheckPending=new Map();let checksLoaded=false,checksTimer=null;
 function loadChecks(){if(checksLoaded)return;checksLoaded=true;const rows=tvRead("availability.json",[]);if(Array.isArray(rows))for(const [key,v] of rows){if(typeof key==="string"&&v&&Number.isFinite(v.at)&&Date.now()-v.at<7*86400000)tvChecks.set(key,v);}}
 function rememberCheck(url,state){
- loadChecks();const k=tvHash(url);tvChecks.delete(k);tvChecks.set(k,{state,at:Date.now()});while(tvChecks.size>12000)tvChecks.delete(tvChecks.keys().next().value);
+ loadChecks();const k=tvHash(url);tvChecks.delete(k);tvChecks.set(k,{state,at:Date.now()});while(tvChecks.size>30000)tvChecks.delete(tvChecks.keys().next().value);
  clearTimeout(checksTimer);checksTimer=setTimeout(()=>{try{tvWrite("availability.json",[...tvChecks]);}catch(_){}},1500);return tvChecks.get(k);
 }
 async function checkTV(value,force=false){

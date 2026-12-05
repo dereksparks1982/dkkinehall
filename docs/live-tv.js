@@ -1073,7 +1073,7 @@ function init(){
  guidePager=el("div","dk-guide-pager");const turnPage=delta=>{guidePage=Math.max(0,guidePage+delta);guideSelected=null;const old=grid.querySelector(".dk-classic-rows");if(old)old.scrollTop=0;grid.scrollTop=0;render();if(tvActive())void autoGuide();};
  guidePager.append(button("◀ Previous","Previous",()=>turnPage(-1)),el("span",""),button("Next ▶","Next",()=>turnPage(1)));guideCoverage=el("span","dk-live-muted dk-guide-coverage");
  const allChannels=button("All Channels","All Channels",()=>{clearWork();showAll();}),recentChannels=button("Recent Channels","Recent Channels",()=>{clearWork();mode="recent";render();});tiles.prepend(allChannels,recentChannels);for(const [b,id] of [[allChannels,"all"],[recentChannels,"recent"]])b.classList.add("dk-live-tile","dk-live-"+id);
- tvSettings=el("dialog","dk-radio-settings dk-tv-settings");const settingsHead=el("div","dk-radio-settings-head");settingsHead.append(el("h2","","TV Settings"),button("Close","Close",()=>tvSettings.close()));const actions=el("div","dk-tv-settings-actions");actions.append(button("Import TV Guide","Import TV Guide",()=>{tvSettings.close();importGuide();}),button("Refresh Channels","Refresh Channels",()=>{tvSettings.close();refreshChannels();}),button("Refresh Guide","Refresh Guide",()=>{if(mode==="virtual"||mode==="radio")void loadVirtual();else if(mode==="all"){void loadVirtual();void autoGuide(true);}else void autoGuide(true);}),cat,lang,availabilityLabel,guideSource,guideCoverage);tvSettings.append(settingsHead,actions);document.body.append(tvSettings);guideBar.append(heading,gridChoice,cardsChoice,listChoice,guidePager);
+ tvSettings=el("dialog","dk-radio-settings dk-tv-settings");const settingsHead=el("div","dk-radio-settings-head");settingsHead.append(el("h2","","TV Settings"),button("Close","Close",()=>tvSettings.close()));const actions=el("div","dk-tv-settings-actions");actions.append(button("Import TV Guide","Import TV Guide",()=>{tvSettings.close();importGuide();}),button("Refresh Channels","Refresh Channels",()=>{tvSettings.close();refreshChannels();}),button("Channel Scanner","Channel Scanner",()=>{tvSettings.close();openChannelScanner();}),button("Refresh Guide","Refresh Guide",()=>{if(mode==="virtual"||mode==="radio")void loadVirtual();else if(mode==="all"){void loadVirtual();void autoGuide(true);}else void autoGuide(true);}),cat,lang,availabilityLabel,guideSource,guideCoverage);tvSettings.append(settingsHead,actions);document.body.append(tvSettings);guideBar.append(heading,gridChoice,cardsChoice,listChoice,guidePager);
  const searchRow=el("div","dk-live-page-search");radioSettingsButton=button("⚙ Radio Settings","Radio Settings",openRadioSettings,"dk-radio-settings-button");radioSettingsButton.hidden=true;tvSettingsButton=button("TV Settings","TV Settings",openTVSettings,"dk-radio-settings-button");tvManageButton=button("Manage My TV","Manage My TV",()=>{if(!tvManagement)showVirtual(false);paintVirtualList();if(tvManagement&&!tvManagement.open)tvManagement.showModal();},"dk-radio-settings-button");tvManageButton.hidden=true;searchRow.append(search,tvManageButton,tvSettingsButton,radioSettingsButton);grid=el("div","dk-live-grid");
  guideVideoBar=el("section","dk-guide-video-bar");guideVideoBar.hidden=true;guideVideoSlot=el("div","dk-guide-video-slot");guideVideoSlot.append(el("span","","LIVE TV"));const info=el("div","dk-guide-video-info");guideVideoTitle=el("strong","","Live TV");guideVideoStatus=el("span","dk-guide-video-status","Choose a channel to watch while browsing the guide.");const actionsMini=el("div","dk-guide-video-actions");guideVideoFull=button("Full Player","Full Player",()=>{guideVideoBoundsKey="";void bridge.showPlayer?.();});guideVideoFull.disabled=true;guideVideoStop=button("Stop","Stop",()=>void bridge.metroStopPlaying?.().then(()=>refreshStationStatus()));guideVideoStop.disabled=true;guideVideoLocate=button("Find playing channel","Find playing channel",centerTuned);guideVideoLocate.disabled=true;guideVideoOnDemand=button("On demand","On demand",()=>void bridge.metroOnDemand?.());guideVideoOnDemand.disabled=true;actionsMini.append(guideVideoFull,guideVideoOnDemand,guideVideoStop,guideVideoLocate);info.append(guideVideoTitle,guideVideoStatus,actionsMini);guideVideoBar.append(guideVideoSlot,info);radioMini=el("section","dk-radio-mini");radioMini.hidden=true;radioMini.setAttribute("aria-label","Radio now playing");radioMiniArt=el("div","dk-radio-mini-art");const radioMiniInfo=el("div","dk-radio-mini-info");radioMiniName=el("strong","","Radio");radioMiniSong=el("span","","");radioMiniInfo.append(radioMiniName,radioMiniSong);
  radioMiniOpen=button("Full Player","Full Player",()=>void bridge.showPlayer?.().catch(()=>{}),"dk-radio-mini-action");
@@ -1158,6 +1158,79 @@ async function metroTVRows(){
   const seen=new Set();metroTVCache=rows.filter(r=>r.value&&r.name&&!seen.has(r.kind+":"+r.value)&&seen.add(r.kind+":"+r.value));metroTVAt=Date.now();return metroTVCache;
  })().finally(()=>{metroTVPending=null;});return metroTVPending;
 }
+// Low-priority whole-catalogue reachability scan. Actual decoded playback
+// remains a separate signal; HTTP success is never labelled "working".
+const healthKey="dk-media-window.iptv.health.v1";
+const healthStates=["working","reachable","offline","denied","unknown"];
+const freshHealth=()=>({enabled:false,status:"idle",cursor:0,signature:"",total:0,counts:Object.fromEntries(healthStates.map(k=>[k,0])),completed:0,force:false});
+const savedHealth=read(healthKey,null);
+let health={...freshHealth(),...(savedHealth&&typeof savedHealth==="object"?savedHealth:{})};
+health.counts={...freshHealth().counts,...health.counts};
+if(!["idle","running","paused","complete","stopped"].includes(health.status))health.status="idle";
+let healthBusy=false,healthEpoch=0,healthDialog=null,healthText=null,healthProgress=null,healthButtons=null,healthReason="",healthPool=[],healthPoolAt=0;
+function persistHealth(){write(healthKey,health);}
+function healthCatalogue(){
+ const map=new Map();
+ for(const c of [...recent,...saved,...imported,...builtinRows.us,...builtinRows.state,...builtinRows.free,...builtinRows.worldwide,...directory]){
+  const url=validURL(c.url);if(!url||c.radio||c.offAir||c.kind==="virtual"||c.kind==="atsc")continue;
+  if(!map.has(url))map.set(url,{url,name:c.name||"Live TV"});
+ }
+ return [...map.values()].sort((a,b)=>a.url<b.url?-1:a.url>b.url?1:0);
+}
+function healthSignature(pool){let h=2166136261;for(const {url} of pool){for(let i=0;i<url.length;i++)h=Math.imul(h^url.charCodeAt(i),16777619);h=Math.imul(h^10,16777619);}return pool.length+":"+(h>>>0);}
+function paintHealth(){
+ if(!healthDialog?.open)return;
+ const n=health.counts;healthText.textContent=[health.status==="running"?(healthReason||"Scanning channels automatically"):health.status,"Checked "+health.cursor+" of "+health.total,"Played successfully: "+n.working,"Reachable, playback unverified: "+n.reachable,"Offline: "+n.offline,"Access denied: "+n.denied,"Unknown: "+n.unknown].join("\n");
+ healthProgress.max=Math.max(1,health.total);healthProgress.value=Math.min(health.cursor,health.total);
+ healthButtons.start.disabled=health.status==="running";healthButtons.pause.disabled=health.status!=="running";healthButtons.stop.disabled=!["running","paused"].includes(health.status);
+}
+function setHealth(action){
+ healthEpoch++;healthReason="";
+ if(action==="start"){health.enabled=true;health.status="running";}
+ if(action==="pause"){health.enabled=false;health.status="paused";}
+ if(action==="stop"){health.enabled=false;health.status="stopped";}
+ if(action==="rescan"){health={...freshHealth(),enabled:true,status:"running",force:true};healthPoolAt=0;}
+ persistHealth();paintHealth();
+}
+function openChannelScanner(){
+ if(!healthDialog){
+  const dlg=el("dialog","dk-radio-settings dk-tv-settings");healthDialog=dlg;
+  const head=el("div","dk-radio-settings-head");head.append(el("h2","","Worldwide Channel Scanner"),button("Close","Close",()=>dlg.close()));
+  healthText=el("p","");healthText.style.whiteSpace="pre-line";healthProgress=el("progress","");healthProgress.style.width="100%";
+  const buttons=el("div","dk-tv-settings-actions");healthButtons={start:button("Start / Resume","Start / Resume",()=>setHealth("start")),pause:button("Pause","Pause",()=>setHealth("pause")),stop:button("Stop","Stop",()=>setHealth("stop")),rescan:button("Rescan All","Rescan All",()=>setHealth("rescan"))};
+  buttons.append(...Object.values(healthButtons));
+  dlg.append(head,el("p","","Checks all loaded internet TV sources one at a time, resumes after restart and pauses during main playback. A reachable stream is not necessarily playable. Start enables daily repeat scans; Pause or Stop disables them."),healthProgress,healthText,buttons);document.body.append(dlg);
+ }
+ if(!healthDialog.open)healthDialog.showModal();paintHealth();
+}
+async function healthTick(){
+ if(healthBusy||!health.enabled||document.hidden)return;
+ if(health.status==="complete"){if(Date.now()-health.completed<86400000)return;health={...freshHealth(),enabled:true,status:"running"};healthPoolAt=0;}
+ if(health.status!=="running")return;
+ healthBusy=true;const epoch=healthEpoch;
+ try{
+  if(checking>=2){healthReason="Waiting for guide checks";return;}
+  const playing=await bridge.metroNowPlaying?.(true).catch(()=>null);
+  if(epoch!==healthEpoch)return;
+  if(playing?.playing){healthReason="Paused during main playback";return;}
+  if(!healthPoolAt||Date.now()-healthPoolAt>120000){
+   await warmMetroSources();if(epoch!==healthEpoch)return;
+   if(!builtinRows.worldwide.length){healthReason="Waiting for worldwide catalogue";healthPoolAt=0;return;}
+   healthPool=healthCatalogue();healthPoolAt=Date.now();const signature=healthSignature(healthPool);
+   if(health.signature!==signature){health={...freshHealth(),enabled:true,status:"running",signature,total:healthPool.length,force:health.force};persistHealth();}
+  }
+  const row=healthPool[health.cursor];
+  if(!row){health.status="complete";health.completed=Date.now();health.force=false;persistHealth();return;}
+  healthReason="Checking "+row.name;paintHealth();
+  const result=await bridge.liveTvCheck(row.url,health.force);
+  if(epoch!==healthEpoch)return;
+  const state=healthStates.includes(result?.state)?result.state:"unknown";
+  health.counts[state]=(Number(health.counts[state])||0)+1;health.cursor++;health.total=healthPool.length;persistHealth();
+  checks.set(row.url,{...result,state,at:result?.at||Date.now()});while(checks.size>30000)checks.delete(checks.keys().next().value);
+ }catch(_){healthReason="Waiting for library connection";}finally{healthBusy=false;paintHealth();}
+}
+const healthTimer=setInterval(()=>void healthTick(),2500);
+window.addEventListener("pagehide",()=>clearInterval(healthTimer),{once:true});
 async function nextMetroTV(previous){
  const rows=await metroTVRows(),now=Date.now(),available=rows.filter(r=>now-(metroTVFailed.get(builtin.rotationKey(r))||0)>180000);
  if(!available.length)return null;const picked=builtin.pickRotation(available,rotationState,previous);if(!picked)return null;

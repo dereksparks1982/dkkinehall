@@ -1,3 +1,7 @@
+# DK Media Window 1.227.0 — Worldwide channel scanner
+
+1.227.0: Add TV Settings → Channel Scanner, an opt-in whole-catalogue internet TV reachability pass with Start/Resume, Pause, Stop and Rescan All. One low-priority request at a time; main playback and hidden library pause scanning. Persist cursor, catalogue fingerprint and aggregate results; repeat after 24 hours on completion while enabled. Use existing safe network checker and disk cache; expand cache to 30,000 entries. Distinguish successful actual playback from reachable, offline, access denied and unknown. No deep decoder validation or external checker code included yet; no channels deleted or permanently excluded. Syntax and catalogue fingerprint fixture passed; installed scan and playback acceptance pending.
+
 # DK Media Window 1.226.0 — Collection and series transport
 
 1.226.0: Previous/Next player transport and context-menu actions navigate the recognized movie collection or TV series, independently of the queue. Automatic franchise membership is preferred over unrelated manual collections, with provider collection name preferred when available; custom collection ordering is respected. Duplicate movie editions collapse to the preferred available copy; unavailable/hidden files are excluded. TV episodes follow season/episode order. Boundaries disable transport buttons, and unrelated standalone files retain queue controls. Source syntax and movie/TV sequence fixtures passed; installed playback acceptance pending.

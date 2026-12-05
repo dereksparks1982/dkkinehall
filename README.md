@@ -7,7 +7,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.256.0  
+**Current version:** 1.257.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -332,3 +332,7 @@ Live TV and Radio navigation hotfix: remove the obsolete gridChoice.dataset assi
 ### 1.256.0 · Direct Radio Guide navigation
 
 Retain the 1.255.0 guide initialization fix. Home and sidebar Radio tiles open the Radio Guide before waiting for the native preview release, including the first touch. Preserve the Home autoplay preference and selected station handoff; wait for preview release before playback, and avoid tuning after the guide is closed or replaced. Favourite and arrow targets retain their separate actions. The existing local updater no longer attempts Git version tag publication. No new layout, controls or codec changes. Installed navigation acceptance pending.
+
+### 1.257.0 · VLC advanced text subtitle appearance
+
+Extend existing text subtitle settings with weight, italic/upright, underline, horizontal placement, more text/background colours, and a thicker outline. Use bounded CSS values; vertical and horizontal placement retain independent original cue geometry and can be restored separately. Existing bitmap and libass-burned captions retain source styling. Synchronize desktop host version. No new dependencies or unrelated layout changes. Source and isolated style model checks passed; installed Chromium rendering, live teletext, full authored optical menus, and complete VLC parity remain outstanding.

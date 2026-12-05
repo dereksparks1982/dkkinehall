@@ -383,5 +383,50 @@
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");
   }
-  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,lrcToVTT,decodeBytes,externalExtensions,supportsFilename};
+  // User appearance overrides only ordinary WebVTT text cues. Fixed
+  // allowlists prevent arbitrary CSS injection from imported preferences.
+  const appearanceRules=Object.freeze({
+    size:["font-size",{small:"3vh",medium:"4vh",large:"5vh",huge:"6.5vh"}],
+    font:["font-family",{sans:"sans-serif",serif:"serif",mono:"monospace"}],
+    foreground:["color",{white:"#fff",yellow:"#ffef5a",cyan:"#81efff",green:"#7aff83",red:"#ff6868",blue:"#8eb8ff",black:"#000"}],
+    background:["background-color",{transparent:"transparent",light:"rgba(0,0,0,.3)",dark:"rgba(0,0,0,.6)",opaque:"rgba(0,0,0,.85)",black:"#000",white:"#fff"}],
+    edge:["text-shadow",{outline:"-1px -1px 1px #000,1px -1px 1px #000,-1px 1px 1px #000,1px 1px 1px #000",thick:"-2px -2px 1px #000,2px -2px 1px #000,-2px 2px 1px #000,2px 2px 1px #000,0 2px 1px #000,0 -2px 1px #000,2px 0 1px #000,-2px 0 1px #000",shadow:"2px 2px 3px #000",none:"none"}],
+    weight:["font-weight",{normal:"normal",bold:"bold"}],
+    slant:["font-style",{normal:"normal",italic:"italic"}],
+    decoration:["text-decoration",{none:"none",underline:"underline"}]
+  });
+  function appearanceCSS(style={}){
+    const rules=[];
+    for(const [key,[property,values]] of Object.entries(appearanceRules)){
+      if(Object.hasOwn(values,style[key]))rules.push(property+":"+values[style[key]]+" !important");
+    }
+    return rules.length?"#media::cue{"+rules.join(";")+"}":"";
+  }
+  function cueAppearance(){
+    const verticalOriginal=new WeakMap(),horizontalOriginal=new WeakMap();
+    const set=(cue,key,value)=>{if(cue[key]!==value)cue[key]=value;};
+    return (cue,style={})=>{
+      if(!cue||!("line" in cue)||cue.vertical)return;
+      const vertical={top:[8,"start"],middle:[50,"center"],bottom:[90,"end"]};
+      if(Object.hasOwn(vertical,style.position)){
+        if(!verticalOriginal.has(cue))verticalOriginal.set(cue,{snapToLines:cue.snapToLines,line:cue.line,lineAlign:cue.lineAlign});
+        const [line,align]=vertical[style.position];set(cue,"snapToLines",false);set(cue,"line",line);set(cue,"lineAlign",align);
+      }else if(verticalOriginal.has(cue)){
+        for(const [key,value] of Object.entries(verticalOriginal.get(cue)))set(cue,key,value);
+        verticalOriginal.delete(cue);
+      }
+      const horizontal={left:[8,"line-left","left"],center:[50,"center","center"],right:[92,"line-right","right"]};
+      if("position" in cue&&"positionAlign" in cue&&"align" in cue){
+        if(Object.hasOwn(horizontal,style.horizontal)){
+          if(!horizontalOriginal.has(cue))horizontalOriginal.set(cue,{position:cue.position,positionAlign:cue.positionAlign,align:cue.align});
+          const [position,positionAlign,align]=horizontal[style.horizontal];
+          set(cue,"align",align);set(cue,"positionAlign",positionAlign);set(cue,"position",position);
+        }else if(horizontalOriginal.has(cue)){
+          for(const [key,value] of Object.entries(horizontalOriginal.get(cue)))set(cue,key,value);
+          horizontalOriginal.delete(cue);
+        }
+      }
+    };
+  }
+  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,lrcToVTT,decodeBytes,externalExtensions,supportsFilename,appearanceCSS,cueAppearance};
 });

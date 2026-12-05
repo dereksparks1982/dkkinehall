@@ -1,0 +1,11 @@
+"use strict";
+const api=require("../subtitle-text.js");
+const assert=(v,m)=>{if(!v)throw Error(m||"assertion failed")};
+const css=api.appearanceCSS({weight:"bold",slant:"italic",decoration:"underline",edge:"thick",foreground:"green",background:"opaque"});assert(css.includes("font-weight:bold")&&css.includes("font-style:italic")&&css.includes("text-decoration:underline")&&css.includes("#7aff83")&&css.includes("rgba(0,0,0,.85)"));
+assert(api.appearanceCSS({foreground:"constructor",font:"bad;display:none",weight:"default"})==="");
+const apply=api.cueAppearance(),cue={vertical:"",snapToLines:true,line:-2,lineAlign:"start",position:35,positionAlign:"auto",align:"start"};
+apply(cue,{position:"top",horizontal:"right"});assert(cue.line===8&&!cue.snapToLines&&cue.position===92&&cue.align==="right"&&cue.positionAlign==="line-right");
+apply(cue,{position:"default",horizontal:"center"});assert(cue.line===-2&&cue.snapToLines&&cue.position===50);
+apply(cue,{position:"default",horizontal:"default"});assert(cue.position===35&&cue.positionAlign==="auto"&&cue.align==="start"&&cue.lineAlign==="start");
+const v={vertical:"rl",line:3,position:20};apply(v,{position:"bottom",horizontal:"right"});assert(v.line===3&&v.position===20);
+console.log("PASS subtitle appearance and independent placement restoration");

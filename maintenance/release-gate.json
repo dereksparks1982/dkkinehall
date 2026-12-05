@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Radio guide opens before asynchronous preview cleanup; one-tap Home/sidebar radio navigation. Installed acceptance pending.",
+  "reason": "VLC advanced ordinary text subtitle appearance increment. Native live teletext, full authored optical menus and installed acceptance outstanding.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.256.0",
+  "development_version": "1.257.0",
   "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

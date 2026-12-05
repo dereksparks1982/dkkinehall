@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.222.0";
+const VERSION="1.223.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1414,6 +1414,7 @@ function serveAtsc(req,res,entry,token){
 
 async function serveNetwork(req,res){
   if((req.url||"").startsWith("/metro-preview/"))return serveMetroPreview(req,res);
+  if((req.url||"").startsWith("/iptv-compatible/"))return serveCompatibleIPTV(req,res);
   if((req.url||"").startsWith("/metro-tile/"))return serveMetroTile(req,res);
   if((req.url||"").startsWith("/voiceover/"))return serveVoiceover(req,res);
   if(serveBuffer(req,res))return;
@@ -2068,17 +2069,38 @@ function stopMetroPreview(){
  metroPreviewEpoch++;const p=metroPreview;metroPreview=null;if(!p)return;
  previewAudio(p,false);clearTimeout(p.timer);try{p.child?.kill("SIGKILL");}catch(_){}p.response?.destroy();dropTVGrant(p.grant.token);
 }
+// Use exactly the proven preview encoding profile for compatible IPTV playback.
+function iptvWebmArgs(source,preview=false){return ["-hide_banner","-loglevel","error","-nostdin","-threads","2","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",source,"-map","0:v:0","-map","0:a:0?","-c:a","libopus","-b:a","64k","-ac","2","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-b:v","450k","-g","15",...(preview?["-t","600"]:[]),"-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"];}
+function serveCompatibleIPTV(req,res){
+ const token=/^\/iptv-compatible\/([a-f0-9]{48})$/.exec(req.url||"")?.[1],entry=token&&networkGrants.get(token);
+ const fail=(code)=>{if(!res.headersSent&&!res.destroyed)res.writeHead(code,{"Cache-Control":"no-store"}).end();else if(!res.destroyed&&!res.writableEnded)res.end();};
+ if(!entry?.iptvCompatibleSource||!["GET","HEAD"].includes(req.method))return fail(404);
+ const headers={"Content-Type":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"none"};
+ if(req.method==="HEAD"){res.writeHead(200,headers);return res.end();}
+ if(entry.iptvCompatibleJob)return fail(409);
+ let child;try{child=spawn(tvDecoder(),iptvWebmArgs(entry.iptvCompatibleSource),{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){return fail(503);}
+ const job={child,response:res};entry.iptvCompatibleJob=job;
+ let started=false,closed=false;
+ const finish=()=>{if(closed)return;closed=true;clearTimeout(timer);if(entry.iptvCompatibleJob===job)entry.iptvCompatibleJob=null;try{child.kill("SIGKILL");}catch(_){}};
+ const timer=setTimeout(()=>{fail(504);finish();},20000);timer.unref?.();
+ child.stderr.resume();
+ child.stdout.once("data",chunk=>{if(closed||res.destroyed)return;started=true;clearTimeout(timer);res.writeHead(200,headers);res.write(chunk);child.stdout.pipe(res);});
+ child.once("error",()=>{fail(502);finish();});
+ child.once("close",()=>{if(!started)fail(502);else if(!res.destroyed&&!res.writableEnded)res.end();finish();});
+ res.once("close",finish);
+}
 function serveMetroPreview(req,res){
  const p=metroPreview,match=/^\/metro-preview\/([a-f0-9]{48})$/.exec(req.url||"");
  if(!p||match?.[1]!==p.token||activePage!=="library"||!["GET","HEAD"].includes(req.method)||p.child){res.writeHead(404);return res.end();}
  const headers={"Content-Type":"video/webm","Cache-Control":"no-store","Access-Control-Allow-Origin":"null","Accept-Ranges":"none"};
  if(req.method==="HEAD"){res.writeHead(200,headers);return res.end();}
- let child;try{child=spawn(tvDecoder(),["-hide_banner","-loglevel","error","-nostdin","-threads","2","-protocol_whitelist","http,tcp,crypto","-format_whitelist","hls,mpegts,mov,matroska,webm,flv,asf,aac,mp3,ac3,eac3,webvtt","-rw_timeout","12000000","-http_proxy","","-i",p.grant.src,"-map","0:v:0","-map","0:a:0?","-c:a","libopus","-b:a","64k","-ac","2","-vf","scale=480:270:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15","-c:v","libvpx","-deadline","realtime","-cpu-used","8","-lag-in-frames","0","-threads","2","-b:v","450k","-g","15","-t","600","-f","webm","-live","1","-cluster_time_limit","1000","pipe:1"],{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){res.writeHead(503);res.end();stopMetroPreview();return;}
+ let child;try{child=spawn(tvDecoder(),iptvWebmArgs(p.grant.src,true),{env:tvCodecEnv(),stdio:["ignore","pipe","pipe"],shell:false});}catch(_){res.writeHead(503);res.end();stopMetroPreview();return;}
  p.child=child;p.response=res;res.writeHead(200,headers);child.stderr.resume();child.stdout.pipe(res);child.once("error",()=>{if(metroPreview===p)stopMetroPreview();});child.once("close",()=>{if(metroPreview===p)stopMetroPreview();});res.once("close",()=>{if(metroPreview===p)stopMetroPreview();});
 }
 function dropTVGrant(token){
  endAtscRecording(token,"Channel changed or stopped");clearTVSegments(token);
  const e=networkGrants.get(token);networkGrants.delete(token);
+ if(e?.iptvCompatibleJob){e.iptvCompatibleJob.response.destroy();try{e.iptvCompatibleJob.child.kill("SIGKILL");}catch(_){}}
  if(e?.atsc)stopAtscLiveGuide(e.atsc.device);
  e?.atsc?.process?.kill("SIGTERM");e?.atsc?.response?.destroy();
  for(const client of e?.clients||[])client.destroy();
@@ -7031,6 +7053,7 @@ function install(originalWindow,originalPlayer){
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");
       const entry=networkGrants.get(grant.token);
       if(entry)entry.guideChannel={kind,value,name};
+      if(kind==="url"&&entry?.url&&!grant.radio){entry.iptvCompatibleSource=grant.src;grant.iptvCompatibleSrc="http://127.0.0.1:"+(new URL(grant.src)).port+"/iptv-compatible/"+grant.token;}
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);
       if(!installedWindow()||activePage!=="library")throw Error("Player unavailable");

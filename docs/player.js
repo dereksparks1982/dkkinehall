@@ -1959,7 +1959,7 @@
           if(media.readyState>=2)resumeStream(item);
           else {item.streamPrimed=false;if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);}
         }
-      }else if(item.autoplayRequested&&!metroPreviewPause&&(!media.paused||isIPTV(item))&&!media.seeking&&!item.networkStarting&&networkRetryTimer===null&&now-lastProgressAt>(isLiveRadio(item)?18000:25000)){
+      }else if(item.autoplayRequested&&!metroPreviewPause&&(!media.paused||isIPTV(item))&&!media.seeking&&!item.networkStarting&&networkRetryTimer===null&&now-lastProgressAt>(item.iptvCompatibleActive?45000:isLiveRadio(item)?18000:25000)){
         lastProgressAt=now;item.streamLevel=Math.min(4,(item.streamLevel||0)+1);
         if(!item.networkError)item.networkError="TV stream timed out";
         if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);
@@ -2212,6 +2212,7 @@
     item.compatPending = false;
     inspectSelectedMkv(item);
     item.requestedFormat = item.file?.dvdToken||["atsc","virtual","udp","rtp","rtsp","rtmp","rtmps","srt","rist","dash","mms","ftp","sftp","smb"].includes(item.networkTransport)?"auto":playbackSettings.format;
+    item.iptvCompatibleActive=!!(item.liveChannel&&!item.radio&&item.iptvCompatibleSrc&&item.requestedFormat==="auto");
     item.deinterlaceMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?deinterlacePreference:"off";
     item.activeDeinterlace="off";
     item.smoothingMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?smoothingPreference:"off";
@@ -2239,7 +2240,7 @@
     const cannotConvert = forcingContainer && !directFormat && !needsRemux;
     media.removeAttribute("crossorigin");
     if(item.kind==="network")media.crossOrigin="anonymous";
-    if(item.fastSrc&&!item.tvReplay){media.src=item.fastSrc;item.playbackMethod="My TV fast WebM";}else if (item.file?.dvdToken || item.kind==="network"&&(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback) || needsRemux || cannotConvert) {
+    if(item.iptvCompatibleActive&&!item.tvReplay){media.preload="auto";media.src=item.iptvCompatibleSrc;item.playbackMethod="IPTV compatible WebM";}else if(item.fastSrc&&!item.tvReplay){media.src=item.fastSrc;item.playbackMethod="My TV fast WebM";}else if (item.file?.dvdToken || item.kind==="network"&&(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback) || needsRemux || cannotConvert) {
       // Do not play an MKV under an MP4/WebM label before remuxing finishes.
       media.removeAttribute("src");
     } else {
@@ -2291,7 +2292,7 @@
       return;
     }
     if(item.kind==="network"){
-      if(item.fastSrc&&!item.tvReplay){if(autoplay)playCurrent();return;}
+      if((item.iptvCompatibleActive||item.fastSrc)&&!item.tvReplay){if(autoplay)playCurrent();return;}
       if(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback){const epoch=item.playbackEpoch;void startNetworkDecoder(item,0).then(ok=>{if(!ok&&current()===item&&item.playbackEpoch===epoch&&!state.stopped){if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);}});}
       else if(autoplay)playCurrent();
       return;
@@ -2564,7 +2565,7 @@
   const startNetworkDecoder=async(item,at)=>{
     if(item.networkStarting||current()!==item||state.stopped)return false;
     const epoch=item.playbackEpoch;
-    item.fastSrc="";item.networkStarting=true;
+    item.fastSrc="";item.iptvCompatibleActive=false;item.networkStarting=true;
     try{
       const ok=await tryNativeCodec(item,at);
       if(ok&&current()===item&&item.playbackEpoch===epoch&&media.error){item.networkError="TV stream could not be decoded";return false;}
@@ -2576,7 +2577,8 @@
     if(item.kind!=="network"||item.networkStarting||state.stopped||metroPreviewPause||!item.autoplayRequested||networkRetryTimer!==null)return false;
     if(item.networkRetries>=5){cancelBufferGate();item.streamBuffering=false;item.autoplayRequested=false;media.pause();if(codecPlayback?.isActive(item))void codecPlayback.stop();updateButtons();status(networkErrorText(item),false,true);return false;}
     const epoch=item.playbackEpoch,at=item.liveChannel&&!item.tvReplay?0:Math.max(0,Number(item.networkLastPosition)||0);
-    const native=forceNative||["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||codecPlayback?.isActive(item)||["mp4","webm"].includes(item.requestedFormat);
+    const compatibleRetry=item.iptvCompatibleActive&&item.networkRetries<1;
+    const native=!compatibleRetry&&(forceNative||item.iptvCompatibleActive||["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||codecPlayback?.isActive(item)||["mp4","webm"].includes(item.requestedFormat));
     cancelBufferGate();item.networkRetries++;if(isIPTV(item))item.networkSoftwareOnly=true;item.streamPrimed=false;item.streamBuffering=true;item.streamLevel=Math.min(5,Math.max(item.streamLevel||0,item.networkRetries-1));updateButtons();
     status(streamSay("Reconnecting to network media…","Повторное подключение к сетевому потоку…"));
     networkRetryTimer=setTimeout(async()=>{
@@ -2601,7 +2603,7 @@
         }
       }else{
         item.networkResume=at;
-        media.pause();media.crossOrigin="anonymous";media.preload="auto";media.src=item.src;media.load();
+        media.pause();media.crossOrigin="anonymous";media.preload="auto";media.src=compatibleRetry?item.iptvCompatibleSrc:item.src;media.load();
         if(isStream(item)&&primeStream(item,"reconnect"))return;
         lastProgressAt=Date.now();item.streamBuffering=false;
         const play=media.play();
@@ -3274,7 +3276,7 @@
       if(bufferGate||networkRetryTimer!==null||(!media.paused&&!media.ended)||item.networkStarting){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();status("");return;}
       item.autoplayRequested=true;item.streamPrimed=false;
       if(item.networkStarting)return;
-      if(media.error||media.ended||item.networkRetries>=5||!media.getAttribute("src")){item.networkRetries=0;item.codecAttempted=false;if(item.requestedFormat!=="original"&&codecPlayback){void startNetworkDecoder(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0)).then(ok=>{if(!ok&&current()===item&&!state.stopped&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});}else recoverNetwork(item,false);return;}
+      if(media.error||media.ended||item.networkRetries>=5||!media.getAttribute("src")){item.networkRetries=0;item.codecAttempted=false;if(item.iptvCompatibleActive){recoverNetwork(item,false);return;}if(item.requestedFormat!=="original"&&codecPlayback){void startNetworkDecoder(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0)).then(ok=>{if(!ok&&current()===item&&!state.stopped&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});}else recoverNetwork(item,false);return;}
     }
     if (media.paused || media.ended) playCurrent();
     else {resetSeamlessAudio();media.pause();}
@@ -4752,7 +4754,7 @@
     const nodes=(root,name)=>Array.from(root.getElementsByTagNameNS("*",name));
     const first=(root,name)=>nodes(root,name)[0]?.textContent?.trim()||"";
     const makeNetworkItem=(grant,name,audio)=>({kind:"network",networkToken:grant.token,networkSource:Object.freeze({networkToken:grant.token}),key:"network:"+grant.token,
-      name:String(name||"Network media").slice(0,250),audio,src:grant.src,fastSrc:grant.transport==="virtual"&&typeof grant.fastSrc==="string"?grant.fastSrc:"",networkTransport:grant.transport||"http",
+      name:String(name||"Network media").slice(0,250),audio,src:grant.src,iptvCompatibleSrc:typeof grant.iptvCompatibleSrc==="string"?grant.iptvCompatibleSrc:"",fastSrc:grant.transport==="virtual"&&typeof grant.fastSrc==="string"?grant.fastSrc:"",networkTransport:grant.transport||"http",
       embeddedSubtitles:[],embeddedAudio:[],embeddedVideo:[],chapters:[],mkvInspection:"not-mkv"});
     bridge.onLiveTvAtscError?.(payload=>{
       const item=current();
@@ -5709,7 +5711,7 @@
     try { media.currentTime = 0; } catch (_) {}
     screen.classList.add("empty", "stopped");
     cancelUserSeek();radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");
-    if(isLiveRadio(item)){item.autoplayRequested=false;item.streamBuffering=false;media.removeAttribute("src");media.load();stopViz();}
+    if(isLiveRadio(item)||item.iptvCompatibleActive){item.autoplayRequested=false;item.streamBuffering=false;media.removeAttribute("src");media.load();if(isLiveRadio(item))stopViz();}
     syncPgsOverlay();
     screen.classList.remove("audio", "ui-hidden", "cursor-hidden");
     byId("emptyTitle").textContent = "Stopped";
@@ -6011,6 +6013,7 @@
         return;
       }
       if(!item.networkError)item.networkError=code===2?"TV stream connection failed":"TV stream could not be decoded";
+      if(item.iptvCompatibleActive){if(!recoverNetwork(item,true))status(networkErrorText(item),false,true);updateButtons();return;}
       if(!codecPlayback?.isActive(item)&&!item.codecAttempted&&item.requestedFormat!=="original"&&codecPlayback&&[3,4].includes(code)){
         const epoch=item.playbackEpoch;
         void startNetworkDecoder(item,Math.max(0,Number(item.networkLastPosition)||0)).then(ok=>{

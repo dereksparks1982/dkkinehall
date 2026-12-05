@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Home caption and arrow interaction plus Discover navigation source update; installed acceptance pending.",
+  "reason": "IPTV preview-compatible player path; installed channel acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.222.0",
+  "development_version": "1.223.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

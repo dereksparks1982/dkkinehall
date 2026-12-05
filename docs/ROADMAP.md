@@ -1,3 +1,7 @@
+# DK Media Window 1.223.0 — IPTV compatible playback
+
+1.223.0: Automatic IPTV URL playback uses the same low-overhead continuous WebM encoding profile as the working Home preview (up to 480×270, 15 fps, VP8/Opus), through a dedicated token-scoped player endpoint without the preview's ten-minute duration limit. The preview retains its existing profile. One compatible-path reconnect precedes fallback to the existing native decoder; stall watchdog allows 45 seconds rather than 25 on the compatible path. Explicit playback formats, antenna, My TV and radio retain their existing paths. This is a new connection, not a transfer of the preview buffer. Source syntax and profile equivalence checked; real channel, decoder load and fullscreen acceptance pending.
+
 # DK Media Window 1.222.0 — Transparent captions, Home arrows and suggestion navigation
 
 1.222.0: Remove only the coloured caption backgrounds on Home artwork and Live TV preview tiles, retaining existing text, sizing, positions, tile colours, artwork gradients and layout. Home arrows reveal on individual mouse/pen hover, keyboard focus or explicit first touch, and dismiss on pointer leave, outside tap or window blur; touchscreen capability alone no longer forces visibility. Discover suggestion dialog adds a direct Library action, closes before navigating, and uses Play and content-appropriate Details labels. JavaScript syntax checked; installed visual and touch acceptance pending.

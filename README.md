@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.209.0  
+**Current version:** 1.210.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -91,6 +91,8 @@ The Linux posture bridge reads SW_TABLET_MODE only when permitted and identifies
 Larger Player transport hit areas, app menus, settings, dialogs, checkboxes, sliders and scrollbars; narrow transport row remains scrollable. Preserve video and existing seek/volume colours. Desktop density unchanged.
 
 TV source buttons, view selectors, programme actions, search and radio tools receive density-dependent touch targets. Keep existing guide layout, mini-player and station tuning behavior.
+
+DVR actions, categories and inspector tabs; Studio tools; library filters and Home/sidebar context menus sized for touch. Timeline geometry and media card layout preserved.
 
 ## Getting Started
 

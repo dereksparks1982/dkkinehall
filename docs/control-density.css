@@ -36,3 +36,14 @@ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-densit
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel :is(.dk-live-guidebar,.dk-classic-actions,.dk-classic-nav){gap:var(--dk-touch-gap)!important}
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-classic-rows{scrollbar-width:auto}
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .dk-radio-wheel :is(.dk-wheel-network,.dk-wheel-page,.dk-wheel-off,.dk-wheel-close){min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;touch-action:manipulation}
+
+/* T06: target actionable controls, not cards or timeline marks. */
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(#dkDvrCenter,.dk-dvr-center) :is(.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-inspector-tabs,.dk-dvr-groups,.dk-dvr-inspector) :is(button,select,input[type="search"]):not([hidden]),
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkStudio :is(.dk-studio-tabs,.dk-studio-pages,.dk-studio-projects,.dk-studio-actions,.dk-studio-clip-controls,.dk-studio-program-tools,.dk-studio-preview-track,.dk-studio-asset-row) :is(button,select):not([hidden]){
+ min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;touch-action:manipulation;box-sizing:border-box;
+}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-sidebar-tile-menu,.dk-metro-menu) :is(button,label){min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;touch-action:manipulation}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-sidebar-tile-menu,.dk-metro-menu) input[type="color"]{height:var(--dk-touch-target);min-width:var(--dk-touch-target)}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .dk-cinema-filters :is(button,select,input[type="search"]){min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;box-sizing:border-box}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-dvr-center,#dkStudio,.dk-sidebar-tile-menu,.dk-metro-menu){scrollbar-width:auto}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-dvr-toolbar,.dk-dvr-controls,.dk-studio-actions,.dk-studio-clip-controls){gap:var(--dk-touch-gap)}

@@ -1,3 +1,7 @@
+# DK Media Window 1.210.0 — T06 DVR, Studio and library menu touch sizing
+
+DVR actions, categories and inspector tabs; Studio tools; library filters and Home/sidebar context menus sized for touch. Timeline geometry and media card layout preserved. Source stylesheet and integration checks; installed visual acceptance pending. No local update.
+
 # DK Media Window 1.209.0 — T05 TV and Radio touch sizing
 
 TV source buttons, view selectors, programme actions, search and radio tools receive density-dependent touch targets. Keep existing guide layout, mini-player and station tuning behavior. Source stylesheet and integration checks; installed visual acceptance pending. No local update.

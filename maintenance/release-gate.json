@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "DVD first-play, menu resume, hover highlight and reported angle handoff. Native worker and physical disc acceptance pending; continuous disc playback remains incomplete.",
+  "reason": "Correct Blu-ray angle indexing; expose bounded native authored chapter times for ISO/drive. Installed and physical-disc acceptance pending; full optical menu VM remains incomplete.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.261.0",
+  "development_version": "1.262.0",
   "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

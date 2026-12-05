@@ -26,7 +26,8 @@ function inputArgs(source){
   const {playlist,chapter,angle}=validate(source.playlist,source.chapter??1,source.angle??1);
   return ["-protocol_whitelist","bluray,file",
     ...(playlist>=0?["-playlist",String(playlist)]:[]),
-    ...(angle>1?["-angle",String(angle)]:[]),
+    // UI angles are one-based; FFmpeg passes the zero-based index to libbluray.
+    ...(angle>1?["-angle",String(angle-1)]:[]),
     ...(chapter>1?["-chapter",String(chapter)]:[]),
     "-f","mpegts"];
 }

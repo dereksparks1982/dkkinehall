@@ -1591,6 +1591,84 @@ async function showPersonProfile(row,scope,credit){
  }
  void load();
 }
+
+function localCreditRole(type){
+ const t=String(type||"").toLowerCase();
+ return ["actor","gueststar","voiceactor"].includes(t)?"cast":t==="director"?"director":t==="writer"?"writer":["producer","executiveproducer"].includes(t)?"producer":"crew";
+}
+function localCreditNames(details){
+ const records=[],seen=new Set();
+ const add=(name,type,id="",role="")=>{
+  if(typeof name!=="string"||!name.trim())return;name=name.trim();type=String(type||"Unknown");id=typeof id==="string"&&/^[a-f0-9]{32}$/i.test(id)?id.toLowerCase():"";
+  const key=JSON.stringify([seriesKey(name),type,id,role]);if(seen.has(key))return;seen.add(key);records.push({name,type,id,role:typeof role==="string"?role:""});
+ };
+ for(const p of Array.isArray(details?.people)?details.people:[])if(p)add(p.name,p.type,p.id,p.role);
+ for(const [field,type] of [["cast","Actor"],["directors","Director"],["writers","Writer"],["producers","Producer"]]){
+  for(const name of Array.isArray(details?.[field])?details[field]:[]){
+   if(typeof name!=="string"||records.some(p=>seriesKey(p.name)===seriesKey(name)&&localCreditRole(p.type)===localCreditRole(type)))continue;add(name,type);
+  }
+ }
+ return records;
+}
+function addLocalCredits(index,row,scope,details){
+ const titleKey=scope==="series"?"series:"+seriesIdentity(row):row.kind==="movie"?"movie:"+preferredId(row.id):"episode:"+row.id;
+ const kind=scope==="series"?"series":row.kind==="movie"?"movie":"episode";
+ for(const p of localCreditNames(details)){
+  const key=p.id?"id:"+p.id:"name:"+seriesKey(p.name);
+  let entry=index.get(key);if(!entry){entry={key,name:p.name,id:p.id,titles:new Map(),sample:null};index.set(key,entry);}
+  const role=localCreditRole(p.type);let credit=entry.titles.get(titleKey);
+  if(!credit){credit={row,scope,kind,roles:new Set()};entry.titles.set(titleKey,credit);}
+  credit.roles.add(role);
+  if((credit.row.missing||credit.row.unavailable)&&!row.missing&&!row.unavailable)credit.row=row;
+  if(p.id&&(!entry.sample||(!entry.sample.row.nativePath&&row.nativePath)))entry.sample={row,scope,p};
+ }
+}
+function localCreditTitle(c){
+ const r=c.row;return c.kind==="episode"?[displaySeriesName(r),formatCode(r),r.episodeTitle||r.filename].filter(Boolean).join(" · "):c.kind==="series"?displaySeriesName(r)+(cinemaYear(r)?" ("+cinemaYear(r)+")":""):r.title+(r.year?" ("+r.year+")":"");
+}
+function openLocalCredits(){
+ const dlg=create("dialog","dk-library-filter-dialog"),heading=create("h2",null,"Cast and crew"),controls=create("div","dk-library-filter-form"),search=create("input","select"),role=create("select","select"),media=create("select","select"),sort=create("select","select"),list=create("div","dk-library-history-list"),msg=create("p","helper"),footer=create("p","helper");
+ const opt=(v,t)=>{const o=create("option",null,t);o.value=v;return o;};
+ const roles=[["","All roles"],["cast","Cast"],["director","Directors"],["writer","Writers"],["producer","Producers"],["crew","Other crew"]],types=[["","All media"],["movie","Movies"],["series","TV series"],["episode","Episodes"]];
+ role.append(...roles.map(([v,t])=>opt(v,t)));media.append(...types.map(([v,t])=>opt(v,t)));sort.append(opt("name","Name A–Z"),opt("count","Most local credits"));
+ search.type="search";search.placeholder="Search people";search.setAttribute("aria-label","Search people");role.setAttribute("aria-label","Credit role");media.setAttribute("aria-label","Media type");sort.setAttribute("aria-label","Sort people");
+ const index=new Map();let people=[],selected=null,limit=80,ready=false,closed=false,timer=null;
+ const more=cinemaButton("Show more","Show more",()=>{limit+=80;draw();});
+ const back=cinemaButton("All people","All people",()=>{selected=null;limit=80;draw();});
+ const profile=cinemaButton("Person profile","Person profile",()=>{const s=selected?.sample;if(s)void showPersonProfile(s.row,s.scope,s.p);});
+ const matches=c=>(!role.value||c.roles.has(role.value))&&(!media.value||c.kind===media.value);
+ const labels=s=>roles.filter(([v])=>v&&s.has(v)).map(([,t])=>t).join(", ");
+ function draw(){
+  if(closed||!ready)return;list.replaceChildren();back.hidden=!selected;profile.hidden=!selected?.sample;controls.hidden=!!selected;
+  if(selected){
+   heading.textContent=selected.name;const credits=[...selected.titles.values()].filter(matches).sort((a,b)=>nameSort(localCreditTitle(a),localCreditTitle(b)));
+   for(const c of credits.slice(0,limit)){const box=create("div","dk-library-history-row"),copy=create("div"),r=c.row;copy.append(create("strong",null,localCreditTitle(c)),create("p","helper",c.kind+" · "+labels(c.roles)));box.append(copy,cinemaButton("Details","Details",()=>{dlg.close();void showMovieDetails(catalogueItem(r.id)||r,c.scope==="series");}));if(c.kind!=="series"){const play=cinemaButton("Play","Play",()=>{dlg.close();void openVideo(catalogueItem(r.id)||r);});play.disabled=!!(r.missing||r.unavailable);box.append(play);}list.append(box);}
+   msg.textContent=selected.id?"Matched by cached provider person ID.":"Name-only credits may refer to different people with the same name.";
+   footer.textContent="Showing "+Math.min(limit,credits.length)+" of "+credits.length+" matching local credits.";more.hidden=credits.length<=limit;return;
+  }
+  heading.textContent="Cast and crew";msg.textContent="Browse cached local credits. Name-only records are separate from provider-identified people; missing metadata is not invented.";
+  const q=seriesKey(search.value),rows=[];
+  for(const p of people){if(q&&!seriesKey(p.name).includes(q))continue;let n=0;for(const c of p.titles.values())if(matches(c))n++;if(n)rows.push({p,n});}
+  rows.sort((a,b)=>(sort.value==="count"?b.n-a.n:0)||nameSort(a.p.name,b.p.name)||nameSort(a.p.key,b.p.key));
+  for(const {p,n} of rows.slice(0,limit)){const box=create("div","dk-library-history-row"),copy=create("div");copy.append(create("strong",null,p.name),create("p","helper",n+" local title/episode credit(s) · "+(p.id?"Provider identified":"Name only")));box.append(copy,cinemaButton("Browse credits","Browse credits",()=>{selected=p;limit=80;draw();}));list.append(box);}
+  footer.textContent=rows.length?"Showing "+Math.min(limit,rows.length)+" of "+rows.length+" matching people.":"No matching cached credits.";more.hidden=rows.length<=limit;
+ }
+ search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{limit=80;draw();},150);};role.onchange=media.onchange=sort.onchange=()=>{limit=80;draw();};
+ controls.append(search,role,media,sort);back.hidden=profile.hidden=more.hidden=true;msg.textContent="Indexing saved library credits…";
+ dlg.append(heading,controls,back,profile,msg,list,footer,more,cinemaButton("Close","Close",()=>dlg.close()));document.body.append(dlg);dlg.addEventListener("close",()=>{closed=true;clearTimeout(timer);dlg.remove();},{once:true});dlg.showModal();
+ void (async()=>{try{
+  const seenSeries=new Set(),rows=all.slice();
+  for(let i=0;i<rows.length;i++){if(closed)return;const r=rows[i];
+   if(!r.userHidden&&!r.scopeExcluded&&!r.resetArchived&&cinemaEligible(r)){
+    if(r.kind==="movie")addLocalCredits(index,r,"item",r.movieDetails);
+    else if(r.kind==="tv"){const key=seriesIdentity(r);if(!seenSeries.has(key)){seenSeries.add(key);addLocalCredits(index,r,"series",seriesMetadata.get(key)?.details);}addLocalCredits(index,r,"item",r.episodeDetails);}
+   }
+   if(i%256===255)await uiYield();
+  }
+  if(closed)return;people=[...index.values()];ready=true;draw();
+ }catch(_){if(!closed)msg.textContent="Could not index cached credits.";}})();
+}
+
 function personCreditsPanel(dialog,row,scope,people=[]){
   const panel=create("section","dk-person-credits");
   const heading=create("h3",null,say("Cast and Crew","Актёры и съёмочная группа"));
@@ -4640,7 +4718,7 @@ function setupCinema(){
  let searchTimer=null;input.addEventListener("input",()=>{homeFilters.query=input.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{visibleCount=72;void render();},180);});
  const controls={};for(const key of ["genre","year","rating","watched","sort"]){const s=create("select","select");s.addEventListener("change",()=>{homeFilters[key]=s.value;visibleCount=72;void render();});controls[key]=s;filters.append(s);}
  const reset=cinemaButton("Clear Filters","Сбросить фильтры",()=>{if(!homePage&&mode==="tv"&&!selectedSeries)tvSmartFilter=normalizeTVSmart();homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};collectionFilter={kind:"",value:"",query:"",saved:false};watchedFilter="";input.value="";visibleCount=72;void render();});filters.append(reset);
- const advanced=cinemaButton("Advanced Filters","Advanced Filters",openSmartMovieFilters),history=cinemaButton("Viewing History","Viewing History",openLibraryHistory);const advancedTV=cinemaButton("Advanced TV Filters","Advanced TV Filters",openSmartTVFilters);advanced.hidden=history.hidden=advancedTV.hidden=true;const watchLater=cinemaButton("Watchlist","Watchlist",openWatchLater);watchLater.hidden=true;filters.append(advanced,advancedTV,history,watchLater);
+ const advanced=cinemaButton("Advanced Filters","Advanced Filters",openSmartMovieFilters),history=cinemaButton("Viewing History","Viewing History",openLibraryHistory);const advancedTV=cinemaButton("Advanced TV Filters","Advanced TV Filters",openSmartTVFilters);advanced.hidden=history.hidden=advancedTV.hidden=true;const watchLater=cinemaButton("Watchlist","Watchlist",openWatchLater);watchLater.hidden=true;const creditsBrowser=cinemaButton("Cast & Crew","Cast & Crew",openLocalCredits);creditsBrowser.hidden=true;filters.append(advanced,advancedTV,history,watchLater,creditsBrowser);
  const shelves=create("div","dk-cinema-shelves");shelves.id="dkCinemaShelves";
  function shelf(kind,en,ru){
   const section=create("section","library-section"),head=create("div","section-heading"),title=create("h2"),list=create("div","library-posters dk-cinema-shelf");
@@ -4680,7 +4758,7 @@ function setupCinema(){
  },{passive:false});}
  main.prepend($("libraryStatus"));$("libraryStatus").after(discoverSection);discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,clearCollection:clearCollectionButton,forgetFolder,rescan,fullScan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,advanced,advancedTV,history,watchLater,shelves,movies,tv,episodes,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,clearCollection:clearCollectionButton,forgetFolder,rescan,fullScan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,advanced,advancedTV,history,watchLater,creditsBrowser,shelves,movies,tv,episodes,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -4819,7 +4897,7 @@ function syncCinema(){
  n.discoverHeading.hidden=!home||live;n.hero.hidden=!home||live||discoverMinimized;
  n.shelves.hidden=!(home||watch)||live;n.collection.hidden=home||watch||live;
  n.filters.hidden=live||studioOpen;for(const control of Object.values(n.controls))control.hidden=collections;
- const dedicated=!start&&!home&&!watch&&!collections&&!live&&!studioOpen;n.advanced.hidden=!dedicated||mode!=="movie";n.advancedTV.hidden=!dedicated||mode!=="tv"||!!selectedSeries;n.advancedTV.textContent=tvSmartActive()?"Advanced TV Filters (active)":"Advanced TV Filters";n.history.hidden=!dedicated;n.watchLater.hidden=!dedicated;
+ const dedicated=!start&&!home&&!watch&&!collections&&!live&&!studioOpen;n.advanced.hidden=!dedicated||mode!=="movie";n.advancedTV.hidden=!dedicated||mode!=="tv"||!!selectedSeries;n.advancedTV.textContent=tvSmartActive()?"Advanced TV Filters (active)":"Advanced TV Filters";n.history.hidden=!dedicated;n.watchLater.hidden=!dedicated;n.creditsBrowser.hidden=!dedicated;
  if(home&&!live)decorateDiscover();
  n.addFolder.hidden=home||watch||collections||live;
  n.rescan.hidden=n.addFolder.hidden||studioOpen;n.fullScan.hidden=n.rescan.hidden;

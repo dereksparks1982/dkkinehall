@@ -1,3 +1,10 @@
+# DK Media Window 1.243.0 — Radio station navigation
+
+
+The Full Player now uses a searchable, paginated rectangular station menu rather than the radial wheel. It lists local radio networks and already loaded World Radio stations, highlights the current station, and supports cross-network tuning. No Home layout changes. MusicID acoustic recognition remains outstanding; no song titles are guessed for untagged recordings.
+
+Radio navigation: Previous/Next in the Radio Guide mini bar follow the current filtered station order across pages; Full Player Previous/Next on World Radio follow alphabetical stations in the current country, while My Radio retains its network order. Full Player radio face opens the guide for World Radio. Preserve existing player position and queue surfing behavior, retain replay eligibility on local radio station steps and wheel selection, and allow seek bar and ten-second skips during recorded replay only. Radio recents include confirmed listening from the Player. No Home layout changes. Live tiles, independent directory providers and acoustic recognition remain pending; installed station and decoder acceptance pending.
+
 # DK Media Window 1.242.0 — Radio replay and timeshift
 
 Radio replay stage: extend the existing bounded 60-segment rolling buffer to World Radio and eligible My Radio grants. Encode audio-only segments; build seekable local WebM/Opus snapshots from completed segments; add buffer status, pause live, replay and return-to-live controls. Do not label old audio with current live song metadata. No Home layout changes. Buffer uses an additional upstream connection for internet streams; replay snapshot is finite and returns to live at its end. Installed FFmpeg encoder, station and UI tests pending; live tiles, song recognition and independently sourced directory scanning remain outstanding.

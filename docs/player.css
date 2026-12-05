@@ -2385,3 +2385,16 @@ html.dk-standalone body .dk-radio-heading button#dkNowFavourite[hidden]{display:
 /* Keep radio replay controls reachable while the radio face is visible. */
 html.dk-standalone .screen.dk-radio-playing:not(.stopped)>.dk-live-player-tools:not([hidden]){display:flex!important;max-width:95%!important;right:10px!important;left:10px!important;justify-content:center;z-index:15}
 .dk-radio-buffer-status{flex-basis:100%;text-align:center;font-size:.78rem;color:#fff}.dk-radio-buffer-status[hidden]{display:none!important}
+
+/* Player-only station menu replaces the radial selector. */
+.dk-radio-station-menu{width:min(720px,90vw);max-height:85vh;box-sizing:border-box;padding:16px;border:1px solid #647fa9;border-radius:10px;background:#17243b;color:#fff;overflow:auto}
+.dk-radio-station-menu::backdrop{background:#0009}
+.dk-radio-menu-head,.dk-radio-menu-filters,.dk-radio-menu-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dk-radio-menu-head{justify-content:space-between}.dk-radio-menu-head h2{margin:0}
+.dk-radio-menu-filters{margin:12px 0}.dk-radio-menu-filters input,.dk-radio-menu-filters select{flex:1;min-width:120px;padding:10px;background:#fff;color:#17243b;border:1px solid #647fa9;border-radius:5px}
+.dk-radio-menu-list{display:grid;gap:5px;max-height:48vh;overflow:auto}
+.dk-radio-station-menu .dk-radio-menu-row{width:100%;min-height:54px;display:flex;align-items:center;gap:10px;text-align:left;padding:6px 10px;background:#fff!important;color:#17243b!important;border:1px solid #647fa9;border-radius:5px}
+.dk-radio-menu-row[aria-pressed=true]{outline:2px solid #ffda36;outline-offset:-3px}
+.dk-radio-menu-row img,.dk-radio-menu-symbol{width:44px;height:44px;object-fit:contain;display:grid;place-items:center}
+.dk-radio-menu-copy{display:grid;flex:1;min-width:0}.dk-radio-menu-copy small{color:#35475d}.dk-radio-menu-onair{font-size:.75rem;font-weight:bold}
+.dk-radio-menu-footer{margin-top:10px;justify-content:space-between}.dk-radio-station-menu button:focus-visible{outline:2px solid #ffda36}

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.242.0";
+const VERSION="1.243.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1717,6 +1717,12 @@ async function worldRadioScan(fetchResource,normalize,endpoint=worldRadioEndpoin
   }catch(error){lastError=error;}
  }
  throw lastError||Error("Radio directory unavailable");
+}
+// Stable, country-local internet radio navigation without changing the catalogue.
+function radioAdjacent(rows,id,direction){
+ const current=rows.find(r=>r.id===id);if(!current)return null;
+ const group=rows.filter(r=>r.country===current.country).sort((a,b)=>a.name.localeCompare(b.name,"en")||a.id.localeCompare(b.id));
+ const at=group.findIndex(r=>r.id===id);return group[(at+direction+group.length)%group.length]||null;
 }
 let worldRadioRows=null,worldRadioAt=0,worldRadioPending=null,worldRadioMap=new Map(),worldRadioStale=false;
 async function worldRadioDirectory(force=false){
@@ -6957,16 +6963,24 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-live-tv:radio-wheel",async(event,action,value)=>{
     if(!onlyPlayer(event)||activePage!=="player")throw Error("Radio selection rejected");
     if(action==="list"){
-      const state=await virtualTV.status("radio");return state.rows.filter(r=>r.radio&&r.count&&!r.offAir).map(r=>({id:r.id,name:r.name,network:r.network,number:r.number,artwork:radioWikiCached(virtualTV.channels.find(c=>c.id===r.id))}));
+      const state=await virtualTV.status("radio");const local=state.rows.filter(r=>r.radio&&r.count&&!r.offAir).map(r=>({id:r.id,name:r.name,network:r.network,number:r.number,artwork:radioWikiCached(virtualTV.channels.find(c=>c.id===r.id))}));
+      return [...local,...(worldRadioRows||[]).map(r=>({id:r.id,name:r.name,network:"World Radio",country:r.country}))];
     }
-    if(action!=="tune"||typeof value?.id!=="string"||!networkGrants.get(value.token)?.virtualId)throw Error("Radio selection rejected");
-    const previous=virtualTV.channels.find(c=>c.id===networkGrants.get(value.token)?.virtualId&&c.kind==="radio");
-    if(!previous)throw Error("No current radio station");const state=await virtualTV.status("radio"),row=state.rows.find(r=>r.id===value.id&&r.radio&&r.count&&!r.offAir);
+    const prior=networkGrants.get(value?.token);
+    if(action!=="tune"||typeof value?.id!=="string"||!prior||!(prior.internetRadio||prior.radioBufferEligible||virtualTV.channels.some(c=>c.id===prior.virtualId&&c.kind==="radio")))throw Error("Radio selection rejected");
+    if(worldRadioId(value.id)){
+      const row=worldRadioMap.get(value.id);if(!row)throw Error("Station unavailable");if(prior.guideChannel?.value===row.id)return true;
+      await streamTarget(row.url);const detected=await preflightLiveStream(row.url);
+      if(activePage!=="player"||!networkGrants.has(value.token))throw Error("Station changed");
+      const grant=await grantExplicitLiveStream(row.url,null,detected);
+      try{if(activePage!=="player"||!networkGrants.has(value.token))throw Error("Station changed");grant.radio=true;grant.radioStationId=row.id;grant.transport="http";grant.programme={kind:"radio",audioOnly:true,internet:true,network:"World Radio",channel:row.name,title:"Live broadcast",start:0,end:0};const entry=networkGrants.get(grant.token);entry.guideChannel={kind:"radio",value:row.id,name:row.name};entry.internetRadio=true;entry.radioBufferEligible=true;entry.radioProgramme=grant.programme;player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});return true;}catch(error){dropTVGrant(grant.token);throw error;}
+    }
+    const previous=virtualTV.channels.find(c=>c.id===prior.virtualId&&c.kind==="radio");const state=await virtualTV.status("radio"),row=state.rows.find(r=>r.id===value.id&&r.radio&&r.count&&!r.offAir);
     if(!row||activePage!=="player"||!networkGrants.has(value.token))throw Error("Station unavailable");
-    if(row.id===previous.id)return true;if(networkGrants.size>=256)throw Error("Network media queue is full");
+    if(row.id===previous?.id)return true;if(networkGrants.size>=256)throw Error("Network media queue is full");
     const port=await startNetworkProxy(),token=randomBytes(24).toString("hex"),channel=virtualTV.channels.find(c=>c.id===row.id);
     if(activePage!=="player"||!networkGrants.has(value.token))throw Error("Station changed");
-    networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
+    networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set(),guideChannel:{kind:"virtual",value:row.id,name:row.name},radioBufferEligible:true});
     const grant={token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(channel),radioArtwork:radioWikiCached(channel)};
     try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});return true;}catch(e){dropTVGrant(token);throw e;}
   });
@@ -7093,6 +7107,22 @@ function install(originalWindow,originalPlayer){
     if(entry?.hardwareRadio){const cfg=entry.hardwareRadio,step=cfg.band==="FM"?200000:10000,min=cfg.band==="FM"?87500000:530000,max=cfg.band==="FM"?108000000:1710000;let hz=cfg.hz+direction*step;if(hz>max)hz=min;if(hz<min)hz=max;
       const receiver=await virtualTV.hardwareGrant({...cfg,hz});if(networkGrants.size>=256)throw Error("Network media queue is full");const port=await startNetworkProxy(),nextToken=randomBytes(24).toString("hex");networkGrants.set(nextToken,{virtual:receiver.url,hardwareRadio:{...cfg,hz},clients:new Set()});
       const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",radio:true,programme:receiver.programme};try{player.webContents.send("dk-live-tv:play-channel",{grant,name:receiver.label,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}return {name:receiver.label};}
+    if(entry?.internetRadio&&worldRadioId(entry.guideChannel?.value)){
+      const rows=await worldRadioDirectory(),row=radioAdjacent(rows,entry.guideChannel.value,direction);
+      if(!row)throw Error("No adjacent World Radio station");
+      if(row.id===entry.guideChannel.value)return {name:row.name};
+      await streamTarget(row.url);
+      const detected=await preflightLiveStream(row.url);
+      if(!networkGrants.has(token))throw Error("Station changed");
+      const grant=await grantExplicitLiveStream(row.url,null,detected);
+      try{
+       if(!networkGrants.has(token))throw Error("Station changed");
+       grant.radio=true;grant.radioStationId=row.id;grant.transport="http";
+       grant.programme={kind:"radio",audioOnly:true,internet:true,network:"World Radio",channel:row.name,title:"Live broadcast",start:0,end:0};
+       const next=networkGrants.get(grant.token);next.guideChannel={kind:"radio",value:row.id,name:row.name};next.internetRadio=true;next.radioBufferEligible=true;next.radioProgramme=grant.programme;
+       player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});return {name:row.name};
+      }catch(error){dropTVGrant(grant.token);throw error;}
+    }
     const radioChannel=entry?.virtualId&&virtualTV.channels.find(c=>c.id===entry.virtualId&&c.kind==="radio");
     if(radioChannel){
       const state=await virtualTV.status("radio"),rows=state.rows.filter(r=>r.radio&&!r.offAir&&r.network===radioChannel.network).sort((a,b)=>Number(a.number)-Number(b.number));
@@ -7101,7 +7131,7 @@ function install(originalWindow,originalPlayer){
       if(row.id===radioChannel.id)return {number:row.number,name:row.name};
       if(networkGrants.size>=256)throw Error("Network media queue is full");
       const port=await startNetworkProxy(),nextToken=randomBytes(24).toString("hex");
-      networkGrants.set(nextToken,{virtual:row.url,virtualId:row.id,clients:new Set()});
+      networkGrants.set(nextToken,{virtual:row.url,virtualId:row.id,clients:new Set(),guideChannel:{kind:"virtual",value:row.id,name:row.name},radioBufferEligible:true});
       const grant={token:nextToken,src:"http://127.0.0.1:"+port+"/media/"+nextToken,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+nextToken+".webm",programme:row.programme,radio:true,radioStationId:row.id,radioWiki:!!radioWikiInfo(virtualTV.channels.find(c=>c.id===row.id)),radioArtwork:radioWikiCached(virtualTV.channels.find(c=>c.id===row.id))};
       try{player.webContents.send("dk-live-tv:play-channel",{grant,name:row.name,artwork:"",surf:true});}catch(error){dropTVGrant(nextToken);throw error;}
       return {number:row.number,name:row.name};

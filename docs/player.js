@@ -1695,36 +1695,30 @@
   const radioWikiButton=document.createElement("button");radioWikiButton.type="button";radioWikiButton.className="btn small";radioWikiButton.textContent="Station Wiki";radioWikiButton.hidden=true;
   const openStationWiki=()=>{const id=current()?.radioStationId;if(id)void window.DKLibraryBridge?.virtualTV?.("radio-wiki",id).catch(e=>status(String(e.message||e)));};
   radioWikiButton.addEventListener("click",event=>{event.stopPropagation();openStationWiki();});
-  radioDisplay.addEventListener("click",event=>{event.stopPropagation();cancelVideoClick();revealControls();if(!event.target.closest("button"))void openRadioWheel();});
+  radioDisplay.addEventListener("click",event=>{event.stopPropagation();cancelVideoClick();revealControls();if(!event.target.closest("button")){void openRadioWheel();}});
   radioDisplay.tabIndex=0;radioDisplay.setAttribute("aria-label","Radio display. Select to change station.");
   radioDisplay.addEventListener("keydown",event=>{if(event.target===radioDisplay&&["Enter"," "].includes(event.key)){event.preventDefault();void openRadioWheel();}});
   let wheelDialog=null,wheelBusy=false;
   async function openRadioWheel(){
-   const bridge=window.DKLibraryBridge,item=current();if(wheelBusy||wheelDialog?.open||!item?.radioStationId||item.radioStationId.startsWith("rb:")||!bridge?.radioWheel)return;
+   const bridge=window.DKLibraryBridge,item=current();if(wheelBusy||wheelDialog?.open||!item?.radioStationId||!bridge?.radioWheel)return;
    wheelBusy=true;let rows;try{rows=await bridge.radioWheel("list");}catch(e){status(String(e.message||e));return;}finally{wheelBusy=false;}
    if(current()!==item||state.stopped||!Array.isArray(rows)||!rows.length)return;
-   const dlg=document.createElement("dialog");wheelDialog=dlg;dlg.className="dk-radio-wheel";dlg.setAttribute("aria-label","Radio station selector");
+   const dlg=document.createElement("dialog");wheelDialog=dlg;dlg.className="dk-radio-station-menu";dlg.setAttribute("aria-label","Radio stations");
    const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
    const button=(text,fn,cls="")=>{const b=el("button",cls,text);b.type="button";b.onclick=fn;return b;};
-   const head=el("header","dk-wheel-head"),heading=el("h2","","Radio stations"),close=button("×",()=>dlg.close(),"dk-wheel-close");close.setAttribute("aria-label","Close station selector");
-   head.append(heading,close);const bar=el("div","dk-wheel-networks"),ring=el("div","dk-wheel-ring"),centre=el("div","dk-wheel-centre"),art=el("img","dk-wheel-centre-art"),title=el("strong"),subtitle=el("small"),foot=el("div","dk-wheel-footer"),hint=el("span","","Choose a station · Scroll or use arrow keys");
-   art.alt="";centre.append(art,title,subtitle);let network=rows.find(r=>r.id===item.radioStationId)?.network||"",page=0,selected=0,visible=[],stationButtons=[],tuning=false;
-   const groups=[...new Set(rows.map(r=>r.network||"Other"))],pageSize=12;
-   if(!groups.includes(network))network=groups[0];
-   const list=()=>rows.filter(r=>(r.network||"Other")===network);
-   const pageCount=()=>Math.max(1,Math.ceil(list().length/pageSize));
-   const tune=async row=>{if(tuning||!row||current()!==item)return;tuning=true;try{await bridge.radioWheel("tune",{id:row.id,token:item.networkToken});dlg.close();}catch(e){subtitle.textContent=String(e.message||e);tuning=false;}};
-   const update=()=>{const row=visible[selected];for(const [i,b] of stationButtons.entries())b.setAttribute("aria-pressed",String(i===selected));if(!row)return;title.textContent=row.name;subtitle.textContent=row.id===item.radioStationId?"ON AIR":row.network||"My Radio";if(radioArtAllowed(row.artwork)){art.src=row.artwork;art.hidden=false;}else{art.removeAttribute("src");art.hidden=true;}};
-   const select=i=>{if(!visible.length)return;selected=(i+visible.length)%visible.length;update();};
-   const prev=button("‹",()=>{page=(page+pageCount()-1)%pageCount();paint();},"dk-wheel-page"),next=button("›",()=>{page=(page+1)%pageCount();paint();},"dk-wheel-page"),count=el("span"),off=button("Radio Off",()=>{dlg.close();byId("stop")?.click();},"dk-wheel-off");
-   prev.setAttribute("aria-label","Previous station page");next.setAttribute("aria-label","Next station page");
-   function paint(){bar.replaceChildren(...groups.map(g=>{const b=button(g,()=>{network=g;page=0;paint();},"dk-wheel-network");b.setAttribute("aria-pressed",String(g===network));return b;}));visible=list().slice(page*pageSize,(page+1)*pageSize);ring.replaceChildren(centre);stationButtons=[];selected=Math.max(0,visible.findIndex(r=>r.id===item.radioStationId));visible.forEach((row,i)=>{const b=button("",()=>void tune(row),"dk-wheel-station"),angle=i*2*Math.PI/visible.length-Math.PI/2;b.style.left=(50+39*Math.cos(angle))+"%";b.style.top=(50+39*Math.sin(angle))+"%";b.title=row.name;b.setAttribute("aria-label",row.name);if(radioArtAllowed(row.artwork)){const img=el("img");img.src=row.artwork;img.alt="";b.append(img);}else b.append(el("span","",row.name));b.addEventListener("pointerenter",()=>select(i));b.addEventListener("focus",()=>select(i));stationButtons.push(b);ring.append(b);});count.textContent=(page+1)+" / "+pageCount();prev.disabled=next.disabled=pageCount()===1;update();}
-   const currentIndex=list().findIndex(r=>r.id===item.radioStationId);if(currentIndex>=0)page=Math.floor(currentIndex/pageSize);
-   foot.append(off,prev,count,next);dlg.append(head,bar,ring,foot,hint);
-   dlg.addEventListener("wheel",e=>{if(e.target.closest(".dk-wheel-networks"))return;e.preventDefault();select(selected+(e.deltaY>0?1:-1));},{passive:false});
-   dlg.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){e.preventDefault();select(selected+(["ArrowRight","ArrowDown"].includes(e.key)?1:-1));stationButtons[selected]?.focus();}else if(e.key==="Enter"&&(!e.target.closest("button")||e.target.closest(".dk-wheel-station"))){e.preventDefault();void tune(visible[selected]);}});
+   const head=el("header","dk-radio-menu-head"),close=button("×",()=>dlg.close());close.setAttribute("aria-label","Close station menu");head.append(el("h2","","Radio stations"),close);
+   const filters=el("div","dk-radio-menu-filters"),group=el("select"),search=el("input"),list=el("div","dk-radio-menu-list"),foot=el("div","dk-radio-menu-footer"),message=el("span"),count=el("span");
+   group.setAttribute("aria-label","Radio network");search.type="search";search.placeholder="Search stations";search.setAttribute("aria-label","Search radio stations");
+   const networks=[...new Set(rows.map(r=>r.network||"Other"))].sort();for(const name of ["All networks",...networks]){const option=el("option","",name);option.value=name==="All networks"?"":name;group.append(option);}
+   group.value=rows.find(r=>r.id===item.radioStationId)?.network||"";filters.append(group,search);
+   let page=0,tuning=false;const size=80;
+   const tune=async row=>{if(tuning||current()!==item||state.stopped)return;tuning=true;message.textContent="Tuning "+row.name+"…";try{await bridge.radioWheel("tune",{id:row.id,token:item.tvOriginal?.token||item.networkToken});dlg.close();}catch(e){message.textContent=String(e.message||e);tuning=false;}};
+   const previous=button("Previous",()=>{page--;paint();}),next=button("Next",()=>{page++;paint();}),off=button("Radio Off",()=>{dlg.close();byId("stop")?.click();});
+   function paint(){const q=search.value.trim().toLowerCase(),matching=rows.filter(r=>(!group.value||(r.network||"Other")===group.value)&&(!q||[r.name,r.country,r.network,r.number].join(" ").toLowerCase().includes(q)));const pages=Math.max(1,Math.ceil(matching.length/size));page=Math.max(0,Math.min(pages-1,page));list.replaceChildren();for(const row of matching.slice(page*size,(page+1)*size)){const b=button("",()=>void tune(row),"dk-radio-menu-row");const active=row.id===item.radioStationId;b.setAttribute("aria-pressed",String(active));if(radioArtAllowed(row.artwork)){const img=el("img");img.src=row.artwork;img.alt="";b.append(img);}else b.append(el("span","dk-radio-menu-symbol","♫"));const info=el("span","dk-radio-menu-copy");info.append(el("strong","",row.name),el("small","",[row.network,row.country,row.number?"CH "+row.number:""].filter(Boolean).join(" · ")));b.append(info,el("span","dk-radio-menu-onair",active?"ON AIR":""));list.append(b);}if(!matching.length)list.append(el("p","","No matching stations."));count.textContent=matching.length+" stations · "+(page+1)+" / "+pages;previous.disabled=page===0;next.disabled=page>=pages-1;list.scrollTop=0;}
+   group.onchange=search.oninput=()=>{page=0;paint();};foot.append(off,previous,count,next);dlg.append(head,filters,list,message,foot);
    dlg.addEventListener("close",()=>{dlg.remove();if(wheelDialog===dlg)wheelDialog=null;radioDisplay.focus({preventScroll:true});},{once:true});
-   document.body.append(dlg);paint();dlg.showModal();stationButtons[selected]?.focus();
+   dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close();});
+   document.body.append(dlg);paint();dlg.showModal();search.focus();
   }
   const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";const radioBack=document.createElement("button");radioBack.type="button";radioBack.className="btn small";radioBack.textContent="← Radio Guide";radioBack.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});const radioHeading=document.createElement("div");radioHeading.className="dk-radio-heading";radioHeading.append(radioName);radioIdentity.append(radioNetwork,radioHeading,radioTitle,radioClock,radioProgress,radioWikiButton,radioBack);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
@@ -5799,8 +5793,8 @@
     if(antennaStepBusy)return true;
     if(!window.DKLibraryBridge?.liveTvChannelStep){status("Antenna channel controls unavailable. Update Kinehall.");return true;}
     antennaStepBusy=true;
-    void window.DKLibraryBridge.liveTvChannelStep(item.networkToken,direction).catch(error=>{
-      status(streamSay("Cannot change antenna channel: "+String(error?.message||"Unavailable").slice(0,140),"Не удалось переключить канал. Проверьте антенну или повторите поиск."),false,true);
+    void window.DKLibraryBridge.liveTvChannelStep(item.tvOriginal?.token||item.networkToken,direction).catch(error=>{
+      status(streamSay("Cannot change channel: "+String(error?.message||"Unavailable").slice(0,140),"Не удалось переключить канал. Проверьте антенну или повторите поиск."),false,true);
     }).finally(()=>{antennaStepBusy=false;});
     return true;
   };
@@ -5831,7 +5825,7 @@
   window.addEventListener("storage",e=>{if(e.key===jumpStepKey)syncJumpSteps();});
   const skipTen = delta => {
     const length=playbackDuration();
-    if(!current()||isLiveRadio(current())||state.stopped||!Number.isFinite(length)||length<=0)return;
+    if(!current()||isLiveRadio(current())&&!current()?.tvReplay||state.stopped||!Number.isFinite(length)||length<=0)return;
     setPlaybackPosition(Math.max(0,Math.min(length,seekBase()+delta)));
     updateTime();
   };
@@ -5840,7 +5834,7 @@
   byId("rewind10").addEventListener("click", () => skipTen(-10));
   byId("forward10").addEventListener("click", () => skipTen(10));
   byId("seek").addEventListener("input", event => {
-    if(isLiveRadio(current()))return;
+    if(isLiveRadio(current())&&!current()?.tvReplay)return;
     const length=playbackDuration();
     if(!Number.isFinite(length)||length<=0)return;
     const item=current();if(!item)return;
@@ -5850,7 +5844,7 @@
   // Restart a native-transcoded stream only after the user releases the
   // seek bar, not continuously for each thumb movement.
   byId("seek").addEventListener("change",event=>{
-    if(isLiveRadio(current()))return;
+    if(isLiveRadio(current())&&!current()?.tvReplay)return;
     const length=playbackDuration(),target=scrubTarget;scrubTarget=null;
     if(Number.isFinite(length)&&length>0)setPlaybackPosition(target?.item===current()?target.at:length*Number(event.target.value)/1000);
   });

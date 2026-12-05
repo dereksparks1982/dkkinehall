@@ -1543,7 +1543,7 @@
     let adBusy=false;
     scanAds.addEventListener("click",async()=>{
       const item=current();if(adBusy||!item?.file||item.file.dvdToken||item.audio||!window.DKCodecBridge?.commercialCandidates)return;
-      adBusy=true;scanAds.disabled=true;adResults.textContent=local("Analyzing local video…","Анализ местного видео…");
+      adBusy=true;scanAds.disabled=true;adResults.textContent=local("Analysing local video…","Анализ местного видео…");
       try{
         const rows=await window.DKCodecBridge.commercialCandidates(item.file);if(current()!==item)return;
         adResults.replaceChildren();const warning=document.createElement("p");warning.textContent=local("Possible breaks only. Preview and approve individually; false matches are possible.","Только возможные паузы. Просмотрите и подтвердите каждую; возможны ошибки.");adResults.append(warning);
@@ -1713,7 +1713,7 @@
   let programmePending=false;const pollProgramme=async()=>{const item=current();if(item?.networkTransport!=="virtual"||state.stopped){programmeOverlay.hidden=true;radioDisplay.hidden=true;screen.classList.remove("dk-radio-playing");liveWatch=null;return;}if(programmePending)return;programmePending=true;try{const p=await window.DKLibraryBridge?.liveTvProgramme?.(item.networkToken);if(current()!==item||state.stopped)return;if(p){trackLiveProgramme(item,p);const changed=!item.programme||item.programme.instance!==p.instance;item.programme=p;if(changed)renderQueue();}paintProgramme();updateTime();}catch(_){}finally{programmePending=false;}};
   setInterval(()=>void pollProgramme(),1500);
   window.DKMetroMediaPreview?.liveTracker(media,()=>{const item=current();return item?.networkTransport==="virtual"&&!state.stopped?Promise.resolve(item.programme):null;},p=>window.DKLibraryBridge?.liveTvResumePrompt?.(current()?.networkToken,p.instance));
-  const paintQueueFavorite=star=>{if(star.dkRadioId){const active=window.DKCollections?.radioHas(star.dkRadioId);star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" radio Favorites";star.setAttribute("aria-label",star.title);return;}if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favorites";star.setAttribute("aria-label",star.title);};
+  const paintQueueFavorite=star=>{if(star.dkRadioId){const active=window.DKCollections?.radioHas(star.dkRadioId);star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" radio Favourites";star.setAttribute("aria-label",star.title);return;}if(!star.dkFavoriteRow)return;const active=window.DKCollections?.has(star.dkFavoriteRow,"episode");star.textContent=active?"★":"☆";star.setAttribute("aria-pressed",String(!!active));star.title=(active?"Remove from":"Add to")+" Favourites";star.setAttribute("aria-label",star.title);};
   const syncQueueFavorites=()=>{window.DKCollections?.reloadFavorites?.();for(const star of queueView.querySelectorAll(".dk-queue-favorite"))paintQueueFavorite(star);};
   window.addEventListener("dk-favorites-changed",syncQueueFavorites);window.addEventListener("dk-radio-favorites-changed",syncQueueFavorites);
   window.addEventListener("focus",syncQueueFavorites);
@@ -1869,13 +1869,13 @@
         grip.addEventListener("pointercancel",end);
       });
       li.append(grip,play,remove);
-      if(isLiveRadio(item)&&item.radioStationId&&window.DKCollections){const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.dkRadioId=item.radioStationId;paintQueueFavorite(star);star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.radioToggle(item.radioStationId))status("Could not save radio favorite.");};li.append(star);}
+      if(isLiveRadio(item)&&item.radioStationId&&window.DKCollections){const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.dkRadioId=item.radioStationId;paintQueueFavorite(star);star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.radioToggle(item.radioStationId))status("Could not save radio favourite.");};li.append(star);}
       else if(window.DKCollections&&window.DKLibraryStore&&(item.kind==="file"&&!item.audio&&!item.file?.dvdToken||item.programme?.id&&["movie","tv"].includes(item.programme.kind))){
         const star=document.createElement("button");star.type="button";star.className="dk-queue-favorite";star.textContent="☆";star.disabled=true;star.title="Finding library entry";star.setAttribute("aria-label",star.title);li.append(star);
         const catalog=window.DKLibraryStore,entryId=item.programme?.id||item.libraryId||item.file?.nativeId;
         void (async()=>{let row=entryId?await catalog.item(entryId):null;if(!row&&item.file)row=await catalog.resolvePlaybackEntry?.(item.file,entryId);if(!li.isConnected||!row||!["movie","tv"].includes(row.kind)){if(li.isConnected)star.title="Scan or add this video to the library first";return;}
           star.dkFavoriteRow=row;star.disabled=false;paintQueueFavorite(star);
-          star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.toggle(row,"episode"))status("Could not save favorite.");};
+          star.onclick=e=>{e.stopPropagation();if(!window.DKCollections.toggle(row,"episode"))status("Could not save favourite.");};
         })().catch(()=>{star.title="Library entry unavailable";});
       }
       queueView.append(li);
@@ -2272,7 +2272,7 @@
       queueMicrotask(() => restoreEmbeddedSubtitlePreference(item));
     if(item.audioAdvanceMs&&item.kind==="file"&&item.file&&!item.audio){
       const epoch=item.playbackEpoch;
-      void codecPlayback.start(item,item.historyResumeTarget||0,autoplay,item.requestedFormat==="original"?"auto":item.requestedFormat,item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item&&item.playbackEpoch===epoch){item.audioAdvanceMs=0;status("Audio advance unavailable; reset synchronization and reopen the video.");}});
+      void codecPlayback.start(item,item.historyResumeTarget||0,autoplay,item.requestedFormat==="original"?"auto":item.requestedFormat,item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item&&item.playbackEpoch===epoch){item.audioAdvanceMs=0;status("Audio advance unavailable; reset synchronisation and reopen the video.");}});
       return;
     }
     if(item.file?.dvdToken){
@@ -3307,12 +3307,12 @@
       {id:"gamma",label:"Gamma",min:0.25,max:3,step:0.05,neutral:1,unit:""},
       {id:"sharpness",label:"Sharpness",min:0,max:100,step:1,neutral:0,unit:"%"},
       {id:"softening",label:"Spatial noise smoothing",min:0,max:100,step:1,neutral:0,unit:"%"},
-      {id:"warmth",label:"Color warmth",min:-100,max:100,step:1,neutral:0,unit:"%"},
+      {id:"warmth",label:"Colour warmth",min:-100,max:100,step:1,neutral:0,unit:"%"},
       {id:"blackPoint",label:"Black point",min:0,max:30,step:1,neutral:0,unit:"%"},
       {id:"whitePoint",label:"White point",min:70,max:100,step:1,neutral:100,unit:"%"},
       {id:"sepia",label:"Sepia",min:0,max:100,step:1,neutral:0,unit:"%"},
-      {id:"invert",label:"Color inversion",min:0,max:100,step:1,neutral:0,unit:"%"},
-      {id:"posterize",label:"Posterize color levels",min:0,max:256,step:1,neutral:0,unit:""},
+      {id:"invert",label:"Colour inversion",min:0,max:100,step:1,neutral:0,unit:"%"},
+      {id:"posterize",label:"Posterise colour levels",min:0,max:256,step:1,neutral:0,unit:""},
       {id:"edgeMode",label:"Gradient / edge effect",min:0,max:3,step:1,neutral:0,unit:""},
       {id:"edgeStrength",label:"Edge intensity",min:0,max:100,step:1,neutral:50,unit:"%"},
       {id:"filmGrain",label:"Film grain",min:0,max:100,step:1,neutral:0,unit:"%"},
@@ -3865,7 +3865,7 @@
       const marqueeOpacity=makeRange("pictureMarqueeOpacity","Text opacity",0,100,marqueePrefs.opacity,"%");
       const marqueeFont=makeRange("pictureMarqueeFontSize","Text size",12,54,marqueePrefs.fontSize,"px");
       const marqueeColorLabel=document.createElement("label");marqueeColorLabel.htmlFor="pictureMarqueeColor";
-      marqueeColorLabel.textContent="Text color";
+      marqueeColorLabel.textContent="Text colour";
       const marqueeColor=document.createElement("input");marqueeColor.type="color";
       marqueeColor.id="pictureMarqueeColor";marqueeColor.value=marqueePrefs.color;
       const marqueeHelp=document.createElement("p");marqueeHelp.className="helper";
@@ -3942,7 +3942,7 @@
       persistPicture();applyPicture();
     });
     const note=document.createElement("p");note.className="helper";
-    note.textContent="Picture adjustments affect playback only, not the original video or exported file. Brightness threshold turns the displayed picture into black and white at a chosen cutoff (0 is Off). Film grain adds a subtle display-only texture and may use extra GPU resources. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Color warmth is a display tint, not calibrated white balance.";
+    note.textContent="Picture adjustments affect playback only, not the original video or exported file. Brightness threshold turns the displayed picture into black and white at a chosen cutoff (0 is Off). Film grain adds a subtle display-only texture and may use extra GPU resources. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Colour warmth is a display tint, not calibrated white balance.";
     preset.addEventListener("change",()=>{
       const next=preset.value==="saved"?custom:builtins[preset.value];if(!next)return;
       Object.assign(values,validValues(next));applyPicture();persistPicture();
@@ -6502,7 +6502,7 @@
     const outputNote=document.createElement("p");outputNote.className="helper";
     outputNote.textContent="Choose output layout and channel routing here. Mono, Left, Right and Reverse Stereo work with supported decoded PCM, not compressed HDMI passthrough or separate decoder paths. These channel choices share Stereo's remembered volume. Peak protection reduces clipping inside the player.";
     section.append(modeLabel,modeSelect,protectLabel,outputNote);
-    const syncTitle=document.createElement("strong");syncTitle.textContent="Audio synchronization";
+    const syncTitle=document.createElement("strong");syncTitle.textContent="Audio synchronisation";
     const syncRow=document.createElement("div");syncRow.className="inline-buttons";
     const syncValue=document.createElement("output");syncValue.setAttribute("aria-live","polite");
     const syncNote=document.createElement("p");syncNote.className="helper";
@@ -6528,7 +6528,7 @@
         item.audioAdvanceMs=Math.max(0,-ms);
         if(item.audioAdvanceMs!==previousAdvance&&codecPlayback){
           const at=playbackSeconds(),playing=!media.paused;
-          void codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item)status("Audio synchronization decoder restart failed.");});
+          void codecPlayback.start(item,at,playing,item.nativeOutputFormat||"auto",item.codecAudioIndex||0).then(ok=>{if(!ok&&current()===item)status("Audio synchronisation decoder restart failed.");});
         }
         applyVolume();const ok=syncAudioDelay(true);refreshAudioDelayUI();
         status(ok?"Audio delay: "+ms+" ms":"Audio delay unavailable for this output.",ok);
@@ -6541,7 +6541,7 @@
       syncButtons[0].disabled=!available||ms===-5000;
       syncButtons[1].disabled=!available||ms===5000;
       syncButtons[2].disabled=!available||ms===0;
-      syncNote.textContent=available?"Advance or delay audio by up to 5 seconds. Advancing ordinary decoded audio uses the included decoder; separate MKV and digital audio use their own clocks. Saved per video.":"Open a local video to adjust synchronization.";
+      syncNote.textContent=available?"Advance or delay audio by up to 5 seconds. Advancing ordinary decoded audio uses the included decoder; separate MKV and digital audio use their own clocks. Saved per video.":"Open a local video to adjust synchronisation.";
     };
     section.append(syncTitle,syncRow,syncNote);refreshAudioDelayUI();
     // VLC-style external audio belongs in this existing Audio settings group.
@@ -6563,7 +6563,7 @@
         externalChoose.disabled=!current()||current()?.kind!=="file"||!current()?.file||
           !!current()?.file?.dvdToken||state.stopped;
         externalLabel.textContent=selected?"External audio: "+externalAudioControl.name():
-          "Use a local audio file synchronized to this video. Audio delay controls above adjust its timing.";
+          "Use a local audio file synchronised to this video. Audio delay controls above adjust its timing.";
       };
       externalAudioControl=window.DKExternalAudio.create({
         media,
@@ -6869,7 +6869,7 @@
     const frequencySelect=document.createElement("select");frequencySelect.id="audioFrequencyProfile";
     for(const [value,text] of [["off","Off"],["rumble","Low-frequency rumble reduction"],["speech","Speech band filter"],["hiss","High-frequency hiss reduction"]]){const option=document.createElement("option");option.value=value;option.textContent=text;frequencySelect.append(option);}
     frequencySelect.addEventListener("change",()=>{eq.frequencyProfile=frequencySelect.value;applyAudioSettings();write(eqKey,eq);});
-    const vizLabel=document.createElement("label");vizLabel.htmlFor="audioVisualization";vizLabel.textContent="Audio visualization";
+    const vizLabel=document.createElement("label");vizLabel.htmlFor="audioVisualization";vizLabel.textContent="Audio visualisation";
     const vizSelect=document.createElement("select");vizSelect.id="audioVisualization";
     for(const [value,text] of vizApi.modes){const option=document.createElement("option");option.value=value;option.textContent=text;vizSelect.append(option);}
     vizSelect.addEventListener("change",()=>{changeViz({mode:vizSelect.value});applyAudioSettings();});
@@ -7600,7 +7600,7 @@
         if(cue.status!=="scanned")
           detail(area,"Status","Статус",t("Scanner unavailable for this recording","Анализатор недоступен для этой записи"));
         else {
-          detail(area,"Analyzed TS packets","Проверено пакетов",cue.packets);
+          detail(area,"Analysed TS packets","Проверено пакетов",cue.packets);
           detail(area,"Cue sections examined","Разделов с маркерами",cue.sections);
           detail(area,"Invalid cue sections","Ошибочных разделов",cue.badSections);
           detail(area,"Cue markers detected","Обнаружено маркеров",cue.cues.length);
@@ -8729,7 +8729,7 @@
     play:["Play / pause","Воспроизведение / пауза"],playAlternate:["Play / pause (alternate)","Воспроизведение / пауза (доп.)"],
     mute:["Mute","Без звука"],back:["Back 10 seconds","Назад на 10 секунд"],forward:["Forward 10 seconds","Вперёд на 10 секунд"],
     volumeUp:["Increase volume","Увеличить громкость"],volumeDown:["Decrease volume","Уменьшить громкость"],fullscreen:["Fullscreen","Полноэкранный режим"],
-    theater:["Theater Mode","Режим кинотеатра"],snapshot:["Take video snapshot","Снимок видео"],jump:["Jump to Time","Переход ко времени"],
+    theater:["Theatre Mode","Режим кинотеатра"],snapshot:["Take video snapshot","Снимок видео"],jump:["Jump to Time","Переход ко времени"],
     frameBack:["Previous frame","Предыдущий кадр"],frameForward:["Next frame","Следующий кадр"],stop:["Stop","Остановить"],previous:["Previous","Предыдущий"],next:["Next","Следующий"],
     subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"],subtitleEarlier:["Subtitles earlier"],subtitleLater:["Subtitles later"],subtitleReset:["Reset subtitle delay"],audioEarlier:["Audio earlier"],audioLater:["Audio later"],audioReset:["Reset audio delay"],loopA:["Set loop start (A)"],loopB:["Set loop end (B)"],loopClear:["Clear A–B loop"],speedUp:["Increase playback speed"],speedDown:["Decrease playback speed"],speedReset:["Reset playback speed"],jumpShortBack:["Short jump backward"],jumpShortForward:["Short jump forward"],jumpMediumBack:["Medium jump backward"],jumpMediumForward:["Medium jump forward"],jumpLongBack:["Long jump backward"],jumpLongForward:["Long jump forward"]
   };
@@ -9615,7 +9615,7 @@
       if(!busy||(!recognizing&&!analyzing)||data.ticket!==ticket)return;
       setProgress(data.percent);
       if(analyzing){speakerMessage(data.stage==="speaker-extract"?"Extracting movie audio…":"Identifying speakers locally…");return;}
-      setStatus(data.stage==="extract"?"Extracting movie audio…":data.stage==="cached"?"Using saved subtitles.":data.stage==="detect"?"Detecting spoken language locally…":"Recognizing dialogue locally…");
+      setStatus(data.stage==="extract"?"Extracting movie audio…":data.stage==="cached"?"Using saved subtitles.":data.stage==="detect"?"Detecting spoken language locally…":"Recognising dialogue locally…");
     });
     bridge.onVoiceoverProgress?.(data=>{
       if(!busy||recognizing||data.ticket!==ticket)return;
@@ -9636,7 +9636,7 @@
       try{
         const data=await localCodecBridge.recognizeSpeech(item.file,sourceLang(),audio,job);
         if(job!==ticket||current()!==item||audioOrdinal()!==audio)throw Error("Speech request expired");
-        if(!Array.isArray(data?.rows)||!data.rows.length||typeof data.srt!=="string")throw Error("No speech recognized");
+        if(!Array.isArray(data?.rows)||!data.rows.length||typeof data.srt!=="string")throw Error("No speech recognised");
         const requested=sourceLang(),language=data.language||(requested==="auto"?null:requested);
         if(!["en","ru","ar"].includes(language)||(requested!=="auto"&&language!==requested))throw Error("Unsupported speech language");
         generated={item,requested,language,audio,rows:data.rows,srt:data.srt};refreshDetected();
@@ -10326,7 +10326,7 @@
       ]],
       ["View",[
         ["Fullscreen",()=>void toggleFullscreen()],
-        ["Theater Mode",()=>playerWindow?.toggleTheater(),canLayout],
+        ["Theatre Mode",()=>playerWindow?.toggleTheater(),canLayout],
         ["Float player",()=>click("floatPlayer"),()=>enabled("floatPlayer")],
         ["Picture in picture",()=>click("pip"),()=>enabled("pip")&&!byId("pip").hidden],
         [streamSay("Start video wallpaper…","Включить видеообои…"),()=>void changeVideoWallpaper("start"),()=>!!window.DKLibraryBridge?.videoWallpaper],
@@ -10517,7 +10517,52 @@
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
       return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
     };
+    window.DKMetroAdjustVolume=delta=>{if(!current()||state.stopped||media.ended||![5,-5].includes(delta))return null;setVolume((userMuted?0:volumePercent)+delta);return volumePercent;};
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
+  }
+  // Series-wide favourite for Now Playing; queue stars remain episode-specific.
+  const nowFavourite=byId("dkNowFavourite");
+  if(nowFavourite&&window.DKCollections&&window.DKLibraryStore){
+    let selection=null,identity=null,serial=0,retryAt=0;
+    const target=()=>{
+      const item=current();if(!item||state.stopped||media.ended)return null;
+      if(isLiveRadio(item)&&item.radioStationId)return {item,key:"radio:"+item.radioStationId,radio:item.radioStationId};
+      const programme=item.programme;
+      if(programme?.id&&["movie","tv"].includes(programme.kind))return {item,key:"programme:"+programme.id+":"+programme.instance,id:programme.id};
+      if(item.kind==="file"&&!item.audio&&!item.file?.dvdToken)return {item,key:"file:"+(item.libraryId||item.file?.nativeId||item.key||""),id:item.libraryId||item.file?.nativeId,file:item.file};
+      return null;
+    };
+    const same=(a,b)=>!!a&&!!b&&a.item===b.item&&a.key===b.key;
+    const paint=()=>{
+      const row=selection?.row,radio=selection?.radio,api=window.DKCollections;
+      nowFavourite.hidden=!row&&!radio;if(nowFavourite.hidden)return;
+      api.reloadFavorites?.();
+      const saved=radio?api.radioHas(radio):api.has(row,"series");
+      const subject=radio?"radio station":row.kind==="tv"?"series":"film";
+      nowFavourite.textContent=saved?"★":"☆";nowFavourite.setAttribute("aria-pressed",String(!!saved));
+      nowFavourite.title=(saved?"Remove ":"Add ")+subject+(saved?" from Favourites":" to Favourites");nowFavourite.setAttribute("aria-label",nowFavourite.title);
+    };
+    const refresh=async()=>{
+      const next=target();
+      if(!next){if(identity||selection){identity=null;selection=null;++serial;paint();}return;}
+      if(same(next,identity)&&(selection||Date.now()<retryAt))return;
+      identity=next;selection=null;retryAt=Date.now()+5000;const token=++serial;paint();
+      if(next.radio){selection=next;paint();return;}
+      try{let row=next.id?await window.DKLibraryStore.item(next.id):null;
+        if(!row&&next.file)row=await window.DKLibraryStore.resolvePlaybackEntry?.(next.file,next.id);
+        if(token!==serial||!same(next,target())||!row||!["movie","tv"].includes(row.kind))return;
+        selection={...next,row};paint();
+      }catch(_){}
+    };
+    nowFavourite.addEventListener("click",event=>{
+      event.stopPropagation();if(!selection||!same(selection,target())){void refresh();return;}
+      const api=window.DKCollections;
+      if(!(selection.radio?api.radioToggle(selection.radio):api.toggle(selection.row,"series")))status("Could not save favourite.");
+      paint();revealControls();
+    });
+    window.addEventListener("dk-favorites-changed",paint);window.addEventListener("dk-radio-favorites-changed",paint);
+    window.addEventListener("focus",()=>{void refresh();paint();});
+    const favouriteTimer=setInterval(()=>void refresh(),500);window.addEventListener("pagehide",()=>clearInterval(favouriteTimer),{once:true});void refresh();
   }
   window.DKLibraryBridge?.onLibrarySelection?.(id=>{
     deferStartup=false;

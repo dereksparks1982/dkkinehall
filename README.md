@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.192.0  
+**Current version:** 1.193.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -22,7 +22,7 @@ Local playback does not require an account, a subscription or an internet connec
 
 - Automatically detect new media in assigned folders and retrieve available posters, backgrounds and descriptive metadata.
 - Browse movies, television series, seasons and episodes in card or list views.
-- Continue Watching, Up Next, Favorites, Watchlist, viewing history and personal movie ratings.
+- Continue Watching, Up Next, Favourites, Watchlist, viewing history and personal movie ratings.
 - Automatic franchise collections, custom movie collections, alternate movie editions and duplicate management without automatic file deletion.
 - Advanced search, saved filters, cast and crew browsing, metadata editing, Fix Match and local artwork selection.
 - Discover suggestions, trailers and local cinema extras where available.
@@ -37,7 +37,7 @@ Local playback does not require an account, a subscription or an internet connec
 ### Music and Radio
 
 - Play local music, internet radio and scheduled My Radio stations built from your own recordings.
-- Organize favorite stations and browse available radio programming.
+- Organise favourite stations and browse available radio programming.
 - Optional AM/FM reception through compatible Linux radio hardware or RTL-SDR receivers.
 
 Hardware radio requires a compatible receiver and its system tools. Native FM uses V4L2 and ALSA capture; supported RTL-SDR reception uses `rtl_fm`. These optional tools are detected rather than automatically installed. A DVB-only television tuner is not necessarily a radio receiver.
@@ -51,10 +51,12 @@ Hardware radio requires a compatible receiver and its system tools. Native FM us
 
 ### Interface and Home Media Access
 
-- Metro Obsidian styling with customizable dashboard and sidebar tiles, named layouts, resizing and layout locks.
-- Live media previews, keyboard shortcuts and configurable player controls.
+- Metro Obsidian styling with customisable dashboard and sidebar tiles, named layouts, resizing and layout locks.
+- Live media previews with mouse-wheel volume control, keyboard shortcuts and configurable player controls.
+- One-click series, film and radio Favourites from Now Playing; queue stars remain episode-specific.
+- Live TV tile opens the guide and locates the selected channel.
 - Optional Jellyfin integration and a home-network companion viewer.
-- Offline household profiles with independent viewing history, Favorites, Watchlist and ratings, a horizontal startup chooser and optional default profile.
+- Offline household profiles with independent viewing history, Favourites, Watchlist and ratings, a horizontal startup chooser and optional default profile.
 - Login-free LAN viewing, optional unrestricted internet access, original/compatible playback and remote quality selection; external connectivity requires owner network configuration.
 
 ## Installation and Updates
@@ -69,7 +71,7 @@ Run the following command in a terminal:
 bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/dereksparks1982/dkmediawindow/main/maintenance/update_existing_linux.sh | bash'
 ```
 
-The updater is intended for an existing installation, not a fresh installation. It handles application shutdown, backup and synchronization. The default installation directory is `~/DKLab/Projects/DK Media Window`; existing installations under `DK Kinehall` are also recognized.
+The updater is intended for an existing installation, not a fresh installation. It handles application shutdown, backup and synchronisation. The default installation directory is `~/DKLab/Projects/DK Media Window`; existing installations under `DK Kinehall` are also recognized.
 
 ## Getting Started
 

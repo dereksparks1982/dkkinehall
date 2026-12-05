@@ -219,7 +219,7 @@ function hideGuideVideo(){guideVideoWanted=false;guideVideoBoundsKey="";syncGuid
 function paintGuideVideo(p){if(!guideVideoBar)return;guideVideoBar.hidden=!active||mode==="radio";const tv=!!(p?.liveChannel&&!p.radio);guideVideoState=tv?p:null;guideVideoWanted=tv;if(tv&&!p.guideVisible&&guideVideoBoundsKey!=="null")guideVideoBoundsKey="";guideVideoTitle.textContent=tv?p.channelName||p.name:guideVideoPending?.name||"Live TV";guideVideoStatus.textContent=tv?(p.playing?"LIVE · "+p.name:p.paused?"Paused / tuning":"Connecting…"):guideVideoPending?"Tuning channel…":"Choose a channel to watch while browsing the guide.";guideVideoFull.disabled=!tv;guideVideoStop.disabled=!tv;guideVideoLocate.disabled=!tv||!p.tuned;if(guideVideoOnDemand)guideVideoOnDemand.disabled=!p?.onDemand;syncGuideVideo();}
 function centerTuned(){const target=guideVideoState?.tuned;if(!target)return;revealMetroGuide({...target,name:target.name||guideVideoState.channelName},false);}
 function paintStationStates(){if(!grid)return;for(const node of grid.querySelectorAll("[data-station-key]")){const selected=node.dataset.stationKey===guideSelected?.key,playing=node.dataset.stationKey===playingStationKey;node.classList.toggle("dk-station-selected",selected);node.classList.toggle("dk-station-playing",playing);node.classList.toggle("dk-station-tuned",node.dataset.stationKey===tunedStationKey);if(node.matches(".dk-live-card")){node.classList.toggle("dk-metro-tuned",selected);node.setAttribute("aria-current",String(selected));}else node.querySelector(".dk-classic-station")?.setAttribute("aria-pressed",String(selected));const title=node.querySelector(".dk-classic-station-name,.dk-live-channel-title");if(title){let label=title.querySelector(".dk-station-onair");const tuned=node.dataset.stationKey===tunedStationKey;if(tuned){if(!label){label=el("span","dk-station-onair");title.append(label);}label.textContent=playing?"PLAYING":"TUNED";}else label?.remove();}}}
-async function refreshStationStatus(){if(stationStatusBusy||!active||!bridge.metroNowPlaying)return;stationStatusBusy=true;const rev=serial;try{const p=await bridge.metroNowPlaying(true);if(!epoch(rev))return;const radio=mode==="radio",target=radio?(p?.radio&&p.radioStationId?{kind:"virtual",value:p.radioStationId}:null):p?.liveChannel&&!p.radio?p.tuned:null;const key=channelKeyForTarget(target);tunedStationKey=key;playingStationKey=p?.playing?key:"";if(p?.liveChannel&&!p.radio)guideVideoPending=null;paintGuideVideo(p);if(locateOnOpen){locateOnOpen=false;if(!radio&&target&&!metroGuideTarget&&!guideVideoPending){metroGuideTarget=target;if(guidePageRows.some(r=>matchesMetroGuide(r,target)))render();}}paintStationStates();}catch(_){}finally{stationStatusBusy=false;}}
+async function refreshStationStatus(){if(stationStatusBusy||!active||!bridge.metroNowPlaying)return;stationStatusBusy=true;const rev=serial;try{const p=await bridge.metroNowPlaying(true);if(!epoch(rev))return;const radio=mode==="radio",target=radio?(p?.radio&&p.radioStationId?{kind:"virtual",value:p.radioStationId}:null):p?.liveChannel&&!p.radio?p.tuned:null;const key=channelKeyForTarget(target);tunedStationKey=key;playingStationKey=p?.playing?key:"";if(p?.liveChannel&&!p.radio)guideVideoPending=null;paintGuideVideo(p);if(locateOnOpen&&!radio&&target&&!metroTuning){locateOnOpen=false;if(!metroGuideTarget){metroGuideTarget=target;render();}}paintStationStates();}catch(_){}finally{stationStatusBusy=false;}}
 function render(){
  if(!grid)return;
  if(tvSettingsButton)tvSettingsButton.hidden=mode==="radio";if(tvManageButton)tvManageButton.hidden=mode!=="virtual";
@@ -262,7 +262,7 @@ function render(){
  grid.classList.toggle("dk-live-list",guideMode==="list");
  for(const choice of panel.querySelectorAll(".dk-guide-view-mode"))
   choice.setAttribute("aria-pressed",String(choice.dataset.guideView===guideMode));
- if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?(!virtualState?"Loading your saved My TV channels…":query?"No matching My TV channels.":"Create a channel from your indexed movies and shows."):mode==="radio"?(radioNetworkFilter==="@amfm"?"Choose an AM/FM receiver in Radio Settings.":radioNetworkFilter==="@favorites"?"No favorite radio stations yet.":"No stations in this network yet."):mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
+ if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?(!virtualState?"Loading your saved My TV channels…":query?"No matching My TV channels.":"Create a channel from your indexed movies and shows."):mode==="radio"?(radioNetworkFilter==="@amfm"?"Choose an AM/FM receiver in Radio Settings.":radioNetworkFilter==="@favorites"?"No favourite radio stations yet.":"No stations in this network yet."):mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
  if(guideMode==="grid"&&window.DKClassicGuide){
   window.DKClassicGuide.render({grid,rows,programmes:programRows,attachLogo,play,schedule:showSchedule,
    key:entryKey,isSaved,sourceLabel:sourceType,
@@ -276,7 +276,7 @@ function render(){
    },
    offset:guideShift,selection:guideSelected,onSelect:value=>{guideSelected=value;paintStationStates();},translate:tr,
    onShift:hours=>{guideShift=hours===0?0:Math.max(-48,Math.min(336,guideShift+hours));render();}
-  });const scroller=grid.querySelector(".dk-classic-rows");if(scroller)scroller.scrollTop=changedPage?0:oldScroll;if(chosenIndex>=0)grid.querySelector(".dk-station-selected")?.scrollIntoView({block:"center",inline:"nearest"});paintStationStates();return;
+  });const scroller=grid.querySelector(".dk-classic-rows");if(scroller)scroller.scrollTop=changedPage?0:oldScroll;paintStationStates();if(chosenIndex>=0)grid.querySelector(".dk-station-selected")?.scrollIntoView({block:"center",inline:"nearest"});return;
  }
  const frag=document.createDocumentFragment();
  for(const row of rows){
@@ -379,7 +379,7 @@ async function enrichCatalog(){
  catalogPending=true;const rev=serial;
  try{
   const matches=await bridge.liveTvCatalog(pending.map(x=>({url:x.url,id:x.guideId||""})));
-  if(!Array.isArray(matches)||matches.length!==pending.length)throw Error("Invalid catalog");
+  if(!Array.isArray(matches)||matches.length!==pending.length)throw Error("Invalid catalogue");
   matches.forEach((m,i)=>catalogMatches.set(pending[i].url,m));
   catalogAt=Date.now();while(catalogMatches.size>16000)catalogMatches.delete(catalogMatches.keys().next().value);
   if(epoch(rev)&&tvActive()){render();void autoGuide();}
@@ -859,7 +859,7 @@ function paintRadioTabs(){
  if(!radioTabs||mode!=="radio")return;
  const networks=[...new Set((virtualState?.channels||[]).filter(c=>c.kind==="radio").map(c=>c.network||"Personal Radio"))].sort();
  if(virtualState?.scope==="radio"&&radioNetworkFilter&&!["@favorites","@amfm",...networks].includes(radioNetworkFilter))radioNetworkFilter="";
- radioTabs.replaceChildren();const autoplay=button("Home autoplay: "+(metroRadioAutoplay()?"On":"Off"),"Automatically play the station selected on Home",()=>{write(metroRadioAutoplayKey,!metroRadioAutoplay());paintRadioTabs();},"dk-live-small dk-radio-autoplay");autoplay.setAttribute("aria-pressed",String(metroRadioAutoplay()));radioTabs.append(autoplay);for(const [id,label] of [["","All Stations"],["@favorites","Favorites"],...networks.map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
+ radioTabs.replaceChildren();const autoplay=button("Home autoplay: "+(metroRadioAutoplay()?"On":"Off"),"Automatically play the station selected on Home",()=>{write(metroRadioAutoplayKey,!metroRadioAutoplay());paintRadioTabs();},"dk-live-small dk-radio-autoplay");autoplay.setAttribute("aria-pressed",String(metroRadioAutoplay()));radioTabs.append(autoplay);for(const [id,label] of [["","All Stations"],["@favorites","Favourites"],...networks.map(n=>[n,n]),["@amfm","AM / FM"]]){const b=button(label,label,()=>{radioNetworkFilter=id;write("dk-kinehall.radio.network.v1",id);guideSelected=null;guideShift=0;categoryFilter="";languageFilter="";search.value="";render();paintVirtualList();if(id==="@amfm")openRadioSettings();},"dk-live-small");b.setAttribute("aria-pressed",String(id===radioNetworkFilter));radioTabs.append(b);}
  if(radioNetworkFilter==="GTA Vice City")radioTabs.append(button("Network Source","Network Source",()=>void bridge.virtualTV("radio-network-source","GTA Vice City").catch(e=>report(String(e.message||e),"Source unavailable"))));
  if(radioHardware){radioHardware.hidden=false;if(radioNetworkFilter==="@amfm")radioHardware.open=true;}
 }
@@ -1086,6 +1086,7 @@ async function playMetroTV(row){
   // A home or sidebar TV tile is an entrance to the Guide, not the Player.
   // Preserve the selected channel even when it lies on another guide page.
   revealMetroGuide(row,false);
+  locateOnOpen=false;
   const rev=serial;
   await bridge.metroTVPreview?.("stop");
   if(!epoch(rev))return;
@@ -1095,6 +1096,9 @@ async function playMetroTV(row){
    guideVideoPending=row;paintGuideVideo(guideVideoState);
    await bridge.liveTvPlay(row.kind,row.value,row.name,"",[],row.headers||null,true);
   }
+  // Reapply after tuning: asynchronous guide refreshes may have consumed
+  // the first selection. Render locates the row across all guide pages.
+  if(epoch(rev)&&mode==="all"){metroGuideTarget=row;render();}
  }catch(error){if(active)report("Channel unavailable: "+String(error?.message||error),"Channel unavailable.");}
  finally{metroTuning=false;guideVideoPending=null;void refreshStationStatus();}
 }

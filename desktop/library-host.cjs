@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.192.0";
+const VERSION="1.193.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6693,6 +6693,10 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:metro-tile-media",async(event,action,row)=>{
     if(!allowed(event))throw Error("Tile media request rejected");
     if(action==="player-silent"){if(activePage!=="library"){setPlayerTileSilent(false);return false;}setPlayerTileSilent(row?.on===true);return true;}
+    if(action==="player-volume"){
+      if(activePage!=="library"||!installedWindow()||player.webContents.isCrashed()||![5,-5].includes(row?.delta))return null;
+      try{return await player.webContents.executeJavaScript("window.DKMetroAdjustVolume?.("+JSON.stringify(row.delta)+") ?? null");}catch(_){return null;}
+    }
     if(action==="close")return closeMetroTile(row?.token);
     if(action==="audio"){const p=metroTileGrants.get(row?.token);return activePage==="library"&&!!p&&previewAudio(p,row.on===true);}
     if(activePage!=="library"||!["resume","radio"].includes(action))throw Error("Tile preview unavailable");

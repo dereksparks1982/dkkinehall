@@ -44,7 +44,7 @@
     "Speech recognition ready; voice models not installed.":"Распознавание речи готово; голосовые модели не установлены.",
     "Extracting movie audio…":"Извлечение звука фильма…",
     "Using saved subtitles.":"Используются сохранённые субтитры.",
-    "Recognizing dialogue locally…":"Распознавание диалогов на устройстве…",
+    "Recognising dialogue locally…":"Распознавание диалогов на устройстве…",
     "Generated subtitles":"Созданные субтитры",
     "Generated subtitles ready.":"Созданные субтитры готовы.",
     "Could not generate subtitles from audio.":"Не удалось создать субтитры из звука.",
@@ -445,7 +445,7 @@
     "Low-frequency rumble reduction":"Подавление низкочастотного гула",
     "Speech band filter":"Фильтр речевого диапазона",
     "High-frequency hiss reduction":"Подавление высокочастотного шипения",
-    "Audio visualization":"Визуализация звука",
+    "Audio visualisation":"Визуализация звука",
     "Spectrum bars":"Столбцы спектра",
     "Waveform":"Форма звуковой волны",
     "Visualizations appear during audio-only playback. Frequency filters affect playback, not the original file.":"Визуализация появляется при воспроизведении только звука. Частотные фильтры влияют на воспроизведение, а не на исходный файл.",
@@ -525,15 +525,15 @@
     "Gamma":"Гамма",
     "Sharpness":"Резкость",
     "Spatial noise smoothing":"Пространственное сглаживание шума",
-    "Color warmth":"Теплота цвета",
+    "Colour warmth":"Теплота цвета",
     "Black point":"Точка чёрного",
     "White point":"Точка белого",
     "Sepia":"Сепия",
-    "Color inversion":"Инверсия цветов",
+    "Colour inversion":"Инверсия цветов",
     "Warm cinema":"Тёплые тона кино",
     "Noisy archive":"Архив с шумом",
     "Sepia archive":"Архивная сепия",
-    "Picture adjustments affect playback only, not the original video or exported file. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Color warmth is a display tint, not calibrated white balance.":"Настройки изображения влияют только на воспроизведение, а не на исходное видео или экспортируемый файл. Пространственное сглаживание уменьшает мелкий шум, но может снижать детализацию. Точки чёрного и белого могут отсекать детали в тенях и светлых участках. Теплота цвета меняет оттенок изображения, но не является калиброванным балансом белого.",
+    "Picture adjustments affect playback only, not the original video or exported file. Spatial noise smoothing reduces fine noise but can soften detail. Black and white points can clip shadow and highlight detail. Colour warmth is a display tint, not calibrated white balance.":"Настройки изображения влияют только на воспроизведение, а не на исходное видео или экспортируемый файл. Пространственное сглаживание уменьшает мелкий шум, но может снижать детализацию. Точки чёрного и белого могут отсекать детали в тенях и светлых участках. Теплота цвета меняет оттенок изображения, но не является калиброванным балансом белого.",
     "Reset picture":"Сбросить изображение",
     "Picture adjustments affect playback only, not the original video or exported file.":"Настройки изображения действуют только при воспроизведении и не изменяют исходное видео или экспортированный файл.",
     "Stop Refresh":"Остановить обновление",
@@ -630,7 +630,7 @@
     "Bookmark saved.":"Закладка сохранена.",
     "Edit":"Изменить",
     "Delete":"Удалить",
-    "Theater Mode":"Режим кинотеатра", "Exit Theater Mode":"Выйти из режима кинотеатра",
+    "Theatre Mode":"Режим кинотеатра", "Exit Theatre Mode":"Выйти из режима кинотеатра",
     "Jump to Time":"Перейти ко времени", "Time (hours:minutes:seconds)":"Время (часы:минуты:секунды)",
     "Jump":"Перейти", "Enter a valid time before the end of the video.":"Введите допустимое время до окончания видео.",
     "Nothing playing":"Ничего не воспроизводится", "Select media to get started":"Выберите медиафайл",
@@ -993,7 +993,7 @@
     }
   }
   function apply() {
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "en" ? "en-GB" : language;
     // Shared interface, different packaging: don't label the local Chromium
     // desktop application "Web". Only the hosted website uses that title.
     const standalone = typeof window.DKStandalone?.setFullscreen === "function";

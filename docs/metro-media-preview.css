@@ -23,3 +23,9 @@
 #dkExperimental .dk-metro-tile.dk-resume-preview-playing>.dk-resume-preview-video,
 #dkCinemaSidebar .dk-resume-preview-playing>.dk-resume-preview-video{display:block;object-fit:contain;opacity:1;z-index:1;pointer-events:none}
 .dk-resume-preview-loading::after{content:"Opening preview…";position:absolute;z-index:3;left:7px;right:7px;top:8px;padding:4px;background:#000b;color:white;text-align:center;font:600 12px sans-serif;pointer-events:none}
+
+.dk-tile-volume-overlay{position:absolute;top:9px;left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;white-space:nowrap;background:#161616b8;color:#fff;border:1px solid #ffffff45;padding:5px 9px;font:600 12px/1.2 sans-serif;max-width:95%;box-sizing:border-box}
+.dk-metro-floating .dk-tile-volume-overlay,.dk-sidebar-floating .dk-tile-volume-overlay{display:none}
+#dkNowFavourite{flex:0 0 auto;align-self:center;font-size:24px;line-height:1;color:#fff;background:transparent;border:1px solid #ffffff45;border-radius:3px;padding:5px 9px;cursor:pointer}
+#dkNowFavourite[aria-pressed="true"]{color:#ffda36;border-color:#ffda3680;background:#ffda3610}
+#dkNowFavourite[hidden]{display:none!important}

@@ -1,6 +1,9 @@
-# DK Media Window
+<p align="center">
+  <img src="docs/assets/mw-monogram.svg" width="120" height="120" alt="DK Media Window mirrored MW logo">
+</p>
 
-**Every era. Every format. One player.**
+<h1 align="center">DK Media Window</h1>
+<p align="center">Every era. Every Format. One Player</p>
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 

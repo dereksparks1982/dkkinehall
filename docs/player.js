@@ -87,7 +87,7 @@
   const smoothingKey="dk-kinehall.smoothing.v1";
   const savedSmoothing=standaloneDeinterlace?read(smoothingKey,"off"):"off";
   let smoothingPreference=["off","auto","23.976","24","25","29.97","30","50","59.94","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
-  const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard","gamma","hdr-full","sdr709-limited","sdr709-full"];
+  const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard","gamma","linear","clip","hdr-full","sdr709-limited","sdr709-full"];
   const savedHdr=standaloneDeinterlace?read(hdrKey,"off"):"off";
   let hdrPreference=hdrModes.includes(savedHdr)?savedHdr:"off";
   const restorationKey="dk-kinehall.video-restoration.v1",restorationModes=["off","denoise-light","denoise-strong","deband","archive"];
@@ -2377,7 +2377,7 @@
           const target=item.smoothingMode==="auto"?(info.autoSmoothing?60:0):Number(item.smoothingMode)||0;
           const fpsTolerance=["23.976","29.97","59.94"].includes(item.smoothingMode)?0.002:0.5;
           const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&Math.abs(info.sourceFps-target)>fpsTolerance;
-          const hdrNeeded=info.hasVideo&&!!info.hdr&&["auto","hable","mobius","reinhard","gamma","hdr-full"].includes(item.hdrMode);
+          const hdrNeeded=info.hasVideo&&!!info.hdr&&["auto","hable","mobius","reinhard","gamma","linear","clip","hdr-full"].includes(item.hdrMode);
           const colourNeeded=info.hasVideo&&!info.hdr&&item.hdrMode.startsWith("sdr709-");
           const restorationNeeded=info.hasVideo&&item.restorationMode!=="off";
           const spatialNeeded=info.hasVideo&&item.spatialOptions?.mode!=="off";
@@ -2538,8 +2538,10 @@
       mkvAudio.stop();
       applyVolume();
     }
+    const discResume=item.file?.dvdToken&&Number.isFinite(item.discResumeOnce)?Math.max(0,item.discResumeOnce):null;
+    if(discResume!==null)delete item.discResumeOnce;
     const resume=Number(item.historyResumeTarget||state.resume[item.key]||0);
-    const at=item.liveChannel&&!item.tvReplay?0:item.historyResumeTarget>0?Math.max(item.historyResumeTarget,Number.isFinite(overridePosition)?overridePosition:0):
+    const at=discResume!==null?discResume:item.liveChannel&&!item.tvReplay?0:item.historyResumeTarget>0?Math.max(item.historyResumeTarget,Number.isFinite(overridePosition)?overridePosition:0):
       overridePosition!==null&&Number.isFinite(overridePosition)?Math.max(0,overridePosition):
       Number.isFinite(resume)&&resume>0?resume:
       (Number.isFinite(media.currentTime)?Math.max(0,media.currentTime):0);
@@ -4110,7 +4112,7 @@
     const title=document.createElement("strong");title.textContent="HDR and colour management";
     const label=document.createElement("label");label.htmlFor="hdrToneMapping";label.textContent=window.DKLocale?.pair("Colour processing","Обработка цвета")||"Colour processing";
     const select=document.createElement("select");select.id="hdrToneMapping";
-    for(const [value,text] of [["off","Off"],["auto","Automatic (Mobius)"],["hable","Hable"],["mobius","Mobius"],["reinhard","Reinhard"],["gamma","Gamma"],["hdr-full","HDR → BT.709 (full range)"],["sdr709-limited",window.DKLocale?.pair("SDR → BT.709 (limited range)","СДР → BT.709 (ограниченный диапазон)")||"SDR → BT.709 (limited range)"],["sdr709-full",window.DKLocale?.pair("SDR → BT.709 (full range)","СДР → BT.709 (полный диапазон)")||"SDR → BT.709 (full range)"]]){
+    for(const [value,text] of [["off","Off"],["auto","Automatic (Mobius)"],["hable","Hable"],["mobius","Mobius"],["reinhard","Reinhard"],["gamma","Gamma"],["linear","Linear"],["clip","Clip (hard highlight clipping)"],["hdr-full","HDR → BT.709 (full range)"],["sdr709-limited",window.DKLocale?.pair("SDR → BT.709 (limited range)","СДР → BT.709 (ограниченный диапазон)")||"SDR → BT.709 (limited range)"],["sdr709-full",window.DKLocale?.pair("SDR → BT.709 (full range)","СДР → BT.709 (полный диапазон)")||"SDR → BT.709 (full range)"]]){
       const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
     }
     select.value=hdrPreference;select.addEventListener("change",()=>{hdrPreference=select.value;write(hdrKey,hdrPreference);status("HDR preference applies the next time a video opens.",true);});
@@ -4120,7 +4122,7 @@
     section.append(applyColour);
     const hlocal=(en,ru)=>window.DKLocale?.pair(en,ru)||en;
     const inspect=document.createElement("button"),report=document.createElement("div");inspect.type="button";inspect.className="btn small";inspect.textContent=hlocal("Check HDR source and display","Проверить HDR источника и дисплея");report.className="helper";report.style.whiteSpace="pre-wrap";report.setAttribute("role","status");
-    inspect.addEventListener("click",async()=>{inspect.disabled=true;report.textContent=hlocal("Checking HDR capabilities…","Проверка возможностей HDR…");const item=current();try{const [display,source]=await Promise.all([window.DKCodecBridge.displayHDRDiagnostics(),item?.file?localCodecBridge.probe(item.file).catch(()=>null):null]);if(item!==current()){report.textContent=hlocal("Media changed. Check again.","Медиа изменилось. Повторите проверку.");return;}const rows=[];if(source){const m=source.hdrMetadata||{};rows.push(hlocal("Source transfer: ","Передаточная функция источника: ")+(source.hdr||source.colorTransfer||hlocal("Unknown","Неизвестно")),hlocal("Source pixel format: ","Формат пикселей источника: ")+(source.videoPixelFormat||hlocal("Unknown","Неизвестно")),hlocal("Colour primaries: ","Основные цвета: ")+(source.colorPrimaries||hlocal("Unknown","Неизвестно")));if(m.masteringMax!=null)rows.push(hlocal("Mastering peak: ","Пиковая яркость мастеринга: ")+m.masteringMax+" "+hlocal("nits","нит"));if(m.maxCLL!=null)rows.push("MaxCLL: "+m.maxCLL+" · MaxFALL: "+(m.maxFALL??"—"));if(m.dolbyVision)rows.push(hlocal("Dolby Vision profile: ","Профиль Долби Вижн: ")+(m.dolbyVision.profile??"—"));rows.push(hlocal("Active tone mapping: ","Активное тональное отображение: ")+(item.activeHdrToneMapping||hlocal("Off","Выкл.")),hlocal("Active SDR conversion: ","Активное преобразование СДР: ")+(item.activeColourMode||"off"),hlocal("SDR conversion unavailable: ","Преобразование СДР недоступно: ")+(item.colourUnavailable?hlocal("Yes","Да"):hlocal("No","Нет")));}rows.push("",hlocal("Linux session: ","Сеанс Linux: ")+display.sessionType,hlocal("Browser dynamic range: ","Динамический диапазон браузера: ")+(window.matchMedia("(dynamic-range: high)").matches?hlocal("High reported","Заявлен высокий"):hlocal("Standard or unknown","Стандартный или неизвестный")),hlocal("Tone mapping filters: ","Фильтры тонального отображения: ")+(display.toneMapping?hlocal("Available","Доступны"):hlocal("Unavailable","Недоступны")));for(const d of display.displays||[]){const c=d.capabilities;rows.push("",d.connector+": "+(c?.eotfs?.join(", ")||hlocal("HDR capabilities unknown","Возможности HDR неизвестны")));if(c?.peakNits!=null)rows.push(hlocal("Advertised peak: ","Заявленная пиковая яркость: ")+c.peakNits+" "+hlocal("nits","нит"));}rows.push("",hlocal("Native HDR output is not verified. Display capability does not prove active HDR output.","Нативный вывод HDR не подтверждён. Возможности дисплея не подтверждают активный вывод HDR."));report.textContent=rows.join("\n");}catch(_){report.textContent=hlocal("HDR diagnostics unavailable.","Диагностика HDR недоступна.");}finally{inspect.disabled=false;}});
+    inspect.addEventListener("click",async()=>{inspect.disabled=true;report.textContent=hlocal("Checking HDR capabilities…","Проверка возможностей HDR…");const item=current();try{const [display,source]=await Promise.all([window.DKCodecBridge.displayHDRDiagnostics(),item?.file?localCodecBridge.probe(item.file).catch(()=>null):null]);if(item!==current()){report.textContent=hlocal("Media changed. Check again.","Медиа изменилось. Повторите проверку.");return;}const rows=[];if(source){const m=source.hdrMetadata||{};rows.push(hlocal("Source transfer: ","Передаточная функция источника: ")+(source.hdr||source.colorTransfer||hlocal("Unknown","Неизвестно")),hlocal("Source pixel format: ","Формат пикселей источника: ")+(source.videoPixelFormat||hlocal("Unknown","Неизвестно")),hlocal("Colour primaries: ","Основные цвета: ")+(source.colorPrimaries||hlocal("Unknown","Неизвестно")));if(m.masteringMax!=null)rows.push(hlocal("Mastering peak: ","Пиковая яркость мастеринга: ")+m.masteringMax+" "+hlocal("nits","нит"));if(m.maxCLL!=null)rows.push("MaxCLL: "+m.maxCLL+" · MaxFALL: "+(m.maxFALL??"—"));if(m.dolbyVision)rows.push(hlocal("Dolby Vision profile: ","Профиль Долби Вижн: ")+(m.dolbyVision.profile??"—"));rows.push(hlocal("Active tone mapping: ","Активное тональное отображение: ")+(item.activeHdrToneMapping||hlocal("Off","Выкл.")),hlocal("Active SDR conversion: ","Активное преобразование СДР: ")+(item.activeColourMode||"off"),hlocal("SDR conversion unavailable: ","Преобразование СДР недоступно: ")+(item.colourUnavailable?hlocal("Yes","Да"):hlocal("No","Нет")));}rows.push("",hlocal("Linux session: ","Сеанс Linux: ")+display.sessionType,hlocal("Browser dynamic range: ","Динамический диапазон браузера: ")+(window.matchMedia("(dynamic-range: high)").matches?hlocal("High reported","Заявлен высокий"):hlocal("Standard or unknown","Стандартный или неизвестный")),hlocal("Tone mapping filters: ","Фильтры тонального отображения: ")+(display.toneMapping?hlocal("Available","Доступны"):hlocal("Unavailable","Недоступны")));for(const d of display.displays||[]){const c=d.capabilities;rows.push("",d.connector+": "+(c?.eotfs?.join(", ")||hlocal("HDR capabilities unknown","Возможности HDR неизвестны")));if(c?.peakNits!=null)rows.push(hlocal("Advertised peak: ","Заявленная пиковая яркость: ")+c.peakNits+" "+hlocal("nits","нит"));if(c?.averageNits!=null)rows.push("Advertised frame-average luminance: "+c.averageNits+" nits");if(c?.minimumNits!=null)rows.push("Advertised minimum luminance: "+c.minimumNits+" nits");if(c)rows.push("BT.2020: "+(c.bt2020?"advertised":"not advertised")+" · Static metadata type 1: "+(c.staticType1?"advertised":"not advertised"));}rows.push("",hlocal("Native HDR output is not verified. Display capability does not prove active HDR output.","Нативный вывод HDR не подтверждён. Возможности дисплея не подтверждают активный вывод HDR."));report.textContent=rows.join("\n");}catch(_){report.textContent=hlocal("HDR diagnostics unavailable.","Диагностика HDR недоступна.");}finally{inspect.disabled=false;}});
     section.append(title,label,select,note);if(window.DKCodecBridge?.displayHDRDiagnostics)section.append(inspect,report);byId("playerSettingsPanel").append(section);window.DKLocale?.apply();
   }
   if(standaloneDeinterlace&&settingsDetails){
@@ -4290,7 +4292,7 @@
     const openDiscResult=result=>{
       const entries=Array.isArray(result?.items)?result.items:[result];
       if(!entries.length||entries.some(entry=>!entry?.id||typeof entry.name!=="string"))return false;
-      if(!entries.some(entry=>entry.dvdMenu===true))returnDiscItem=null;
+      if(!entries.some(entry=>entry.dvdMenu===true)){returnDiscItem=null;returnDiscPosition=0;}
       const files=entries.map(entry=>Object.freeze({nativeVirtual:true,dvdToken:entry.id,dvdTitle:entry.title,
         dvdChapter:entry.chapter,dvdAngle:entry.angle,dvdMenuCoordinates:entry.dvdMenu===true&&entry.menuCoordinates?Object.freeze({...entry.menuCoordinates}):null,bluray:entry.bluray===true,blurayIso:entry.blurayIso===true,blurayDrive:entry.blurayDrive===true,blurayPlaylist:entry.playlist,blurayPlaylists:Array.isArray(entry.playlists)?entry.playlists:[],audioCD:entry.audioCD===true,cdMetadata:entry.discMetadata||null,cdTracks:Array.isArray(entry.cdTracks)?entry.cdTracks:[],legacyVideoCD:entry.legacyVideoCD||null,dvdMenu:entry.dvdMenu===true,dvdTitles:Array.isArray(entry.titles)?entry.titles:[],name:entry.name,
         size:0,lastModified:0,type:entry.audioCD?"audio/wav":"video/mpeg",webkitRelativePath:""}));
@@ -4407,10 +4409,10 @@
     menuBrowser.append(browserHelp,browserState,menuNavActions);
     menuPanel.append(menuBrowser);
     byId("languageSelect").addEventListener("change",updateMenuBrowser);
-    let returnDiscItem=null;
+    let returnDiscItem=null,returnDiscPosition=0,menuDirectoryRevision=0;
     const menuQuick=document.createElement("div");menuQuick.className="dk-disc-menu-actions";menuPanel.append(menuQuick);
     const returnDisc=document.createElement("button");returnDisc.type="button";returnDisc.className="btn small";returnDisc.hidden=true;buttons.push(returnDisc);menuPanel.append(returnDisc);
-    returnDisc.addEventListener("click",()=>{if(choosing||!returnDiscItem)return;const index=state.queue.indexOf(returnDiscItem);if(index<0)return;load(index,true);if(dvdDialog.open)dvdDialog.close();});
+    returnDisc.addEventListener("click",()=>{if(choosing||!returnDiscItem)return;const index=state.queue.indexOf(returnDiscItem);if(index<0)return;returnDiscItem.discResumeOnce=returnDiscPosition;load(index,true);returnDiscItem=null;returnDiscPosition=0;if(dvdDialog.open)dvdDialog.close();});
     const menuPreview=document.createElement("button");menuPreview.type="button";menuPreview.className="btn small";menuPreview.textContent="Preview selected DVD menu";buttons.push(menuPreview);
     const menuNote=document.createElement("p");menuNote.className="helper";
     const updateMenuNote=()=>{
@@ -4427,7 +4429,7 @@
     menuPreview.addEventListener("click",async()=>{
       const item=current();if(choosing||!item?.file?.dvdToken||!window.DKCodecBridge.previewDVDMenu||Object.values(menuFields).some(field=>!field.checkValidity()))return;
       choosing=true;buttons.forEach(b=>b.disabled=true);
-      try{status("Reading DVD menu preview…");const result=await window.DKCodecBridge.previewDVDMenu(item.file.dvdToken,Object.fromEntries(Object.entries(menuFields).map(([key,field])=>[key,Number(field.value)])),window.DKLocale?.get()==="ru"?"ru":"en");if(current()===item&&result){if(!item.file.dvdMenu)returnDiscItem=item;openDiscResult(result);}}
+      try{status("Reading DVD menu preview…");const result=await window.DKCodecBridge.previewDVDMenu(item.file.dvdToken,Object.fromEntries(Object.entries(menuFields).map(([key,field])=>[key,Number(field.value)])),window.DKLocale?.get()==="ru"?"ru":"en");if(current()===item&&result){if(!item.file.dvdMenu){returnDiscItem=item;returnDiscPosition=!state.stopped&&Number.isFinite(playbackSeconds())?Math.max(0,playbackSeconds()):0;}openDiscResult(result);}}
       catch(_){status("Cannot preview this DVD menu. Check the coordinates and decoder.");}
       finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
     });
@@ -4550,11 +4552,12 @@
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
       menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
       menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";menuQuick.replaceChildren();menuBrowser.hidden=true;
-      returnDisc.textContent=window.DKLocale?.get()==="ru"?"Вернуться к фильму":"Return to disc title";returnDisc.hidden=!file?.dvdMenu||!returnDiscItem||!state.queue.includes(returnDiscItem);
+      returnDisc.textContent=window.DKLocale?.get()==="ru"?"Вернуться к фильму":"Resume disc title"+(returnDiscPosition>0?" · "+time(returnDiscPosition):"");returnDisc.hidden=!file?.dvdMenu||!returnDiscItem||!state.queue.includes(returnDiscItem);
+      const menuRevision=++menuDirectoryRevision;
       if(!menuPanel.hidden&&window.DKCodecBridge.dvdMenuList){
         const token=file.dvdToken;
         void window.DKCodecBridge.dvdMenuList(token).then(rows=>{
-          if(!dvdDialog.open||current()?.file?.dvdToken!==token)return;
+          if(menuRevision!==menuDirectoryRevision||!dvdDialog.open||current()?.file?.dvdToken!==token)return;
           menuEntries=menuNavigator?.normalize(rows)||[];
           if(!menuEntries.length)return;
           const ru=window.DKLocale?.get()==="ru";
@@ -4592,7 +4595,7 @@
             menuFields.pg.value=String(saved.pg);
           }
           updateMenuBrowser();
-        }).catch(()=>{menuEntries=[];menuBrowser.hidden=true;});
+        }).catch(()=>{if(menuRevision===menuDirectoryRevision&&dvdDialog.open){menuEntries=[];menuBrowser.hidden=true;}});
       }
       cdRip.hidden=!file?.audioCD||!window.DKCodecBridge.ripAudioCD;
       if(file?.audioCD){const m=file.cdMetadata||{};cdNote.textContent=[m.title,m.artist,m.genre].filter(Boolean).join(" · ")||"No CD-Text album information. Numbered track labels remain available.";}else cdNote.textContent="Audio CD tracks use chapter controls. CD-Text is read directly from the disc when available.";
@@ -4616,7 +4619,7 @@
     });
     closeDVD.addEventListener("click",()=>{if(!choosing)dvdDialog.close();});
     dvdDialog.addEventListener("cancel",event=>{if(choosing)event.preventDefault();});
-    dvdDialog.addEventListener("close",()=>{bdDirectoryRevision++;section.hidden=true;byId("playerSettingsPanel").append(section);});
+    dvdDialog.addEventListener("close",()=>{bdDirectoryRevision++;menuDirectoryRevision++;section.hidden=true;byId("playerSettingsPanel").append(section);});
     window.DKLocale?.apply();
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKLibraryBridge?.networkDiscover&&settingsDetails){
@@ -5830,6 +5833,7 @@
   media.addEventListener("ended", () => {
     const completed = current();
     if (!completed) return;
+    if(completed.file?.dvdMenu){updateButtons();renderQueue();return;}
     if(repeatAB(true))return;
     // A failed or premature end while repeating must not become watched.
     if(activeAB()){clearAB();rememberPosition(true);status("A–B repeat ended unexpectedly.");return;}

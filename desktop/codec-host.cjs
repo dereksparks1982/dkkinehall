@@ -192,6 +192,9 @@ function mountedDVDs(drives){
   }catch(_){}
   return found;
 }
+function sameDiscNode(stat,identity){return !identity||(stat.dev===identity.dev&&stat.ino===identity.ino&&stat.size===identity.size&&stat.mtimeMs===identity.modified);}
+function discNodeIdentity(stat){return {dev:stat.dev,ino:stat.ino,size:stat.size,modified:stat.mtimeMs};}
+function dvdFolderIdentity(root){const file=path.join(root,"VIDEO_TS.IFO"),st=fs.lstatSync(file);if(!st.isFile())throw Error("DVD title information unavailable");return discNodeIdentity(st);}
 function verifyDVD(source){
   const stat=fs.statSync(source.path);
   if(source.legacyVideoCD){
@@ -212,10 +215,10 @@ function verifyDVD(source){
   }
   if(source.mountedDevice&&mountedDVDs(opticalDrives()).get(source.mountedDevice)!==source.path)throw Error("Mounted DVD changed or was ejected");
   if(source.drive){
-    if(!stat.isBlockDevice()||!opticalDrives().includes(source.path))throw Error("DVD drive unavailable");
+    if(!stat.isBlockDevice()||!opticalDrives().includes(source.path)||source.rdev!==undefined&&stat.rdev!==source.rdev)throw Error("DVD drive unavailable");
   }else if(source.folder){
-    if(!stat.isDirectory()||!fs.statSync(path.join(source.path,"VIDEO_TS.IFO")).isFile())throw Error("DVD folder unavailable");
-  }else if(!stat.isFile()||!(/\.iso$/i.test(source.path))||stat.size!==source.size||stat.mtimeMs!==source.modified)
+    if(!stat.isDirectory()||source.device!==undefined&&(stat.dev!==source.device||stat.ino!==source.inode)||!sameDiscNode(fs.lstatSync(path.join(source.path,"VIDEO_TS.IFO")),source.ifoIdentity)||!fs.lstatSync(path.join(source.path,"VIDEO_TS.IFO")).isFile())throw Error("DVD folder unavailable or changed");
+  }else if(!stat.isFile()||!(/\.iso$/i.test(source.path))||stat.size!==source.size||stat.mtimeMs!==source.modified||source.device!==undefined&&(stat.dev!==source.device||stat.ino!==source.inode))
     throw Error("DVD image unavailable or changed");
   return stat;
 }
@@ -361,12 +364,14 @@ async function selectDVD(win,kind,title,chapter,angle,language){
     }
     const stat=fs.statSync(target);
     const id="dvd:"+crypto.randomBytes(24).toString("hex");
-    const source={kind:"dvd",id,path:target,title,chapter,angle,drive:kind==="drive"&&!mountedDevice,folder:kind==="folder"||Boolean(mountedDevice),mountedDevice,size:stat.size,modified:stat.mtimeMs};
+    const source={kind:"dvd",id,path:target,title,chapter,angle,drive:kind==="drive"&&!mountedDevice,folder:kind==="folder"||Boolean(mountedDevice),mountedDevice,size:stat.size,modified:stat.mtimeMs,device:stat.dev,inode:stat.ino,rdev:stat.rdev};
+    if(source.folder)source.ifoIdentity=dvdFolderIdentity(target);
     verifyDVD(source);
     const titles=await dvdDiscTitles(source),entry=titles.find(row=>row.title===title);
     if(titles.length&&(!entry||(entry.chapters&&chapter>entry.chapters)||(entry.angles&&angle>entry.angles)))throw Error("Selected title, chapter or angle is not on this disc");
     const info=await probe(source);
     if(!info.hasVideo)throw Error("DVD title has no video");
+    verifyDVD(source);
     if(win.isDestroyed())return null;
     dvdGrants.set(id,source);
     if(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
@@ -479,7 +484,7 @@ async function selectAudioCD(win,language){
    const result=await dialog.showMessageBox(win,{type:"question",message:t("Choose audio CD drive","Выберите привод аудиодиска"),buttons:[...drives,t("Cancel","Отмена")],cancelId:drives.length,defaultId:0,noLink:true});
    if(result.response>=drives.length)return null;target=drives[result.response];
   }
-  const source={kind:"dvd",audioCD:true,id:"dvd:"+crypto.randomBytes(24).toString("hex"),path:target,drive:true,title:1,chapter:1,angle:1};
+  const source={kind:"dvd",audioCD:true,id:"dvd:"+crypto.randomBytes(24).toString("hex"),path:target,drive:true,title:1,chapter:1,angle:1,rdev:fs.statSync(target).rdev};
   verifyDVD(source);
   const raw=await readCDText(source);let info=mergeCDText(await probe(source),raw);
   if(!info.hasAudio||info.hasVideo||!info.chapters.length)throw Error("No audio CD tracks");
@@ -765,7 +770,7 @@ function parseHDRDisplay(b){
  if(b.length<128||b.length%128||[0,255,255,255,255,255,255,0].some((v,i)=>b[i]!==v))return null;
  const valid=offset=>{let sum=0;for(let i=offset;i<offset+128;i++)sum+=b[i];return sum%256===0;};
  if(!valid(0))return null;
- const eotfs=new Set();let staticType1=false,bt2020=false,peakNits=null;
+ const eotfs=new Set();let staticType1=false,bt2020=false,peakNits=null,averageNits=null,minimumNits=null;
  for(let i=1;i<=Math.min(b[126],b.length/128-1,16);i++){
   const off=i*128;if(!valid(off)||b[off]!==2)continue;
   const end=b[off+2];if(end<4||end>127)continue;
@@ -774,13 +779,16 @@ function parseHDRDisplay(b){
    if(tag===7&&len>=3&&b[p]===6){
     for(const [bit,name] of [[0,"SDR"],[1,"HDR"],[2,"PQ"],[3,"HLG"]])if(b[p+1]&(1<<bit))eotfs.add(name);
     staticType1 ||= !!(b[p+2]&1);
-    if(len>=4&&b[p+3])peakNits=Math.round(50*Math.pow(2,b[p+3]/32));
+    const peak=len>=4&&b[p+3]?50*Math.pow(2,b[p+3]/32):null;
+    if(peak!==null)peakNits=Math.round(peak);
+    if(len>=5&&b[p+4])averageNits=Math.round(50*Math.pow(2,b[p+4]/32));
+    if(peak!==null&&len>=6&&b[p+5])minimumNits=Number((peak*Math.pow(b[p+5]/255,2)/100).toFixed(4));
    }
    if(tag===7&&len>=2&&b[p]===5)bt2020 ||= !!(b[p+1]&224);
    p+=len;
   }
  }
- return {eotfs:[...eotfs],staticType1,bt2020,peakNits};
+ return {eotfs:[...eotfs],staticType1,bt2020,peakNits,averageNits,minimumNits};
 }
 async function displayHDRDiagnostics(){
  const displays=[];
@@ -802,7 +810,7 @@ function sourceHDRMetadata(video){
  const light=side.find(x=>x.side_data_type==="Content light level metadata");
  const dv=side.find(x=>/DOVI configuration record|Dolby Vision configuration/i.test(x.side_data_type||""));
  const rational=v=>{const m=/^(\d{1,12})(?:\/(\d{1,12}))?$/.exec(String(v??""));if(!m)return null;const n=Number(m[1])/Number(m[2]||1);return Number.isFinite(n)&&n>=0&&n<=100000?n:null;};
- const integer=v=>Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=65535?Number(v):null;
+ const integer=v=>v!==null&&v!==undefined&&v!==""&&(typeof v==="number"||typeof v==="string"&&/^\d+$/.test(v))&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=65535?Number(v):null;
  return {masteringMax:rational(mastering?.max_luminance),masteringMin:rational(mastering?.min_luminance),maxCLL:integer(light?.max_content),maxFALL:integer(light?.max_average),dolbyVision:dv?{profile:integer(dv.dv_profile),level:integer(dv.dv_level),compatibility:integer(dv.dv_bl_signal_compatibility_id)}:null};
 }
 function parseReceiverELD(text){
@@ -1450,7 +1458,7 @@ function deinterlacePlan(mode,info,frameStep=false){
   return {algorithm,doubleRate,expression:algorithm+":mode="+(doubleRate?"send_field":"send_frame")+":parity="+parity+":deint="+(auto?"interlaced":"all")};
 }
 
-const hdrModes=["off","auto","hable","mobius","reinhard","gamma","hdr-full","sdr709-limited","sdr709-full"];
+const hdrModes=["off","auto","hable","mobius","reinhard","gamma","linear","clip","hdr-full","sdr709-limited","sdr709-full"];
 let hdrCapability=null;
 function sdrColourPlan(info,mode){
  if(!info.hasVideo||info.hdr||!["sdr709-limited","sdr709-full"].includes(mode))return null;
@@ -1467,7 +1475,7 @@ async function colourFilterAvailable(){
  return colourCapability;
 }
 function hdrFilterPlan(info,mode){
- if(!info.hasVideo||!["PQ","HLG"].includes(info.hdr)||!["auto","hable","mobius","reinhard","gamma","hdr-full"].includes(mode))return null;
+ if(!info.hasVideo||!["PQ","HLG"].includes(info.hdr)||!["auto","hable","mobius","reinhard","gamma","linear","clip","hdr-full"].includes(mode))return null;
  // Only infer missing matrix/primaries for tagged BT.2020 HDR, never for SDR.
  if(info.colorPrimaries!=="bt2020"||!["bt2020nc","bt2020c"].includes(info.colorSpace))return null;
  const curve=mode==="auto"||mode==="hdr-full"?"mobius":mode,range=mode==="hdr-full"?"pc":"tv";
@@ -1601,7 +1609,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   }
   const hdrRequested=hdrFilterPlan(info,hdrMode);
   const hdrPlan=hdrRequested&&await hdrFiltersAvailable()?hdrRequested:null;
-  const hdrUnavailable=!!info.hdr&&["auto","hable","mobius","reinhard","gamma","hdr-full"].includes(hdrMode)&&!hdrPlan;
+  const hdrUnavailable=!!info.hdr&&["auto","hable","mobius","reinhard","gamma","linear","clip","hdr-full"].includes(hdrMode)&&!hdrPlan;
   const colourRequested=sdrColourPlan(info,hdrMode);
   const colourPlan=colourRequested&&await colourFilterAvailable()?colourRequested:null;
   const colourUnavailable=info.hasVideo&&hdrMode.startsWith("sdr709-")&&!colourPlan;

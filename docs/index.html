@@ -46,7 +46,7 @@
 <script src="./dvd-menu-navigation.js?v=20261130-dvd-browser" defer></script>
 <script src="./picture-orientation.js?v=20261130-rotate-mirror" defer></script>
 <script src="./playback-pitch.js?v=20261130-pitch" defer></script>
-<script src="./playback-statistics.js?v=20261130-vlc-stats" defer></script>
+<script src="./playback-statistics.js?v=20261205-stats181" defer></script>
 <script src="./episode-continuity.js?v=20261130-tv-auto" defer></script>
 <script src="./audio-channel-mode.js?v=20261130-vlc-stereo-ui-grouping" defer></script>
 <script src="./stereo-widener.js?v=20261130-vlc-width1" defer></script>
@@ -66,7 +66,7 @@
 <script src="./audio-visualizers.js?v=154c" defer></script>
 <link rel="stylesheet" href="./metro-media-preview.css?v=153a">
 <script src="./metro-media-preview.js?v=156" defer></script>
-<script src="./player.js?v=20261204-custom169" defer></script>
+<script src="./player.js?v=20261205-stats181" defer></script>
 <script src="./sleep-timer.js?v=20261130-a" defer></script>
 <script defer src="./ui-dismiss.js?v=20261201-dialog147"></script>
 <script src="./playback-settings-layer.js?v=20261203-metro118" defer></script>
@@ -142,7 +142,8 @@
   <section id="mediaStats" class="dk-media-stats" aria-labelledby="mediaStatsHeading">
     <h3 id="mediaStatsHeading">Playback statistics</h3>
     <dl id="mediaStatsDetails" aria-live="off"></dl>
-    <p class="dk-media-stats-note">Live figures are measured where the playback engine exposes them. Unreported values are not assumed to be zero.</p>
+    <p class="dk-media-stats-note">Sampled times and mean frame rate cover observations while this panel is open. Decoder totals may include earlier playback. Unreported values are not assumed to be zero.</p>
+    <button id="resetMediaStats" type="button">Reset sampled statistics</button>
   </section>
 </div>
 </div>

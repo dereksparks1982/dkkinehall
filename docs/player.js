@@ -8277,11 +8277,22 @@
     ["Dropped frames",v=>v.droppedFrames===null?"Not reported":String(v.droppedFrames)],
     ["Corrupted frames",v=>v.corruptFrames===null?"Not reported":String(v.corruptFrames)],
     ["Observed frame rate",v=>v.decodedFps===null?"Not reported":v.decodedFps.toFixed(1)+" fps"],
+    ["Mean observed playing FPS",v=>v.averageFps===null?"Not reported":v.averageFps.toFixed(1)+" fps"],
+    ["Dropped frame percentage",v=>v.dropPercent===null?"Not reported":v.dropPercent.toFixed(2)+"%"],
+    ["Sampled time",v=>v.observed.toFixed(1)+" s"],
+    ["Sampled playing time",v=>v.playing.toFixed(1)+" s"],
+    ["Sampled buffering time",v=>v.bufferingTime.toFixed(1)+" s"],
+    ["Sampled paused time",v=>v.pausedTime.toFixed(1)+" s"],
     ["Observed stalls",v=>String(v.stalls)],
     ["Observed waits",v=>String(v.waits)],
     ["Network throughput",v=>v.measuredBps===null?"Not reported":(v.measuredBps/1e6).toFixed(2)+" Mbps"],
     ["Selected stream bitrate",v=>v.selectedBitrate===null?"Not reported":(v.selectedBitrate/1e6).toFixed(2)+" Mbps"],
-    ["Segment retries",v=>v.retries===null?"Not reported":String(v.retries)]
+    ["Segment retries",v=>v.retries===null?"Not reported":String(v.retries)],
+    ["Peak sampled throughput",v=>v.peakBps===null?"Not reported":(v.peakBps/1e6).toFixed(2)+" Mbps"],
+    ["Adaptive quality changes",v=>v.adaptiveSwitches===null?"Not reported":String(v.adaptiveSwitches)],
+    ["Dropped network datagrams",v=>v.datagramDrops===null?"Not reported":String(v.datagramDrops)],
+    ["Stream decoder mode",v=>v.decoderHardware||"Not reported"],
+    ["Stream decoder speed",v=>v.decoderSpeed===null?"Not reported":v.decoderSpeed.toFixed(2)+"×"]
   ];
   const mediaStatsCells=[];
   const mediaStatsDetails=byId("mediaStatsDetails");
@@ -8294,7 +8305,7 @@
   }
   let mediaStatsTimer=null,statsRequestPending=false,lastInfoStreamStats=0;
   const stopMediaStats=()=>{
-    if(mediaStatsTimer!==null){clearInterval(mediaStatsTimer);mediaStatsTimer=null;}
+    if(mediaStatsTimer!==null){clearInterval(mediaStatsTimer);mediaStatsTimer=null;}playbackStats?.suspend();
   };
   const refreshMediaStats=()=>{
     if(infoPanel.hidden||!current()){stopMediaStats();return;}
@@ -8312,10 +8323,12 @@
     if(isStream(item)&&streamBridge?.networkStreamStats&&item.networkToken&&
         !statsRequestPending&&Date.now()-lastInfoStreamStats>=2500){
       statsRequestPending=true;lastInfoStreamStats=Date.now();
-      Promise.resolve().then(()=>streamBridge.networkStreamStats(item.networkToken))
-        .then(value=>{
-          if(current()===item&&value&&typeof value==="object")
-            streamStats={...(streamStats||{}),...value};
+      const token=item.networkToken,epoch=item.playbackEpoch;
+      Promise.all([Promise.resolve().then(()=>streamBridge.networkStreamStats(token)),
+        Promise.resolve().then(()=>rawCodecBridge?.streamStatus?.(token)).catch(()=>null)])
+        .then(([value,decoder])=>{
+          if(current()===item&&item.playbackEpoch===epoch&&item.networkToken===token&&value&&typeof value==="object")
+            streamStats={...value,decoder};
         }).catch(()=>{}).finally(()=>{statsRequestPending=false;});
     }
   };
@@ -8323,6 +8336,7 @@
     stopMediaStats();refreshMediaStats();
     if(!infoPanel.hidden)mediaStatsTimer=setInterval(refreshMediaStats,1000);
   };
+  byId("resetMediaStats")?.addEventListener("click",()=>{playbackStats?.reset();refreshMediaStats();});
   for(const kind of ["waiting","stalled"])
     media.addEventListener(kind,()=>{
       if(current()&&!state.stopped&&!media.paused&&!media.seeking)

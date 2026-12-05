@@ -49,6 +49,24 @@ assert.equal(switched.stalls,0);
 assert.equal(switched.decodedFps,null,"FPS must reset on new media");
 assert.equal(tracker.sample(media,other,{streamStats:{measuredBps:-1}},6000).measuredBps,null);
 
+const session=stats.createTracker(),sessionItem={playbackEpoch:1};
+paused=false;total=100;dropped=2;
+session.sample(media,sessionItem,{streamStats:{measuredBps:1e6}},1000);
+total=130;dropped=3;
+const measured=session.sample(media,sessionItem,{streamStats:{measuredBps:4e6,decoder:{hardware:"vaapi",speed:1.2},adaptiveSwitches:2,datagramDrops:0}},2000);
+assert.equal(measured.averageFps,30);
+assert.equal(measured.playing,1);
+assert.equal(measured.peakBps,4e6);
+assert.equal(measured.dropPercent,300/130);
+assert.equal(measured.decoderHardware,"vaapi");
+assert.equal(measured.datagramDrops,0);
+session.suspend();
+assert.equal(session.sample(media,sessionItem,{},3000).observed,1);
+sessionItem.playbackEpoch++;
+assert.equal(session.sample(media,sessionItem,{},4000).observed,0);
+session.reset();
+assert.equal(session.sample(media,sessionItem,{},5000).averageFps,null);
+
 const notReported=stats.videoQuality({getVideoPlaybackQuality(){throw Error("not implemented");}});
 assert.equal(notReported.totalFrames,null);
 assert.equal(notReported.droppedFrames,null);

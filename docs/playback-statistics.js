@@ -42,10 +42,12 @@
   };
  }
  function createTracker(){
-  let item=null,last=null,stalls=0,waits=0,lastStallAt=-Infinity,lastWaitAt=-Infinity;
+  let item=null,epoch=null,last=null,stalls=0,waits=0,lastStallAt=-Infinity,lastWaitAt=-Infinity,observed=0,playing=0,bufferingTime=0,pausedTime=0,frameDelta=0,dropDelta=0,frameTime=0,peakBps=null;
   const switchItem=next=>{
-   if(item===next)return;
-   item=next;last=null;stalls=0;waits=0;lastStallAt=-Infinity;lastWaitAt=-Infinity;
+   const nextEpoch=next?.playbackEpoch??null;
+   if(item===next&&epoch===nextEpoch)return;
+   item=next;epoch=nextEpoch;last=null;stalls=0;waits=0;lastStallAt=-Infinity;lastWaitAt=-Infinity;
+   observed=playing=bufferingTime=pausedTime=frameDelta=dropDelta=frameTime=0;peakBps=null;
   };
   function record(next,kind,now=Date.now()){
    switchItem(next);
@@ -61,17 +63,30 @@
    const frames=videoQuality(media);
    const t=Number.isFinite(now)?now:Date.now();
    let decodedFps=null;
+   const state=extras?.stopped?"Stopped":media?.ended?"Ended":media?.seeking?"Seeking":media?.paused?"Paused":media?.readyState<=2?"Buffering":"Playing";
+   const interval=last?(t-last.time)/1000:0;
+   const continuous=interval>0&&interval<=3;
+   if(continuous&&last.state===state){observed+=interval;if(state==="Playing")playing+=interval;else if(state==="Buffering")bufferingTime+=interval;else if(state==="Paused")pausedTime+=interval;}
    if(last&&frames.totalFrames!==null&&last.totalFrames!==null&&
       frames.totalFrames>=last.totalFrames&&t>last.time&&t-last.time<=10000){
     const fps=(frames.totalFrames-last.totalFrames)*1000/(t-last.time);
     if(Number.isFinite(fps)&&fps>=0&&fps<=480)decodedFps=fps;
    }
-   last={time:t,totalFrames:frames.totalFrames};
+   if(continuous&&state==="Playing"&&last.state==="Playing"&&decodedFps!==null){frameTime+=interval;frameDelta+=frames.totalFrames-last.totalFrames;}
+   if(continuous&&last.totalFrames!==null&&frames.totalFrames!==null&&frames.totalFrames>=last.totalFrames&&last.droppedFrames!==null&&frames.droppedFrames!==null&&frames.droppedFrames>=last.droppedFrames){dropDelta+=frames.droppedFrames-last.droppedFrames;}
+   last={time:t,totalFrames:frames.totalFrames,droppedFrames:frames.droppedFrames,state};
    const stream=extras?.streamStats&&typeof extras.streamStats==="object"?extras.streamStats:{};
+   const throughput=positive(stream.measuredBps);if(throughput!==null)peakBps=Math.max(peakBps??0,throughput);
+   const dropPercent=frames.totalFrames!==null&&frames.totalFrames>0&&frames.droppedFrames!==null&&frames.droppedFrames<=frames.totalFrames?100*frames.droppedFrames/frames.totalFrames:null;
+   const decoder=stream.decoder||{};
    return {
     position,duration,
-    state:extras?.stopped?"Stopped":media?.ended?"Ended":media?.seeking?"Seeking":
-      media?.paused?"Paused":media?.readyState<=2?"Buffering":"Playing",
+    state,
+    observed,playing,bufferingTime,pausedTime,averageFps:frameTime>0?frameDelta/frameTime:null,dropDelta,dropPercent,peakBps,
+    decoderHardware:typeof decoder.hardware==="string"?decoder.hardware:null,
+    decoderSpeed:positive(decoder.speed),
+    adaptiveSwitches:nonnegative(stream.adaptiveSwitches),
+    datagramDrops:nonnegative(stream.datagramDrops),
     speed:positive(media?.playbackRate)??1,
     width:nonnegative(media?.videoWidth)??0,
     height:nonnegative(media?.videoHeight)??0,
@@ -84,7 +99,7 @@
     retries:nonnegative(stream.segmentRetries)
    };
   }
-  return Object.freeze({record,sample,reset:()=>switchItem(null)});
+  return Object.freeze({record,sample,suspend:()=>{last=null;},reset:()=>{item=null;epoch=null;last=null;stalls=waits=observed=playing=bufferingTime=pausedTime=frameDelta=dropDelta=frameTime=0;lastStallAt=lastWaitAt=-Infinity;peakBps=null;}});
  }
  return Object.freeze({bufferedPosition,videoQuality,createTracker});
 });

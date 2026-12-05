@@ -10,13 +10,14 @@ function install(w){
  function apply(){if(state.background){r.style.setProperty("--dk-custom-background",state.background);r.dataset.dkCustomBackground="yes";}else{r.style.removeProperty("--dk-custom-background");delete r.dataset.dkCustomBackground;}if(state.font!=="system"){r.style.setProperty("--dk-custom-font",fonts[state.font]);r.dataset.dkCustomFont="yes";}else{r.style.removeProperty("--dk-custom-font");delete r.dataset.dkCustomFont;}}
  function save(v){state=normalize(v);try{w.localStorage.setItem(key,JSON.stringify(state));}catch(_){}apply();}
  function panel(){
-  const section=d.createElement("section"),title=d.createElement("h3"),bg=d.createElement("input"),toggle=d.createElement("input"),font=d.createElement("select"),reset=d.createElement("button");
-  title.textContent="Personalisation · background and font";bg.type="color";toggle.type="checkbox";reset.type="button";reset.className="btn";reset.textContent="Restore background and font";
+  const section=d.createElement("section"),title=d.createElement("h3"),font=d.createElement("select"),edit=d.createElement("button"),reset=d.createElement("button");
+  title.textContent="Personalisation · background and font";edit.type=reset.type="button";edit.className=reset.className="btn";edit.textContent="Background colour…";reset.textContent="Restore background and font";
   const label=(text,...inputs)=>{const l=d.createElement("label");l.append(d.createTextNode(text+" "),...inputs);return l;};
   for(const [value,name] of Object.entries({system:"Original",classic:"Classic serif",modern:"Modern sans-serif",mono:"Monospace"})){const o=d.createElement("option");o.value=value;o.textContent=name;font.append(o);}
-  const refresh=()=>{toggle.checked=!!state.background;bg.value=state.background||"#24262e";bg.disabled=!toggle.checked;font.value=state.font;};
-  toggle.onchange=()=>{save({...state,background:toggle.checked?bg.value:""});refresh();};bg.oninput=()=>save({...state,background:bg.value});font.onchange=()=>save({...state,font:font.value});reset.onclick=()=>{save(null);refresh();};
-  section.className="dk-control-density-settings";section.append(title,label("Custom background",toggle,bg),label("Font",font),reset);refresh();return section;
+  const refresh=()=>{font.value=state.font;};
+  edit.onclick=()=>w.DKColourPicker.open({title:"Background",current:state.background,fallback:"#24262e",apply:colour=>{save({...state,background:colour});refresh();}});
+  font.onchange=()=>save({...state,font:font.value});reset.onclick=()=>{save(null);refresh();};
+  section.className="dk-control-density-settings";section.append(title,edit,label("Font",font),reset);refresh();return section;
  }
  w.addEventListener("storage",e=>{if(e.key===key){try{state=normalize(JSON.parse(e.newValue||"null"));}catch(_){state=normalize(null);}apply();}});w.DKPersonalAppearance=Object.freeze({panel});apply();
 }

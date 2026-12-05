@@ -1,3 +1,7 @@
+# DK Media Window 1.231.0 — Shared colour personalisation
+
+1.231.0: Shared transactional colour picker for Home tiles, Library sidebar tiles, both Player toolbars, Windows button settings and custom background. Common native colour input, preview, preset swatches, Apply appearance, Cancel changes and Restore original appearance. Draft changes are not saved until applied. Existing saved layouts and colours preserved; no logo changes. Draft validation and JavaScript syntax checked; installed visual acceptance pending.
+
 # DK Media Window 1.230.0 — Official MW monogram
 
 1.230.0: Adopt the owner-approved single-colour MW monogram, using the exact 128-unit SVG path, 13-unit stroke, butt caps and bevel joins. Generate all packaged raster/ICO sizes with transparent background from the SVG; seasonal variants change only the accent colour. Keep the existing calendar, desktop ID, dock position, toolbar and Home arrangement. Fresh cache filenames replace the previous cinematic artwork. Christmas uses green and Halloween orange as single-colour accents. Installed verification pending.

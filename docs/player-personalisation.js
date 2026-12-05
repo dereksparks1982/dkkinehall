@@ -98,15 +98,10 @@ function openMenu(id){
  add("Move right",()=>persist(api.move(state,id,row,i+2,live())),state.locked||i>=parts[row].length-1);
  add("Move to "+other,()=>persist(api.move(state,id,other,parts[other].length,live())),state.locked);
 
- const style=state.appearance[id]||{},nameField=document.createElement("input"),colourField=document.createElement("input"),enableColour=document.createElement("input");
+ const style=state.appearance[id]||{},nameField=document.createElement("input");
  nameField.type="text";nameField.maxLength=36;nameField.value=style.label||"";nameField.placeholder=original[id].label;
- colourField.type="color";colourField.value=style.color||getComputedStyle(elements[id]).getPropertyValue("--dk-personal-role").trim()||"#0078c6";enableColour.type="checkbox";enableColour.checked=!!style.color;colourField.disabled=!enableColour.checked;
- enableColour.onchange=()=>{colourField.disabled=!enableColour.checked;};
  const nameLabel=document.createElement("label");nameLabel.textContent="Button label ";nameLabel.append(nameField);
- const colourLabel=document.createElement("label");colourLabel.append(enableColour,document.createTextNode(" Custom colour "),colourField);
- menu.append(nameLabel,colourLabel);
- add("Apply appearance",()=>persist(api.customise(state,id,{label:nameField.value,color:enableColour.checked?colourField.value:""})));
- add("Restore original button appearance",()=>persist(api.customise(state,id,{})));
+ menu.append(nameLabel,window.DKColourPicker.create({current:style.color,fallback:getComputedStyle(elements[id]).getPropertyValue("--dk-personal-role").trim(),apply:colour=>{persist(api.customise(state,id,{label:nameField.value,color:colour}));menu.close();},cancel:()=>menu.close(),restore:()=>{persist(api.customise(state,id,{}));menu.close();}}));
  add(state.locked?"Unlock buttons":"Lock buttons",()=>persist({...state,locked:!state.locked}));
  add("Restore original layout",()=>persist(api.defaults()));
  add("Close",()=>{});

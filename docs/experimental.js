@@ -255,11 +255,11 @@
     action(layout.locked?"Unlock Home layout":"Lock Home layout",()=>{snapshot();layout.locked=!layout.locked;setEditing(false);save();paint();});
     if(!layout.locked)action(tile.locked?"Unlock tile":"Lock tile",()=>{snapshot();tile.locked=!tile.locked;save();paint();});
     if(!layout.locked&&!tile.locked){
-    const label=el("label","","Tile colour ");const input=el("input");input.type="color";input.value=tile.color;input.onchange=()=>{snapshot();tile.color=input.value;save();paint();closeMenu();};label.append(input);menu.append(label);
+    action("Tile colour…",()=>window.DKColourPicker.open({title:spec.label,current:tile.color===spec.color?"":tile.color,fallback:spec.color,apply:colour=>{if(layout.locked||tile.locked||!tiles().includes(tile))return;snapshot();tile.color=colour||spec.color;save();paint();}}));
     action("Reset tile size",()=>{snapshot();delete tile.w;delete tile.h;tile.size=presetTile.size;if(presetTile.w)tile.w=presetTile.w;if(presetTile.h)tile.h=presetTile.h;priority=tile.id;save();reflow();});
     action("Reset tile position",()=>{snapshot();const group=presetBase(activePreset).groups.find(g=>g.tiles.some(t=>t.id===tile.id)),d=group&&pack(group.tiles.map(dimensions),6).get(tile.id);if(d){tile.x=d.x;tile.y=d.y;}else{delete tile.x;delete tile.y;}priority=tile.id;seedMissing();save();reflow();});
     action("Reset tile",()=>{snapshot();const original=presetBase(activePreset).groups.find(g=>g.tiles.some(t=>t.id===tile.id));const target=layout.groups.find(g=>g.id===original?.id)||groupFor(tile.id);if(target!==groupFor(tile.id))moveTiles(layout,[tile.id],target.id);for(const k of Object.keys(tile))delete tile[k];Object.assign(tile,presetTile);const originalPosition=original&&pack(original.tiles.map(dimensions),6).get(tile.id);if(originalPosition){tile.x=originalPosition.x;tile.y=originalPosition.y;}priority=tile.id;seedMissing();save();paint();});
-    action("Reset tile colour",()=>{snapshot();tile.color=spec.color;save();paint();});for(const g of layout.groups.filter(g=>g!==groupFor(tile.id)))action("Move to "+g.name,()=>{snapshot();moveTiles(layout,[tile.id],g.id);delete tile.x;delete tile.y;priority=tile.id;seedMissing();save();paint();});
+    for(const g of layout.groups.filter(g=>g!==groupFor(tile.id)))action("Move to "+g.name,()=>{snapshot();moveTiles(layout,[tile.id],g.id);delete tile.x;delete tile.y;priority=tile.id;seedMissing();save();paint();});
     action("Unpin tile",()=>{snapshot();for(const g of layout.groups)g.tiles=g.tiles.filter(t=>t.id!==tile.id);save();paint();});
     }
    }else{

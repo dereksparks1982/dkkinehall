@@ -37,11 +37,12 @@ vlc = {
   },
   volume = {
     get=function() return math.floor((status('volume') or 0)*256/100+0.5) end,
-    set=function(v) return command('volume',math.floor(v*100/256+0.5)) end,
+    set=function(v) if type(v)~='number' or v~=v or v==math.huge or v==-math.huge then error('Invalid volume') end; return command('volume',math.floor(math.max(0,math.min(512,v))*100/256+0.5)) end,
   },
   msg = {}, input = {}, object = {}, var = {}, misc = {},
 }
-function vlc.volume.up(n) return vlc.volume.set(vlc.volume.get()+(n or 1)*10) end
+-- VLC uses 32 units per step; the player supports 0–200% (0–512 units).
+function vlc.volume.up(n) return vlc.volume.set(math.max(0,math.min(512,vlc.volume.get()+(n or 1)*32))) end
 function vlc.volume.down(n) return vlc.volume.up(-(n or 1)) end
 for _,level in ipairs({'dbg','info','warn','err'}) do
   vlc.msg[level]=function(...) local a={...}; for i,v in ipairs(a) do a[i]=tostring(v) end; rpc('message',level,table.concat(a,' ')) end

@@ -16,6 +16,9 @@ BLOCK, STILL, NAV, STOP, WAIT = 0, 2, 7, 8, 13
 OK = 1
 MAX_BLOCKS = 4096
 MAX_VIDEO = 4 * 1024 * 1024
+# libdvdnav DVDMenuID_t, not guessed title or chapter numbers.
+MENU_IDS = {"root": 3, "title-menu": 2, "subtitle-menu": 4,
+            "audio-menu": 5, "angle-menu": 6, "chapter-menu": 7}
 
 class Area(C.Structure):
     _fields_ = [("palette", U), ("sx", C.c_uint16), ("sy", C.c_uint16),
@@ -133,7 +136,7 @@ class Navigator:
             elif code == STILL:
                 self.pci = self.nav(self.handle)
                 if self.highlight_area():
-                    self.picture = self.snapshot(video)
+                    self.picture = self.snapshot(video) or self.picture
                     return self.state()
                 self.still_skip(self.handle)
         raise RuntimeError("No interactive menu found within the bounded DVD read")
@@ -146,13 +149,15 @@ class Navigator:
 
     def command(self, cmd):
         action = cmd.get("action")
-        if action in ("root", "title-menu"):
+        if action in MENU_IDS:
             title = cmd.get("title")
-            if not isinstance(title, int) or not 1 <= title <= 99:
+            if type(title) is not int or not 1 <= title <= 99:
                 raise RuntimeError("Invalid DVD title")
             # Establish the chosen title set before requesting its menu.
-            if self.title_play(self.handle, title) != OK or self.menu(self.handle, 3 if action == "root" else 2) != OK:
+            if self.title_play(self.handle, title) != OK or self.menu(self.handle, MENU_IDS[action]) != OK:
                 raise RuntimeError("Requested authored DVD menu is unavailable")
+            self.picture = ""
+            self.pci = None
             return self.advance()
         if action not in (*self.actions, "mouse") or not self.pci or not self.highlight_area():
             raise RuntimeError("Select an interactive DVD menu first")

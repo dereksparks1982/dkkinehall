@@ -7,7 +7,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.257.0  
+**Current version:** 1.258.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -336,3 +336,7 @@ Retain the 1.255.0 guide initialization fix. Home and sidebar Radio tiles open t
 ### 1.257.0 · VLC advanced text subtitle appearance
 
 Extend existing text subtitle settings with weight, italic/upright, underline, horizontal placement, more text/background colours, and a thicker outline. Use bounded CSS values; vertical and horizontal placement retain independent original cue geometry and can be restored separately. Existing bitmap and libass-burned captions retain source styling. Synchronize desktop host version. No new dependencies or unrelated layout changes. Source and isolated style model checks passed; installed Chromium rendering, live teletext, full authored optical menus, and complete VLC parity remain outstanding.
+
+### 1.258.0 · VLC authored DVD menu entry points and Lua volume
+
+Expose the native DVD VM subtitle, audio, angle and chapter menu calls alongside root/title; allow these entry points to reopen expired sessions and keep existing owner/media token validation. Clear the old snapshot when calling another menu. Preserve the bounded snapshot renderer and explicit title handoff: full moving menus, continuous VM playback and applying every authored audio/subtitle/angle selection are not claimed. Discs without the requested authored menu report an error. VLC Lua volume increment/decrement now uses 32-unit steps, with finite numeric input and the application's existing 0–200% limit. References: libdvdnav DVDMenuID_t (https://fossies.org/dox/xine-lib-1.2.13/dvd__types_8h.html), VLC Lua README (https://github.com/videolan/vlc/blob/master/share/lua/README.txt). JavaScript syntax and source wiring checked; Python/Lua runtime and physical media acceptance pending.

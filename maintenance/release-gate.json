@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "VLC advanced ordinary text subtitle appearance increment. Native live teletext, full authored optical menus and installed acceptance outstanding.",
+  "reason": "DVD authored menu entry points and VLC Lua volume steps. Physical discs, live captions, continuous optical playback, sample-accurate gapless and extension API coverage remain unverified or incomplete.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.257.0",
+  "development_version": "1.258.0",
   "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

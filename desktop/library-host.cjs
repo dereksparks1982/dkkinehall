@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.181.0";
+const VERSION="1.182.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -414,8 +414,41 @@ function googleDNS(b){
  for(let i=0;i<n;i++){const a=name(p);p=a.end;if(p+10>b.length)throw Error();const type=b.readUInt16BE(p),cl=b.readUInt16BE(p+2)&32767,ttl=b.readUInt32BE(p+4),size=b.readUInt16BE(p+8);p+=10;const end=p+size;if(end>b.length)throw Error();
  if(cl===1&&ttl){if(type===12){const t=name(p);if(t.end<=end)rows.push({name:a.name,type,target:t.name});}else if(type===33&&size>=7){const t=name(p+6);if(t.end<=end)rows.push({name:a.name,type,port:b.readUInt16BE(p+4),target:t.name});}else if(type===1&&size===4)rows.push({name:a.name,type,ip:[...b.subarray(p,end)].join(".")});else if(type===16){let k=p,fn="";while(k<end){const l=b[k++];if(k+l>end)throw Error();const v=b.toString("utf8",k,k+l);if(v.startsWith("fn="))fn=v.slice(3,183);k+=l;}rows.push({name:a.name,type,fn});}}p=end;}return rows;}catch(_){return [];}
 }
+function mergeGoogleRecords(cache,host,rows){
+ // Join split mDNS replies only from the same validated private responder.
+ // Cache is scan-local and bounded; never use another host's address records.
+ let saved=cache.get(host);if(!saved){if(cache.size>=64)return [];saved=new Map();cache.set(host,saved);}
+ for(const r of rows){if(![1,12,16,33].includes(r.type))continue;
+  const key=JSON.stringify([r.type,r.name,r.type===12?r.target:r.type===1?r.ip:""]);
+  if(saved.size>=128&&!saved.has(key))continue;saved.set(key,r);
+ }
+ const records=[...saved.values()],found=[];
+ for(const ptr of records.filter(x=>x.type===12&&x.name==="_googlecast._tcp.local")){
+  const srv=records.find(x=>x.type===33&&x.name===ptr.target&&x.port===8009);
+  if(!srv||!records.some(x=>x.type===1&&x.name===srv.target&&x.ip===host))continue;
+  const fn=records.find(x=>x.type===16&&x.name===ptr.target)?.fn;
+  found.push({host,kind:"googlecast",name:fn||"Google Cast"});
+ }
+ return found;
+}
 function discoverGoogle(){
- return new Promise(resolve=>{const service="_googlecast._tcp.local",sock=netUDP.createSocket("udp4"),found=new Map();let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);try{sock.close();}catch(_){}resolve([...found.values()]);};const timer=setTimeout(finish,3500);sock.on("error",finish);sock.on("message",(data,remote)=>{if(done||found.size>=32||remote.port!==5353||!privateIPv4(remote.address))return;const rows=googleDNS(data);for(const ptr of rows.filter(x=>x.type===12&&x.name===service)){const srv=rows.find(x=>x.type===33&&x.name===ptr.target&&x.port===8009);if(!srv||!rows.some(x=>x.type===1&&x.name===srv.target&&x.ip===remote.address))continue;const fn=rows.find(x=>x.type===16&&x.name===ptr.target)?.fn;found.set(remote.address,{id:randomBytes(18).toString("hex"),host:remote.address,kind:"googlecast",name:fn||"Google Cast"});}});sock.bind(0,()=>{if(done)return;const h=Buffer.alloc(12);h.writeUInt16BE(1,4);const labels=service.split(".").map(x=>Buffer.concat([Buffer.from([x.length]),Buffer.from(x)]));sock.send(Buffer.concat([h,...labels,Buffer.from([0,0,12,128,1])]),5353,"224.0.0.251",e=>{if(e)finish();});});});
+ return new Promise(resolve=>{
+  const service="_googlecast._tcp.local",sock=netUDP.createSocket("udp4"),found=new Map(),cache=new Map();let done=false,retry=null;
+  const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(retry);try{sock.close();}catch(_){}resolve([...found.values()]);};
+  const timer=setTimeout(finish,5000);sock.on("error",finish);
+  sock.on("message",(data,remote)=>{
+   if(done||remote.port!==5353||!privateIPv4(remote.address))return;
+   for(const item of mergeGoogleRecords(cache,remote.address,googleDNS(data))){
+    const old=found.get(item.host);if(!old&&found.size>=32)continue;
+    found.set(item.host,{...item,id:old?.id||randomBytes(18).toString("hex")});
+   }
+  });
+  sock.bind(0,()=>{
+   if(done)return;const h=Buffer.alloc(12);h.writeUInt16BE(1,4);const labels=service.split(".").map(x=>Buffer.concat([Buffer.from([x.length]),Buffer.from(x)]));const packet=Buffer.concat([h,...labels,Buffer.from([0,0,12,128,1])]);
+   const query=()=>{if(!done)sock.send(packet,5353,"224.0.0.251",e=>{if(e)finish();});};
+   query();retry=setTimeout(query,1700);
+  });
+ });
 }
 class GoogleLocalClient{
  constructor(host){this.host=host;this.src="sender-"+randomBytes(8).toString("hex");this.pending=new Map();this.serial=0;this.buffer=Buffer.alloc(0);this.closed=false;}
@@ -621,13 +654,13 @@ async function castPoll(session){
 }
 async function castControl(action,value){
  const session=castSession;
- if(action==="status"){if(session&&!castBusy)void castPoll(session);return castSnapshot(session);}
+ if(action==="status"){if(session?.google?.closed&&!castBusy){castRelease();return castSnapshot(null);}if(session&&!castBusy)void castPoll(session);return castSnapshot(session);}
  if(castBusy)throw Error("Playback device busy");
  if(!session)throw Error("No playback device connected");
  if(!["play","pause","stop","disconnect","seek"].includes(action))throw Error("Invalid playback command");
  castBusy=true;
  try{
-  if(action==="disconnect"){try{if(session.google)await session.google.command("STOP");else await castSoap(session.device,"Stop");}finally{castRelease();}return castSnapshot(null);}
+  if(action==="disconnect"){try{if(session.google){if(!session.google.closed)await session.google.command("STOP");}else await castSoap(session.device,"Stop");}catch(_){}finally{castRelease();}return castSnapshot(null);}
   if(action==="seek"){
    if(session.mode!=="direct"||!Number.isFinite(value)||!Number.isFinite(session.duration)||session.duration<=0||value<0||value>=session.duration)throw Error("Seeking unavailable");
    if(session.google)googleStatus(session,await session.google.command("SEEK",{currentTime:value}));else await castSoap(session.device,"Seek",{Unit:"REL_TIME",Target:castClock(value)});
@@ -1008,6 +1041,34 @@ function datagramPayload(packet,rtp){
  for(let i=0;i<data.length;i+=188)if(data[i]!==0x47)return null;
  return data;
 }
+// Bounded receive-side RTP MPEG-TS reorder window. Never mix senders or
+// SSRCs; sequence numbers wrap at 65536. No RTCP or retransmission implied.
+function createRTPReorder(emit,{windowSize=32,waitMs=80,sourceIdleMs=2000}={}){
+ let sender=null,ssrc=null,lastAt=0,expected=null,gapAt=null;
+ const pending=new Map();let lost=0,duplicates=0,ignored=0;
+ const distance=(a,b)=>(a-b+65536)&65535;
+ function drain(now){
+  while(pending.has(expected)){const p=pending.get(expected);pending.delete(expected);emit(p,now);expected=(expected+1)&65535;}
+  gapAt=pending.size?(gapAt??now):null;
+ }
+ function skip(now){
+  if(!pending.size)return;
+  let nearest=null,best=65536;for(const n of pending.keys()){const d=distance(n,expected);if(d<best){best=d;nearest=n;}}
+  if(nearest!==null){lost+=best;expected=nearest;gapAt=null;drain(now);}
+ }
+ function tick(now){if(gapAt!==null&&now-gapAt>=waitMs)skip(now);}
+ function push(seq,source,id,data,now){
+  if(sender===null||now-lastAt>=sourceIdleMs){sender=source;ssrc=id;expected=seq;pending.clear();gapAt=null;}
+  if(sender!==source||ssrc!==id){ignored++;return;}
+  lastAt=now;const d=distance(seq,expected);
+  if(d>=32768||pending.has(seq)){duplicates++;return;}
+  if(d>=windowSize){pending.clear();lost+=d;expected=seq;gapAt=null;}
+  pending.set(seq,data);drain(now);
+  if(pending.size>=windowSize-1)skip(now);
+ }
+ return {push,tick,stats:()=>({lost,duplicates,ignored})};
+}
+
 function serveDatagram(req,res,entry){
  if(req.method==="HEAD"){res.writeHead(200,{"Content-Type":"video/mp2t","Cache-Control":"no-store","Access-Control-Allow-Origin":"null"});res.end();return;}
  if(req.headers.range&&!/^bytes=0-$/.test(req.headers.range)){res.writeHead(416);res.end();return;}
@@ -1016,17 +1077,25 @@ function serveDatagram(req,res,entry){
  if(!receiver){
   const socket=netUDP.createSocket({type:"udp4",reuseAddr:true});
   receiver={socket,subscribers:new Set(),closed:false};entry.receiver=receiver;
-  const stop=()=>{if(receiver.closed)return;receiver.closed=true;if(entry.receiver===receiver)entry.receiver=null;try{socket.close();}catch(_){};};
+  let reorderTimer=null;
+  const stop=()=>{if(receiver.closed)return;receiver.closed=true;clearInterval(reorderTimer);if(entry.receiver===receiver)entry.receiver=null;try{socket.close();}catch(_){};};
   receiver.stop=stop;
   socket.on("error",()=>{entry.failure="connection";for(const client of [...receiver.subscribers])client.destroy();stop();});
-  socket.on("message",packet=>{
-   const data=datagramPayload(packet,spec.protocol==="rtp");if(!data)return;
+  const deliver=(data,now)=>{
    entry.failure=null;
-   const now=Date.now();
    entry.datagramBytes=(entry.datagramBytes||0)+data.length;
    if(!entry.datagramSampleAt)entry.datagramSampleAt=now;
    if(now-entry.datagramSampleAt>=2000){entry.measuredBps=Math.round(entry.datagramBytes*8000/(now-entry.datagramSampleAt));entry.datagramSampleAt=now;entry.datagramBytes=0;}
    for(const client of receiver.subscribers)client.packet(data,now);
+  };
+  const reorder=spec.protocol==="rtp"?createRTPReorder(deliver):null;
+  let priorLost=0;
+  const updateLoss=()=>{if(!reorder)return;const n=reorder.stats().lost;entry.datagramDrops=(entry.datagramDrops||0)+n-priorLost;priorLost=n;};
+  if(reorder){reorderTimer=setInterval(()=>{reorder.tick(Date.now());updateLoss();},20);reorderTimer.unref?.();}
+  socket.on("message",(packet,remote)=>{
+   const data=datagramPayload(packet,!!reorder);if(!data)return;
+   const now=Date.now();
+   if(reorder){reorder.push(packet.readUInt16BE(2),remote.address+":"+remote.port,packet.readUInt32BE(8),data,now);updateLoss();}else deliver(data,now);
   });
   try{socket.bind(spec.port,spec.multicast?"0.0.0.0":spec.host,()=>{
    if(receiver.closed)return;

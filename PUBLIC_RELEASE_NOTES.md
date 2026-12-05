@@ -650,3 +650,7 @@ Public-release changes are deliberately narrow: the embedded personal SubDL API 
 The original player behavior and UI were not redesigned. The supplied historical preservation bundle, kept separately from this lean GitHub tree, contains the original documentation, regression tests, and compiled ELF launcher.
 
 The GitHub-upload connector has per-write text limits, so the three largest original Python modules are reconstructed at import time from ordered source fragments. The resulting layout was validated with `python3 -m dkmedia --help`, direct module imports, and Python `compileall` before publication.
+
+### 1.245.0 · Compact workspace controls
+
+Radio country, region and genre filters, card/list icons, matching station count and page navigation share one compact toolbar. Language, decade, clear filters and directory scanning remain in Radio Settings. First/previous/next/last page and direct page jump are available for TV and Radio; disabled end controls remain visible. Shared white SVG card/list controls begin with library and guide views. Remove the branded bottom strip and its reserved height. Narrow windows retain horizontal access to the toolbar. Installed Chromium visual and playback acceptance pending.

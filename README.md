@@ -279,3 +279,7 @@ The Full Player now uses a searchable, paginated rectangular station menu rather
 Owner-approved radio mini bar reference: neutral #212121 rounded single row, small radio glyph and station text left, independent equal-track centre for Back/Play-Pause/Next, bare favourite and Full Player/Stop text actions right. Radio pause/resume controls the existing Player without opening it; Stop stays separate. Global glyph-only favourite styling across Player, queue, library, radio, TV guide, sidebar and Home tiles, with saved colour and keyboard focus indication preserved. No other Home layout changes. Source checks passed; actual installed visual comparison and playback testing pending.
 
 Radio mini bar volume: bare speaker glyph before favourite; transient slider shares the Player's actual volume, including the supported boost range. No extra permanent row or independent audio level.
+
+### 1.245.0 · Compact workspace controls
+
+Radio country, region and genre filters, card/list icons, matching station count and page navigation share one compact toolbar. Language, decade, clear filters and directory scanning remain in Radio Settings. First/previous/next/last page and direct page jump are available for TV and Radio; disabled end controls remain visible. Shared white SVG card/list controls begin with library and guide views. Remove the branded bottom strip and its reserved height. Narrow windows retain horizontal access to the toolbar. Installed Chromium visual and playback acceptance pending.

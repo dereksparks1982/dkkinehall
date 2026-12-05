@@ -4900,8 +4900,7 @@ function setupCinema(){
  }
  window.DKMetroSidebar?.attach({shell,side,nav,bottom,pack:window.DKExperimental?.pack,getMedia:metroMedia,openMedia:(selection,tileId)=>selection?.radioStationId?void window.DKLiveTV?.playMetroRadio(selection):openDiscoverDetails(selection)});
  tabs.hidden=true;
- // Keep the application-wide footer outside the sidebar.
- const footer=shell.querySelector(".dk-branded-footer");if(footer){footer.classList.add("dk-cinema-window-footer");shell.append(footer);}
+ // No application-wide footer; the workspace uses the full height.
  for(const id of ["addLibraryFolder","scanLibrary","libraryEmptyTrash","libraryRefreshMetadata"])$(id)?.classList.add("dk-management-only");
  const heading=create("h1","dk-cinema-heading");
  const titleLine=create("div","dk-cinema-title-line"),titleCount=create("span","dk-cinema-title-count");
@@ -4917,7 +4916,7 @@ function setupCinema(){
     try{localStorage.setItem(libraryViewKey+".sections",JSON.stringify(libraryViews));}catch(_){}
     syncViewSwitches();void render();
    },"dk-library-view-choice");
-   choice.dataset.view=value;choice.title=name;choice.setAttribute("aria-label",label+" "+name);
+   choice.classList.add("dk-shared-view-choice");choice.innerHTML=value==="cards"?"<svg viewBox=\"0 0 24 24\" width=\"23\" height=\"23\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/></svg>":"<svg viewBox=\"0 0 24 24\" width=\"23\" height=\"23\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 6h12M9 12h12M9 18h12M3 6h.01M3 12h.01M3 18h.01\"/></svg>";choice.dataset.view=value;choice.title=name;choice.setAttribute("aria-label",label+" "+name);
    group.append(choice);
   }
   viewSwitches.push({group,key,section});
@@ -5555,24 +5554,6 @@ function connect(){
     window.addEventListener("auxclick",event=>{
       if(event.ctrlKey&&event.button===1){event.preventDefault();event.stopImmediatePropagation();}
     },true);
-    if(nativeBridge.openACP){
-      const footer=create("footer","footer dk-branded-footer");
-      const brand=create("a","dk-repo-link","DK Media Window");brand.href="https://github.com/dereksparks1982/dkkinehall";brand.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRepo().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
-      const link=create("a",null,"ACP");link.href="https://acp.us/";
-      link.addEventListener("click",event=>{
-        event.preventDefault();
-        void nativeBridge.openACP().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));
-      });
-      const right=create("span","dk-footer-right"),ru=create("a",null,"RU"),symbol=create("span",null,"☭");
-      ru.href="http://government.ru/en/";
-      ru.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openRU().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
-      symbol.setAttribute("aria-hidden","true");
-      const left=create("span","dk-footer-left"),company=create("a","dk-repo-link","DK Softworks"),leftSymbol=create("span",null,"☭");
-      company.href="https://github.com/dereksparks1982";
-      company.addEventListener("click",event=>{event.preventDefault();void nativeBridge.openSoftworks().catch(()=>status("Could not open external website.","Не удалось открыть внешний сайт.",true));});
-      leftSymbol.setAttribute("aria-hidden","true");left.append(brand,leftSymbol,link);right.append(company,symbol,ru);footer.append(left,right);
-      document.querySelector(".library-shell>main")?.after(footer);
-    }
     const labels=()=>{$("scanLibrary").textContent=say(scanning?"Stop Scan":"Scan Library",scanning?"Остановить":"Проверить медиатеку");$("movieDetailsAction").textContent=say("Movie Details","О фильме");$("refreshMovieMetadata").textContent=say("Refresh Metadata","Обновить метаданные");};
     labels();$("languageSelect").addEventListener("change",()=>queueMicrotask(labels));
     const trash=$("libraryEmptyTrash"),refresh=$("libraryRefreshMetadata");

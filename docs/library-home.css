@@ -381,7 +381,7 @@ html.dk-standalone body .dk-cinema .section-heading .dk-shelf-label{color:inheri
 @media(max-width:620px){html.dk-standalone .library-shell.dk-cinema{--dk-poster-columns:3;--dk-history-columns:2}html.dk-standalone body #dkCinemaSidebar .dk-cinema-nav-button{justify-content:center!important;padding-inline:0!important}}
 
 /* Application-wide footer: reserve its space even at non-default library zoom. */
-html.dk-standalone .library-shell.dk-cinema{--dk-window-footer-height:32px;padding-bottom:var(--dk-window-footer-height)}
+html.dk-standalone .library-shell.dk-cinema{--dk-window-footer-height:0px;padding-bottom:0}
 html.dk-standalone #dkCinemaSidebar{height:calc(100vh / var(--dk-library-zoom,1) - var(--dk-window-footer-height))}
 html.dk-standalone .dk-cinema>.dk-branded-footer.dk-cinema-window-footer{
  position:fixed;left:0;right:0;bottom:0;z-index:46;display:flex;flex-direction:row;

@@ -560,3 +560,17 @@ html.dk-standalone body #liveTvPanel.dk-radio-page .dk-radio-mini .dk-radio-volu
 #liveTvPanel .dk-radio-volume-panel[hidden]{display:none!important}
 #liveTvPanel .dk-radio-volume-panel input{width:145px;accent-color:#fff;cursor:pointer}
 #liveTvPanel .dk-radio-volume-panel span{min-width:4ch;font-variant-numeric:tabular-nums}
+
+/* Shared icon-only view switches and full-height standalone workspace. */
+html.dk-standalone body :is(.library-shell>.footer,.shell>.footer,.dk-branded-footer){display:none!important}
+html.dk-standalone .library-shell.dk-cinema{--dk-window-footer-height:0px;padding-bottom:0!important}
+html.dk-standalone #dkCinemaSidebar{height:calc(100vh / var(--dk-library-zoom,1))}
+@layer dk-metro-controls {
+html.dk-standalone[data-dk-appearance] body :is(#liveTvPanel,.dk-cinema) button.dk-shared-view-choice:not([hidden]){display:inline-grid!important;place-items:center;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;border-radius:7px!important;background:#414148!important;background-image:none!important;border:1px solid var(--dk-theme-line,#59565e)!important;color:#fff!important;flex:none!important;text-decoration:none!important}
+html.dk-standalone[data-dk-appearance] body :is(#liveTvPanel,.dk-cinema) button.dk-shared-view-choice[aria-pressed="true"]{background:var(--dk-brand-royal,var(--dk-theme-accent,#7436b5))!important;border-color:var(--dk-theme-accent,#a855f7)!important;color:#fff!important}
+html.dk-standalone[data-dk-appearance] body #liveTvPanel .dk-guide-pager button.dk-page-arrow{display:grid!important;place-items:center;padding:0!important;width:40px!important;min-width:40px!important;height:44px!important;min-height:44px!important;color:#fff!important;background:var(--dk-brand-royal,var(--dk-theme-button,#414148))!important;border-radius:7px!important}
+}
+html.dk-standalone body button.dk-shared-view-choice svg{display:block;width:23px;height:23px;flex:none;color:#fff;pointer-events:none}
+html.dk-standalone body :is(#liveTvPanel,.dk-cinema) button.dk-shared-view-choice:not([hidden]){box-sizing:border-box;display:inline-grid;place-items:center;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;border-radius:7px!important;color:#fff!important;background:#414148!important;text-decoration:none!important;flex:none!important}
+html.dk-standalone body :is(#liveTvPanel,.dk-cinema) button.dk-shared-view-choice[aria-pressed="true"]{background:var(--dk-brand-royal,var(--dk-theme-accent,#7436b5))!important;color:#fff!important}
+html.dk-standalone body :is(.dk-shared-view-choice,.dk-page-arrow,.dk-page-label):focus-visible{outline:2px solid #fff!important;outline-offset:1px}

@@ -1,6 +1,6 @@
 {
   "product": "DK Kinehall standalone Chromium",
-  "release_ready": true,
+  "release_ready": false,
   "release_commit": null,
   "bundled_codec_package_sha256": null,
   "approved_icons_unchanged": false,
@@ -32,11 +32,11 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Reference radio mini bar and bare favourites; installed acceptance pending.",
+  "reason": "Compact radio toolbar, shared card/list controls, pagination and removed footer; installed visual acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.244.0",
-  "owner_accepted": true,
+  "development_version": "1.245.0",
+  "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,
   "codec_payload_ready": false

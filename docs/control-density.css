@@ -59,10 +59,6 @@ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-densit
  html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-app-menu-panel,.player-context-menu,.dk-player-personal-menu,.dk-radio-settings){max-width:calc(100vw - 20px);max-height:80dvh;overflow:auto}
  html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .screen .controls .buttons-row{overflow-x:auto;justify-content:flex-start}
 }
-html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
-html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
-html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){opacity:1}
-html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto}
 
 /* P03: validated profile-local background/font; video stays black during playback. */
 @layer dk-metro-controls{

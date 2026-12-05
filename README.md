@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.224.0  
+**Current version:** 1.225.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -181,3 +181,8 @@ Radio migrates to Channel List by default, with only List and Cards choices; Liv
 ### 1.224.0 · IPTV quality ladder and recovery
 
 1.224.0: Automatic IPTV compatible playback starts at up to 640×360/24fps; existing network quality preferences 360/480/720 select balanced/standard/HD caps. Recovery steps down through compatible WebM profiles to the original 480×270/15fps preview profile, retries low once, then uses the existing native decoder. Source and 1080 retain the native path. Compatible reconnect replaces stale decoder jobs; native fallback unloads compatible source first. Stream statistics show the selected profile. Home preview settings and layout unchanged. JavaScript syntax and profile/fallback fixtures passed; live channel and installed acceptance pending.
+
+
+### 1.225.0 · Hover-only live tile arrows
+
+1.225.0: Remove all four tablet/large control-density rules forcing Home and sidebar navigation arrows visible, plus the sidebar any-pointer override. Both surfaces hide arrows and disable hit-testing by default; only the explicitly hovered or touch-revealed tile shows them. Actual pointer hit-testing clears stale hover states even during pointer capture; outside tap, Escape and blur dismiss controls. Keyboard arrow navigation remains available. Arrow appearance, size, layout and captions unchanged. Installed visual acceptance pending.

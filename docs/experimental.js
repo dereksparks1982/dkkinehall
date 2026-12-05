@@ -177,6 +177,8 @@
   const hideOutsideControls=event=>{for(const [id,n] of nodes)if(!n.contains(event.target))hideTileControls(n,id);};
   const hideAllControls=()=>{for(const [id,n] of nodes)hideTileControls(n,id);};
   document.addEventListener("pointerdown",hideOutsideControls,true);
+  const trackTilePointer=e=>{if(e.pointerType==="touch")return;const hit=document.elementFromPoint(e.clientX,e.clientY);for(const [id,n] of nodes)if(!hit||!n.contains(hit))hideTileControls(n,id);};
+  document.addEventListener("pointermove",trackTilePointer,true);
   window.addEventListener("blur",hideAllControls);
   const displayedSelection=id=>id==="libraryLiveTV"?(tvPreview?.ready?{name:tvPreview.row.name,tvChannel:tvPreview.row}:null):media.get(id)?.selection;
   function syncTileStar(id){const star=nodes.get(id)?.querySelector(".dk-tile-favorite");if(star)paintTileFavorite(star,displayedSelection(id),id,window.DKCollections);}
@@ -400,7 +402,7 @@
     if(!layout.locked&&!tile.locked){const grip=el("span","dk-metro-grip");grip.title="Drag corner to resize tile";grip.setAttribute("aria-hidden","true");node.append(grip);}
     if(tile.live&&node.querySelector(".dk-tile-arrows")){
      node.addEventListener("pointerdown",e=>{node.dataset.lastPointer=e.pointerType;},true);
-     const reveal=e=>{if(e.pointerType==="mouse"||e.pointerType==="pen"){for(const [id,other] of nodes)if(other!==node)hideTileControls(other,id);node.classList.add("dk-tile-controls-visible");}};
+     const reveal=e=>{if(e.pointerType==="mouse"||e.pointerType==="pen"){const hit=document.elementFromPoint(e.clientX,e.clientY);if(!hit||!node.contains(hit)){hideTileControls(node,tile.id);return;}for(const [id,other] of nodes)if(other!==node)hideTileControls(other,id);node.classList.add("dk-tile-controls-visible");}};
      node.addEventListener("pointerenter",reveal);node.addEventListener("pointermove",reveal);
      node.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")hideTileControls(node,tile.id);});
      node.addEventListener("pointercancel",()=>hideTileControls(node,tile.id));
@@ -423,7 +425,7 @@
   };window.addEventListener("dk-library-availability-changed",refreshAvailability);
   document.addEventListener("keydown",keyboard);const observer=new ResizeObserver(()=>{if(!drag)reflow();});observer.observe(dlg);observer.observe(grid);
   setEditing(false);const timer=setInterval(live,1000);const playerTimer=setInterval(()=>{const t=tiles().find(x=>x.id==="showPlayer");if(t)void refreshOne(t);},4000);mediaTimer=setInterval(rotate,500);
-  dlg.dkDispose=()=>{if(disposed)return;if(drag)endPointer(null,true);disposed=true;for(const n of nodes.values())void window.DKMetroMediaPreview?.clear(n);stopTVPreview();document.removeEventListener("visibilitychange",tvVisibility);document.removeEventListener("pointerdown",hideOutsideControls,true);window.removeEventListener("blur",hideAllControls);clearInterval(timer);clearInterval(playerTimer);clearInterval(mediaTimer);observer.disconnect();window.removeEventListener("blur",cancelDragOnBlur);window.removeEventListener("dk-favorites-changed",refreshFavorites);window.removeEventListener("dk-library-availability-changed",refreshAvailability);document.removeEventListener("keydown",keyboard);closeMenu();for(const id of urls.keys())clearArt(id);dlg.remove();onClose();};
+  dlg.dkDispose=()=>{if(disposed)return;if(drag)endPointer(null,true);disposed=true;for(const n of nodes.values())void window.DKMetroMediaPreview?.clear(n);stopTVPreview();document.removeEventListener("visibilitychange",tvVisibility);document.removeEventListener("pointerdown",hideOutsideControls,true);document.removeEventListener("pointermove",trackTilePointer,true);window.removeEventListener("blur",hideAllControls);clearInterval(timer);clearInterval(playerTimer);clearInterval(mediaTimer);observer.disconnect();window.removeEventListener("blur",cancelDragOnBlur);window.removeEventListener("dk-favorites-changed",refreshFavorites);window.removeEventListener("dk-library-availability-changed",refreshAvailability);document.removeEventListener("keydown",keyboard);closeMenu();for(const id of urls.keys())clearArt(id);dlg.remove();onClose();};
   if(!mount)dlg.addEventListener("close",dlg.dkDispose,{once:true});
   seedMissing();paint();save();if(restoring){try{const stored=JSON.parse(localStorage.getItem(presetKey)||"null");if(stored?.active===activePreset&&stored.profiles?.[activePreset])localStorage.setItem(restoreKey,"yes");}catch(_){}}if(!mount)dlg.showModal();rotate();const firstPlayer=tiles().find(t=>t.id==="showPlayer");if(firstPlayer)void refreshOne(firstPlayer);
  }

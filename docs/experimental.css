@@ -211,14 +211,15 @@
 #dkExperimental.dk-metro .dk-library-tile-action{display:grid;place-items:center;box-sizing:border-box;min-height:34px;padding:3px 9px;color:#fff;background:#151515c9;border:1px solid #ffffff40;font-size:13px;line-height:1.1;cursor:pointer;touch-action:manipulation}
 #dkExperimental.dk-metro .dk-library-tile-action:hover{background:#353535e8;border-color:#fff}
 #dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:is(.dk-tile-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-library-tile-actions{opacity:1;pointer-events:auto}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:not(.dk-tile-controls-visible):not(:focus-visible) .dk-tile-arrows{opacity:0}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:not(.dk-tile-controls-visible):not(:focus-visible) .dk-tile-arrow{pointer-events:none!important}
 @media(any-pointer:coarse){#dkExperimental.dk-metro .dk-library-tile-action{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#dkExperimental.dk-metro .dk-library-tile-actions{transition:none}}
 
 
 /* Reveal only on the individual tile's actual pointer interaction, not device capabilities. */
-#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows{opacity:0;pointer-events:none!important}
-#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrow{pointer-events:none!important}
-#dkExperimental.dk-metro .dk-metro-tile:is(.dk-tile-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
-#dkExperimental.dk-metro .dk-metro-tile:is(.dk-tile-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto!important}
+
+/* Arrow visibility is independent of tablet density, selection and focus. */
+#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows{visibility:hidden!important;opacity:0!important;pointer-events:none!important;transition:none}
+#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrow{visibility:hidden!important;pointer-events:none!important}
+#dkExperimental.dk-metro .dk-metro-tile.dk-tile-controls-visible:not(.dk-metro-dragging) .dk-tile-arrows{visibility:visible!important;opacity:1!important}
+#dkExperimental.dk-metro .dk-metro-tile.dk-tile-controls-visible:not(.dk-metro-dragging) .dk-tile-arrow{visibility:visible!important}
+#dkExperimental.dk-metro .dk-metro-tile.dk-tile-controls-visible:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto!important}

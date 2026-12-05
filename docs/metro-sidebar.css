@@ -53,7 +53,6 @@ html[data-dk-appearance="metro"] #dkCinemaSidebar.dk-sidebar-tiles-active .dk-na
 .dk-sidebar-live-arrows,.dk-sidebar-live-caption,.dk-sidebar-live-art,.dk-sidebar-live-video{display:none}
 #dkCinemaSidebar.dk-sidebar-tiles-active :is(.dk-sidebar-live-art,.dk-sidebar-live-video,.dk-sidebar-live-caption){display:block}
 #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-arrows:not([hidden]){position:absolute;bottom:2px;left:4px;display:flex;gap:2px;z-index:5;opacity:0;pointer-events:none;transition:opacity .15s ease}
-#dkCinemaSidebar.dk-sidebar-tiles-active button:is(:hover,:focus-visible):not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){opacity:1;pointer-events:auto}
 #dkCinemaSidebar .dk-sidebar-live-arrow{display:grid;place-items:center;width:16px;height:16px;border:1px solid #fff7;background:#151515c9;color:#fff;font-size:16px;line-height:1;cursor:pointer}
 #dkCinemaSidebar .dk-sidebar-live-arrow[aria-disabled="true"]{opacity:.35;pointer-events:none}
 #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-tile-grip{z-index:6}
@@ -75,13 +74,17 @@ button.dk-sidebar-floating:has(.dk-sidebar-live-caption) .dk-cinema-nav-label{bo
 #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-arrows:not([hidden]){inset:0;display:block;pointer-events:none!important}
 #dkCinemaSidebar .dk-sidebar-live-arrow{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none}
 #dkCinemaSidebar .dk-sidebar-live-prev{left:2px}#dkCinemaSidebar .dk-sidebar-live-next{right:2px}
-#dkCinemaSidebar.dk-sidebar-tiles-active button:is(:hover,:focus-visible):not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto}
 #dkCinemaSidebar.dk-sidebar-tiles-active [data-sidebar-compact="true"]:hover .dk-sidebar-live-caption{bottom:2px}
 .dk-sidebar-live-favorite{display:none}#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-favorite:not([hidden]){position:absolute;left:3px;top:3px;z-index:7;display:grid;place-items:center;width:21px;height:21px;background:#17171cdb;border:1px solid #fff8;color:white;font-size:18px;line-height:1;cursor:pointer;pointer-events:auto}#dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-favorite[data-favorite="true"]{color:#a855f7;border-color:#a855f7}
 
 #dkCinemaSidebar .dk-sidebar-live-arrow{box-sizing:border-box;width:min(52px,calc(50% - 3px));height:min(52px,90%);font-size:35px;touch-action:manipulation}
 @media(any-pointer:coarse){
- #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){opacity:1}
- #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto}
  #dkCinemaSidebar.dk-sidebar-tiles-active .dk-sidebar-live-favorite:not([hidden]){width:min(44px,48%);height:min(44px,38%);font-size:26px;touch-action:manipulation}
 }
+
+/* Same explicit pointer/touch visibility policy as Home; never force all tiles visible. */
+#dkCinemaSidebar.dk-sidebar-tiles-active button .dk-sidebar-live-arrows{visibility:hidden!important;opacity:0!important;pointer-events:none!important;transition:none}
+#dkCinemaSidebar.dk-sidebar-tiles-active button .dk-sidebar-live-arrow{visibility:hidden!important;pointer-events:none!important}
+#dkCinemaSidebar.dk-sidebar-tiles-active button.dk-tile-controls-visible:not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){visibility:visible!important;opacity:1!important}
+#dkCinemaSidebar.dk-sidebar-tiles-active button.dk-tile-controls-visible:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow{visibility:visible!important}
+#dkCinemaSidebar.dk-sidebar-tiles-active button.dk-tile-controls-visible:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto!important}

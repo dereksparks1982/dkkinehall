@@ -221,6 +221,12 @@
   const localAudio=item=>Boolean(item?.kind==="file"&&item.audio&&item.file&&!item.file.dvdToken&&/\.(mp3|wav|flac|ogg|oga|opus|m4a|aac)$/i.test(item.name||""));
   return Boolean(from!==to&&localAudio(from)&&localAudio(to)&&["auto","original"].includes(format));
 }
+  // A resumed track or a different effective audio route cannot use the
+  // temporary unprocessed decoder without changing audible playback.
+  function continuousAudioResume(item,resume){
+    const offset=Number.isFinite(item?.libraryResumeOverride)?item.libraryResumeOverride:Number(resume?.[item?.key]||0);
+    return Number.isFinite(offset)&&offset>0;
+  }
   // Keep a second local audio decoder warmed for the next compatible track.
   // The primary media element and its queue, subtitle and video handling stay
   // untouched. Incompatible tracks retain the existing no-countdown fallback.
@@ -240,17 +246,18 @@
     const from=current(),next=state.queue[state.current+1]||(playbackOrder.loop==="all"?state.queue[0]:null);
     const eligible=playbackSettings.continuousAudio&&!state.stopped&&!media.paused&&!media.seeking&&
       !activeAB()&&playbackOrder.loop!=="one"&&media.playbackRate===1&&seamlessAllowed()&&
-      continuousAudioPair(from,next,playbackSettings.format)&&!codecPlayback?.isActive(from);
+      continuousAudioPair(from,next,playbackSettings.format)&&!continuousAudioResume(next,state.resume)&&
+      seamlessAllowed(from,next)&&!codecPlayback?.isActive(from);
     if(!eligible){
       if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
       return;
     }
     const remaining=Number(media.duration)-Number(media.currentTime);
     if(!Number.isFinite(remaining)||remaining<0||remaining>20)return;
-    if(seamlessWarm?.from===from&&seamlessWarm?.next===next)return;
+    if(seamlessWarm?.from===from&&seamlessWarm?.next===next&&seamlessWarm.source===next.src&&!seamlessWarm.failed)return;
     if(seamlessWarm)disposeSeamlessAudio(seamlessWarm);
     const audio=new Audio();audio.preload="auto";audio.volume=seamlessGain();
-    const entry={from,next,audio};
+    const entry={from,next,audio,source:next.src};
     seamlessWarm=entry;
     audio.addEventListener("error",()=>{entry.failed=true;},{once:true});
     try{audio.src=next.src;audio.load();}catch(_){entry.failed=true;}
@@ -258,12 +265,14 @@
   const startSeamlessHandoff=(from,next)=>{
     const entry=seamlessWarm;
     if(!entry||entry.from!==from||entry.next!==next||entry.failed||entry.audio.readyState<3||
-       !seamlessAllowed()||media.playbackRate!==1||!playbackSettings.continuousAudio)return false;
+       entry.source!==next.src||continuousAudioResume(next,state.resume)||
+       !seamlessAllowed(from,next)||media.playbackRate!==1||!playbackSettings.continuousAudio)return false;
     seamlessWarm=null;
-    seamlessHandoff={next,audio:entry.audio,synchronized:false,started:false};
+    seamlessHandoff={next,audio:entry.audio,source:entry.source,synchronized:false,started:false};
     clearTimeout(seamlessDeadline);seamlessDeadline=setTimeout(()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},8000);
     entry.audio.addEventListener("ended",()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},{once:true});
     entry.audio.addEventListener("error",()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},{once:true});
+    entry.audio.addEventListener("playing",()=>{if(seamlessHandoff?.audio===entry.audio)queueMicrotask(finishSeamlessHandoff);},{once:true});
     entry.audio.volume=seamlessGain();
     try{
       const result=entry.audio.play();
@@ -273,7 +282,9 @@
   };
   const finishSeamlessHandoff=()=>{
     const handoff=seamlessHandoff;
-    if(!handoff||handoff.next!==current()||state.stopped||media.paused||media.seeking||media.readyState<3||handoff.audio.paused)return;
+    if(!handoff||handoff.next!==current()||state.stopped)return;
+    if(!seamlessAllowed(handoff.next,handoff.next)||continuousAudioResume(handoff.next,state.resume)||handoff.next.src!==handoff.source){resetSeamlessAudio();return;}
+    if(media.currentSrc!==handoff.audio.currentSrc||!media.currentSrc||media.paused||media.seeking||media.readyState<3||handoff.audio.paused)return;
     handoff.started=true;
     if(!handoff.synchronized){
       handoff.synchronized=true;
@@ -292,7 +303,8 @@
   media.addEventListener("ratechange",()=>{if(media.playbackRate!==1)resetSeamlessAudio();});
   media.addEventListener("error",()=>{if(seamlessHandoff)resetSeamlessAudio();});
   media.addEventListener("pause",()=>{
-    if(seamlessHandoff?.started&&seamlessHandoff.next===current())seamlessHandoff.audio.pause();
+    const handoff=seamlessHandoff;
+    if(handoff?.started&&handoff.next===current()&&media.paused&&media.currentSrc===handoff.audio.currentSrc)resetSeamlessAudio();
   });
   const scheduleNextCountdown=(item,completed=null)=>{
     if(!item)return;
@@ -716,6 +728,7 @@
   };
   const setPlaybackPosition = seconds => {
     cancelNextCountdown();const item=current();if(!item||isLiveRadio(item)||state.stopped)return;
+    resetSeamlessAudio();
     const length=playbackDuration(),value=Math.max(0,Math.min(Number.isFinite(length)?Math.max(0,length-.05):Infinity,Number(seconds)||0));
     if(!window.DKLibraryBridge?.internalPages||item.kind!=="file"){item.historyResumeTarget=0;if(codecPlayback?.isActive(item))void codecPlayback.seek(item,value);else media.currentTime=value;return;}
     clearTimeout(seekWatchdog);pendingSeek={item,epoch:item.playbackEpoch,at:value};clearTimeout(seekTimer);seekTimer=setTimeout(()=>void flushUserSeek(),100);updateTime();
@@ -1985,8 +1998,10 @@
   });
   const playCurrent = () => {
     cancelNextCountdown();
-    if(seamlessHandoff?.next===current()&&seamlessHandoff.audio.paused)
-      void seamlessHandoff.audio.play().catch(()=>{if(seamlessHandoff)resetSeamlessAudio();});
+    if(seamlessHandoff?.next===current()&&seamlessHandoff.audio.paused){
+      const handoff=seamlessHandoff;
+      void handoff.audio.play().catch(()=>{if(seamlessHandoff===handoff)resetSeamlessAudio();});
+    }
     if (!current()) { status("Open a video or music file first."); return; }
     if(current().kind==="network"&&current().networkStarting){current().autoplayRequested=true;return;}
     if (state.stopped) {
@@ -3254,7 +3269,7 @@
       if(media.error||media.ended||item.networkRetries>=5||!media.getAttribute("src")){item.networkRetries=0;item.codecAttempted=false;if(item.requestedFormat!=="original"&&codecPlayback){void startNetworkDecoder(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0)).then(ok=>{if(!ok&&current()===item&&!state.stopped&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});}else recoverNetwork(item,false);return;}
     }
     if (media.paused || media.ended) playCurrent();
-    else media.pause();
+    else {resetSeamlessAudio();media.pause();}
   };
   // On-picture controls are visible while paused, when focused, or while the
   // user interacts; they fade during uninterrupted playback.
@@ -4466,7 +4481,7 @@
     const bdDrive=document.createElement("button");bdDrive.type="button";bdDrive.className="btn small";bdDrive.textContent="Open Blu-ray drive…";buttons.push(bdDrive);
     const bdChange=document.createElement("button");bdChange.type="button";bdChange.className="btn small";bdChange.textContent="Play selected Blu-ray playlist / chapter / angle";bdChange.hidden=true;buttons.push(bdChange);
     const bdSummary=document.createElement("p");bdSummary.className="helper";bdSummary.hidden=true;
-    let bdDirectoryRows=[];
+    let bdDirectoryRows=[],bdDirectoryRevision=0;
     const bdClock=value=>{const n=Math.floor(value);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":");};
     const showBDInfo=()=>{
       const ru=window.DKLocale?.get()==="ru",row=bdDirectoryRows.find(x=>String(x.playlist)===bdPlaylist.value);
@@ -4590,7 +4605,8 @@
       const automatic=document.createElement("option");automatic.value="";automatic.textContent=window.DKLocale?.get()==="ru"?"Автоматически":"Automatic";bdKnown.append(automatic);
       for(const number of available){const option=document.createElement("option");option.value=String(number);option.textContent=String(number).padStart(5,"0");bdKnown.append(option);}
       bdKnown.value=bdPlaylist.value;bdDirectoryRows=[];showBDInfo();
-      if(file?.bluray&&window.DKCodecBridge.blurayDirectory){const token=file.dvdToken;void window.DKCodecBridge.blurayDirectory(token).then(rows=>{if(!dvdDialog.open||current()?.file?.dvdToken!==token||!Array.isArray(rows)||!rows.length)return;bdDirectoryRows=rows;bdKnown.hidden=false;const ru=window.DKLocale?.get()==="ru";const parsed=new Set(rows.map(x=>x.playlist));bdKnown.replaceChildren(automatic);for(const row of rows){const o=document.createElement("option");o.value=String(row.playlist);o.textContent=String(row.playlist).padStart(5,"0")+" · "+bdClock(row.duration)+" · "+(row.chapterCount??row.chapters.length)+(ru?" гл.":" ch.");bdKnown.append(o);}for(const n of available){if(parsed.has(n))continue;const o=document.createElement("option");o.value=String(n);o.textContent=String(n).padStart(5,"0");bdKnown.append(o);}bdKnown.value=bdPlaylist.value;showBDInfo();}).catch(()=>{});}
+      const directoryRevision=++bdDirectoryRevision;
+      if(file?.bluray&&window.DKCodecBridge.blurayDirectory){const token=file.dvdToken;void window.DKCodecBridge.blurayDirectory(token).then(rows=>{if(directoryRevision!==bdDirectoryRevision||!dvdDialog.open||current()?.file?.dvdToken!==token||!Array.isArray(rows)||!rows.length)return;bdDirectoryRows=rows;bdKnown.hidden=false;const ru=window.DKLocale?.get()==="ru";const parsed=new Set(rows.map(x=>x.playlist));bdKnown.replaceChildren(automatic);for(const row of rows){const o=document.createElement("option");o.value=String(row.playlist);o.textContent=String(row.playlist).padStart(5,"0")+" · "+bdClock(row.duration)+" · "+(row.chapterCount??row.chapters.length)+(ru?" гл.":" ch.");bdKnown.append(o);}for(const n of available){if(parsed.has(n))continue;const o=document.createElement("option");o.value=String(n);o.textContent=String(n).padStart(5,"0");bdKnown.append(o);}bdKnown.value=bdPlaylist.value;showBDInfo();}).catch(()=>{});}
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);
       updateDiscFields(file?.dvdChapter||1,file?.dvdAngle||1);
@@ -4600,7 +4616,7 @@
     });
     closeDVD.addEventListener("click",()=>{if(!choosing)dvdDialog.close();});
     dvdDialog.addEventListener("cancel",event=>{if(choosing)event.preventDefault();});
-    dvdDialog.addEventListener("close",()=>{section.hidden=true;byId("playerSettingsPanel").append(section);});
+    dvdDialog.addEventListener("close",()=>{bdDirectoryRevision++;section.hidden=true;byId("playerSettingsPanel").append(section);});
     window.DKLocale?.apply();
   }
   if(window.DKLibraryBridge?.internalPages&&window.DKLibraryBridge?.networkDiscover&&settingsDetails){
@@ -5882,6 +5898,7 @@
     } else if (state.current < state.queue.length - 1) {
       scheduleNextCountdown(state.queue[state.current+1],completed);
     } else {
+      resetSeamlessAudio();
       updateButtons();
       renderQueue();
       void suggestAfterEnd(completed);
@@ -6367,6 +6384,7 @@
     return routeAudioDelay(volumeAudioGraph,0,flush);
   };
   const applyVolume = () => {
+    if(seamlessHandoff&&!seamlessAllowed(seamlessHandoff.next,seamlessHandoff.next)){resetSeamlessAudio();return;}
     const externalSelected=Boolean(externalAudioControl?.active());
     const separateAudio=Boolean(mkvAudio?.active());
     if(!separateAudio&&!externalSelected&&(volumePercent>100||replayGainFactor!==1||
@@ -6409,8 +6427,9 @@
     }catch(_){/* No tags or unsupported media leaves the original level. */}
   };
   seamlessGain=()=>userMuted?0:Math.min(1,volumePercent/100);
-  seamlessAllowed=()=>!digitalLink&&!externalAudioControl?.active()&&!mkvAudio?.active()&&volumePercent<=100&&
-    !audioEffectsActive()&&!preferredSink&&outputPrefs.mode==="auto"&&!byId("dkVoiceEnabled")?.checked;
+  seamlessAllowed=(from=current(),next=from)=>!digitalLink&&!externalAudioControl?.active()&&!mkvAudio?.active()&&volumePercent<=100&&
+    !audioEffectsActive()&&eq.replayGainMode==="off"&&!audioDelayFor(from)&&!audioDelayFor(next)&&
+    !preferredSink&&outputPrefs.mode==="auto"&&!byId("dkVoiceEnabled")?.checked;
   seamlessRestore=()=>applyVolume();
   window.addEventListener("pagehide",resetSeamlessAudio);
   const showVolumeOverlay = () => {

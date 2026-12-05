@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Consolidated existing Chromecast/DLNA preparation cancellation, HDR-to-SDR conversion parity and stale receiver status protection; installed hardware acceptance pending.",
+  "reason": "Existing continuous music handoff safeguards and Blu-ray authored chapter/directory validation; installed acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.187.0",
+  "development_version": "1.188.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

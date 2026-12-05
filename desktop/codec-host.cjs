@@ -87,7 +87,7 @@ function parseBlurayPlaylist(b,playlist){
   const last=mark+4+b.readUInt32BE(mark),n=b.readUInt16BE(mark+4);
   if(last<=b.length&&last>=mark+6+14*n&&n<=4096)for(let i=0;i<n;i++){
    const pos=mark+6+14*i;if(b[pos+1]!==1)continue;const item=items[b.readUInt16BE(pos+2)],stamp=b.readUInt32BE(pos+4);
-   if(!item||stamp>item.stop)continue;const offset=item.offset+Math.max(0,stamp-item.start);
+   if(!item||stamp<item.start||stamp>=item.stop)continue;const offset=item.offset+stamp-item.start;
    if(offset<total)chapters.push(offset/45000);
   }
  }
@@ -113,7 +113,7 @@ async function nativeBlurayDirectory(source,playlist=-1){
 
 async function readSelectedMPLS(source){
  if(!source?.bluray||source.playlist<0)return null;
- if(source.iso||source.drive)return (await nativeBlurayDirectory(source,source.playlist))[0]||null;
+ if(source.iso||source.drive)return (await nativeBlurayDirectory(source,source.playlist)).find(row=>row.playlist===source.playlist)||null;
  let handle;
  try{
   const dir=path.join(source.path,"BDMV","PLAYLIST"),stem=String(source.playlist).padStart(5,"0"),entry=(await fs.promises.readdir(dir,{withFileTypes:true})).find(e=>e.isFile()&&e.name.toLowerCase()===stem+".mpls");

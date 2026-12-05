@@ -87,7 +87,7 @@
   const smoothingKey="dk-kinehall.smoothing.v1";
   const savedSmoothing=standaloneDeinterlace?read(smoothingKey,"off"):"off";
   let smoothingPreference=["off","auto","23.976","24","25","29.97","30","50","59.94","60","120"].includes(savedSmoothing)?savedSmoothing:"off";
-  const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard","sdr709-limited","sdr709-full"];
+  const hdrKey="dk-kinehall.hdr-tonemap.v1",hdrModes=["off","auto","hable","mobius","reinhard","gamma","hdr-full","sdr709-limited","sdr709-full"];
   const savedHdr=standaloneDeinterlace?read(hdrKey,"off"):"off";
   let hdrPreference=hdrModes.includes(savedHdr)?savedHdr:"off";
   const restorationKey="dk-kinehall.video-restoration.v1",restorationModes=["off","denoise-light","denoise-strong","deband","archive"];
@@ -224,7 +224,7 @@
   // Keep a second local audio decoder warmed for the next compatible track.
   // The primary media element and its queue, subtitle and video handling stay
   // untouched. Incompatible tracks retain the existing no-countdown fallback.
-  let seamlessWarm=null,seamlessHandoff=null;
+  let seamlessWarm=null,seamlessHandoff=null,seamlessDeadline=null;
   let seamlessGain=()=>1,seamlessAllowed=()=>true,seamlessRestore=()=>{};
   const disposeSeamlessAudio=entry=>{
     if(!entry?.audio)return;
@@ -232,13 +232,14 @@
     audio.pause();audio.removeAttribute("src");audio.load();
   };
   const resetSeamlessAudio=()=>{
+    clearTimeout(seamlessDeadline);seamlessDeadline=null;
     if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
     if(seamlessHandoff){disposeSeamlessAudio(seamlessHandoff);seamlessHandoff=null;seamlessRestore();}
   };
   const warmContinuousAudio=()=>{
     const from=current(),next=state.queue[state.current+1]||(playbackOrder.loop==="all"?state.queue[0]:null);
     const eligible=playbackSettings.continuousAudio&&!state.stopped&&!media.paused&&!media.seeking&&
-      !activeAB()&&playbackOrder.loop!=="one"&&seamlessAllowed()&&
+      !activeAB()&&playbackOrder.loop!=="one"&&media.playbackRate===1&&seamlessAllowed()&&
       continuousAudioPair(from,next,playbackSettings.format)&&!codecPlayback?.isActive(from);
     if(!eligible){
       if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
@@ -257,9 +258,10 @@
   const startSeamlessHandoff=(from,next)=>{
     const entry=seamlessWarm;
     if(!entry||entry.from!==from||entry.next!==next||entry.failed||entry.audio.readyState<3||
-       !seamlessAllowed()||!playbackSettings.continuousAudio)return false;
+       !seamlessAllowed()||media.playbackRate!==1||!playbackSettings.continuousAudio)return false;
     seamlessWarm=null;
     seamlessHandoff={next,audio:entry.audio,synchronized:false,started:false};
+    clearTimeout(seamlessDeadline);seamlessDeadline=setTimeout(()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},8000);
     entry.audio.addEventListener("ended",()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},{once:true});
     entry.audio.addEventListener("error",()=>{if(seamlessHandoff?.audio===entry.audio)resetSeamlessAudio();},{once:true});
     entry.audio.volume=seamlessGain();
@@ -281,11 +283,14 @@
         catch(_){}
       }
     }
+    clearTimeout(seamlessDeadline);seamlessDeadline=null;
     seamlessHandoff=null;
     disposeSeamlessAudio(handoff);
     seamlessRestore();
   };
   for(const event of ["playing","seeked","canplay"])media.addEventListener(event,()=>queueMicrotask(finishSeamlessHandoff));
+  media.addEventListener("ratechange",()=>{if(media.playbackRate!==1)resetSeamlessAudio();});
+  media.addEventListener("error",()=>{if(seamlessHandoff)resetSeamlessAudio();});
   media.addEventListener("pause",()=>{
     if(seamlessHandoff?.started&&seamlessHandoff.next===current())seamlessHandoff.audio.pause();
   });
@@ -1159,17 +1164,19 @@
         delete state.embeddedSubtitlePreferences[key]);
     write(store.embeddedSubtitlePreferences,state.embeddedSubtitlePreferences);
   };
-  const loadNativeSubtitle = async(item,track,index) => {
+  const loadNativeSubtitle = async(item,track,index,page=item?.teletextPages?.[index]||"subtitle") => {
     if(!nativeSubtitleAvailable(item) || !isTextNativeSubtitle(track) || !broadcastTextAllowed(item,track) || !item.file || item.file.dvdToken ||
        typeof window.DKCodecBridge?.subtitleVtt!=="function")return;
     if(dvdSubOn(item)){await changeDVDSubtitle(item,-1);if(current()!==item||dvdSubOn(item))return;}
     const ticket=++state.subtitleEpoch;
-    const label=track.title||track.language||"Subtitle "+(index+1);
+    const isTeletext=track.codec==="dvb_teletext";
+    const label=(track.title||track.language||"Subtitle "+(index+1))+(isTeletext?" · Teletext "+(page==="subtitle"?"auto":page):"");
     status("Reading embedded subtitles…");
     try{
-      const vtt=await localCodecBridge.subtitleVtt(item.file,index);
+      const vtt=await localCodecBridge.subtitleVtt(item.file,index,isTeletext?page:"subtitle");
       if(current()!==item||ticket!==state.subtitleEpoch||state.stopped)return;
-      const saved={item,vtt,label,language:track.language||"und",index};
+      if(isTeletext){item.teletextPages ||= {};item.teletextPages[index]=page;}
+      const saved={item,vtt,label,language:track.language||"und",index,page:isTeletext?page:null};
       state.nativeSubtitle=saved;
       installSubtitleVTT(shiftedWebVtt(vtt,codecPlayback?.offset(item)||0),
         label,saved.language,null,true);
@@ -2355,7 +2362,7 @@
           const target=item.smoothingMode==="auto"?(info.autoSmoothing?60:0):Number(item.smoothingMode)||0;
           const fpsTolerance=["23.976","29.97","59.94"].includes(item.smoothingMode)?0.002:0.5;
           const smoothingNeeded=info.hasVideo&&target>0&&info.sourceFps>0&&Math.abs(info.sourceFps-target)>fpsTolerance;
-          const hdrNeeded=info.hasVideo&&!!info.hdr&&["auto","hable","mobius","reinhard"].includes(item.hdrMode);
+          const hdrNeeded=info.hasVideo&&!!info.hdr&&["auto","hable","mobius","reinhard","gamma","hdr-full"].includes(item.hdrMode);
           const colourNeeded=info.hasVideo&&!info.hdr&&item.hdrMode.startsWith("sdr709-");
           const restorationNeeded=info.hasVideo&&item.restorationMode!=="off";
           const spatialNeeded=info.hasVideo&&item.spatialOptions?.mode!=="off";
@@ -4088,7 +4095,7 @@
     const title=document.createElement("strong");title.textContent="HDR and colour management";
     const label=document.createElement("label");label.htmlFor="hdrToneMapping";label.textContent=window.DKLocale?.pair("Colour processing","Обработка цвета")||"Colour processing";
     const select=document.createElement("select");select.id="hdrToneMapping";
-    for(const [value,text] of [["off","Off"],["auto","Automatic (Mobius)"],["hable","Hable"],["mobius","Mobius"],["reinhard","Reinhard"],["sdr709-limited",window.DKLocale?.pair("SDR → BT.709 (limited range)","СДР → BT.709 (ограниченный диапазон)")||"SDR → BT.709 (limited range)"],["sdr709-full",window.DKLocale?.pair("SDR → BT.709 (full range)","СДР → BT.709 (полный диапазон)")||"SDR → BT.709 (full range)"]]){
+    for(const [value,text] of [["off","Off"],["auto","Automatic (Mobius)"],["hable","Hable"],["mobius","Mobius"],["reinhard","Reinhard"],["gamma","Gamma"],["hdr-full","HDR → BT.709 (full range)"],["sdr709-limited",window.DKLocale?.pair("SDR → BT.709 (limited range)","СДР → BT.709 (ограниченный диапазон)")||"SDR → BT.709 (limited range)"],["sdr709-full",window.DKLocale?.pair("SDR → BT.709 (full range)","СДР → BT.709 (полный диапазон)")||"SDR → BT.709 (full range)"]]){
       const option=document.createElement("option");option.value=value;option.textContent=text;select.append(option);
     }
     select.value=hdrPreference;select.addEventListener("change",()=>{hdrPreference=select.value;write(hdrKey,hdrPreference);status("HDR preference applies the next time a video opens.",true);});
@@ -7326,6 +7333,10 @@
     chooseSubtitleTrack(selected);
   };
   const subtitleTrackSelect=byId("subtitleTrackSelect");
+  const teletextControl=document.createElement("div"),teletextInput=document.createElement("input"),teletextApply=document.createElement("button"),teletextLabel=document.createElement("label");
+  teletextControl.hidden=true;teletextInput.type="text";teletextInput.id="dkTeletextPage";teletextInput.inputMode="numeric";teletextInput.maxLength=3;teletextInput.placeholder="Auto";teletextLabel.htmlFor=teletextInput.id;teletextLabel.textContent="Teletext subtitle page (blank = automatic)";teletextApply.type="button";teletextApply.className="btn small";teletextApply.textContent="Apply teletext page";teletextControl.append(teletextLabel,teletextInput,teletextApply);subtitleTrackSelect.after(teletextControl);
+  let teletextSelection=null;
+  teletextApply.onclick=()=>{const item=current(),index=teletextSelection?.index,track=item?.nativeSubtitleTracks?.[index];if(item!==teletextSelection?.item||track?.codec!=="dvb_teletext")return;const page=teletextInput.value.trim()||"subtitle";if(page!=="subtitle"&&!/^[1-8][0-9]{2}$/.test(page)){status("Enter a teletext page from 100 to 899.");return;}void loadNativeSubtitle(item,track,index,page);};
   refreshSubtitleTrackOptions=()=>{
     if(!subtitleTrackSelect)return;
     const tr=text=>window.DKLocale?.t(text)||text;
@@ -7397,6 +7408,11 @@
     if(!options.some(option=>option.value===choice&&!option.disabled))
       choice="off";
     subtitleTrackSelect.value=choice;
+    const selectedIndex=choice.startsWith("native:")?Number(choice.slice(7)):-1;
+    const selectedTrack=item?.nativeSubtitleTracks?.[selectedIndex];
+    const isTeletext=selectedTrack?.codec==="dvb_teletext"&&broadcastTextAllowed(item,selectedTrack);
+    teletextControl.hidden=!isTeletext;
+    if(isTeletext){if(teletextSelection?.item!==item||teletextSelection?.index!==selectedIndex){const page=item.teletextPages?.[selectedIndex]||"subtitle";teletextInput.value=page==="subtitle"?"":page;teletextSelection={item,index:selectedIndex};}}else teletextSelection=null;
   };
   // Native <option> labels are intentionally not altered by the global
   // text-node translator, so update the playback format options explicitly

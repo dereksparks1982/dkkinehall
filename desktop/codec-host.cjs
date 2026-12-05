@@ -1240,7 +1240,13 @@ async function adjacentFrame(localPath,position,direction){
     return null;
   }finally{frameProbeBusy=false;}
 }
-async function subtitleVtt(localPath,index) {
+function teletextPage(value="subtitle"){
+ if(value==="subtitle"||value===undefined)return "subtitle";
+ if(typeof value!=="string"||!/^[1-8][0-9]{2}$/.test(value))throw Error("Enter a teletext page from 100 to 899");
+ return value;
+}
+
+async function subtitleVtt(localPath,index,page="subtitle") {
   const info=await probe(localPath);
   const ordinal=Number(index);
   if(!Number.isInteger(ordinal)||ordinal<0 ||
@@ -1248,6 +1254,7 @@ async function subtitleVtt(localPath,index) {
     throw new Error("Subtitle track is not available");
   const codec=info.subtitleTracks[ordinal].codec.toLowerCase();
   const teletext=codec==="dvb_teletext";
+  const selectedPage=teletext?teletextPage(page):"subtitle";
   if(teletext){
     const decoders=await processOutput(binary("ffmpeg"),["-hide_banner","-decoders"],8000);
     if(!/\blibzvbi_teletextdec\b/.test(decoders))throw Error("Bundled teletext decoder unavailable");
@@ -1258,7 +1265,7 @@ async function subtitleVtt(localPath,index) {
     throw new Error("This subtitle track is graphical or unsupported");
   const data=await processOutput(binary("ffmpeg"),[
     "-hide_banner","-v","error","-nostdin",
-    ...(teletext?["-c:s","libzvbi_teletextdec","-txt_format","text","-txt_page","subtitle"]:[]),
+    ...(teletext?["-c:s","libzvbi_teletextdec","-txt_format","text","-txt_page",selectedPage]:[]),
     "-i",selectedFile(localPath),"-map","0:s:"+ordinal,
     "-c:s","webvtt","-f","webvtt","pipe:1"
   ],90000,4*1024*1024);
@@ -1328,7 +1335,7 @@ function serve(req,res) {
     args.push("-filter_complex",graph);
     if(filters.length)args.push("-fps_mode","passthrough");
   }else if(filters.length)args.push("-vf",filters.join(","),"-fps_mode","passthrough");
-  if(active.hdrPlan||active.colourPlan)args.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range",active.colourPlan?.range||"tv");
+  if(active.hdrPlan||active.colourPlan)args.push("-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709","-color_range",active.colourPlan?.range||active.hdrPlan?.range||"tv");
   if(active.format==="webm") {
     if(active.hasVideo)args.push("-c:v","libvpx-vp9","-deadline","realtime","-cpu-used","7","-b:v","0","-crf","33","-pix_fmt","yuv420p",...(!active.network&&!active.dvd?["-lag-in-frames","0"]:[]));
     if(active.hasAudio)args.push(...active.audioOutput.args);
@@ -1443,7 +1450,7 @@ function deinterlacePlan(mode,info,frameStep=false){
   return {algorithm,doubleRate,expression:algorithm+":mode="+(doubleRate?"send_field":"send_frame")+":parity="+parity+":deint="+(auto?"interlaced":"all")};
 }
 
-const hdrModes=["off","auto","hable","mobius","reinhard","sdr709-limited","sdr709-full"];
+const hdrModes=["off","auto","hable","mobius","reinhard","gamma","hdr-full","sdr709-limited","sdr709-full"];
 let hdrCapability=null;
 function sdrColourPlan(info,mode){
  if(!info.hasVideo||info.hdr||!["sdr709-limited","sdr709-full"].includes(mode))return null;
@@ -1460,11 +1467,14 @@ async function colourFilterAvailable(){
  return colourCapability;
 }
 function hdrFilterPlan(info,mode){
- if(!info.hasVideo||!["PQ","HLG"].includes(info.hdr)||!["auto","hable","mobius","reinhard"].includes(mode))return null;
+ if(!info.hasVideo||!["PQ","HLG"].includes(info.hdr)||!["auto","hable","mobius","reinhard","gamma","hdr-full"].includes(mode))return null;
  // Only infer missing matrix/primaries for tagged BT.2020 HDR, never for SDR.
  if(info.colorPrimaries!=="bt2020"||!["bt2020nc","bt2020c"].includes(info.colorSpace))return null;
- const curve=mode==="auto"?"mobius":mode;
- return {curve,expression:"zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap="+curve+",zscale=t=bt709:m=bt709:r=tv,format=yuv420p"};
+ const curve=mode==="auto"||mode==="hdr-full"?"mobius":mode,range=mode==="hdr-full"?"pc":"tv";
+ const transfer=info.hdr==="PQ"?"smpte2084":"arib-std-b67";
+ if(info.colorTransfer&&info.colorTransfer!==transfer)return null;
+ const inputRange=["tv","pc"].includes(info.colorRange)?":rin="+info.colorRange:"";
+ return {curve,range,expression:"zscale=pin=bt2020:tin="+transfer+":min="+info.colorSpace+inputRange+":t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap="+curve+",zscale=t=bt709:m=bt709:r="+range+",format=yuv420p"};
 }
 async function hdrFiltersAvailable(){
  if(!hdrCapability)hdrCapability=processOutput(binary("ffmpeg"),["-hide_banner","-filters"],8000).then(list=>/\bzscale\s+V->V\b/.test(list)&&/\btonemap\s+V->V\b/.test(list)).catch(()=>false);
@@ -1591,7 +1601,7 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
   }
   const hdrRequested=hdrFilterPlan(info,hdrMode);
   const hdrPlan=hdrRequested&&await hdrFiltersAvailable()?hdrRequested:null;
-  const hdrUnavailable=!!info.hdr&&["auto","hable","mobius","reinhard"].includes(hdrMode)&&!hdrPlan;
+  const hdrUnavailable=!!info.hdr&&["auto","hable","mobius","reinhard","gamma","hdr-full"].includes(hdrMode)&&!hdrPlan;
   const colourRequested=sdrColourPlan(info,hdrMode);
   const colourPlan=colourRequested&&await colourFilterAvailable()?colourRequested:null;
   const colourUnavailable=info.hasVideo&&hdrMode.startsWith("sdr709-")&&!colourPlan;
@@ -1665,8 +1675,9 @@ function stopBroadcast(job=broadcast,keepSchedule=false){
  closeBroadcastHTTP(job);
  job.pipelineCancel?.();
  if(job.child){
-  try{job.child.kill("SIGTERM");}catch(_){}
-  const timer=setTimeout(()=>{if(job.child)try{job.child.kill("SIGKILL");}catch(_){}},2500);timer.unref();
+  const stoppingChild=job.child;
+  try{stoppingChild.kill("SIGTERM");}catch(_){}
+  const timer=setTimeout(()=>{if(job.child===stoppingChild&&stoppingChild.exitCode===null)try{stoppingChild.kill("SIGKILL");}catch(_){}},2500);timer.unref();
  }else job.phase="stopped";
  return broadcastSnapshot(job);
 }
@@ -1733,7 +1744,14 @@ function recoveryWindow(row,now){
  if(stopAt&&stopAt<=startAt)throw Error("Invalid saved stop date");
  if(repeatDays&&(!stopAt||stopAt>=shiftBroadcastDate(startAt,repeatDays)))throw Error("Invalid saved recurrence");
  if(startAt>now)return {startAt,stopAt};
- return repeatDays?advanceBroadcastWindow(startAt,stopAt,repeatDays,now):null;
+ // Restore still-open explicit windows from the beginning of their playlist.
+ // Unbounded past one-shot jobs are not automatically restarted.
+ if(stopAt>now)return {startAt,stopAt};
+ if(!repeatDays)return null;
+ let start=startAt,stop=stopAt,attempts=0;
+ while(stop<=now&&attempts++<4000){start=shiftBroadcastDate(start,repeatDays);stop=shiftBroadcastDate(stop,repeatDays);}
+ if(!Number.isFinite(start)||!Number.isFinite(stop)||stop<=now||stop<=start)throw Error("Invalid recurring schedule");
+ return {startAt:start,stopAt:stop};
 }
 function saveBroadcastSchedules(exclude=null){
  const file=broadcastSchedulePath(),temp=file+"."+crypto.randomBytes(8).toString("hex")+".tmp";
@@ -1805,6 +1823,7 @@ function armBroadcastChannel(job,source,options,identity){
    try{Object.assign(job,advanceBroadcastWindow(job.startAt,job.stopAt,job.repeatDays,time));}
    catch(_){clearInterval(job.scheduleTimer);job.scheduleTimer=null;job.phase="error";return;}
    job.phase="scheduled";resetBroadcastPlaylist(job);
+   if(job.savedSchedule)try{saveBroadcastSchedules();}catch(error){console.warn("DK broadcast schedule update:",error.message);}
    return;
   }
   if(job.phase==="stopping")return;
@@ -2564,9 +2583,9 @@ function install(win,contents=win?.webContents) {
     const resolved=selectedFile(await resolveSource(localPath,checkVideo));
     return readAdjacentSubtitle(resolved);
   });
-  ipcMain.handle("dk-codec:subtitle-vtt",async(event,localPath,index)=>{
+  ipcMain.handle("dk-codec:subtitle-vtt",async(event,localPath,index,page="subtitle")=>{
     if(!onlyWindow(event))throw new Error("Rejected subtitle request");
-    return subtitleVtt(await resolveSource(localPath,checkVideo),index);
+    return subtitleVtt(await resolveSource(localPath,checkVideo),index,page);
   });
   ipcMain.handle("dk-codec:stream-status",(event,token)=>{
     if(!onlyWindow(event)||!session||!(session.network?session.networkToken===token:session.token===token))return null;

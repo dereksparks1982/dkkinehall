@@ -78,10 +78,10 @@ contextBridge.exposeInMainWorld("DKCodecBridge",{
     if(!name)return Promise.reject(new Error("A local file must be selected"));
     return ipcRenderer.invoke("dk-library:asr-generate",name,String(language),Number(audioIndex),Number(ticket));
   },
-  subtitleVtt:(file,index)=>{
+  subtitleVtt:(file,index,page="subtitle")=>{
     const name=localPath(file);
     if(!name)return Promise.reject(new Error("A local file must be selected"));
-    return ipcRenderer.invoke("dk-codec:subtitle-vtt",name,Number(index));
+    return ipcRenderer.invoke("dk-codec:subtitle-vtt",name,Number(index),page);
   },
   stop:()=>ipcRenderer.invoke("dk-codec:stop")
 });

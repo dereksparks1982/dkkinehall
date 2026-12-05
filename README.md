@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.220.0  
+**Current version:** 1.221.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -161,3 +161,8 @@ Radio migrates to Channel List by default, with only List and Cards choices; Liv
 ### 1.220.0 · Cinema Home and live tile interactions
 
 1.220.0: Cinema Home introduces an aligned 12-column layout: Watch Now (Continue Watching, Up Next, Discover), Media Centre (Library, Movies, TV Shows, Player, Favourites, Collections, Live TV, Radio TV), and Tools. All 17 tiles remain available. The previous layout is retained in its preset and copied to Previous Home Layout where named-layout capacity permits. Artwork captions use dark gradients and wrapped titles; utility tiles use charcoal with narrow colour accents. Library/View actions reveal on hover or touch; the displayed title opens its own details. Suggestions hold for 60 seconds (Continue Watching 90) and pause during interaction. Picture/Audio toolbar settings now toggle closed on the same trigger and use one outside-click owner. JS syntax, timer and 17-tile no-overlap fixtures passed; installed visual, touch and playback acceptance remain pending.
+
+
+### 1.221.0 · Original Home restoration and Library arrows
+
+1.221.0: Undo the Cinema Home redesign. Restore the saved pre-Cinema layout, including tile positions, dimensions, colours, locks and live preferences, using the previous named backup or an unambiguous saved preset. Do not migrate users who never adopted Cinema Home or who already switched layouts. Restore original Home artwork captions and utility styling. Keep Library/View actions, slower suggestions and settings menu toggles. Library shelf arrows are excluded from the higher-specificity legacy blue button theme and explicitly styled as translucent charcoal with centered SVG chevrons, hover/focus visibility and touch access. Source syntax checked; installed layout restoration and visual acceptance pending.

@@ -210,23 +210,7 @@
  #dkExperimental.dk-metro .dk-metro-tile .dk-tile-favorite:not([hidden]){width:min(44px,48%);height:min(44px,38%);font-size:28px;touch-action:manipulation}
 }
 
-/* Compact artwork captions and hover-only Library actions; preserve tile geometry. */
-html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-art .dk-metro-copy,
-#dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-copy,
-#dkExperimental.dk-metro .dk-metro-tile.dk-resume-preview-playing .dk-metro-copy{
- background:transparent!important;margin:0!important;padding:0!important;box-sizing:border-box;
- align-self:stretch;max-width:100%;min-width:0;gap:3px;text-shadow:0 1px 4px #000,0 1px 8px #000;
-}
-#dkExperimental.dk-metro .dk-metro-tile:is(.dk-metro-art,.dk-metro-tv-preview,.dk-resume-preview-playing) .dk-exp-label{
- color:#e6e6e6;font-size:clamp(10px,1vw,13px);font-weight:500!important;line-height:1.15;
-}
-#dkExperimental.dk-metro .dk-metro-tile:is(.dk-metro-art,.dk-metro-tv-preview,.dk-resume-preview-playing) .dk-exp-live{
- white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.2;font-size:clamp(12px,1.2vw,18px);
- display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;
-}
-#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-exp-live:not(:empty){font-size:11px;-webkit-line-clamp:2}
-#dkExperimental.dk-metro .dk-metro-tile .dk-exp-live:empty{display:none}
-#dkExperimental.dk-metro button.dk-metro-tile.dk-metro-art{background-image:linear-gradient(0deg,#000e 0%,#0009 24%,transparent 65%),var(--art,none)!important}
+/* Library action controls only; original Home colours and captions retained. */
 #dkExperimental.dk-metro .dk-library-tile-actions{position:absolute;top:5px;right:5px;max-width:calc(100% - 50px);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;z-index:9;opacity:0;pointer-events:none;transition:opacity .14s ease}
 #dkExperimental.dk-metro .dk-library-tile-actions[hidden]{display:none!important}
 #dkExperimental.dk-metro .dk-library-tile-action{display:grid;place-items:center;box-sizing:border-box;min-height:34px;padding:3px 9px;color:#fff;background:#151515c9;border:1px solid #ffffff40;font-size:13px;line-height:1.1;cursor:pointer;touch-action:manipulation}
@@ -239,17 +223,3 @@ html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metr
 @media(any-pointer:coarse){#dkExperimental.dk-metro .dk-library-tile-action{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#dkExperimental.dk-metro .dk-library-tile-actions{transition:none}}
 
-/* Cinema Home: quieter utility surfaces, full-width captions and readable artwork. */
-html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro[data-preset="cinema"] button.dk-metro-tile:not(.dk-metro-art):not(.dk-metro-tv-preview){
- background:linear-gradient(145deg,#292b32,#17191e)!important;
- border:1px solid #ffffff24!important;border-bottom:3px solid var(--tile)!important;
-}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile{border-radius:5px!important}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile:not(.dk-metro-art):not(.dk-metro-tv-preview) .dk-exp-icon{color:#fff}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile .dk-metro-copy{width:100%}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile .dk-exp-live:not(:empty){white-space:normal;overflow-wrap:anywhere;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile[data-tile="dkSidebarServer"] .dk-exp-live{display:flex}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:0}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrow{pointer-events:none}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile:is(:hover,:focus-visible,.dk-library-controls-visible):not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
-#dkExperimental.dk-metro[data-preset="cinema"] .dk-metro-tile:is(:hover,:focus-visible,.dk-library-controls-visible):not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}

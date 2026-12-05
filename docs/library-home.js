@@ -2157,6 +2157,10 @@ function shelfArrowTarget(scroll,max,starts,direction){
 }
 function attachShelfArrows(list){
  const wrap=create("div","dk-shelf-scroll-wrap");list.before(wrap);wrap.append(list);
+ // Hybrid tablets retain touch access while a mouse uses hover-only controls.
+ wrap.addEventListener("pointerdown",event=>{if(event.pointerType==="touch")wrap.classList.add("dk-shelf-touch");},true);
+ wrap.addEventListener("pointerenter",event=>{if(event.pointerType==="mouse")wrap.classList.remove("dk-shelf-touch");});
+ wrap.addEventListener("pointermove",event=>{if(event.pointerType==="mouse")wrap.classList.remove("dk-shelf-touch");});
  const arrows=[-1,1].map(direction=>{
   const b=create("button","dk-shelf-scroll-arrow "+(direction<0?"dk-shelf-scroll-left":"dk-shelf-scroll-right"));
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),chevron=document.createElementNS(ns,"path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");chevron.setAttribute("d",direction<0?"M15 5L8 12L15 19":"M9 5L16 12L9 19");chevron.setAttribute("fill","none");chevron.setAttribute("stroke","currentColor");chevron.setAttribute("stroke-width","2.8");chevron.setAttribute("stroke-linecap","round");chevron.setAttribute("stroke-linejoin","round");svg.append(chevron);b.append(svg);

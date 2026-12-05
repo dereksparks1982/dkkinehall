@@ -24,15 +24,8 @@
   {id:"broadcast",name:"Entertainment",tiles:["showPlayer","libraryLiveTV","libraryRadio","dkNavRecordings"].map(makeTile)},
   {id:"tools",name:"Tools",tiles:["dkNavStudio","dkNavAddons","dkNavSkins","librarySettings","dkSidebarServer"].map(makeTile)}
  ]};}
- const presets={"cinema":"Cinema Home","all":"All-in-One","classic":"Classic Metro","media":"Media Dashboard","uniform":"Uniform Grid","list":"Compact List","custom":"Custom Layout"};
- function cinemaLayout(){
-  const row=(id,name,items)=>({id,name,columns:12,tiles:items.map(([tile,x,y,w,h])=>({...makeTile(tile),x,y,w,h}))});
-  return {theme:"app",density:"normal",groups:[
-   row("watch-now","Watch Now",[["resume",0,0,4,3],["next",4,0,4,3],["discover",8,0,4,3]]),
-   row("browse","Media Centre",[["dkNavLibrary",0,0,3,2],["tabMovies",3,0,3,2],["tabTV",6,0,3,2],["showPlayer",9,0,3,2],["dkNavWatch",0,2,3,2],["dkNavCollections",3,2,3,2],["libraryLiveTV",6,2,3,2],["libraryRadio",9,2,3,2]]),
-   row("tools","Tools",[["dkNavRecordings",0,0,2,2],["dkNavStudio",2,0,2,2],["dkNavAddons",4,0,2,2],["librarySettings",6,0,2,2],["dkNavSkins",8,0,2,2],["dkSidebarServer",10,0,2,2]])]};
- }
- function presetLayout(id){if(id==="cinema")return cinemaLayout();const base=defaults();if(id==="classic"||id==="custom")return base;const order=id==="media"?["showPlayer","resume","next","discover",...catalog.map(t=>t.id).filter(x=>!["showPlayer","resume","next","discover"].includes(x))]:catalog.map(t=>t.id);const tiles=order.map(makeTile);for(const [i,t] of tiles.entries()){if(id==="all"){t.w=1;t.h=1;t.x=i%6;t.y=Math.floor(i/6);}else if(id==="uniform"){t.w=2;t.h=2;t.x=(i%3)*2;t.y=Math.floor(i/3)*2;}else if(id==="list"){t.w=6;t.h=1;t.x=0;t.y=i;}else if(id==="media"){t.w=["showPlayer","resume"].includes(t.id)?4:2;t.h=["showPlayer","resume"].includes(t.id)?3:2;}}return {...base,groups:[{id:"workspace",name:presets[id],tiles}]};}
+ const presets={"all":"All-in-One","classic":"Classic Metro","media":"Media Dashboard","uniform":"Uniform Grid","list":"Compact List","custom":"Custom Layout"};
+ function presetLayout(id){const base=defaults();if(id==="classic"||id==="custom")return base;const order=id==="media"?["showPlayer","resume","next","discover",...catalog.map(t=>t.id).filter(x=>!["showPlayer","resume","next","discover"].includes(x))]:catalog.map(t=>t.id);const tiles=order.map(makeTile);for(const [i,t] of tiles.entries()){if(id==="all"){t.w=1;t.h=1;t.x=i%6;t.y=Math.floor(i/6);}else if(id==="uniform"){t.w=2;t.h=2;t.x=(i%3)*2;t.y=Math.floor(i/3)*2;}else if(id==="list"){t.w=6;t.h=1;t.x=0;t.y=i;}else if(id==="media"){t.w=["showPlayer","resume"].includes(t.id)?4:2;t.h=["showPlayer","resume"].includes(t.id)?3:2;}}return {...base,groups:[{id:"workspace",name:presets[id],tiles}]};}
  function normalize(raw){
  if(raw&&Array.isArray(raw.groups))raw={...raw,groups:raw.groups.map(g=>g&&({...g,tiles:Array.isArray(g.tiles)?g.tiles.map(t=>t?.id==="dkNavHome"?{...t,id:"dkNavLibrary"}:t):[]}))};
   if(!raw||!Array.isArray(raw.groups))return defaults();
@@ -151,16 +144,23 @@
   try{const p=JSON.parse(localStorage.getItem(presetKey)||"null");if(p){named=readNamedLayouts(p.named);profiles=p.profiles||{};fitOptions=p.fit||{};fitSchema=p.fitSchema||0;spacingOptions=p.spacing||{};if(knownPreset(p.active)){activePreset=p.active;layout=profiles[activePreset]?normalize(profiles[activePreset]):presetBase(activePreset);}}}catch(_){}
   // Enable proportional fit once for the currently selected layout, without touching its tiles.
   if(fitSchema<2){fitOptions[activePreset]="fill";fitSchema=2;}
-  const cinemaMigrationKey=key+".cinema-home-v1";
-  let cinemaMigration=false;
-  try{if(localStorage.getItem(cinemaMigrationKey)!=="yes"){
-   profiles[activePreset]=normalize(layout);
-   const backup="user-before-cinema-home-v1";
-   if(!named[backup]&&Object.keys(named).length<100)named[backup]={name:"Previous Home Layout",saved:normalize(layout),fit:fitOptions[activePreset]||"fill",spacing:spacingOptions[activePreset]||6,style:presetStyle(activePreset)};
-   const oldTiles=new Map(layout.groups.flatMap(g=>g.tiles).map(t=>[t.id,t]));
-   const next=cinemaLayout();next.locked=layout.locked;next.theme=layout.theme;
-   for(const t of next.groups.flatMap(g=>g.tiles)){const old=oldTiles.get(t.id);if(old){t.color=old.color;t.live=old.live;t.locked=old.locked;}}
-   activePreset="cinema";layout=next;fitOptions.cinema="fill";cinemaMigration=true;
+  // Restore the exact pre-Cinema saved layout once, without changing tile properties.
+  const restoreKey=key+".restore-pre-cinema-v1";
+  let restoring=false;
+  try{if(localStorage.getItem(key+".cinema-home-v1")==="yes"&&localStorage.getItem(restoreKey)!=="yes"){
+   const saved=JSON.parse(localStorage.getItem(presetKey)||"null");
+   if(saved?.active==="cinema"){
+    const previous=named["user-before-cinema-home-v1"];
+    if(previous){
+     const same=Object.keys(profiles).find(id=>id!=="cinema"&&knownPreset(id)&&JSON.stringify(normalize(profiles[id]))===JSON.stringify(previous.saved));
+     activePreset=same||"user-before-cinema-home-v1";layout=normalize(previous.saved);
+     if(!same){fitOptions[activePreset]=previous.fit;spacingOptions[activePreset]=previous.spacing;}
+     restoring=true;
+    }else{
+     const candidates=Object.keys(profiles).filter(id=>id!=="cinema"&&knownPreset(id));
+     if(candidates.length===1){activePreset=candidates[0];layout=normalize(profiles[activePreset]);restoring=true;}
+    }
+   }else restoring=true; // User already selected another layout; leave it alone.
   }}catch(_){}
   const el=(tag,cls="",value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;};
   const btn=(parent,label,fn,cls="")=>{const b=el("button",cls,label);b.type="button";b.addEventListener("click",fn);parent.append(b);return b;};
@@ -418,7 +418,7 @@
   setEditing(false);const timer=setInterval(live,1000);const playerTimer=setInterval(()=>{const t=tiles().find(x=>x.id==="showPlayer");if(t)void refreshOne(t);},4000);mediaTimer=setInterval(rotate,500);
   dlg.dkDispose=()=>{if(disposed)return;if(drag)endPointer(null,true);disposed=true;for(const n of nodes.values())void window.DKMetroMediaPreview?.clear(n);stopTVPreview();document.removeEventListener("visibilitychange",tvVisibility);document.removeEventListener("pointerdown",hideLibraryControls,true);clearInterval(timer);clearInterval(playerTimer);clearInterval(mediaTimer);observer.disconnect();window.removeEventListener("blur",cancelDragOnBlur);window.removeEventListener("dk-favorites-changed",refreshFavorites);window.removeEventListener("dk-library-availability-changed",refreshAvailability);document.removeEventListener("keydown",keyboard);closeMenu();for(const id of urls.keys())clearArt(id);dlg.remove();onClose();};
   if(!mount)dlg.addEventListener("close",dlg.dkDispose,{once:true});
-  seedMissing();paint();save();if(cinemaMigration){try{const stored=JSON.parse(localStorage.getItem(presetKey)||"null");if(stored?.active==="cinema"&&stored.profiles?.cinema)localStorage.setItem(cinemaMigrationKey,"yes");}catch(_){}}if(!mount)dlg.showModal();rotate();const firstPlayer=tiles().find(t=>t.id==="showPlayer");if(firstPlayer)void refreshOne(firstPlayer);
+  seedMissing();paint();save();if(restoring){try{const stored=JSON.parse(localStorage.getItem(presetKey)||"null");if(stored?.active===activePreset&&stored.profiles?.[activePreset])localStorage.setItem(restoreKey,"yes");}catch(_){}}if(!mount)dlg.showModal();rotate();const firstPlayer=tiles().find(t=>t.id==="showPlayer");if(firstPlayer)void refreshOne(firstPlayer);
  }
  return {open,defaults,presetLayout,presets,normalize,migrate,upgradeUtilitySizes,moveTiles,place,pack,sizes,catalog,palette,glyphs,sectionCapacity,sectionColumns,trackWidth,intervalFor,swapTilePositions,animateTilePositions,resizeMenu,planTileDrop,layoutName,readNamedLayouts,workspaceBands,fitWorkspace,MAX_COLUMNS,favoriteTarget,favoriteLabel,paintTileFavorite,toggleTileFavorite};
 });

@@ -498,7 +498,7 @@ html.dk-standalone body .dk-cinema .topbar select#languageSelect.language-select
 /* Approved faceted button artwork, Library and all Library dialogs.
    Keep posters, their invisible click targets, status badges and artwork
    selectors outside this theme. Preserve the current control geometry. */
-html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.dk-exp-tile,.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-cinema-view-all,.dk-online-art-card,.dk-person-card,.dk-collection-cover,.dk-sidebar-server,#dkSidebarServer,#jellyfinPower)){
+html.dk-standalone body:has(.library-shell) :is(button,input[type="button"],input[type="submit"],input[type="reset"],a.btn,summary[role="button"],summary.icon-btn):not(:is(.dk-exp-tile,.library-card,.library-card *,.dk-library-open-card,.dk-watched-mark,.dk-cinema-shelf-toggle,.dk-cinema-view-all,.dk-online-art-card,.dk-person-card,.dk-collection-cover,.dk-sidebar-server,#dkSidebarServer,#jellyfinPower,.dk-shelf-scroll-arrow)){
   background-image:none!important;
   background-color:transparent!important;
   background-size:100% 100%!important;
@@ -2009,3 +2009,10 @@ html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:focus
 html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow[hidden]{display:none!important}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:3px}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:3px}
+
+/* Shelf navigation is exempt from the legacy blue button theme. */
+html.dk-standalone body:has(.library-shell) .dk-shelf-scroll-wrap > button.dk-shelf-scroll-arrow:not([hidden]){background:rgba(21,21,21,.79)!important;background-color:rgba(21,21,21,.79)!important;background-image:none!important;border:1px solid #ffffff40!important;border-radius:2px!important;box-shadow:none!important;text-shadow:none!important;color:white!important;display:grid!important;place-items:center!important;justify-content:center!important;align-items:center!important;gap:0!important;padding:0!important;width:52px!important;height:52px!important;transition:opacity .14s ease}
+html.dk-standalone body:has(.library-shell) .dk-shelf-scroll-wrap > button.dk-shelf-scroll-arrow:not([hidden]):is(:hover,:active,:focus-visible){background:rgba(53,53,53,.91)!important;border-color:#fff!important}
+html.dk-standalone body:has(.library-shell) .dk-shelf-scroll-wrap > button.dk-shelf-scroll-arrow[hidden],html.dk-standalone body:has(.library-shell) .dk-library-list-view .dk-shelf-scroll-wrap > button.dk-shelf-scroll-arrow{display:none!important}
+@media(hover:hover) and (pointer:fine){html.dk-standalone body:has(.library-shell) .dk-shelf-scroll-wrap:not(:hover):not(:has(:focus-visible)):not(.dk-shelf-touch) > button.dk-shelf-scroll-arrow{opacity:0;pointer-events:none}}
+@media(prefers-reduced-motion:reduce){html.dk-standalone body:has(.library-shell) .dk-shelf-scroll-wrap > button.dk-shelf-scroll-arrow{transition:none!important}}

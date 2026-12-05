@@ -2341,3 +2341,6 @@ html.dk-standalone body.dk-cinematic-cursor-hidden,html.dk-standalone body.dk-ci
 .now-playing .dk-now-title-line #nowTitle{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html body .now-playing .dk-now-title-line #dkNowFavourite{position:static!important;inset:auto!important;transform:none!important;flex:none!important;align-self:center!important;width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;padding:0!important;margin:0!important;font-size:20px!important;line-height:1!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important}
 html body .now-playing .dk-now-title-line #dkNowFavourite[aria-pressed="true"]{color:#ffda36!important}
+
+/* Native DVD VM snapshot browser, scoped to the disc dialog. */
+.dk-dvd-vm{display:grid;gap:7px;margin:8px 0;padding:8px;border:1px solid #ffffff45}.dk-dvd-vm[hidden],.dk-dvd-vm [hidden]{display:none!important}.dk-dvd-vm-frame{position:relative;width:min(100%,480px);margin-inline:auto;cursor:pointer}.dk-dvd-vm-frame img{display:block;width:100%;height:auto}.dk-dvd-vm-highlight{position:absolute;box-sizing:border-box;border:2px solid #ffcf35;background:#ffcf3520;pointer-events:none}

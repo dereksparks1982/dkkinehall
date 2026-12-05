@@ -4341,6 +4341,66 @@
         finally{choosing=false;buttons.forEach(b=>b.disabled=false);}
       });
     }
+
+    // Separate native VM snapshot controls; keep the authored preview fallback.
+    const vmPanel=document.createElement("section");vmPanel.className="dk-dvd-vm";vmPanel.hidden=true;
+    const vmHeading=document.createElement("strong");vmHeading.textContent="Interactive DVD menu (snapshot)";
+    const vmStatus=document.createElement("p");vmStatus.className="helper";vmStatus.setAttribute("role","status");
+    const vmFrame=document.createElement("div");vmFrame.className="dk-dvd-vm-frame";vmFrame.hidden=true;
+    const vmImage=document.createElement("img");vmImage.alt="DVD menu snapshot";vmFrame.append(vmImage);
+    const vmHighlight=document.createElement("span");vmHighlight.className="dk-dvd-vm-highlight";vmHighlight.hidden=true;vmFrame.append(vmHighlight);
+    const vmControls=document.createElement("div");vmControls.className="dk-disc-menu-actions";
+    let vmBusy=false,vmEpoch=0,vmResult=null;
+    const vmButtons=[];
+    const paintVM=result=>{
+      vmResult=result;vmFrame.hidden=result?.kind!=="menu"||!result.image;vmHighlight.hidden=true;
+      vmPlay.hidden=result?.kind!=="title";
+      if(result?.kind==="menu"){
+        vmStatus.textContent="DVD button "+result.highlight.button+" selected. Use arrows or Activate.";
+        if(result.image){
+          vmImage.src="data:image/jpeg;base64,"+result.image;
+          const h=result.highlight;
+          Object.assign(vmHighlight.style,{left:h.x*100+"%",top:h.y*100+"%",width:h.width*100+"%",height:h.height*100+"%"});
+          vmHighlight.hidden=false;
+        }
+      }else if(result?.kind==="title")vmStatus.textContent="DVD selected title "+result.title+", chapter "+result.chapter+".";
+      else vmStatus.textContent="DVD navigation ended.";
+      for(const b of vmButtons)b.disabled=vmBusy||(!["root","title-menu"].includes(b.dataset.action)&&result?.kind!=="menu");
+    };
+    const runVM=async(action,x=null,y=null)=>{
+      const item=current(),token=item?.file?.dvdToken;
+      if(vmBusy||choosing||!token||!window.DKCodecBridge.dvdVM)return;
+      vmBusy=true;const epoch=++vmEpoch;for(const b of vmButtons)b.disabled=true;
+      vmStatus.textContent="Reading authored DVD menu…";
+      try{
+        const result=await window.DKCodecBridge.dvdVM(token,action,x,y);
+        if(epoch===vmEpoch&&dvdDialog.open&&current()===item){vmBusy=false;paintVM(result);}
+      }catch(error){if(epoch===vmEpoch){vmStatus.textContent=String(error?.message||error);vmResult=null;vmFrame.hidden=true;vmPlay.hidden=true;}}
+      finally{if(epoch===vmEpoch){vmBusy=false;for(const b of vmButtons)b.disabled=!["root","title-menu"].includes(b.dataset.action)&&vmResult?.kind!=="menu";}}
+    };
+    for(const [action,label] of [["root","Root menu"],["title-menu","Title menu"],["up","↑"],["left","←"],["activate","Activate"],["right","→"],["down","↓"]]){
+      const b=document.createElement("button");b.type="button";b.className="btn small";b.textContent=label;b.dataset.action=action;b.onclick=()=>void runVM(action);vmButtons.push(b);vmControls.append(b);
+    }
+    const vmPlay=document.createElement("button");vmPlay.type="button";vmPlay.className="btn small";vmPlay.textContent="Play selected title";vmPlay.hidden=true;
+    vmPlay.onclick=async()=>{
+      const item=current(),r=vmResult;if(vmBusy||choosing||r?.kind!=="title"||!item?.file?.dvdToken)return;
+      vmBusy=true;choosing=true;vmPlay.disabled=true;
+      try{const result=await window.DKCodecBridge.changeDVD(item.file.dvdToken,r.title,r.chapter,1);if(result&&current()===item&&dvdDialog.open)openDiscResult(result);}
+      catch(error){vmStatus.textContent=String(error?.message||error);}
+      finally{vmBusy=false;choosing=false;vmPlay.disabled=false;}
+    };
+    vmFrame.addEventListener("click",event=>{
+      if(vmResult?.kind!=="menu"||vmFrame.hidden)return;const r=vmImage.getBoundingClientRect();
+      if(r.width&&r.height)void runVM("mouse",(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height);
+    });
+    vmPanel.tabIndex=0;vmPanel.addEventListener("keydown",event=>{
+      if(event.target.closest("button,input,select"))return;
+      const action={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Enter:"activate"}[event.key];
+      if(action){event.preventDefault();event.stopPropagation();void runVM(action);}
+    });
+    const vmNote=document.createElement("p");vmNote.className="helper";vmNote.textContent="Uses original DVD button commands. Snapshot only: animated menus, exact subpicture highlights and continuous DVD VM playback are not yet supported. Use the authored preview below if unavailable.";
+    vmPanel.append(vmHeading,vmFrame,vmControls,vmPlay,vmStatus,vmNote);section.append(vmPanel);
+
     const menuPanel=document.createElement("div");menuPanel.className="player-settings-section";menuPanel.hidden=true;
     const menuHeading=document.createElement("strong");menuHeading.textContent=window.DKLocale?.pair("DVD authored-menu browser","Обзор меню диска DVD")||"DVD authored-menu browser";menuPanel.append(menuHeading);
     const menuFields={};
@@ -4427,7 +4487,7 @@
       menuPreview.textContent=ru?"Просмотреть программу меню DVD":"Preview selected DVD menu program";
       menuNote.textContent=ru?
         "Выбор меню и программы воспроизводит содержимое диска. Кнопки исходного меню пока не действуют. Для перехода к фильму выберите раздел DVD.":
-        "Menu/program selection plays authored assets. Original on-screen DVD button activation still requires libdvdnav. Use the DVD title controls to play the feature.";
+        "Menu/program selection plays authored assets. The authored preview is not interactive. Use the separate interactive snapshot browser or DVD title controls.";
     };
     byId("languageSelect").addEventListener("change",updateMenuNote);
     updateMenuNote();
@@ -4552,11 +4612,13 @@
     dvdDialog.append(closeDVD);document.body.append(dvdDialog);
     byId("openEmpty").after(openDVD);
     window.DKLibraryBridge.onOpenMediaTool?.(kind=>{if(kind==="disc"){deferStartup=false;settingsDetails.open=false;openDVD.click();}});
+    dvdDialog.addEventListener("close",()=>{vmEpoch++;vmBusy=false;vmResult=null;void window.DKCodecBridge.dvdVM?.("", "close").catch(()=>{});});
     openDVD.addEventListener("click",()=>{
       if(dvdDialog.open)return;
       const file=current()?.file;
       change.hidden=!file?.dvdToken||file.bluray||file.audioCD||!!file.legacyVideoCD||!window.DKCodecBridge.changeDVD;
       menuPanel.hidden=change.hidden||!window.DKCodecBridge.previewDVDMenu;
+      vmPanel.hidden=change.hidden||!window.DKCodecBridge.dvdVM;vmBusy=false;vmEpoch++;vmStatus.textContent="Choose Root menu or Title menu.";vmResult=null;vmFrame.hidden=true;vmPlay.hidden=true;for(const b of vmButtons)b.disabled=!["root","title-menu"].includes(b.dataset.action);
       menuEntries=[];menuKnown.hidden=true;menuKnown.replaceChildren();menuFields.pg.max="255";menuQuick.replaceChildren();menuBrowser.hidden=true;
       returnDisc.textContent=window.DKLocale?.get()==="ru"?"Вернуться к фильму":"Resume disc title"+(returnDiscPosition>0?" · "+time(returnDiscPosition):"");returnDisc.hidden=!file?.dvdMenu||!returnDiscItem||!state.queue.includes(returnDiscItem);
       const menuRevision=++menuDirectoryRevision;

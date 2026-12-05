@@ -1,0 +1,15 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+const host=read("desktop/codec-host.cjs"),preload=read("desktop/codec-preload.cjs"),player=read("docs/player.js"),worker=read("docs/dvdnav-session.py");
+assert.match(host,/ipcMain.handle\("dk-codec:dvd-vm",dvdVMCommand\)/);
+assert.match(host,/resolvePlaybackSource\(\{kind:"dvd",id\}\)/);
+assert.match(host,/s.buffer.length>800000/);
+assert.match(host,/closeDVDVM\(\);closeDigital\(\)/);
+assert.match(preload,/dvdVM:\(id,action/);
+assert.match(player,/dvdDialog.addEventListener\("close",\(\)=>\{vmEpoch/);
+assert.match(worker,/MAX_BLOCKS = 4096/);
+assert.match(worker,/dvdnav_button_activate/);
+assert.match(worker,/dvdnav_mouse_activate/);
+assert.match(worker,/timeout=6/);
+console.log("PASS DVD VM source wiring; physical disc acceptance required");

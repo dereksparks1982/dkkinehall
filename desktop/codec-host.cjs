@@ -680,6 +680,66 @@ async function previewDVDMenu(win,id,menu,language){
   return {id:source.id,name:language==="ru"?"Предпросмотр меню ДВД":"DVD menu preview",dvdMenu:true,menuCoordinates:{lu:menu.lu,vts:menu.vts,pgc:menu.pgc,pg:menu.pg},title:source.title,chapter:source.chapter,angle:source.angle,titles:directory.titles};
  }finally{dvdPicking=false;}
 }
+
+let dvdVM=null;
+function closeDVDVM(){
+ const s=dvdVM;dvdVM=null;if(!s)return;
+ clearTimeout(s.idle);clearTimeout(s.timer);
+ s.pending?.reject(Error("DVD menu session closed"));s.pending=null;
+ try{s.child.kill("SIGKILL");}catch(_){}
+}
+function nativeDVDVM(source,owner){
+ const child=spawn("/usr/bin/python3",["-I",path.join(app.getAppPath(),"docs","dvdnav-session.py"),source.path,path.join(app.getAppPath(),"lib"),binary("ffmpeg")],{stdio:["pipe","pipe","pipe"],env:codecEnvironment(),windowsHide:true});
+ const s={source,owner,child,pending:null,buffer:"",idle:null,timer:null};dvdVM=s;
+ const fail=()=>{if(dvdVM===s)closeDVDVM();};
+ child.once("error",fail);child.once("exit",fail);child.stdin.on("error",fail);child.stderr.resume();
+ child.stdout.setEncoding("utf8");child.stdout.on("data",chunk=>{
+  if(dvdVM!==s)return;
+  s.buffer+=chunk;if(s.buffer.length>800000){fail();return;}
+  const end=s.buffer.indexOf("\n");if(end<0)return;
+  const line=s.buffer.slice(0,end);s.buffer=s.buffer.slice(end+1);
+  if(!s.pending||s.buffer.length){fail();return;}
+  const pending=s.pending;s.pending=null;clearTimeout(s.timer);
+  try{
+   const msg=JSON.parse(line);
+   if(msg.ok!==true)throw Error(String(msg.error||"DVD menu command failed").slice(0,240));
+   verifyDVD(s.source);
+   const r=msg.result;
+   if(!r||!["menu","title","end"].includes(r.kind))throw Error("Invalid DVD menu result");
+   if(r.kind==="menu"){
+    const h=r.highlight;if(!h||!Number.isInteger(h.button)||h.button<1||h.button>36||![h.x,h.y,h.width,h.height].every(v=>Number.isFinite(v)&&v>=0&&v<=1)||h.x+h.width>1.00001||h.y+h.height>1.00001||typeof r.image!=="string"||r.image.length>670000||!/^[A-Za-z0-9+/=]*$/.test(r.image))throw Error("Invalid DVD menu snapshot");
+   }
+   if(r.kind==="title"&&(!Number.isInteger(r.title)||r.title<1||r.title>99||!Number.isInteger(r.chapter)||r.chapter<1||r.chapter>999))throw Error("Invalid DVD title");
+   pending.resolve(r);
+  }catch(error){pending.reject(error);}
+  s.idle=setTimeout(fail,120000);
+ });
+ return s;
+}
+async function dvdVMCommand(event,id,command){
+ if(!onlyWindow(event))throw Error("Rejected DVD menu request");
+ const action=command?.action;
+ if(action==="close"){if(dvdVM?.owner===event.sender)closeDVDVM();return null;}
+ if(!["root","title-menu","up","down","left","right","activate","mouse"].includes(action))throw Error("Invalid DVD menu command");
+ const source=await resolvePlaybackSource({kind:"dvd",id});
+ if(source.bluray||source.audioCD||source.legacyVideoCD||process.platform!=="linux")throw Error("Select a Linux DVD source");
+ if(dvdVM?.pending)throw Error("DVD menu is busy");
+ if(!dvdVM||dvdVM.source!==source||dvdVM.owner!==event.sender){
+  if(!["root","title-menu"].includes(action))throw Error("DVD menu session expired; reopen the menu");
+  closeDVDVM();nativeDVDVM(source,event.sender);
+ }
+ const s=dvdVM;verifyDVD(source);clearTimeout(s.idle);
+ const request={action,title:source.title||1};
+ if(action==="mouse"){
+  if(![command.x,command.y].every(x=>Number.isFinite(x)&&x>=0&&x<1))throw Error("Invalid DVD menu pointer");
+  request.x=command.x;request.y=command.y;
+ }
+ return new Promise((resolve,reject)=>{
+  s.pending={resolve,reject};s.timer=setTimeout(()=>{if(dvdVM===s)closeDVDVM();},25000);
+  s.child.stdin.write(JSON.stringify(request)+"\n",error=>{if(error&&dvdVM===s)closeDVDVM();});
+ });
+}
+
 function frameRate(value){
   const [n,d=1]=String(value||"").split("/").map(Number);
   const fps=n/d;return Number.isFinite(fps)&&fps>0?fps:null;
@@ -2483,7 +2543,9 @@ function runBroadcastWorker(){
 }
 function install(win,contents=win?.webContents) {
   if(!contents)throw new Error("A DK Kinehall player view is required");
+  if(playerContents!==contents)closeDVDVM();
   playerContents=contents;
+  contents.once("destroyed",()=>{if(dvdVM?.owner===contents)closeDVDVM();});
   attachExport(win,contents);
   // Re-opened Player windows must reconnect to the same IPC service.
   if(installed){
@@ -2557,6 +2619,7 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected CD request");
     return ripAudioCD(windowRef,String(id),language==="ru"?"ru":"en");
   });
+  ipcMain.handle("dk-codec:dvd-vm",dvdVMCommand);
   ipcMain.handle("dk-codec:dvd-menu-list",async(event,id)=>{if(!onlyWindow(event))throw Error("Rejected DVD request");return dvdMenuList(String(id));});
   ipcMain.handle("dk-codec:dvd-menu-preview",async(event,id,menu,language)=>{
     if(!onlyWindow(event))throw Error("Rejected DVD request");
@@ -2611,7 +2674,7 @@ function install(win,contents=win?.webContents) {
     cancelStream();return true;
   });
   win.once("closed",()=>{closeDigital();cancelStream();server?.close();server=null;windowRef=null;});
-  app.once("before-quit",()=>{closeDigital();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
+  app.once("before-quit",()=>{closeDVDVM();closeDigital();cancelPreview();commercialProcess?.kill("SIGKILL");dvdGrants.clear();cancelStream();server?.close();server=null;});
   // Scheduled broadcasting is optional; do not let startup failure prevent codec IPC registration.
   try{startScheduledBroadcastWorker();}catch(error){console.warn("DK Kinehall broadcast startup:",error.message);}
 }

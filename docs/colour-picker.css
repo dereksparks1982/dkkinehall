@@ -10,3 +10,11 @@
 .dk-shared-colour-picker .dk-shared-colour-swatches>button[aria-pressed="true"]{outline:2px solid white!important;outline-offset:-3px}
 .dk-shared-colour-actions{display:grid;gap:5px}
 .dk-shared-colour-actions>button{width:100%;min-height:40px;text-align:left}
+
+/* The native custom colour and all seven presets display the actual colour. */
+.dk-shared-colour-picker input[type="color"]{padding:0!important;border:1px solid #aaa!important;background:transparent!important;border-radius:0!important}
+.dk-shared-colour-picker input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
+.dk-shared-colour-picker input[type="color"]::-webkit-color-swatch{border:0;border-radius:0}
+.dk-shared-colour-picker input[type="color"]::-moz-color-swatch{border:0;border-radius:0}
+.dk-shared-colour-picker .dk-shared-colour-swatches>button.dk-colour-preset{background:var(--dk-preset-colour)!important;min-height:40px!important;height:40px!important}
+.dk-shared-colour-picker .dk-shared-colour-swatches>button.dk-colour-preset[aria-pressed=true]{outline:2px solid #fff!important;outline-offset:-3px!important}

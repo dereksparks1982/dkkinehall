@@ -16,7 +16,7 @@ function create(options){
  toggle.addEventListener("change",()=>{s.enabled=toggle.checked;paint();});
  input.addEventListener("input",()=>{s.colour=valid(input.value)||s.base;paint();});
  input.addEventListener("change",()=>{s.colour=valid(input.value)||s.base;paint();});
- for(const c of presets){const b=button("",()=>{s.colour=c;s.enabled=true;paint();});b.dataset.colour=c;b.style.backgroundColor=c;b.title=c;b.setAttribute("aria-label","Colour "+c);swatches.append(b);}
+ for(const c of presets){const b=button("",()=>{s.colour=c;s.enabled=true;paint();});b.dataset.colour=c;b.classList.add("dk-colour-preset");b.style.setProperty("--dk-preset-colour",c);b.style.setProperty("background-color",c,"important");b.title=c;b.setAttribute("aria-label","Colour "+c);swatches.append(b);}
  actions.append(button("Apply appearance",()=>options.apply(value(s))),button("Cancel changes",()=>options.cancel?.()),button("Restore original appearance",()=>options.restore?options.restore():options.apply("")));
  panel.append(label,preview,swatches,actions);paint();return panel;
 }

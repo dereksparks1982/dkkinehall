@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.236.0";
+const VERSION="1.237.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1646,6 +1646,45 @@ async function checkTV(value,force=false){
    reply.destroy();return rememberCheck(url,/^(video\/|audio\/|application\/(?:octet-stream|mp4|mpegts|x-mpegts)$)/.test(mime)?"reachable":"unknown");
   }catch(_){return controller.signal.aborted?previous||{state:"unknown",at:Date.now()}:rememberCheck(url,"unknown");}finally{clearTimeout(timer);tvBackground.delete(controller);}
  })().finally(()=>tvCheckPending.delete(k));tvCheckPending.set(k,work);return work;
+}
+// Fixed public Radio Browser directory.
+const worldRadioEndpoint="https://de1.api.radio-browser.info/json/stations/search?hidebroken=true&order=votes&reverse=true&limit=20000";
+const worldRadioId=id=>typeof id==="string"&&/^rb:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
+function normalizeWorldRadio(raw){
+ if(!Array.isArray(raw))throw Error("Invalid radio directory");
+ const clean=(v,max)=>typeof v==="string"?v.replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,max):"";
+ const split=v=>[...new Set(clean(v,400).toLowerCase().split(",").map(x=>x.trim()).filter(Boolean))].slice(0,12);
+ const ids=new Set(),urls=new Set(),rows=[];
+ for(const r of raw.slice(0,20000)){
+  if(!r||Number(r.lastcheckok)!==1)continue;
+  const id="rb:"+clean(r.stationuuid,36).toLowerCase(),name=clean(r.name,180),url=tvURL(r.url_resolved)||tvURL(r.url);
+  if(!worldRadioId(id)||!name||!url||ids.has(id)||urls.has(url))continue;
+  const u=new URL(url);if(privateIPv4(u.hostname)||u.hostname==="localhost"||u.hostname.endsWith(".local"))continue;
+  const cc=clean(r.countrycode,2).toUpperCase();
+  rows.push({kind:"url",radio:true,internetRadio:true,id,name,url,logo:tvURL(r.favicon),network:"World Radio",country:/^[A-Z]{2}$/.test(cc)?cc:"",region:clean(r.state,80),categories:split(r.tags),languages:split(r.languagecodes||r.language),codec:clean(r.codec,20),bitrate:Math.min(10000,Math.max(0,Number(r.bitrate)||0))});
+  ids.add(id);urls.add(url);
+ }
+ return rows;
+}
+let worldRadioRows=null,worldRadioAt=0,worldRadioPending=null,worldRadioMap=new Map();
+async function worldRadioDirectory(force=false){
+ if(!force&&worldRadioRows&&Date.now()-worldRadioAt<12*3600000)return worldRadioRows;
+ if(worldRadioPending)return worldRadioPending;
+ worldRadioPending=(async()=>{
+  const cached=tvRead("world-radio-v1.json",null);
+  const usable=cached&&Array.isArray(cached.rows)&&cached.rows.length>0&&cached.rows.length<=20000&&Number.isFinite(cached.at);
+  const install=(rows,at)=>{worldRadioRows=rows;worldRadioAt=at;worldRadioMap=new Map(rows.map(r=>[r.id,r]));return rows;};
+  if(!force&&usable&&Date.now()-cached.at<12*3600000)return install(cached.rows,cached.at);
+  try{
+   const data=await liveResource(worldRadioEndpoint,"catalog");
+   const rows=normalizeWorldRadio(JSON.parse(data.text));if(!rows.length)throw Error("Radio Browser returned no stations");
+   while(rows.length&&Buffer.byteLength(JSON.stringify(rows))>11*1024*1024)rows.splice(Math.max(0,rows.length-500),500);
+   if(!rows.length)throw Error("Radio directory exceeded cache limits");
+   const at=Date.now();try{tvWrite("world-radio-v1.json",{at,rows});}catch(_){}
+   return install(rows,at);
+  }catch(e){if(usable)return install(cached.rows,cached.at);if(worldRadioRows)return worldRadioRows;throw e;}
+ })().finally(()=>worldRadioPending=null);
+ return worldRadioPending;
 }
 async function liveResource(value,kind,guideNames=[]){
  if(typeof value!=="string"||value.length>4096||!["playlist","guide","logo","catalog"].includes(kind)||liveResourceBusy>=6)throw Error("TV resource unavailable");
@@ -6956,6 +6995,7 @@ function install(originalWindow,originalPlayer){
   });
   ipcMain.handle("dk-live-tv:resource",(event,url,kind,guideNames=[])=>{
     if(!allowed(event)||activePage!=="library")throw Error("TV resource request rejected");
+    if(kind==="playlist"&&(url===worldRadioEndpoint||url===worldRadioEndpoint+"&refresh=1"))return worldRadioDirectory(url.endsWith("&refresh=1")).then(rows=>({text:JSON.stringify(rows),url:worldRadioEndpoint}));
     if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind,kind==="guide"&&Array.isArray(guideNames)?guideNames:[]);
   });
   ipcMain.handle("dk-live-tv:record-atsc",(event,action,token,title="")=>{
@@ -7028,18 +7068,20 @@ function install(originalWindow,originalPlayer){
     return {number:selected.number,name:selected.name};
   });
   ipcMain.handle("dk-live-tv:play",async(event,kind,value,name,artwork,alternates=[],httpHeaders=null,stayInGuide=false)=>{
-    if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc","virtual"].includes(kind)||
+    if(!allowed(event)||activePage!=="library"||!["tuner","url","atsc","virtual","radio"].includes(kind)||
        typeof value!=="string"||typeof name!=="string"||name.length>250)throw Error("Live TV request rejected");
     let grant=null;
     try{
       stopMetroPreview();
-      const candidates=kind==="url"?[value,...(Array.isArray(alternates)?alternates.slice(0,2):[])]:[value];
+      let station=null;
+      if(kind==="radio"){if(!worldRadioId(value))throw Error("Invalid internet radio station");if(!worldRadioMap.has(value))await worldRadioDirectory();station=worldRadioMap.get(value);if(!station)throw Error("Station no longer in directory");await streamTarget(station.url);name=station.name;}
+      const candidates=station?[station.url]:kind==="url"?[value,...(Array.isArray(alternates)?alternates.slice(0,2):[])]:[value];
       let selected=-1,lastChannelError=null;
       for(let i=0;i<candidates.length;i++){
         if(typeof candidates[i]!=="string"||candidates[i].length>4096)continue;
         try{
           if(i>0){const other=new URL(candidates[i]);if(privateIPv4(other.hostname))continue;}
-          const detected=kind==="url"?await preflightLiveStream(candidates[i],httpHeaders):null;
+          const detected=kind==="url"||station?await preflightLiveStream(candidates[i],station?null:httpHeaders):null;
           grant=kind==="virtual"?await (async()=>{
             const channel=virtualTV.channels.find(c=>c.id===candidates[i]);if(!channel)throw Error("Unknown local channel");
             const row=await virtualTV.tuningRow(channel);
@@ -7048,7 +7090,7 @@ function install(originalWindow,originalPlayer){
             const port=await startNetworkProxy(),token=randomBytes(24).toString("hex");
             networkGrants.set(token,{virtual:row.url,virtualId:row.id,clients:new Set()});
             return {token,src:"http://127.0.0.1:"+port+"/media/"+token,transport:"virtual",fastSrc:"http://127.0.0.1:"+port+"/media/"+token+".webm",programme:row.programme,radio:row.radio,radioStationId:row.radio?row.id:"",radioWiki:row.radio&&!!radioWikiInfo(channel),radioArtwork:row.radio?radioWikiCached(channel):""};
-          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],httpHeaders,detected);selected=i;break;
+          })():kind==="tuner"?await grantLiveChannel(candidates[i]):kind==="atsc"?await grantAtsc(candidates[i],event.sender):await grantExplicitLiveStream(candidates[i],station?null:httpHeaders,detected);if(station){grant.radio=true;grant.radioStationId=station.id;grant.transport="http";}selected=i;break;
         }catch(error){lastChannelError=error;if(kind==="atsc"||kind==="virtual")throw error;}
       }
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");

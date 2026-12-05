@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.236.0  
+**Current version:** 1.237.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -241,3 +241,8 @@ Player toolbar colour correction: all nine Metro Player actions retain white let
 ### 1.236.0 · Borderless Player favourite star
 
 Full Player Now Playing favourite star is a bare white outline or gold filled glyph, including selected, hovered, active and focused states. Override both the legacy and Metro important-layer rectangular button styles; retain keyboard focus with a glyph glow and underline rather than a box. Preserve its existing click target, title position, saved state and profile storage. Mini-player star and all other buttons, Home and toolbar colours unchanged. Installed visual acceptance pending.
+
+
+### 1.237.0 · World Radio
+
+World Radio first stage: automatically fetch up to 20,000 Radio Browser entries when Radio TV opens; deduplicate exact stream URLs and stable UUIDs; use a bounded native disk cache with 12-hour freshness and stale-cache fallback. Add World Radio source alongside local radio networks, existing list/cards/search/category/language filters, lazy safe logo loading, profile-specific station favourites and recent listening, and audio-only tuning through the original network grant/proxy. Public network destination validation applies at tune time. No account, extra decoder, Home layout changes or removal of AM/FM/My Radio. Catalogue limit is not a verified playable count; server availability, actual audio/codec support, internet station live metadata, local/decade filters, additional directories, DVR and Home live tiles remain to be implemented or verified. API reference https://docs.radio-browser.info/. Source syntax and model fixtures passed; installed acceptance pending.

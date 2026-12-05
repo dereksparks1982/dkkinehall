@@ -199,9 +199,9 @@ function filter(rows,kind,value,query,onlySaved){
  });
 }
 const radioKey=(window.DKProfile?.key("dk-kinehall.radio.favorites.v1")||"dk-kinehall.radio.favorites.v1");
-function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){const a=JSON.parse(raw);return new Set(Array.isArray(a)?a.filter(x=>/^[a-f0-9]{16}$/.test(x)):[]);}const old=JSON.parse(localStorage.getItem((window.DKProfile?.key("dk-kinehall.live.saved.v1")||"dk-kinehall.live.saved.v1"))||"[]");return new Set(Array.isArray(old)?old.filter(x=>x.radio&&/^[a-f0-9]{16}$/.test(x.id)).map(x=>x.id):[]);}catch(_){return new Set();}}
+function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){const a=JSON.parse(raw);return new Set(Array.isArray(a)?a.filter(x=>/^(?:[a-f0-9]{16}|rb:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(x)):[]);}const old=JSON.parse(localStorage.getItem((window.DKProfile?.key("dk-kinehall.live.saved.v1")||"dk-kinehall.live.saved.v1"))||"[]");return new Set(Array.isArray(old)?old.filter(x=>x.radio&&/^(?:[a-f0-9]{16}|rb:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(x.id)).map(x=>x.id):[]);}catch(_){return new Set();}}
 const radioHas=id=>radioIds().has(id);
-function radioToggle(id){if(!/^[a-f0-9]{16}$/.test(id))return false;const ids=radioIds();if(ids.has(id))ids.delete(id);else ids.add(id);try{localStorage.setItem(radioKey,JSON.stringify([...ids]));window.dispatchEvent(new Event("dk-radio-favorites-changed"));return true;}catch(_){return false;}}
+function radioToggle(id){if(!/^(?:[a-f0-9]{16}|rb:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(id))return false;const ids=radioIds();if(ids.has(id))ids.delete(id);else ids.add(id);try{localStorage.setItem(radioKey,JSON.stringify([...ids]));window.dispatchEvent(new Event("dk-radio-favorites-changed"));return true;}catch(_){return false;}}
 window.addEventListener("storage",e=>{if(e.key===radioKey)window.dispatchEvent(new Event("dk-radio-favorites-changed"));});
 const ratingsKey=(window.DKProfile?.key("dk-kinehall.library.personal-ratings.v1")||"dk-kinehall.library.personal-ratings.v1");
 function readRatings(){try{const r=JSON.parse(localStorage.getItem(ratingsKey)||"{}");return r&&typeof r==="object"&&!Array.isArray(r)?r:{};}catch(_){return {};}}

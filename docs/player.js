@@ -700,7 +700,7 @@
     codecPlayback.position(current()) : media.currentTime;
   const playbackDuration = () => codecPlayback ?
     codecPlayback.duration(current()) : media.duration;
-  const isLiveRadio=item=>item?.networkTransport==="virtual"&&(item.radio===true||item.programme?.kind==="radio");
+  const isLiveRadio=item=>item?.radio===true||item?.networkTransport==="virtual"&&item.programme?.kind==="radio";
   let pendingSeek=null,seekTimer=null,seekWatchdog=null,seekRunning=false,scrubTarget=null;
   const cancelUserSeek=()=>{clearTimeout(seekTimer);clearTimeout(seekWatchdog);seekTimer=seekWatchdog=null;pendingSeek=null;scrubTarget=null;};
   const validSeek=q=>q&&current()===q.item&&q.epoch===q.item.playbackEpoch&&!state.stopped;
@@ -1700,7 +1700,7 @@
   radioDisplay.addEventListener("keydown",event=>{if(event.target===radioDisplay&&["Enter"," "].includes(event.key)){event.preventDefault();void openRadioWheel();}});
   let wheelDialog=null,wheelBusy=false;
   async function openRadioWheel(){
-   const bridge=window.DKLibraryBridge,item=current();if(wheelBusy||wheelDialog?.open||!item?.radioStationId||!bridge?.radioWheel)return;
+   const bridge=window.DKLibraryBridge,item=current();if(wheelBusy||wheelDialog?.open||!item?.radioStationId||item.radioStationId.startsWith("rb:")||!bridge?.radioWheel)return;
    wheelBusy=true;let rows;try{rows=await bridge.radioWheel("list");}catch(e){status(String(e.message||e));return;}finally{wheelBusy=false;}
    if(current()!==item||state.stopped||!Array.isArray(rows)||!rows.length)return;
    const dlg=document.createElement("dialog");wheelDialog=dlg;dlg.className="dk-radio-wheel";dlg.setAttribute("aria-label","Radio station selector");
@@ -4836,7 +4836,7 @@
       item.tvFavoriteChannel=payload.channel||null;item.channelArtwork=grant.radio&&radioArtAllowed(grant.radioArtwork)?grant.radioArtwork:typeof payload.artwork==="string"?payload.artwork:"";item.liveChannel=payload.addon!==true;item.radio=grant.radio===true;item.radioStationId=grant.radioStationId||"";item.radioWiki=grant.radioWiki===true;if(grant.transport==="virtual")item.programme=grant.programme||null;
       const index=state.current<0?state.queue.length:state.current+1;
       state.queue.splice(index,0,item);load(index,true);
-      if(item.radioStationId)void bridge.virtualTV?.("radio-artwork",item.radioStationId).then(art=>{if(state.queue.includes(item)&&radioArtAllowed(art)&&item.channelArtwork!==art){item.channelArtwork=art;renderQueue();if(current()===item)paintProgramme();}}).catch(()=>{});
+      if(item.radioStationId&&!item.radioStationId.startsWith("rb:"))void bridge.virtualTV?.("radio-artwork",item.radioStationId).then(art=>{if(state.queue.includes(item)&&radioArtAllowed(art)&&item.channelArtwork!==art){item.channelArtwork=art;renderQueue();if(current()===item)paintProgramme();}}).catch(()=>{});
       // Channel surfing replaces the last antenna programme in Up Next.
       // Let load() clean up the old stream first, then remove its queue entry.
       if(payload.surf&&index>0&&(state.queue[index-1]?.liveChannel||isLiveRadio(state.queue[index-1]))){

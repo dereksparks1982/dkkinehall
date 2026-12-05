@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Optional exact MusicBrainz disc ID lookup with local CD-Text priority, user-confirmed album choice and same-disc rip naming; physical CD acceptance pending.",
+  "reason": "Extend authored DVD title/menu-program directory reading to selected ISO and unmounted optical drive through existing libdvdread; preserve folder path and decoder preview; hardware and interactive VM acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.183.0",
+  "development_version": "1.184.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

@@ -279,6 +279,35 @@ function dvdFolderTitles(source){
   }catch(_){return [];}
   finally{if(fd!==undefined)fs.closeSync(fd);}
 }
+// Use the existing libdvdread runtime for IFO metadata on an explicitly
+// selected image or drive. No mount, new dependency, or VM execution.
+const dvdIFOPython="import ctypes as C, ctypes.util, json, os, sys, base64\nfrom pathlib import Path\ndef main():\n    root=Path(sys.argv[2])\n    names=[str(p) for p in sorted(root.glob(\"libdvdread.so*\")) if p.is_file()]\n    names += [ctypes.util.find_library(\"dvdread\")]\n    lib=None\n    for name in names:\n        if not name: continue\n        try:\n            lib=C.CDLL(name)\n            if all(hasattr(lib,k) for k in (\"DVDOpen\",\"DVDClose\",\"DVDOpenFile\",\"DVDCloseFile\",\"DVDFileSize\",\"DVDFileSeek\",\"DVDReadBytes\")): break\n            lib=None\n        except OSError: pass\n    if lib is None:return {}\n    def bind(name,restype,*args):\n        f=getattr(lib,name);f.restype=restype;f.argtypes=args;return f\n    P=C.c_void_p\n    open_disc=bind(\"DVDOpen\",P,C.c_char_p)\n    close_disc=bind(\"DVDClose\",None,P)\n    open_file=bind(\"DVDOpenFile\",P,P,C.c_int,C.c_int)\n    close_file=bind(\"DVDCloseFile\",None,P)\n    size=bind(\"DVDFileSize\",C.c_ssize_t,P)\n    seek=bind(\"DVDFileSeek\",C.c_int32,P,C.c_int32)\n    read=bind(\"DVDReadBytes\",C.c_ssize_t,P,P,C.c_size_t)\n    disc=open_disc(os.fsencode(sys.argv[1]))\n    if not disc:return {}\n    total=0\n    out={\"titles\":\"\",\"menus\":[]}\n    def table(file,header,ptr,limit):\n        nonlocal total\n        offset=int.from_bytes(header[ptr:ptr+4],\"big\")*2048\n        length=size(file)*2048\n        if offset<2048 or offset+8>length or offset>16*1024*1024:return b\"\"\n        if seek(file,offset)!=offset:return b\"\"\n        buf=C.create_string_buffer(8)\n        if read(file,buf,8)!=8:return b\"\"\n        n=int.from_bytes(buf.raw[4:8],\"big\")+1\n        if n<8 or n>limit or offset+n>length or total+n>2*1024*1024:return b\"\"\n        if seek(file,offset)!=offset:return b\"\"\n        buf=C.create_string_buffer(n)\n        if read(file,buf,n)!=n:return b\"\"\n        total+=n\n        return buf.raw\n    def read_ifo(vts):\n        file=open_file(disc,vts,0)\n        if not file:return b\"\"\n        try:\n            if size(file)<1 or size(file)>8192:return b\"\"\n            h=C.create_string_buffer(2048)\n            if read(file,h,2048)!=2048:return b\"\"\n            header=h.raw\n            if header[:12]!=(b\"DVDVIDEO-VTS\" if vts else b\"DVDVIDEO-VMG\"):return b\"\"\n            titles=table(file,header,0xc4,2048) if vts==0 else b\"\"\n            menu=table(file,header,0xd0 if vts else 0xc8,1024*1024)\n            if menu:out[\"menus\"].append({\"vts\":vts,\"data\":base64.b64encode(menu).decode(\"ascii\")})\n            return titles\n        finally:close_file(file)\n    try:\n        titles=read_ifo(0)\n        if len(titles)>=8:\n            count=int.from_bytes(titles[:2],\"big\")\n            if 1<=count<=99 and len(titles)>=8+12*count:\n                out[\"titles\"]=base64.b64encode(titles).decode(\"ascii\")\n                if sys.argv[3]==\"menus\":\n                    for vts in sorted(set(titles[8+12*i+6] for i in range(count))):\n                        if 1<=vts<=99:read_ifo(vts)\n        return out\n    finally:close_disc(disc)\ntry:print(json.dumps(main(),separators=(\",\",\":\")))\nexcept Exception:print(\"{}\")\n";
+
+function dvdTitleTable(table){
+ if(table.length<8)return [];
+ const count=table.readUInt16BE(0),length=table.readUInt32BE(4)+1;
+ if(count<1||count>99||length>table.length||length<8+count*12)return [];
+ return Array.from({length:count},(_,i)=>{
+  const p=8+i*12,angles=table[p+1],chapters=table.readUInt16BE(p+2);
+  return {title:i+1,chapters:chapters>=1&&chapters<=999?chapters:null,angles:angles>=1&&angles<=9?angles:null};
+ });
+}
+async function dvdNativeDirectory(source,menus=false){
+ if(source.folder||source.bluray||source.audioCD||source.legacyVideoCD||process.platform!=="linux")return {titles:[],menus:[]};
+ try{
+  verifyDVD(source);
+  const raw=JSON.parse(await processOutput("/usr/bin/python3",["-I","-c",dvdIFOPython,source.path,path.join(app.getAppPath(),"lib"),menus?"menus":"titles"],menus?30000:12000,4*1024*1024));
+  verifyDVD(source);
+  const titles=typeof raw?.titles==="string"&&raw.titles.length<=4096?dvdTitleTable(Buffer.from(raw.titles,"base64")):[],rows=[];
+  if(menus&&Array.isArray(raw?.menus))for(const item of raw.menus.slice(0,100)){
+   if(!Number.isInteger(item?.vts)||item.vts<0||item.vts>99||typeof item.data!=="string"||item.data.length>1400000)continue;
+   rows.push(...dvdMenuTable(Buffer.from(item.data,"base64"),item.vts));if(rows.length>=512)break;
+  }
+  return {titles,menus:rows.slice(0,512)};
+ }catch(_){return {titles:[],menus:[]};}
+}
+async function dvdDiscTitles(source){return source.folder?dvdFolderTitles(source):(await dvdNativeDirectory(source)).titles;}
+
 async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
   if(kind==="bluray"||kind==="blurayIso")return selectBluray(win,title,language,kind==="blurayIso",chapter,angle);
@@ -313,7 +342,7 @@ async function selectDVD(win,kind,title,chapter,angle,language){
     const id="dvd:"+crypto.randomBytes(24).toString("hex");
     const source={kind:"dvd",id,path:target,title,chapter,angle,drive:kind==="drive"&&!mountedDevice,folder:kind==="folder"||Boolean(mountedDevice),mountedDevice,size:stat.size,modified:stat.mtimeMs};
     verifyDVD(source);
-    const titles=dvdFolderTitles(source),entry=titles.find(row=>row.title===title);
+    const titles=await dvdDiscTitles(source),entry=titles.find(row=>row.title===title);
     if(titles.length&&(!entry||(entry.chapters&&chapter>entry.chapters)||(entry.angles&&angle>entry.angles)))throw Error("Selected title, chapter or angle is not on this disc");
     const info=await probe(source);
     if(!info.hasVideo)throw Error("DVD title has no video");
@@ -545,7 +574,7 @@ async function changeDVD(win,id,title,chapter,angle){
   try{
     const source={...previous,dvdMenu:null,id:"dvd:"+crypto.randomBytes(24).toString("hex"),title,chapter,angle};
     verifyDVD(source);
-    const titles=dvdFolderTitles(source),entry=titles.find(row=>row.title===title);
+    const titles=await dvdDiscTitles(source),entry=titles.find(row=>row.title===title);
     if(titles.length&&(!entry||(entry.chapters&&chapter>entry.chapters)||(entry.angles&&angle>entry.angles)))throw Error("Selected title, chapter or angle is not on this disc");
     const info=await probe(source);
     if(!info.hasVideo)throw Error("DVD title has no video");
@@ -597,7 +626,7 @@ function dvdFolderMenus(source){
  return rows.slice(0,512);
 }
 async function dvdMenuList(id){
- const source=await resolvePlaybackSource({kind:"dvd",id});return dvdFolderMenus(source);
+ const source=await resolvePlaybackSource({kind:"dvd",id});return source.folder?dvdFolderMenus(source):(await dvdNativeDirectory(source,true)).menus;
 }
 function validDVDMenu(m){return m&&[m.lu,m.vts,m.pgc,m.pg].every(Number.isInteger)&&m.lu>=1&&m.lu<=99&&m.vts>=0&&m.vts<=99&&m.pgc>=1&&m.pgc<=65535&&m.pg>=1&&m.pg<=255;}
 async function previewDVDMenu(win,id,menu,language){
@@ -610,10 +639,12 @@ async function previewDVDMenu(win,id,menu,language){
  try{
   const source={...previous,id:"dvd:"+crypto.randomBytes(24).toString("hex"),dvdMenu:{lu:menu.lu,vts:menu.vts,pgc:menu.pgc,pg:menu.pg}};
   verifyDVD(source);
+  const directory=source.folder?{menus:dvdFolderMenus(source),titles:dvdFolderTitles(source)}:await dvdNativeDirectory(source,true);
+  if(directory.menus.length&&!directory.menus.some(r=>r.lu===menu.lu&&r.vts===menu.vts&&r.pgc===menu.pgc&&menu.pg<=r.programs))throw Error("Menu program not found on this disc");
   const info=await probe(source);if(!info.hasVideo)throw Error("No DVD menu video");
   verifyDVD(source);if(win.isDestroyed())return null;
   dvdGrants.set(source.id,source);while(dvdGrants.size>64)dvdGrants.delete(dvdGrants.keys().next().value);
-  return {id:source.id,name:language==="ru"?"Предпросмотр меню ДВД":"DVD menu preview",dvdMenu:true,menuCoordinates:{lu:menu.lu,vts:menu.vts,pgc:menu.pgc,pg:menu.pg},title:source.title,chapter:source.chapter,angle:source.angle,titles:dvdFolderTitles(source)};
+  return {id:source.id,name:language==="ru"?"Предпросмотр меню ДВД":"DVD menu preview",dvdMenu:true,menuCoordinates:{lu:menu.lu,vts:menu.vts,pgc:menu.pgc,pg:menu.pg},title:source.title,chapter:source.chapter,angle:source.angle,titles:directory.titles};
  }finally{dvdPicking=false;}
 }
 function frameRate(value){

@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.229.0  
+**Current version:** 1.230.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -206,3 +206,8 @@ Radio migrates to Channel List by default, with only List and Cards choices; Liv
 ### 1.229.0 · Player toolbar custom colours
 
 1.229.0: Fix Metro player custom colours being saved but not displayed on upper app-bar actions. The legacy ID-specific toolbar colour rule now respects the saved custom background and contrast ink, including the Library/Windows action. Explicit custom styling follows each personalised action between rows and is removed on reset; existing settings and layouts are preserved. JavaScript syntax checked; installed colour/menu-state acceptance pending.
+
+
+### 1.230.0 · Official MW monogram
+
+1.230.0: Adopt the owner-approved single-colour MW monogram, using the exact 128-unit SVG path, 13-unit stroke, butt caps and bevel joins. Generate all packaged raster/ICO sizes with transparent background from the SVG; seasonal variants change only the accent colour. Keep the existing calendar, desktop ID, dock position, toolbar and Home arrangement. Fresh cache filenames replace the previous cinematic artwork. Christmas uses green and Halloween orange as single-colour accents. Installed verification pending.

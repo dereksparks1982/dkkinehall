@@ -1,3 +1,7 @@
+# DK Media Window 1.230.0 — Official MW monogram
+
+1.230.0: Adopt the owner-approved single-colour MW monogram, using the exact 128-unit SVG path, 13-unit stroke, butt caps and bevel joins. Generate all packaged raster/ICO sizes with transparent background from the SVG; seasonal variants change only the accent colour. Keep the existing calendar, desktop ID, dock position, toolbar and Home arrangement. Fresh cache filenames replace the previous cinematic artwork. Christmas uses green and Halloween orange as single-colour accents. Installed verification pending.
+
 # DK Media Window 1.229.0 — Player toolbar custom colours
 
 1.229.0: Fix Metro player custom colours being saved but not displayed on upper app-bar actions. The legacy ID-specific toolbar colour rule now respects the saved custom background and contrast ink, including the Library/Windows action. Explicit custom styling follows each personalised action between rows and is removed on reset; existing settings and layouts are preserved. JavaScript syntax checked; installed colour/menu-state acceptance pending.

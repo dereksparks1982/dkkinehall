@@ -122,7 +122,7 @@ class Art:
         return png(w,h,output)
 
 
-# Use the same charcoal-and-purple three-pane vector master as the holiday icon engine.
+# Use the approved single-colour MW vector master for every raster size.
 # Preserve existing asset names and all six transport button textures.
 @lru_cache(maxsize=1)
 def calendar_module():
@@ -143,7 +143,9 @@ def stage(source,docs):
     for file in icons.glob("*.png"):
         m=re.fullmatch(r"(?:dk-media-player|favicon|apple-touch-icon|icon)[-_](\d+)\.png",file.name)
         if m and 8<=int(m[1])<=1024: sizes.add(int(m[1]))
-    variants={n:metro_icon(n) for n in sorted(sizes)}
+    calendar=calendar_module()
+    variants={n:calendar.render_png("standard",n) for n in sorted(sizes)}
+    (icons/"mw-monogram.svg").write_bytes(calendar.MASTER.read_bytes())
     for n,data in variants.items():
         (icons/f"dk-media-player-{n}.png").write_bytes(data)
         for prefix in ("favicon","apple-touch-icon","icon"):
@@ -163,7 +165,7 @@ def stage(source,docs):
         art=Art(source/MASTERS[color],button=True)
         (buttons/f"{color}.png").write_bytes(art.render(480,144,button=True))
         (buttons/f"{color}-square.png").write_bytes(art.render(144,144,button=True,square=True))
-    print("Approved cinematic DK icon, ICO and six existing button textures staged.")
+    print("Approved MW monogram, ICO and six existing button textures staged.")
 
 if __name__=="__main__":
     if len(sys.argv)!=3: raise SystemExit("Usage: stage_faceted_art.py SOURCE_ROOT DOCS")

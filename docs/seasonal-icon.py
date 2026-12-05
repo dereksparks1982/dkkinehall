@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Calendar-driven DK Media Window launcher art, with no image dependencies."""
 import datetime as dt
-import colorsys
+import math
+import re
 from functools import lru_cache
 import json
 import os
@@ -12,7 +13,7 @@ import sys
 import tempfile
 import zlib
 
-# The three colours are background, window panes and the DK monogram.
+# Historical holiday palettes; the monogram uses one accent per holiday.
 PALETTES = {
     "standard": ("#24262e", "#a855f7", "#24262e"),
     "christmas": ("#b91c2b", "#16834a", "#ffffff"),
@@ -83,74 +84,86 @@ def palette_for(now,enabled=True):
         return "maslenitsa"
     return "standard"
 
-# Approved cinematic master; no Pillow or external executable required.
-MASTER=Path(__file__).resolve().parent/"assets"/"dk-media-window-brand.png"
+# Single approved SVG master. All raster sizes use the same butt caps and bevel joins.
+MASTER=Path(__file__).resolve().parent/"assets"/"mw-monogram.svg"
 SIG=b"\x89PNG\r\n\x1a\n"
-
 @lru_cache(maxsize=1)
-def master_pixels():
-    data=MASTER.read_bytes()
-    assert data.startswith(SIG)
-    w,h,depth,kind,comp,filt,interlace=struct.unpack(">IIBBBBB",data[16:29])
-    if (w,h,depth,kind,comp,filt,interlace)!=(512,512,8,2,0,0,0):
-        raise ValueError("Unexpected DK master PNG format")
-    parts=[]; pos=8
-    while pos+12<=len(data):
-        n=struct.unpack_from(">I",data,pos)[0]
-        tag=data[pos+4:pos+8]
-        if tag==b"IDAT": parts.append(data[pos+8:pos+8+n])
-        if tag==b"IEND": break
-        pos+=12+n
-    raw=zlib.decompress(b"".join(parts)); stride=w*3
-    if len(raw)!=(stride+1)*h: raise ValueError("Invalid DK master scanlines")
-    rows=[]; prev=bytearray(stride)
-    for y in range(h):
-        offset=y*(stride+1); mode=raw[offset]; row=bytearray(raw[offset+1:offset+1+stride])
-        if mode not in range(5): raise ValueError("Invalid PNG filter")
-        if mode:
-            for x in range(stride):
-                a=row[x-3] if x>=3 else 0; b=prev[x]
-                if mode==1: p=a
-                elif mode==2: p=b
-                elif mode==3: p=(a+b)//2
-                else:
-                    c=prev[x-3] if x>=3 else 0; q=a+b-c
-                    da,db,dc=abs(q-a),abs(q-b),abs(q-c)
-                    p=a if da<=db and da<=dc else b if db<=dc else c
-                row[x]=(row[x]+p)&255
-        rows.append(bytes(row));prev=row
-    return w,h,tuple(rows)
+def master_geometry():
+    import xml.etree.ElementTree as ET
+    root=ET.parse(MASTER).getroot()
+    p=root.find("{http://www.w3.org/2000/svg}path")
+    assert root.attrib["viewBox"]=="0 0 128 128"
+    assert p.attrib["stroke-linecap"]=="butt" and p.attrib["stroke-linejoin"]=="bevel" and p.attrib["fill"]=="none"
+    tokens=re.findall(r"[MVL]|-?\d+(?:\.\d+)?",p.attrib["d"])
+    paths=[]; i=0
+    while i<len(tokens):
+        op=tokens[i];i+=1
+        if op=="M":
+            paths.append([(float(tokens[i]),float(tokens[i+1]))]);i+=2
+        elif op=="L":
+            paths[-1].append((float(tokens[i]),float(tokens[i+1])));i+=2
+        elif op=="V":
+            paths[-1].append((paths[-1][-1][0],float(tokens[i])));i+=1
+        else: raise ValueError("Unsupported MW vector command")
+    half=float(p.attrib["stroke-width"])/2
+    polygons=[]
+    for path in paths:
+        normals=[]
+        for (ax,ay),(bx,by) in zip(path,path[1:]):
+            dx,dy=bx-ax,by-ay; length=math.hypot(dx,dy)
+            nx,ny=-dy*half/length,dx*half/length
+            normals.append((nx,ny))
+            polygons.append([(ax+nx,ay+ny),(bx+nx,by+ny),(bx-nx,by-ny),(ax-nx,ay-ny)])
+        for (x,y),(nx,ny),(mx,my) in zip(path[1:-1],normals,normals[1:]):
+            for sign in (-1,1):
+                polygons.append([(x,y),(x+sign*nx,y+sign*ny),(x+sign*mx,y+sign*my)])
+    return p.attrib["stroke"],polygons
+
+def icon_colour(palette):
+    if palette=="standard":return master_geometry()[0]
+    # Single-colour variants; bright orange is more legible than black at Halloween.
+    if palette=="halloween":return PALETTES[palette][0]
+    if palette=="christmas":return "#22c55e"
+    return PALETTES[palette][1]
+
+@lru_cache(maxsize=24)
+def coverage(size):
+    _,polygons=master_geometry()
+    scale=size*4/128
+    n=size*4
+    edges=[]
+    for poly in polygons:
+        pts=[(x*scale,y*scale) for x,y in poly]
+        edges.append(list(zip(pts,pts[1:]+pts[:1])))
+    mask=bytearray()
+    counts=[0]*size
+    for sy in range(n):
+        y=sy+.5; spans=[]
+        for poly in edges:
+            xs=sorted(x1+(y-y1)*(x2-x1)/(y2-y1) for (x1,y1),(x2,y2) in poly if min(y1,y2)<=y<max(y1,y2))
+            for a,b in zip(xs[::2],xs[1::2]):
+                left=max(0,math.ceil(a-.5));right=min(n,math.ceil(b-.5))
+                if right>left:spans.append((left,right))
+        merged=[]
+        for a,b in sorted(spans):
+            if merged and a<=merged[-1][1]:merged[-1]=(merged[-1][0],max(merged[-1][1],b))
+            else:merged.append((a,b))
+        for a,b in merged:
+            for x in range(a//4,(b-1)//4+1):
+                counts[x]+=min(b,4*x+4)-max(a,4*x)
+        if sy%4==3:
+            mask.extend((v*255+8)//16 for v in counts);counts=[0]*size
+    return bytes(mask)
 
 def render_png(palette,size=256):
-    if palette=="standard" and size==512:
-        return MASTER.read_bytes()
-    w,h,rows=master_pixels()
-    raw=bytearray()
-    target=[tuple(int(v[i:i+2],16)/255 for i in (1,3,5)) for v in PALETTES[palette][:2]]
-    hues=[colorsys.rgb_to_hsv(*rgb) for rgb in target]
-    def pixel(x,y):
-        i=x*3
-        return rows[y][i:i+3]
-    axis=[(min(w-1,max(0,(i+.5)*w/size-.5))) for i in range(size)]
+    rgb=bytes.fromhex(icon_colour(palette)[1:])
+    mask=coverage(size);raw=bytearray()
     for y in range(size):
-        sy=axis[y]; iy=int(sy); fy=sy-iy; jy=min(h-1,iy+1)
         raw.append(0)
-        for sx in axis:
-            ix=int(sx); fx=sx-ix; jx=min(w-1,ix+1)
-            p,q,r,t=pixel(ix,iy),pixel(jx,iy),pixel(ix,jy),pixel(jx,jy)
-            rgb=tuple(round((p[c]*(1-fx)+q[c]*fx)*(1-fy)+(r[c]*(1-fx)+t[c]*fx)*fy) for c in range(3))
-            if palette!="standard":
-                hue,sat,val=colorsys.rgb_to_hsv(*(v/255 for v in rgb))
-                # Recolour the original purple/blue glow, not silver letters or dark neutral areas.
-                if .58<=hue<=.96 and sat>.28 and val>.12:
-                    th,ts,tv=hues[0 if hue>.79 else 1]
-                    sat2=max(.08,min(1,sat*(.35+.65*ts)))
-                    val2=val*(.5+.5*tv)
-                    rgb=tuple(round(v*255) for v in colorsys.hsv_to_rgb(th,sat2,val2))
-            raw.extend(rgb)
+        for alpha in mask[y*size:(y+1)*size]:raw.extend(rgb+bytes([alpha]))
     def chunk(kind,data):
         return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
-    return SIG+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
+    return SIG+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
 
 def atomic_write(target,data,mode=0o644):
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -173,7 +186,7 @@ def preference(home):
 def icon_for(home,now=None,enabled=None):
     enabled=preference(home) if enabled is None else enabled
     palette=palette_for(now or dt.datetime.now(),enabled)
-    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v4-"+palette+".png")
+    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v5-mw-"+palette+".png")
     if not target.is_file():
         atomic_write(target,render_png(palette))
     return target,palette
@@ -222,8 +235,10 @@ def self_test():
         assert palette_for(dt.datetime(2026,12,5,hour))=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour),False)=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour))=="christmas"
-    assert master_pixels()[:2]==(512,512)
-    assert render_png("standard",512)==MASTER.read_bytes()
+    assert master_geometry()[0]=="#A855F7"
+    assert len(master_geometry()[1])==20
+    assert coverage(32)[0]==0 and 255 in coverage(32)
+    assert all(0<=v<=255 for v in coverage(32))
     assert render_png("christmas",32)!=render_png("standard",32)
     for key in PALETTES:
         png=render_png(key,32)

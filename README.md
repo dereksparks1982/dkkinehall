@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.198.0  
+**Current version:** 1.199.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -77,6 +77,8 @@ bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/derekspar
 The updater is intended for an existing installation, not a fresh installation. It handles application shutdown, backup and synchronisation. The default installation directory is `~/DKLab/Projects/DK Media Window`; existing installations under `DK Kinehall` are also recognized.
 
 The 1.197.0 maintenance hotfix accepts original, legacy Library Home and profile-aware Chromium startup sequences when preserving installed native codecs. It retains the unique startup/preload checks and rollback protection; no player UI or native codec binaries are changed by this hotfix.
+
+The updater checks source and startup fixtures before stopping the application. On failure after shutdown it attempts to reopen the previous installation after restoring the backup. Detached startup output is retained at `$XDG_STATE_HOME/dk-media-window/startup.log` (default `~/.local/state/dk-media-window/startup.log`). A valid profile backup can recover a damaged or missing profile catalogue; the original damaged file is retained and the profile chooser opens. If neither profile file is readable, the app does not reset existing profiles.
 
 ## Getting Started
 

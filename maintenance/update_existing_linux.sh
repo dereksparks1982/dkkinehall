@@ -20,6 +20,115 @@ for tool in git python3; do
   fi
 done
 
+# Serialize maintenance against other updaters; no desktop or media files are removed.
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$APP/.dk-update.lock"
+  if ! flock -n 9; then
+    echo "ERROR: Another DK Media Window update is running." >&2
+    exit 1
+  fi
+fi
+LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/dk-media-window"
+mkdir -p -- "$LOG_DIR"
+launch_player() {
+  if [[ "${DK_KINEHALL_NO_LAUNCH:-0}" == "1" ]]; then return 0; fi
+  if [[ -x "$APP/DK Kinehall" ]]; then
+    echo "Opening DK Media Window. Startup log: $LOG_DIR/startup.log"
+    (
+      cd -- "$APP"
+      # Do not pass the updater's lock descriptor to the detached app.
+      nohup "./DK Kinehall" </dev/null >>"$LOG_DIR/startup.log" 2>&1 9>&- &
+    )
+  else
+    echo "WARNING: DK Media Window launcher is not executable." >&2
+  fi
+}
+
+
+WORK="$(mktemp -d)"
+BACKUP="$APP/.dk-backup-$(date +%Y%m%d-%H%M%S)-$$"
+backup_ready=0
+stopped=0
+
+cleanup() {
+  result=$?
+  trap - EXIT
+  if (( result != 0 )); then
+    if (( backup_ready )); then
+      echo "Update failed; restoring the original player from backup..." >&2
+      rm -rf -- "$APP/docs" "$APP/_internal"
+      cp -a -- "$BACKUP/docs" "$APP/docs"
+      cp -a -- "$BACKUP/_internal" "$APP/_internal"
+      cp -a -- "$BACKUP/DK Kinehall" "$APP/DK Kinehall"
+      echo "Previous DK Kinehall installation restored." >&2
+    fi
+    if (( stopped )); then
+      echo "Attempting to reopen the previous installation..." >&2
+      launch_player || true
+    fi
+  fi
+  rm -rf -- "$WORK"
+  exit "$result"
+}
+trap cleanup EXIT
+
+echo "Fetching DK Kinehall source from GitHub main..."
+git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
+  https://github.com/dereksparks1982/dkmediawindow.git "$WORK/repo"
+git -C "$WORK/repo" sparse-checkout set docs maintenance desktop assets/images assets/sound
+
+# A normal installed-player update always synchronizes all application code.
+# Owner acceptance does not depend on test completion. Replace codecs only
+# when a separately approved, checksum-pinned payload is actually available;
+# otherwise retain existing codec executables and shared libraries.
+if python3 - "$WORK/repo/maintenance/release-gate.json" <<'PYTHON'
+import json,sys
+from pathlib import Path
+data=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+import re
+asset=data.get("codec_bundle_asset_url")
+digest=data.get("codec_bundle_asset_sha256")
+sys.exit(0 if data.get("release_ready") is True and data.get("owner_accepted") is True and data.get("codec_payload_ready") is True and isinstance(asset,str) and asset and isinstance(digest,str) and re.fullmatch(r"[0-9a-f]{64}",digest) else 1)
+PYTHON
+then
+  python3 "$WORK/repo/maintenance/fetch_release_codecs.py" "$WORK/repo"
+else
+  echo "Retaining installed codec binaries; synchronizing all application components."
+fi
+
+# Abort before touching the installed player if the source is incomplete.
+for resource in index.html player.js player.css playback-statistics.js playback-pitch.js button-sound.js mkv-tracks.js \
+                mkv-subtitles.js pgs-subtitles.js vobsub.js i18n.js network-sources.js network-playlist.js \
+                library.html library-home.js discover-identity.js library-home.css library-store.js \
+                native-file.js live-tv.js live-tv.css library-collections.js segment-skip.js audio-output.js profiles.html profiles.js profiles.css profile-context.js seasonal-icon.py assets/channel_logos/manifest.json; do
+  if [[ ! -f "$WORK/repo/docs/$resource" ]]; then
+    echo "ERROR: GitHub source is missing $resource." >&2
+    exit 1
+  fi
+done
+if [[ ! -f "$WORK/repo/maintenance/sync_original_runtime.py" ]]; then
+  echo "ERROR: Chromium synchronizer is missing." >&2
+  exit 1
+fi
+
+echo "Checking source layout and player packaging invariants..."
+python3 - "$WORK/repo" <<'PYTHON'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root / "maintenance"))
+from library_bundle import LibraryBundle
+from sync_original_runtime import verify_player_settings
+LibraryBundle(root)
+verify_player_settings((root / "docs" / "index.html").read_bytes())
+print("Source packaging checks passed.")
+PYTHON
+python3 "$WORK/repo/maintenance/tests/test_startup_bootstrap.py"
+
+# Prepare and check source before taking the working application offline.
+echo "Preparing verified Live TV channel artwork..."
+python3 "$WORK/repo/maintenance/install_live_tv_artwork.py" "$WORK/repo/docs" "$APP/docs"
+
 # Stop only the current user's installed Kinehall and private Jellyfin.
 # Do not update a running Electron runtime or a live Jellyfin database.
 python3 - "$APP" <<'PYTHON'
@@ -76,82 +185,7 @@ for group in ("player", "broadcast", "server"):
 print("DK Kinehall, broadcast worker and private Jellyfin stopped.")
 PYTHON
 
-WORK="$(mktemp -d)"
-BACKUP="$APP/.dk-backup-$(date +%Y%m%d-%H%M%S)-$$"
-backup_ready=0
-
-cleanup() {
-  result=$?
-  trap - EXIT
-  if (( result != 0 )); then
-    if (( backup_ready )); then
-      echo "Update failed; restoring the original player from backup..." >&2
-      rm -rf -- "$APP/docs" "$APP/_internal"
-      cp -a -- "$BACKUP/docs" "$APP/docs"
-      cp -a -- "$BACKUP/_internal" "$APP/_internal"
-      cp -a -- "$BACKUP/DK Kinehall" "$APP/DK Kinehall"
-      echo "Previous DK Kinehall installation restored." >&2
-    fi
-  fi
-  rm -rf -- "$WORK"
-  exit "$result"
-}
-trap cleanup EXIT
-
-echo "Fetching DK Kinehall source from GitHub main..."
-git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
-  https://github.com/dereksparks1982/dkmediawindow.git "$WORK/repo"
-git -C "$WORK/repo" sparse-checkout set docs maintenance desktop assets/images assets/sound
-
-# A normal installed-player update always synchronizes all application code.
-# Owner acceptance does not depend on test completion. Replace codecs only
-# when a separately approved, checksum-pinned payload is actually available;
-# otherwise retain existing codec executables and shared libraries.
-if python3 - "$WORK/repo/maintenance/release-gate.json" <<'PYTHON'
-import json,sys
-from pathlib import Path
-data=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-import re
-asset=data.get("codec_bundle_asset_url")
-digest=data.get("codec_bundle_asset_sha256")
-sys.exit(0 if data.get("release_ready") is True and data.get("owner_accepted") is True and data.get("codec_payload_ready") is True and isinstance(asset,str) and asset and isinstance(digest,str) and re.fullmatch(r"[0-9a-f]{64}",digest) else 1)
-PYTHON
-then
-  python3 "$WORK/repo/maintenance/fetch_release_codecs.py" "$WORK/repo"
-else
-  echo "Retaining installed codec binaries; synchronizing all application components."
-fi
-
-# Abort before touching the installed player if the source is incomplete.
-for resource in index.html player.js player.css playback-statistics.js playback-pitch.js button-sound.js mkv-tracks.js \
-                mkv-subtitles.js pgs-subtitles.js vobsub.js i18n.js network-sources.js network-playlist.js \
-                library.html library-home.js discover-identity.js library-home.css library-store.js \
-                native-file.js live-tv.js live-tv.css library-collections.js segment-skip.js audio-output.js assets/channel_logos/manifest.json; do
-  if [[ ! -f "$WORK/repo/docs/$resource" ]]; then
-    echo "ERROR: GitHub source is missing $resource." >&2
-    exit 1
-  fi
-done
-if [[ ! -f "$WORK/repo/maintenance/sync_original_runtime.py" ]]; then
-  echo "ERROR: Chromium synchronizer is missing." >&2
-  exit 1
-fi
-
-echo "Checking source layout and player packaging invariants..."
-python3 - "$WORK/repo" <<'PYTHON'
-from pathlib import Path
-import sys
-root = Path(sys.argv[1])
-sys.path.insert(0, str(root / "maintenance"))
-from library_bundle import LibraryBundle
-from sync_original_runtime import verify_player_settings
-LibraryBundle(root)
-verify_player_settings((root / "docs" / "index.html").read_bytes())
-print("Source packaging checks passed.")
-PYTHON
-
-echo "Preparing verified Live TV channel artwork..."
-python3 "$WORK/repo/maintenance/install_live_tv_artwork.py" "$WORK/repo/docs" "$APP/docs"
+stopped=1
 
 echo "Backing up the current installation..."
 mkdir -p -- "$BACKUP"
@@ -225,19 +259,7 @@ echo "Backup: $BACKUP"
 # Open the original desktop player once the update and icon registration
 # have succeeded. Launch in its own working directory and detach completely,
 # so a terminal updater invoked from Python can exit normally.
-if [[ "${DK_KINEHALL_NO_LAUNCH:-0}" != "1" ]]; then
-  if [[ -x "$APP/DK Kinehall" ]]; then
-    echo "Opening the installed standalone Chromium DK Media Window (not the website)..."
-    (
-      cd -- "$APP"
-      # Launch the installed binary and its bundled local resources directly.
-      # Never run a URL or xdg-open the separately hosted Web App.
-      nohup "./DK Kinehall" </dev/null >/dev/null 2>&1 &
-    )
-  else
-    echo "WARNING: DK Kinehall is updated but the executable is not marked executable." >&2
-  fi
-fi
+launch_player
 
 # Owner-requested Git version labels are handled only on local updates.
 # App installation, rollback and launch have already finished above; a tag

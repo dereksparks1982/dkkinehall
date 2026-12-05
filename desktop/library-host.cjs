@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.198.0";
+const VERSION="1.199.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -3204,18 +3204,36 @@ const profileFile=()=>path.join(app.getPath("userData"),"dk-profiles-v1.json");
 let activeProfile=null,profileChanging=false,profileLeaving=false,profileDeferredExternal=[];
 const profileColors=["#20558a","#765682","#326b58","#955329","#52618f","#844d58"];
 function profileName(value){if(typeof value!=="string")throw Error("Enter a profile name");const name=value.trim().normalize("NFC");if(!name||name.length>40||/[\x00-\x1f\x7f]/.test(name))throw Error("Enter a valid profile name");return name;}
-function readProfiles(){
- const file=profileFile();let saved;
- try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){
-  if(error.code!=="ENOENT")throw Error("Profile file could not be read; restore its backup");
-  saved={version:1,defaultId:null,profiles:[{id:"owner",name:"Derek",color:profileColors[0]},{id:randomBytes(16).toString("hex"),name:"Megan",color:profileColors[1]}]};
-  fs.mkdirSync(path.dirname(file),{recursive:true});jfWrite(file,JSON.stringify(saved));return saved;
- }
+function validateProfiles(saved){
  if(saved?.version!==1||!Array.isArray(saved.profiles)||!saved.profiles.length||saved.profiles.length>24||saved.profiles[0]?.id!=="owner")throw Error("Invalid profile file");
  const ids=new Set(),names=new Set();
  for(const row of saved.profiles){if(!row||!(row.id==="owner"||/^[a-f0-9]{32}$/.test(row.id))||ids.has(row.id)||profileName(row.name)!==row.name||names.has(row.name.toLocaleLowerCase())||!/^#[0-9a-f]{6}$/i.test(row.color))throw Error("Invalid profile record");ids.add(row.id);names.add(row.name.toLocaleLowerCase());}
  if(saved.defaultId!==null&&!ids.has(saved.defaultId))throw Error("Invalid default profile");
  return saved;
+}
+function readProfiles(){
+ const file=profileFile(),backup=file+".bak";
+ const load=p=>validateProfiles(JSON.parse(fs.readFileSync(p,"utf8")));
+ try{return load(file);}catch(error){
+  // A valid backup must win over both a corrupt and a missing primary.
+  let restored;
+  try{restored=load(backup);}catch(backupError){
+   if(error.code!=="ENOENT"||backupError.code!=="ENOENT")
+    throw Error("Profile file and backup could not be read. Existing data has been kept; repair the profile files before continuing.");
+   const created={version:1,defaultId:null,profiles:[{id:"owner",name:"Derek",color:profileColors[0]},{id:randomBytes(16).toString("hex"),name:"Megan",color:profileColors[1]}]};
+   fs.mkdirSync(path.dirname(file),{recursive:true});jfWrite(file,JSON.stringify(created));return created;
+  }
+  // Preserve the failed primary byte-for-byte; never overwrite the good backup.
+  if(error.code!=="ENOENT"){
+   const evidence=file+".damaged-"+Date.now()+"-"+randomBytes(4).toString("hex");
+   fs.copyFileSync(file,evidence,fs.constants.COPYFILE_EXCL);
+  }
+  // Show the chooser after recovery rather than guessing which profile was active.
+  restored.defaultId=null;
+  jfWrite(file,JSON.stringify(restored));
+  console.warn("DK Media Window: recovered profile catalogue from backup");
+  return restored;
+ }
 }
 function saveProfiles(value){const file=profileFile();jfWrite(file+".bak",fs.readFileSync(file,"utf8"));jfWrite(file,JSON.stringify(value));}
 function startupPage(library){try{activeProfile=readProfiles().defaultId;return activeProfile?library:"profiles.html";}catch(_){activeProfile=null;return "profiles.html";}}
@@ -6488,9 +6506,11 @@ function install(originalWindow,originalPlayer){
       });
     }));iconTask=work;return work;
   };
-  void refreshCalendarIcon();
-  const iconTimer=setInterval(()=>void refreshCalendarIcon(),30000);
-  const iconFocus=()=>void refreshCalendarIcon();home.on("focus",iconFocus);
+  // Optional icon work must never reject into the main process startup.
+  const safeIconRefresh=()=>{void refreshCalendarIcon().catch(error=>console.warn("DK calendar icon:",error.message));};
+  safeIconRefresh();
+  const iconTimer=setInterval(safeIconRefresh,30000);
+  const iconFocus=safeIconRefresh;home.on("focus",iconFocus);
   home.once("closed",()=>{iconClosed=true;clearInterval(iconTimer);home?.removeListener("focus",iconFocus);});
   ipcMain.handle("dk-library:calendar-icon",(event,enabled)=>{
     if(!allowed(event)||!(enabled===null||typeof enabled==="boolean"))throw Error("Calendar icon request rejected");
@@ -6513,6 +6533,10 @@ function install(originalWindow,originalPlayer){
    }catch(_){}
    callback({requestHeaders:headers});
   });
+  home.webContents.on("did-fail-load",(_event,code,description,_url,isMainFrame)=>{
+    if(isMainFrame&&code!==-3)console.error("[DK Media Window] Startup page load failed:",code,description);
+  });
+  home.webContents.on("preload-error",(_event,_path,error)=>console.error("[DK Media Window] Preload failed:",error?.stack||error));
   home.webContents.on("render-process-gone",(_event,details)=>{console.error("[DK Kinehall] Library renderer exited:",details);try{fs.appendFileSync(path.join(app.getPath("userData"),"live-tv-crash.log"),new Date().toISOString()+" Library renderer "+JSON.stringify(details)+"\n");}catch(_){}});
   dvrDownloads=new (require("./dvr-center.cjs").DVRCenter)({
     app,dialog,home,getTVFolder:()=>getDVR().folder,

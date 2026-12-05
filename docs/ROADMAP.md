@@ -1,3 +1,7 @@
+# DK Media Window 1.199.0 — Startup and updater housekeeping
+
+Keep the 1.198.0 seek bar and approved Home, volume and icon designs. Validate profile/startup source files and codec startup fixtures before shutdown, serialize updates with flock when available, prepare artwork before stopping services, and attempt to reopen the previous player after a failed update. Record detached launcher output, renderer load failures and preload errors. Recover a valid profile catalogue backup without deleting the damaged original or overwriting the backup; explicitly show the chooser and preserve IDs. Keep corrupt files when no valid backup is available. Prevent duplicate SCTE-35 archive members on repeat builds and isolate optional calendar refresh failures. No changes to media files, history schema, Home or playback logic. Installed startup acceptance remains pending. No local update or release tag.
+
 # DK Media Window 1.198.0 — Yellow playback timeline
 
 Apply the requested bright yellow (#FFC400) played portion and 16px seek handle against a charcoal (#3a3a3a) unplayed track. Reuse the existing progress variable and native range input for keyboard, touch, scrubbing, chapter navigation and virtual-channel programme progress. Preserve white chapter ticks, volume controls, Home layout and notification behaviour. Includes the 1.197.0 updater bootstrap hotfix. Update documentation and cache versions. Source checks only; installed Chromium visual and playback acceptance pending. No local update or release tag.

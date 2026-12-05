@@ -145,6 +145,10 @@ def sync(root, codec_source=None):
                 relative = name[len(PREFIX):] if name.startswith(PREFIX) else ""
                 if entry.isfile() and name == "resources/app/bin/dk-atsc" and library_bundle.dvb_binary:
                     continue # replaced by the newly compiled helper below
+                if library_bundle.scte35_binary and name in (
+                        "resources/app/bin/dk-scte35",
+                        "resources/app/third-party/VideoLAN-SCTE35-LICENSE.txt"):
+                    continue # replaced by the newly compiled inspector below
                 if entry.isfile() and name == "resources/app/main.cjs":
                     # The window icon was already configured, but Ubuntu's dock
                     # could not associate the app with our registered launcher.

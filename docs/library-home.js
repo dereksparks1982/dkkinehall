@@ -3610,7 +3610,7 @@ function attachOnlineArtworkGallery(dialog,row,scope,select,isBusy,backdropOnly=
   let epoch=0,current=0,nextIndex=0,hasNext=false,loading=false,choosing=false,urls=[];
   const clear=()=>{for(const u of urls)URL.revokeObjectURL(u);urls=[];grid.replaceChildren();};
   const valid=revision=>dialog.open&&revision===epoch;
-  const sync=()=>{load.disabled=loading||choosing;filter.disabled=choosing;prev.disabled=loading||choosing||current===0;next.disabled=loading||choosing||!hasNext;};
+  const sync=()=>{load.disabled=loading||choosing;filter.disabled=choosing||isBusy();prev.disabled=loading||choosing||current===0;next.disabled=loading||choosing||!hasNext;};
   const requestImage=async(ticket,preview)=>{
     const url="dk-jellyfin://catalog/gallery-image?"+new URLSearchParams({...params,ticket,preview:preview?"1":"0"});
     const r=await nativeBridge.metadataRequest(url,"image");
@@ -3619,7 +3619,7 @@ function attachOnlineArtworkGallery(dialog,row,scope,select,isBusy,backdropOnly=
   };
   async function browse(start){
     if(isBusy()||choosing)return;
-    const revision=++epoch;clear();loading=true;current=start;hasNext=false;sync();
+    const revision=++epoch;clear();grid.dataset.aspect=artworkGalleryAspect(filter.value);loading=true;current=start;hasNext=false;sync();
     status.textContent=say("Searching artwork…","Поиск изображений…");
     try{
       const data=await jfCall("gallery",{...params,image:filter.value,start});
@@ -3633,7 +3633,7 @@ function attachOnlineArtworkGallery(dialog,row,scope,select,isBusy,backdropOnly=
         card.addEventListener("click",async()=>{
           if(choosing||isBusy()||!valid(revision))return;
           choosing=true;sync();status.textContent=say("Loading selected artwork…","Загрузка выбранного изображения…");
-          try{const blob=await requestImage(item.ticket,false);if(valid(revision)){select(blob);for(const c of cards)c.card.setAttribute("aria-pressed",String(c.card===card));status.textContent=say("Selected. Save artwork to apply.","Выбрано. Сохраните обложку для применения.");}}
+          try{const blob=await requestImage(item.ticket,false);if(valid(revision)){const accepted=await select(blob,"Online "+filter.options[filter.selectedIndex].textContent);if(valid(revision)&&accepted){for(const c of cards)c.card.setAttribute("aria-pressed",String(c.card===card));status.textContent="Selected. Save artwork to apply.";}else if(valid(revision))status.textContent="Image was not selected. Check the replacement preview."; }}
           catch(_){if(valid(revision))status.textContent=say("Image unavailable or too large. Choose another image.","Изображение недоступно или слишком велико. Выберите другое.");}
           finally{choosing=false;sync();}
         });
@@ -3656,30 +3656,62 @@ function attachOnlineArtworkGallery(dialog,row,scope,select,isBusy,backdropOnly=
   return panel;
 }
 
+
+function artworkCandidateSize(blob){
+ return !!blob&&Number.isFinite(blob.size)&&blob.size>0&&blob.size<=3*1024*1024&&/^image\/(jpeg|png|webp)$/i.test(blob.type||"");
+}
+async function inspectArtworkCandidate(blob){
+ if(!artworkCandidateSize(blob))return null;
+ try{const bitmap=await createImageBitmap(blob);try{const {width,height}=bitmap;if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>8192||height>8192)return null;return {width,height,size:blob.size,type:blob.type};}finally{bitmap.close();}}catch(_){return null;}
+}
+function artworkCandidateLabel(info){
+ return info?info.width+" × "+info.height+" · "+Math.max(1,Math.round(info.size/1024))+" KB · "+info.type.replace(/^image\//,"").toUpperCase():"";
+}
+function artworkGalleryAspect(kind){return kind==="Backdrop"||kind==="Thumb"?"wide":"portrait";}
 async function chooseArtworkDialog(target=null,scope=null,backdropOnly=false){
   const row=target||contextRow,series=scope==="series"||(!target&&contextSeries);hideContextMenu();if(!row)return;
-  const id=backdropOnly?backdropKey(row,series?"series":"item"):scope==="season"?hierarchyKey(row,"season"):artId(row,series),{dialog,message,close}=localEditDialog(backdropOnly?say("Choose Background","Выбрать фон"):say("Choose Artwork","Выбрать обложку"));
-  const preview=create("img","dk-art-preview");preview.alt="";preview.hidden=true;
-  let blob=null,objectURL=null,busy=false;
-  const select=next=>{if(objectURL)URL.revokeObjectURL(objectURL);blob=next;objectURL=next?URL.createObjectURL(next):null;preview.hidden=!next;if(next)preview.src=objectURL;save.disabled=!next;};
-  dialog.addEventListener("close",()=>{if(objectURL)URL.revokeObjectURL(objectURL);});
-  const source=document.createElement("input");source.type="file";source.accept="image/jpeg,image/png,image/webp";source.setAttribute("aria-label",say("Choose local image","Выбрать местное изображение"));
-  const choices=create("div","dk-art-options"),save=create("button","btn",say("Save artwork","Сохранить обложку"));
-  save.type="button";save.disabled=true;
-  const reset=create("button","btn",say("Restore automatic artwork","Восстановить автоматический выбор"));reset.type="button";
-  const setBusy=value=>{busy=value;for(const button of choices.querySelectorAll("button"))button.disabled=value;source.disabled=value;close.disabled=value;reset.disabled=value;save.disabled=value||!blob;};
-  dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
-  source.addEventListener("change",()=>{const file=source.files?.[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>3*1024*1024||!file.size){message.textContent=say("Choose a JPEG, PNG or WebP image up to 3 MB.","Выберите изображение до 3 МБ в поддерживаемом формате.");return;}select(file);message.textContent="";});
-  for(const [kind,en,ru] of [["Primary","Poster / primary","Основная обложка"],["Backdrop","Background","Фоновое изображение"],["Thumb","Thumbnail","Миниатюра"]]){
-    if(backdropOnly&&kind!=="Backdrop")continue;
-    const button=create("button","btn",say(en,ru));button.type="button";choices.append(button);
-    button.addEventListener("click",async()=>{if(busy)return;setBusy(true);try{const url="dk-jellyfin://catalog/item?"+new URLSearchParams({id:row.id,path:row.nativePath,type:row.kind==="movie"?"Movie":"Episode",series:series?"1":"0",scope:scope||(series?"series":"item"),image:kind});const result=await nativeBridge.metadataRequest(url,"image");if(!result.ok)throw Error();select(new Blob([result.bytes],{type:result.mime}));message.textContent="";}catch(_){message.textContent=say("This image is not available from the metadata engine.","Это изображение недоступно в службе метаданных.");}finally{setBusy(false);}});
+  const resolvedScope=scope||(series?"series":"item"),id=backdropOnly?backdropKey(row,series?"series":"item"):scope==="season"?hierarchyKey(row,"season"):artId(row,series);
+  const {dialog,message,close}=localEditDialog(backdropOnly?"Choose Background":"Choose Artwork");
+  dialog.classList.add("dk-art-comparison-dialog");
+  const comparison=create("div","dk-art-comparison"),oldPanel=create("section","dk-art-comparison-panel"),newPanel=create("section","dk-art-comparison-panel");
+  const current=create("img","dk-art-preview"),preview=create("img","dk-art-preview"),oldMeta=create("p","helper","Reading cached artwork…"),newMeta=create("p","helper","No replacement selected.");
+  current.alt="Current artwork";preview.alt="Replacement artwork";current.hidden=preview.hidden=true;
+  oldPanel.append(create("h3",null,"Current artwork"),current,oldMeta);newPanel.append(create("h3",null,"Replacement"),preview,newMeta);comparison.append(oldPanel,newPanel);
+  let blob=null,objectURL=null,currentURL=null,busy=false,revision=0,closed=false,dragDepth=0;
+  const source=create("input");source.type="file";source.accept="image/jpeg,image/png,image/webp";source.setAttribute("aria-label","Choose local image");
+  const choices=create("div","dk-art-options"),save=create("button","btn","Save artwork"),discard=create("button","btn","Discard replacement"),reset=create("button","btn","Restore automatic artwork");
+  save.type=discard.type=reset.type="button";save.disabled=discard.disabled=true;
+  const drop=create("div","dk-art-dropzone");drop.append(create("p",null,"Choose or drop a JPEG, PNG or WebP image (up to 3 MB)."),source);
+  const setBusy=value=>{busy=value;for(const button of choices.querySelectorAll("button"))button.disabled=value;source.disabled=close.disabled=reset.disabled=value;save.disabled=discard.disabled=value||!blob;};
+  function clearSelection(){revision++;if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;blob=null;preview.removeAttribute("src");preview.hidden=true;source.value="";newMeta.textContent="No replacement selected.";save.disabled=discard.disabled=true;}
+  async function select(next,credit="Local image"){
+   const n=++revision;const info=await inspectArtworkCandidate(next);
+   if(closed||!dialog.open||n!==revision)return false;
+   if(!info){message.textContent="Unsupported, damaged or oversized image. Choose a JPEG, PNG or WebP up to 3 MB and 8192 pixels per side.";return false;}
+   if(objectURL)URL.revokeObjectURL(objectURL);blob=next;objectURL=URL.createObjectURL(blob);preview.src=objectURL;preview.hidden=false;newMeta.textContent=credit+" · "+artworkCandidateLabel(info);save.disabled=discard.disabled=busy;message.textContent="Replacement selected. Save to apply it.";return true;
   }
-  save.addEventListener("click",async()=>{if(!blob||busy)return;setBusy(true);try{while(activeArtwork.has(id)||backdropPending.has(id))await new Promise(resolve=>setTimeout(resolve,80));if(!await store.saveArtwork(id,blob,"Manual",true))throw Error();if(backdropOnly)invalidateBackdrop(id);dialog.close();await render();}catch(_){message.textContent=say("Could not save artwork.","Не удалось сохранить обложку.");setBusy(false);}});
-  reset.addEventListener("click",async()=>{if(busy)return;setBusy(true);try{while(activeArtwork.has(id)||backdropPending.has(id))await new Promise(resolve=>setTimeout(resolve,80));await store.removeArtwork(id);artAttempted.delete(id);jfChecked.delete(id);if(backdropOnly)invalidateBackdrop(id);dialog.close();await render();}catch(_){message.textContent=say("Could not restore automatic artwork.","Не удалось восстановить автоматический выбор.");setBusy(false);}});
-  const gallery=attachOnlineArtworkGallery(dialog,row,scope||(series?"series":"item"),select,()=>busy,backdropOnly);
-  dialog.append(source,choices,preview,message,save,reset,close,gallery);dialog.showModal();
-  const current=await store.artwork(id);if(dialog.open&&current?.blob&&!blob)select(current.blob);
+  dialog.addEventListener("close",()=>{closed=true;revision++;if(objectURL)URL.revokeObjectURL(objectURL);if(currentURL)URL.revokeObjectURL(currentURL);});
+  dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
+  discard.onclick=()=>{if(!busy){clearSelection();message.textContent="Replacement discarded. Current artwork is unchanged.";}};
+  source.onchange=()=>{const file=source.files?.[0];if(file&&!busy)void select(file,"Local image");};
+  drop.addEventListener("dragenter",e=>{e.preventDefault();if(!busy){dragDepth++;drop.classList.add("dk-art-drop-active");}});
+  drop.addEventListener("dragover",e=>{e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=busy?"none":"copy";});
+  drop.addEventListener("dragleave",()=>{dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)drop.classList.remove("dk-art-drop-active");});
+  drop.addEventListener("drop",e=>{e.preventDefault();dragDepth=0;drop.classList.remove("dk-art-drop-active");if(!busy&&e.dataTransfer?.files.length===1)void select(e.dataTransfer.files[0],"Local image");else if(!busy)message.textContent="Drop one image at a time.";});
+  if(nativeBridge?.metadataRequest){
+   for(const [kind,label] of [["Primary","Provider poster"],["Backdrop","Provider background"],["Thumb","Provider thumbnail"]]){
+    if(backdropOnly&&kind!=="Backdrop")continue;
+    const button=create("button","btn",label);button.type="button";choices.append(button);
+    button.onclick=async()=>{if(busy)return;setBusy(true);try{const url="dk-jellyfin://catalog/item?"+new URLSearchParams({id:row.id,path:row.nativePath,type:row.kind==="movie"?"Movie":"Episode",series:series?"1":"0",scope:resolvedScope,image:kind});const result=await nativeBridge.metadataRequest(url,"image");if(!result.ok)throw Error();await select(new Blob([result.bytes],{type:result.mime}),label);}catch(_){message.textContent="This image is not available from the metadata engine.";}finally{if(!closed)setBusy(false);}};
+   }
+  }
+  save.onclick=async()=>{if(!blob||busy)return;setBusy(true);const chosen=blob;try{while(activeArtwork.has(id)||backdropPending.has(id))await new Promise(resolve=>setTimeout(resolve,80));if(!await store.saveArtwork(id,chosen,"Manual",true))throw Error();forgetMemoryArtwork(id);if(backdropOnly)invalidateBackdrop(id);dialog.close();await render();}catch(_){if(!closed){message.textContent="Could not save artwork.";setBusy(false);}}};
+  reset.onclick=async()=>{if(busy||!confirm("Restore automatic artwork? The current saved image will be removed; your media files are unchanged."))return;setBusy(true);try{while(activeArtwork.has(id)||backdropPending.has(id))await new Promise(resolve=>setTimeout(resolve,80));await store.removeArtwork(id);forgetMemoryArtwork(id);artAttempted.delete(id);jfChecked.delete(id);if(backdropOnly)invalidateBackdrop(id);dialog.close();await render();}catch(_){if(!closed){message.textContent="Could not restore automatic artwork.";setBusy(false);}}};
+  const actions=create("div","dk-art-options");actions.append(save,discard,reset,close);
+  dialog.append(create("p","helper",backdropOnly?"Choose a background for this title. Its poster is independent.":"Choose artwork for this title. Changes are stored locally and protected against automatic refresh."),comparison,drop,choices,message,actions);
+  if(nativeBridge?.metadataRequest)dialog.append(attachOnlineArtworkGallery(dialog,row,resolvedScope,select,()=>busy,backdropOnly));
+  dialog.showModal();
+  try{const cached=await store.artwork(id);if(closed||!dialog.open)return;if(!cached?.blob){oldMeta.textContent="No cached artwork.";return;}const info=await inspectArtworkCandidate(cached.blob);if(closed||!dialog.open)return;if(!info){oldMeta.textContent="Cached artwork could not be previewed.";return;}currentURL=URL.createObjectURL(cached.blob);current.src=currentURL;current.hidden=false;oldMeta.textContent=(cached.manual?"Protected manual artwork":cached.credit||"Automatic artwork")+" · "+artworkCandidateLabel(info);}catch(_){if(!closed)oldMeta.textContent="Cached artwork unavailable.";}
 }
 
 const hierarchyKey=(row,scope)=>scope==="season"?"tv-season:"+seriesIdentity(row)+":"+row.season:artId(row,true);

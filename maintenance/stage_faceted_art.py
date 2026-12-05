@@ -3,6 +3,7 @@
 from pathlib import Path
 import struct, zlib, re, math, sys
 import importlib.util
+from functools import lru_cache
 
 MASTERS = {
     "icon": "Faceted DK Cinema Icon.png",
@@ -123,12 +124,16 @@ class Art:
 
 # Use the same charcoal-and-purple three-pane vector master as the holiday icon engine.
 # Preserve existing asset names and all six transport button textures.
-def metro_icon(n):
+@lru_cache(maxsize=1)
+def calendar_module():
     master=Path(__file__).resolve().parents[1]/"docs"/"seasonal-icon.py"
     spec=importlib.util.spec_from_file_location("dk_seasonal_icon",master)
     calendar=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(calendar)
-    return calendar.render_png("standard",n)
+    return calendar
+
+def metro_icon(n):
+    return calendar_module().render_png("standard",n)
 
 def stage(source,docs):
     source=Path(source)/"assets/images"; docs=Path(docs)
@@ -158,7 +163,7 @@ def stage(source,docs):
         art=Art(source/MASTERS[color],button=True)
         (buttons/f"{color}.png").write_bytes(art.render(480,144,button=True))
         (buttons/f"{color}-square.png").write_bytes(art.render(144,144,button=True,square=True))
-    print("Approved charcoal-and-purple three-pane DK icon, ICO and six existing button textures staged.")
+    print("Approved cinematic DK icon, ICO and six existing button textures staged.")
 
 if __name__=="__main__":
     if len(sys.argv)!=3: raise SystemExit("Usage: stage_faceted_art.py SOURCE_ROOT DOCS")

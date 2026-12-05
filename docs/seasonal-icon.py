@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Calendar-driven DK Media Window launcher art, with no image dependencies."""
 import datetime as dt
+import colorsys
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -81,53 +83,74 @@ def palette_for(now,enabled=True):
         return "maslenitsa"
     return "standard"
 
-# Approved three-pane silhouette: two left panes, one cinema pane.
-WINDOW=(
-    ((10,25),(38,19),(38,48),(10,48)),
-    ((10,52),(38,52),(38,81),(10,75)),
-    ((42,18),(90,10),(90,90),(42,82)),
-)
-# Font-independent DK monogram.
-LETTERS=(
-    ((13,31),(16,31),(16,43),(13,43)),
-    ((16,31),(20,31),(23,34),(23,40),(20,43),(16,43),(16,40),(19,40),(20,38),(20,36),(19,34),(16,34)),
-    ((25,30),(28,30),(28,43),(25,43)),
-    ((28,35),(32,30),(35,30),(31,36),(35,43),(32,43),(28,39)),
-)
-def shapes(palette):
-    bg,pane,ink=PALETTES[palette]
-    yield bg,((0,0),(100,0),(100,100),(0,100))
-    for polygon in WINDOW:
-        yield pane,polygon
-    for polygon in LETTERS:
-        yield ink,polygon
-    yield bg,((56,35),(79,50),(56,65))
+# Approved cinematic master; no Pillow or external executable required.
+MASTER=Path(__file__).resolve().parent/"assets"/"dk-media-window-brand.png"
+SIG=b"\x89PNG\r\n\x1a\n"
+
+@lru_cache(maxsize=1)
+def master_pixels():
+    data=MASTER.read_bytes()
+    assert data.startswith(SIG)
+    w,h,depth,kind,comp,filt,interlace=struct.unpack(">IIBBBBB",data[16:29])
+    if (w,h,depth,kind,comp,filt,interlace)!=(512,512,8,2,0,0,0):
+        raise ValueError("Unexpected DK master PNG format")
+    parts=[]; pos=8
+    while pos+12<=len(data):
+        n=struct.unpack_from(">I",data,pos)[0]
+        tag=data[pos+4:pos+8]
+        if tag==b"IDAT": parts.append(data[pos+8:pos+8+n])
+        if tag==b"IEND": break
+        pos+=12+n
+    raw=zlib.decompress(b"".join(parts)); stride=w*3
+    if len(raw)!=(stride+1)*h: raise ValueError("Invalid DK master scanlines")
+    rows=[]; prev=bytearray(stride)
+    for y in range(h):
+        offset=y*(stride+1); mode=raw[offset]; row=bytearray(raw[offset+1:offset+1+stride])
+        if mode not in range(5): raise ValueError("Invalid PNG filter")
+        if mode:
+            for x in range(stride):
+                a=row[x-3] if x>=3 else 0; b=prev[x]
+                if mode==1: p=a
+                elif mode==2: p=b
+                elif mode==3: p=(a+b)//2
+                else:
+                    c=prev[x-3] if x>=3 else 0; q=a+b-c
+                    da,db,dc=abs(q-a),abs(q-b),abs(q-c)
+                    p=a if da<=db and da<=dc else b if db<=dc else c
+                row[x]=(row[x]+p)&255
+        rows.append(bytes(row));prev=row
+    return w,h,tuple(rows)
 
 def render_png(palette,size=256):
-    # Supersample the single vector master and encode a standard RGB PNG.
-    n=size*2
-    pixels=bytearray(n*n*3)
-    for colour,points in shapes(palette):
-        rgb=bytes.fromhex(colour[1:])
-        points=[(x*n/100,y*n/100) for x,y in points]
-        edges=list(zip(points,points[1:]+points[:1]))
-        for y in range(n):
-            scan=y+0.5
-            xs=sorted(x1+(scan-y1)*(x2-x1)/(y2-y1) for (x1,y1),(x2,y2) in edges if min(y1,y2)<=scan<max(y1,y2))
-            for left,right in zip(xs[::2],xs[1::2]):
-                x0=max(0,int(left+0.5));x1=min(n,int(right+0.5))
-                offset=(y*n+x0)*3
-                pixels[offset:offset+(x1-x0)*3]=rgb*(x1-x0)
+    if palette=="standard" and size==512:
+        return MASTER.read_bytes()
+    w,h,rows=master_pixels()
     raw=bytearray()
+    target=[tuple(int(v[i:i+2],16)/255 for i in (1,3,5)) for v in PALETTES[palette][:2]]
+    hues=[colorsys.rgb_to_hsv(*rgb) for rgb in target]
+    def pixel(x,y):
+        i=x*3
+        return rows[y][i:i+3]
+    axis=[(min(w-1,max(0,(i+.5)*w/size-.5))) for i in range(size)]
     for y in range(size):
+        sy=axis[y]; iy=int(sy); fy=sy-iy; jy=min(h-1,iy+1)
         raw.append(0)
-        for x in range(size):
-            a=(2*y*n+2*x)*3
-            for ch in range(3):
-                raw.append((pixels[a+ch]+pixels[a+3+ch]+pixels[a+n*3+ch]+pixels[a+n*3+3+ch]+2)//4)
+        for sx in axis:
+            ix=int(sx); fx=sx-ix; jx=min(w-1,ix+1)
+            p,q,r,t=pixel(ix,iy),pixel(jx,iy),pixel(ix,jy),pixel(jx,jy)
+            rgb=tuple(round((p[c]*(1-fx)+q[c]*fx)*(1-fy)+(r[c]*(1-fx)+t[c]*fx)*fy) for c in range(3))
+            if palette!="standard":
+                hue,sat,val=colorsys.rgb_to_hsv(*(v/255 for v in rgb))
+                # Recolour the original purple/blue glow, not silver letters or dark neutral areas.
+                if .58<=hue<=.96 and sat>.28 and val>.12:
+                    th,ts,tv=hues[0 if hue>.79 else 1]
+                    sat2=max(.08,min(1,sat*(.35+.65*ts)))
+                    val2=val*(.5+.5*tv)
+                    rgb=tuple(round(v*255) for v in colorsys.hsv_to_rgb(th,sat2,val2))
+            raw.extend(rgb)
     def chunk(kind,data):
         return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
-    return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw,9))+chunk(b"IEND",b"")
+    return SIG+chunk(b"IHDR",struct.pack(">IIBBBBB",size,size,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
 
 def atomic_write(target,data,mode=0o644):
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -150,7 +173,7 @@ def preference(home):
 def icon_for(home,now=None,enabled=None):
     enabled=preference(home) if enabled is None else enabled
     palette=palette_for(now or dt.datetime.now(),enabled)
-    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v3-"+palette+".png")
+    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v4-"+palette+".png")
     if not target.is_file():
         atomic_write(target,render_png(palette))
     return target,palette
@@ -199,8 +222,9 @@ def self_test():
         assert palette_for(dt.datetime(2026,12,5,hour))=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour),False)=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour))=="christmas"
-    assert len(WINDOW)==3
-    assert PALETTES["standard"][1]=="#a855f7"
+    assert master_pixels()[:2]==(512,512)
+    assert render_png("standard",512)==MASTER.read_bytes()
+    assert render_png("christmas",32)!=render_png("standard",32)
     for key in PALETTES:
         png=render_png(key,32)
         assert png.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",png[16:24])==(32,32)

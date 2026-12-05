@@ -1,3 +1,7 @@
+# DK Media Window 1.228.0 · Cinematic app icon
+
+1.228.0: Replace launcher and packaged app branding with the approved cinematic DK Media Window artwork. The 512×512 centre crop of the approved image is stored losslessly as docs/assets/dk-media-window-brand.png; all existing PNG/ICO sizes are generated from it during runtime staging. Calendar variants retain existing dates and preference, recolouring the new artwork rather than reverting to the former window symbol. Fresh icon cache names and HTML asset versions preserve launcher identity and dock position. Installed acceptance pending.
+
 # DK Media Window 1.227.0 — Worldwide channel scanner
 
 1.227.0: Add TV Settings → Channel Scanner, an opt-in whole-catalogue internet TV reachability pass with Start/Resume, Pause, Stop and Rescan All. One low-priority request at a time; main playback and hidden library pause scanning. Persist cursor, catalogue fingerprint and aggregate results; repeat after 24 hours on completion while enabled. Use existing safe network checker and disk cache; expand cache to 30,000 entries. Distinguish successful actual playback from reachable, offline, access denied and unknown. No deep decoder validation or external checker code included yet; no channels deleted or permanently excluded. Syntax and catalogue fingerprint fixture passed; installed scan and playback acceptance pending.

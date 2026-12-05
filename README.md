@@ -2,64 +2,91 @@
 
 **Every era. Every format. One player.**
 
-**DK Kinehall** is a free, offline-first media player and personal cinema library from **DK Softworks**. Watch movies and TV episodes, enjoy music, manage your collection and use built-in media tools in one desktop application.
+DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
+
+**Current version:** 1.174.0  
+**Platform:** Linux desktop
+
+Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
 
 ## Features
 
-- Local movie and TV library with artwork, metadata, search, collections, Favorites and Watchlist.
-- Media playback with resume, queue, subtitles, chapters, audio and picture controls.
-- Live TV, internet radio and personal scheduled channels.
-- DVR Centre, downloads and media management tools.
-- Customisable Metro-style interface and independent tile layouts.
-- Advanced library filters, viewing history and local metadata editing.
+### Media Player
 
-## Get DK Kinehall
+- Play local video and audio in a wide range of modern and legacy formats, subject to available codec support.
+- Playback queues, resume positions, chapter navigation, frame stepping, playback speed, A–B repeat, zoom, fullscreen and picture-in-picture.
+- Embedded and external subtitles, audio track selection, picture adjustments, equalizer and volume up to 200%.
+- Network playback and playlist imports for supported streams.
 
-**Standalone Linux:** Follow the [installation and update guide](docs/PORTABLE_LINUX.md). The standalone edition has more features than the browser version.
+### Movies and Television Library
 
-**Update an existing installation:** Run the official one-command updater in a terminal:
+- Automatically detect new media in assigned folders and retrieve available posters, backgrounds and descriptive metadata.
+- Browse movies, television series, seasons and episodes in card or list views.
+- Continue Watching, Up Next, Favorites, Watchlist, viewing history and personal movie ratings.
+- Automatic franchise collections, custom movie collections, alternate movie editions and duplicate management without automatic file deletion.
+- Advanced search, saved filters, cast and crew browsing, metadata editing, Fix Match and local artwork selection.
+- Discover suggestions, trailers and local cinema extras where available.
+
+### Live TV and My TV
+
+- Watch supported antenna broadcasts, IPTV and network television streams.
+- Browse a programme guide with channel artwork, current programmes and upcoming listings where guide data is available.
+- Create personal My TV channels using your own media, with independent schedules and continuous programming.
+- Record supported broadcasts and use available live replay controls.
+
+### Music and Radio
+
+- Play local music, internet radio and scheduled My Radio stations built from your own recordings.
+- Organize favorite stations and browse available radio programming.
+- Optional AM/FM reception through compatible Linux radio hardware or RTL-SDR receivers.
+
+Hardware radio requires a compatible receiver and its system tools. Native FM uses V4L2 and ALSA capture; supported RTL-SDR reception uses `rtl_fm`. These optional tools are detected rather than automatically installed. A DVB-only television tuner is not necessarily a radio receiver.
+
+### DVR Centre and Media Tools
+
+- Manage recordings, supported video downloads and peer-to-peer transfers in a dedicated workspace.
+- Transfer queues, scheduling, priorities, bandwidth controls and supported playback while downloading.
+- Media inspection, conversion, trimming, joining and disc-image tools.
+- DK Studio provides an evolving editing workspace with source preview, timeline editing and supported export options.
+
+### Interface and Home Media Access
+
+- Metro Obsidian styling with customizable dashboard and sidebar tiles, named layouts, resizing and layout locks.
+- Live media previews, keyboard shortcuts and configurable player controls.
+- Optional Jellyfin integration and a home-network companion viewer.
+
+## Installation and Updates
+
+The standalone Linux edition provides the full desktop interface and native media tools. See the [Linux installation and update guide](docs/PORTABLE_LINUX.md) for requirements and setup. A fully verified fresh-install distribution package is not currently published.
+
+### Update an Existing Installation
+
+Run the following command in a terminal:
 
 ```bash
-python3 -c 'import urllib.request,subprocess; subprocess.run(["bash"],input=urllib.request.urlopen("https://raw.githubusercontent.com/dereksparks1982/dkkinehall/main/maintenance/update_existing_linux.sh",timeout=30).read(),check=True)'
+bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/dereksparks1982/dkmediawindow/main/maintenance/update_existing_linux.sh | bash'
 ```
 
-**Web edition:** [Try DK Kinehall in your browser](https://dereksparks1982.github.io/dkkinehall/) (limited functionality).
+The updater is intended for an existing installation, not a fresh installation. It handles application shutdown, backup and synchronization. The default installation directory is `~/DKLab/Projects/DK Media Window`; existing installations under `DK Kinehall` are also recognized.
 
-## Start watching
+## Getting Started
 
-1. Open **Home** and use **Add Folder** in Movies or TV Shows to select your media folders.
-2. Choose a movie or episode to see its information. **Play** starts that selection immediately; **Add to Queue** preserves what is already playing.
-3. Open **Player → Settings** for playback, subtitle, picture and audio controls. Use **Live TV** for supported antenna or internet television.
+1. Open **Library**, select **Movies** or **TV Shows**, and choose **Add Folder**.
+2. Browse your indexed media and open a title for details or playback.
+3. Use **Player → Settings** to adjust playback, subtitles, audio and picture options.
+4. Open **Live TV**, **Radio** or **DVR Centre** to access the other entertainment and media tools.
 
-## Development status
+## Compatibility and Documentation
 
-**Current version: 1.174.0.**
+DK Media Window is under active development. Codec coverage, hardware reception, online metadata, streaming services and advanced editing capabilities depend on the installed runtime, equipment and source availability. Not every format or device has been verified.
 
-DK Kinehall is under active development. Some formats, devices, disc menus, network features and advanced tools are incomplete or depend on the installed codec and hardware support. **DK Studio** is evolving toward a fuller video editor; it is not yet a complete professional editing suite.
-
-Detailed implementation notes and work in progress are kept in the project documentation, not in this README.
-
-## Project information
-
-The standalone Player and Library footers group DK Kinehall with ACP on the left, and DK Softworks with RU on the right.
-
-- [Linux installation and updates](docs/PORTABLE_LINUX.md)
-- [Roadmap and feature status](docs/ROADMAP.md)
-- [Development history](docs/DEVELOPMENT_HISTORY.md)
-- [Technical audit](docs/PROJECT_AUDIT_2026-11-30.md)
-- [Universal format roadmap](docs/UNIVERSAL_FORMAT_ROADMAP.md)
+- [Linux installation and technical guide](docs/PORTABLE_LINUX.md)
+- [Project roadmap](docs/ROADMAP.md)
+- [Universal media format roadmap](docs/UNIVERSAL_FORMAT_ROADMAP.md)
 - [Contact DK Softworks](CONTACT.md)
-- [Third-party credits](THIRD_PARTY_NOTICES.md)
 
 ## License
 
-Free for personal and business use. DK Softworks' original software may not be sold or repackaged for distribution without permission. See [LICENSE](LICENSE) for the full terms; third-party components retain their own licenses.
+Copyright © 2026 DK Softworks.
 
-### Radio receivers
-
-The Radio sidebar contains My Radio and an AM/FM hardware receiver panel. Native FM uses a Linux V4L2 radio device, `v4l2-ctl`, matching Hauppauge/cx231xx ALSA capture and `arecord`. An optional compatible RTL-SDR receiver uses `rtl_fm` for FM or AM; medium-wave AM requires a receiver capable of that band. These optional hardware tools are detected, not silently installed. A DVB-only television frontend is not a radio receiver. Hardware reception is not yet certified on installed systems.
-
-### Library performance regression checks
-
-From the project checkout, run `node maintenance/test-library-performance.cjs`. This uses temporary synthetic video fixtures, not your media library. Installed playback and scrolling tests are optional and can be performed by the owner at their discretion.
-
+DK Softworks' original software is free for personal and business use under the [DK Softworks Original Work License](LICENSE). Selling, paywalling or repackaging the covered software for distribution requires prior written permission. Third-party components retain their respective licenses; see [Third-Party Notices](THIRD_PARTY_NOTICES.md).

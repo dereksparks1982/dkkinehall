@@ -4549,13 +4549,17 @@
     const bdDrive=document.createElement("button");bdDrive.type="button";bdDrive.className="btn small";bdDrive.textContent="Open Blu-ray drive…";buttons.push(bdDrive);
     const bdChange=document.createElement("button");bdChange.type="button";bdChange.className="btn small";bdChange.textContent="Play selected Blu-ray playlist / chapter / angle";bdChange.hidden=true;buttons.push(bdChange);
     const bdSummary=document.createElement("p");bdSummary.className="helper";bdSummary.hidden=true;
-    let bdDirectoryRows=[],bdDirectoryRevision=0;
+    let bdDirectoryRows=[],bdAvailable=[],bdDirectoryRevision=0;
+    const bdSearch=document.createElement("input");bdSearch.type="search";bdSearch.placeholder="Filter playlist number or duration";bdSearch.setAttribute("aria-label","Filter Blu-ray playlists");bdSearch.maxLength=80;bdSearch.hidden=true;
+    const bdOrder=document.createElement("select");bdOrder.setAttribute("aria-label","Sort Blu-ray playlists");bdOrder.hidden=true;
+    for(const [value,label] of [["number","Playlist number"],["duration","Longest first"],["chapters","Most chapters first"]]){const opt=document.createElement("option");opt.value=value;opt.textContent=label;bdOrder.append(opt);}
+    const bdCount=document.createElement("span");bdCount.className="helper";bdCount.hidden=true;
     const bdChapterList=document.createElement("select");bdChapterList.hidden=true;bdChapterList.setAttribute("aria-label","Authored Blu-ray chapters");
     bdChapterList.addEventListener("change",()=>{if(bdChapterList.value){bdChapter.value=bdChapterList.value;showBDInfo();}});
     const bdMainFeature=document.createElement("button");bdMainFeature.type="button";bdMainFeature.className="btn small";bdMainFeature.hidden=true;bdMainFeature.textContent="Choose longest playlist";
     bdMainFeature.addEventListener("click",()=>{
       const row=bdDirectoryRows.filter(r=>Number.isFinite(r.duration)&&r.duration>0).slice().sort((a,b)=>b.duration-a.duration||a.playlist-b.playlist)[0];
-      if(!row)return;bdPlaylist.value=String(row.playlist);bdKnown.value=bdPlaylist.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();
+      if(!row)return;bdPlaylist.value=String(row.playlist);paintBDPlaylists();bdChapter.value="1";bdAngle.value="1";showBDInfo();
     });
     const bdClock=value=>{const n=Math.floor(value);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":");};
     const showBDInfo=()=>{
@@ -4572,10 +4576,18 @@
       bdSummary.textContent=row?(ru?"Длительность: ":"Duration: ")+bdClock(row.duration)+" · "+(ru?"Отметки глав: ":"Chapter marks: ")+(row.chapterCount??row.chapters.length)+" · "+(ru?"Фрагменты: ":"Clips: ")+row.clips+" · "+(ru?"Ракурсы: ":"Angles: ")+row.angles:"";
     };
     const bdKnown=document.createElement("select");bdKnown.hidden=true;bdKnown.setAttribute("aria-label","Available Blu-ray playlists");
+    function paintBDPlaylists(){
+      const rows=window.DKBlurayChapterBrowser?.playlists(bdDirectoryRows,bdAvailable,bdSearch.value,bdOrder.value,bdPlaylist.value)||[];
+      const all=window.DKBlurayChapterBrowser?.playlists(bdDirectoryRows,bdAvailable)||[];
+      const automatic=document.createElement("option");automatic.value="";automatic.textContent="Automatic";bdKnown.replaceChildren(automatic);
+      for(const row of rows){const o=document.createElement("option");o.value=String(row.playlist);o.textContent=String(row.playlist).padStart(5,"0")+(row.duration===null?"":" · "+bdClock(row.duration))+(row.chapterCount===null?"":" · "+row.chapterCount+" ch.");bdKnown.append(o);}
+      bdKnown.value=bdPlaylist.value;bdKnown.hidden=!all.length;bdSearch.hidden=bdOrder.hidden=bdCount.hidden=!all.length;bdCount.textContent=rows.length+" of "+all.length+" playlists";
+    }
+    bdSearch.addEventListener("input",paintBDPlaylists);bdOrder.addEventListener("change",paintBDPlaylists);
     bdKnown.addEventListener("change",()=>{bdPlaylist.value=bdKnown.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();});
-    bdPlaylist.addEventListener("input",()=>{bdKnown.value=bdPlaylist.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();});
+    bdPlaylist.addEventListener("input",()=>{paintBDPlaylists();bdChapter.value="1";bdAngle.value="1";showBDInfo();});
     bdChapter.addEventListener("change",showBDInfo);bdAngle.addEventListener("change",showBDInfo);
-    section.append(bdLabel,bdPlaylist,bdKnown,bdMainFeature,bdChapterLabel,bdChapter,bdChapterList,bdAngleLabel,bdAngle,bdSummary,bdOpen,bdIso,bdDrive,bdChange);
+    section.append(bdLabel,bdPlaylist,bdSearch,bdOrder,bdCount,bdKnown,bdMainFeature,bdChapterLabel,bdChapter,bdChapterList,bdAngleLabel,bdAngle,bdSummary,bdOpen,bdIso,bdDrive,bdChange);
     const openBluray=async(kind)=>{
       if(choosing)return;
       const value=bdPlaylist.value.trim(),playlist=value===""?-1:Number(value);
@@ -4685,12 +4697,9 @@
       bdPlaylist.value=file?.bluray&&Number.isInteger(file.blurayPlaylist)&&file.blurayPlaylist>=0?String(file.blurayPlaylist):"";
       bdChapter.value=file?.bluray?String(file.dvdChapter||1):"1";
       bdAngle.value=file?.bluray?String(file.dvdAngle||1):"1";
-      const available=file?.blurayPlaylists||[];bdKnown.hidden=!file?.bluray||!available.length;bdKnown.replaceChildren();
-      const automatic=document.createElement("option");automatic.value="";automatic.textContent=window.DKLocale?.get()==="ru"?"Автоматически":"Automatic";bdKnown.append(automatic);
-      for(const number of available){const option=document.createElement("option");option.value=String(number);option.textContent=String(number).padStart(5,"0");bdKnown.append(option);}
-      bdKnown.value=bdPlaylist.value;bdDirectoryRows=[];showBDInfo();
+      bdAvailable=file?.bluray&&Array.isArray(file.blurayPlaylists)?file.blurayPlaylists:[];bdDirectoryRows=[];bdSearch.value="";bdOrder.value="number";paintBDPlaylists();showBDInfo();
       const directoryRevision=++bdDirectoryRevision;
-      if(file?.bluray&&window.DKCodecBridge.blurayDirectory){const token=file.dvdToken;void window.DKCodecBridge.blurayDirectory(token).then(rows=>{if(directoryRevision!==bdDirectoryRevision||!dvdDialog.open||current()?.file?.dvdToken!==token||!Array.isArray(rows)||!rows.length)return;bdDirectoryRows=rows;bdKnown.hidden=false;const ru=window.DKLocale?.get()==="ru";const parsed=new Set(rows.map(x=>x.playlist));bdKnown.replaceChildren(automatic);for(const row of rows){const o=document.createElement("option");o.value=String(row.playlist);o.textContent=String(row.playlist).padStart(5,"0")+" · "+bdClock(row.duration)+" · "+(row.chapterCount??row.chapters.length)+(ru?" гл.":" ch.");bdKnown.append(o);}for(const n of available){if(parsed.has(n))continue;const o=document.createElement("option");o.value=String(n);o.textContent=String(n).padStart(5,"0");bdKnown.append(o);}bdKnown.value=bdPlaylist.value;showBDInfo();}).catch(()=>{});}
+      if(file?.bluray&&window.DKCodecBridge.blurayDirectory){const token=file.dvdToken;void window.DKCodecBridge.blurayDirectory(token).then(rows=>{if(directoryRevision!==bdDirectoryRevision||!dvdDialog.open||current()?.file?.dvdToken!==token||!Array.isArray(rows)||!rows.length)return;bdDirectoryRows=rows;paintBDPlaylists();showBDInfo();}).catch(()=>{});}
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);
       updateDiscFields(file?.dvdChapter||1,file?.dvdAngle||1);

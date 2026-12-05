@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.218.0  
+**Current version:** 1.219.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -151,3 +151,8 @@ Approved purple three-pane logo replaces the old four-pane vector master and Win
 ### 1.218.0 · Radio poster cards and list-first navigation
 
 Radio migrates to Channel List by default, with only List and Cards choices; Live TV keeps its grid guide and separate preference. Radio cards have a uniform 2:3 artwork face, contained station logos, top-left favourites and a tap-to-listen surface, with right-click, long-press, keyboard and overflow access to Schedule and Station Wiki. Recently Played artwork is contained in fixed-size cards. Purple replaces residual gold highlights in the shared seek bar, viewing progress, favourites and tuned indicators. Windows tile colour is migrated once to the approved royal purple without changing other tile geometry or colours. Runtime visual and touch acceptance remain required.
+
+
+### 1.219.0 · Home-style shelf arrows and VLC Blu-ray playlist browser
+
+1.219.0: Continue Watching and Up Next shelf arrows match Home's 52px charcoal translucent controls, with centered SVG chevrons and zoom-corrected vertical alignment. Home controls and card layouts are unchanged; whole-card scrolling is preserved. VLC parity increment: Blu-ray playlist search by ID or duration, sort by number/longest/most chapters, keep unparsed IDs without invented times, retain selection and explicit play action. Interactive authored Blu-ray menus remain incomplete. Source syntax and isolated playlist/scroll fixtures passed; installed rendering, disc playback and touch verification pending.

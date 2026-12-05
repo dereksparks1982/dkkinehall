@@ -2158,7 +2158,8 @@ function shelfArrowTarget(scroll,max,starts,direction){
 function attachShelfArrows(list){
  const wrap=create("div","dk-shelf-scroll-wrap");list.before(wrap);wrap.append(list);
  const arrows=[-1,1].map(direction=>{
-  const b=create("button","dk-shelf-scroll-arrow "+(direction<0?"dk-shelf-scroll-left":"dk-shelf-scroll-right"),direction<0?"‹":"›");
+  const b=create("button","dk-shelf-scroll-arrow "+(direction<0?"dk-shelf-scroll-left":"dk-shelf-scroll-right"));
+  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),chevron=document.createElementNS(ns,"path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");chevron.setAttribute("d",direction<0?"M15 5L8 12L15 19":"M9 5L16 12L9 19");chevron.setAttribute("fill","none");chevron.setAttribute("stroke","currentColor");chevron.setAttribute("stroke-width","2.8");chevron.setAttribute("stroke-linecap","round");chevron.setAttribute("stroke-linejoin","round");svg.append(chevron);b.append(svg);
   b.type="button";b.hidden=true;b.setAttribute("aria-controls",list.id);
   b.addEventListener("click",()=>{
    const scroll=list.scrollLeft,max=Math.max(0,list.scrollWidth-list.clientWidth);
@@ -2180,7 +2181,7 @@ function attachShelfArrows(list){
   const max=list.scrollWidth-list.clientWidth,scroll=list.scrollLeft;
   const shown=!!list.clientWidth&&!list.hidden&&!!card&&max>2&&!list.closest(".dk-library-list-view");
   const poster=card?.querySelector(".library-poster");
-  if(poster){const r=poster.getBoundingClientRect(),w=wrap.getBoundingClientRect();wrap.style.setProperty("--dk-shelf-arrow-top",(r.top-w.top+r.height/2)+"px");}
+  if(poster){const r=poster.getBoundingClientRect(),w=wrap.getBoundingClientRect();const scale=wrap.offsetWidth>0?w.width/wrap.offsetWidth:1;const top=(r.top-w.top+r.height/2)/(scale>0?scale:1);if(Number.isFinite(top))wrap.style.setProperty("--dk-shelf-arrow-top",top+"px");}
   arrows.forEach((b,i)=>{
    const label=i===0?say("Scroll left","Прокрутить влево"):say("Scroll right","Прокрутить вправо");
    b.title=label;b.setAttribute("aria-label",label);b.hidden=!shown||(i===0?scroll<=2:scroll>=max-2);

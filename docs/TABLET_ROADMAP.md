@@ -36,3 +36,6 @@ Owner addition: global transient notifications must never remain permanently on 
 ## Source batch status
 
 1.205.0–1.214.0 committed. T01–T06 and T07 orientation/Player long-press source changes present; P02/P03 initial Player and token foundations; final Blu-ray chapter browser is partial V02 work, not full authored menus. See [acceptance checklist](BATCH_1.205-1.214_ACCEPTANCE.md). Remaining cross-surface gesture, custom asset, HTML/CSS and native disc work stays open. No local update performed by these commits.
+
+
+1.219.0: Continue Watching and Up Next shelf arrows match Home's 52px charcoal translucent controls, with centered SVG chevrons and zoom-corrected vertical alignment. Home controls and card layouts are unchanged; whole-card scrolling is preserved. VLC parity increment: Blu-ray playlist search by ID or duration, sort by number/longest/most chapters, keep unparsed IDs without invented times, retain selection and explicit play action. Interactive authored Blu-ray menus remain incomplete. Source syntax and isolated playlist/scroll fixtures passed; installed rendering, disc playback and touch verification pending.

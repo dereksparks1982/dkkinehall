@@ -681,10 +681,10 @@ html.dk-standalone body:has(.library-shell) .dk-settings-category-nav>.btn{
 
 /* Navigation hints on the two landscape history shelves only. */
 .dk-shelf-scroll-wrap{position:relative;min-width:0;width:100%}
-html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{position:absolute;top:var(--dk-shelf-arrow-top,65px);transform:translateY(-50%);z-index:5;display:grid;place-items:center;width:26px;min-width:26px;max-width:26px;height:38px;min-height:38px;padding:0!important;border:1px solid #b8d4ff!important;border-radius:8px!important;background:#092f83ed!important;background-image:none!important;color:#fff!important;font:700 28px/1 sans-serif!important;box-shadow:0 2px 6px #0008;cursor:pointer}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{position:absolute;top:var(--dk-shelf-arrow-top,65px);transform:translateY(-50%);z-index:5;display:grid;place-items:center;width:26px;min-width:26px;max-width:26px;height:38px;min-height:38px;padding:0!important;border:1px solid #b8d4ff!important;border-radius:8px!important;background:#151515c9!important;background-image:none!important;color:#fff!important;font:400 28px/1 sans-serif!important;box-shadow:none;cursor:pointer}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:-12px}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:-12px}
-html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:hover,html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:focus-visible{background:#233f65!important;outline:2px solid white;outline-offset:1px}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:hover,html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:focus-visible{background:#353535e8!important;outline:2px solid white;outline-offset:1px}
 html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow[hidden]{display:none!important}
 
 
@@ -2001,7 +2001,11 @@ html.dk-standalone body .library-card>.dk-favorite-star[aria-pressed="true"]{col
 /* Artwork dialog only; no dashboard or library card styling. */
 .dk-art-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}.dk-art-comparison-panel{min-width:0;border:1px solid #777;padding:10px}.dk-art-comparison-panel h3{margin:0 0 8px}.dk-art-comparison-panel .dk-art-preview{max-height:32vh}.dk-art-comparison-panel .helper{overflow-wrap:anywhere}.dk-art-dropzone{border:1px dashed #888;padding:10px;margin:10px 0}.dk-art-dropzone p{margin:0 0 8px}.dk-art-drop-active{outline:2px solid #a855f7;outline-offset:-2px}.dk-online-art-grid[data-aspect=wide]{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}@media(max-width:520px){.dk-art-comparison{grid-template-columns:1fr}}
 
-/* Large, always-visible history shelf arrows. Keep card geometry intact. */
-html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{width:64px!important;min-width:64px!important;max-width:64px!important;height:64px!important;min-height:64px!important;font-size:48px!important;border-radius:3px!important;touch-action:manipulation}
-html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:0}
-html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:0}
+/* Match the approved Home preview arrows, without altering Home itself. */
+html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow{box-sizing:border-box!important;display:grid;place-items:center!important;width:52px!important;min-width:52px!important;max-width:52px!important;height:52px!important;min-height:52px!important;max-height:52px!important;padding:0!important;margin:0!important;border:1px solid #ffffff40!important;border-radius:2px!important;background:#151515c9!important;background-image:none!important;color:#fff!important;box-shadow:none!important;text-shadow:none!important;line-height:1!important;touch-action:manipulation}
+html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow svg{display:block!important;width:28px!important;height:28px!important;flex:none;pointer-events:none;margin:0!important;padding:0!important}
+html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:hover{background:#353535e8!important;border-color:#fff!important}
+html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow:focus-visible{outline:2px solid white!important;outline-offset:-2px!important}
+html.dk-standalone body .dk-shelf-scroll-wrap button.dk-shelf-scroll-arrow[hidden]{display:none!important}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-left{left:3px}
+html.dk-standalone .dk-shelf-scroll-wrap button.dk-shelf-scroll-right{right:3px}

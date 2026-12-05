@@ -1,3 +1,7 @@
+# DK Media Window 1.219.0 — Home-style arrows and VLC playlist browser
+
+1.219.0: Continue Watching and Up Next shelf arrows match Home's 52px charcoal translucent controls, with centered SVG chevrons and zoom-corrected vertical alignment. Home controls and card layouts are unchanged; whole-card scrolling is preserved. VLC parity increment: Blu-ray playlist search by ID or duration, sort by number/longest/most chapters, keep unparsed IDs without invented times, retain selection and explicit play action. Interactive authored Blu-ray menus remain incomplete. Source syntax and isolated playlist/scroll fixtures passed; installed rendering, disc playback and touch verification pending.
+
 # DK Media Window 1.214.0 — Blu-ray authored chapter browsing and batch acceptance
 
 Add chapter selection list using reliable native counts or unambiguous zero-origin authored marks; show times only when mapping is reliable. Choose longest playlist shortcut, explicitly not main-feature identification. Original decoder, source grants and chapter/angle validation unchanged. Full interactive Blu-ray menus remain incomplete. Add cumulative installed acceptance checklist for ten source builds. JS syntax and chapter model fixtures checked; physical discs, packaging and Surface interaction pending. No local update.

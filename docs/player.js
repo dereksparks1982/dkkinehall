@@ -8864,8 +8864,8 @@
   });
   // Player-only keyboard preferences. Keep the original handler as the
   // default behavior, replacing only bindings explicitly edited by the owner.
-  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:"",subtitleEarlier:"",subtitleLater:"",subtitleReset:"",audioEarlier:"",audioLater:"",audioReset:"",loopA:"",loopB:"",loopClear:"",speedUp:"",speedDown:"",speedReset:"",jumpShortBack:"",jumpShortForward:"",jumpMediumBack:"",jumpMediumForward:"",jumpLongBack:"",jumpLongForward:""});
-  const hotkeyKey="dk-kinehall.hotkeys.player.v1";
+  const hotkeyDefaults=Object.freeze({play:"Space",playAlternate:"K",mute:"M",back:"ArrowLeft",forward:"ArrowRight",volumeUp:"ArrowUp",volumeDown:"ArrowDown",fullscreen:"F",theater:"T",snapshot:"Shift+S",jump:"Ctrl+T",frameBack:"Shift+ArrowLeft",frameForward:"Shift+ArrowRight",stop:"",previous:"",next:"",subtitles:"",pip:"",repeat:"",shuffle:"",subtitleEarlier:"",subtitleLater:"",subtitleReset:"",audioEarlier:"",audioLater:"",audioReset:"",loopA:"",loopB:"",loopClear:"",speedUp:"",speedDown:"",speedReset:"",jumpShortBack:"",jumpShortForward:"",jumpMediumBack:"",jumpMediumForward:"",jumpLongBack:"",jumpLongForward:"",favourite:"",tvGuide:""});
+  const hotkeyKey=window.DKProfile?.key("dk-kinehall.hotkeys.player.v1")||"dk-kinehall.hotkeys.player.v1";
   const allowedHotkey=value=>typeof value==="string"&&(value===""||/^(?:(?:Ctrl\+Shift|Ctrl|Shift)\+)?(?:[A-Z0-9]|Space|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|F[2-9]|F10|F12)$/.test(value)&&!["Ctrl+A","Ctrl+C","Ctrl+V","Ctrl+X","Ctrl+Z","Ctrl+Y","Ctrl+R","Ctrl+W","Ctrl+Q","Ctrl+N","Ctrl+P","Ctrl+F","Ctrl+L","Ctrl+S","Ctrl+O","Ctrl+Shift+I","Ctrl+Shift+J","Ctrl+Shift+R"].includes(value));
   function keyCombination(event){
     if(event.altKey||event.metaKey||event.isComposing)return null;
@@ -8893,7 +8893,7 @@
     volumeUp:["Increase volume","Увеличить громкость"],volumeDown:["Decrease volume","Уменьшить громкость"],fullscreen:["Fullscreen","Полноэкранный режим"],
     theater:["Theatre Mode","Режим кинотеатра"],snapshot:["Take video snapshot","Снимок видео"],jump:["Jump to Time","Переход ко времени"],
     frameBack:["Previous frame","Предыдущий кадр"],frameForward:["Next frame","Следующий кадр"],stop:["Stop","Остановить"],previous:["Previous","Предыдущий"],next:["Next","Следующий"],
-    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"],subtitleEarlier:["Subtitles earlier"],subtitleLater:["Subtitles later"],subtitleReset:["Reset subtitle delay"],audioEarlier:["Audio earlier"],audioLater:["Audio later"],audioReset:["Reset audio delay"],loopA:["Set loop start (A)"],loopB:["Set loop end (B)"],loopClear:["Clear A–B loop"],speedUp:["Increase playback speed"],speedDown:["Decrease playback speed"],speedReset:["Reset playback speed"],jumpShortBack:["Short jump backward"],jumpShortForward:["Short jump forward"],jumpMediumBack:["Medium jump backward"],jumpMediumForward:["Medium jump forward"],jumpLongBack:["Long jump backward"],jumpLongForward:["Long jump forward"]
+    subtitles:["Toggle subtitles","Переключить субтитры"],pip:["Picture in picture","Картинка в картинке"],repeat:["Repeat","Повтор"],shuffle:["Shuffle","Случайный порядок"],subtitleEarlier:["Subtitles earlier"],subtitleLater:["Subtitles later"],subtitleReset:["Reset subtitle delay"],audioEarlier:["Audio earlier"],audioLater:["Audio later"],audioReset:["Reset audio delay"],loopA:["Set loop start (A)"],loopB:["Set loop end (B)"],loopClear:["Clear A–B loop"],speedUp:["Increase playback speed"],speedDown:["Decrease playback speed"],speedReset:["Reset playback speed"],jumpShortBack:["Short jump backward"],jumpShortForward:["Short jump forward"],jumpMediumBack:["Medium jump backward"],jumpMediumForward:["Medium jump forward"],jumpLongBack:["Long jump backward"],jumpLongForward:["Long jump forward"],favourite:["Toggle current favourite"],tvGuide:["Find tuned TV channel in Guide"]
   };
   const shortcutLabel=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
   function applyHotkey(event){
@@ -8933,6 +8933,8 @@
           case "previous":click("previous");break;
           case "next":click("next");break;
           case "subtitles":click("subtitleToggle");break;
+          case "favourite":click("dkNowFavourite");break;
+          case "tvGuide":if(current()?.liveChannel&&!isLiveRadio(current()))void openTunedGuide();break;
           case "pip":click("pip");break;
           case "subtitleEarlier":click("subtitleDelayEarlier");break;
           case "subtitleLater":click("subtitleDelayLater");break;
@@ -10228,13 +10230,13 @@
   // Versioned, declarative playback scripts: never eval imported content.
   const parsePlaybackScript=(source)=>{
     if(typeof source!=="string"||source.length>4096)throw new Error("0");
-    const commands=[],aliases={volume:"volume","громкость":"volume",speed:"speed","скорость":"speed",wait:"wait","ждать":"wait",seek:"seek","переход":"seek",play:"play","воспроизвести":"play",pause:"pause","пауза":"pause"};
+    const commands=[],aliases={volume:"volume","громкость":"volume",speed:"speed","скорость":"speed",wait:"wait","ждать":"wait",seek:"seek","переход":"seek",play:"play","воспроизвести":"play",pause:"pause","пауза":"pause",mute:"mute",unmute:"unmute","volume-up":"volume-up","volume-down":"volume-down"};
     let waitTotal=0;
     for(const [index,raw] of source.replace(/^\uFEFF/,"").split(/\r?\n/).entries()){
       const line=raw.trim();if(!line||line.startsWith("#"))continue;
       const parts=line.toLowerCase().split(/\s+/),op=Object.hasOwn(aliases,parts[0])?aliases[parts[0]]:null;
       const n=parts.length===2&&/^\d+(?:\.\d+)?$/.test(parts[1])?Number(parts[1]):NaN;
-      const valid=op==="play"||op==="pause"?parts.length===1:op==="volume"?Number.isInteger(n)&&n>=0&&n<=200:op==="speed"?[.5,.75,1,1.25,1.5,2].includes(n):op==="wait"?n>=.1&&n<=30:op==="seek"?Number.isFinite(n)&&n>=0&&n<=864000:false;
+      const valid=["play","pause","mute","unmute"].includes(op)?parts.length===1:op==="volume"?Number.isInteger(n)&&n>=0&&n<=200:op==="volume-up"||op==="volume-down"?Number.isInteger(n)&&n>=1&&n<=200:op==="speed"?[.25,.5,.75,.9,1,1.1,1.25,1.5,1.75,2,2.5,3].includes(n):op==="wait"?n>=.1&&n<=30:op==="seek"?Number.isFinite(n)&&n>=0&&n<=864000:false;
       if(!valid||commands.length>=40)throw new Error(String(index+1));
       if(op==="wait"){waitTotal+=n;if(waitTotal>120)throw new Error(String(index+1));}
       if(commands.some(c=>c.op==="seek"))throw new Error(String(index+1));
@@ -10277,9 +10279,9 @@
     panel.setAttribute("aria-label",t("Playback script","Сценарий воспроизведения"));
     const form=document.createElement("form"),heading=document.createElement("strong"),help=document.createElement("p"),area=document.createElement("textarea"),feedback=document.createElement("p"),row=document.createElement("div"),profiles=document.createElement("select"),name=document.createElement("input"),picker=document.createElement("input");
     heading.textContent=t("Playback script","Сценарий воспроизведения");
-    help.className="helper";help.textContent=t("One command per line: volume 0–200, speed 0.5/0.75/1/1.25/1.5/2, play, pause, wait 0.1–30 seconds, seek seconds (last command only). # begins a comment. Maximum 40 commands and 120 seconds of waiting. Imported scripts never run automatically.","Одна команда на строку: громкость 0–200, скорость 0.5/0.75/1/1.25/1.5/2, воспроизвести, пауза, ждать 0.1–30 секунд, переход в секундах (только последняя команда). # начинает комментарий. Не более 40 команд и 120 секунд ожидания. Импортированные сценарии не запускаются автоматически.");
+    help.className="helper";help.textContent=t("One command per line: volume 0–200, volume-up / volume-down 1–200, mute, unmute, speed 0.25/0.5/0.75/0.9/1/1.1/1.25/1.5/1.75/2/2.5/3, play, pause, wait 0.1–30 seconds, seek seconds (last command only). # begins a comment. Maximum 40 commands and 120 seconds of waiting. Imported scripts never run automatically.","Одна команда на строку: громкость 0–200, скорость 0.5/0.75/1/1.25/1.5/2, воспроизвести, пауза, ждать 0.1–30 секунд, переход в секундах (только последняя команда). # начинает комментарий. Не более 40 команд и 120 секунд ожидания. Импортированные сценарии не запускаются автоматически.");
     area.rows=8;area.maxLength=4096;area.spellcheck=false;area.style.width="100%";area.setAttribute("aria-label",heading.textContent);
-    const key="dk.playbackScript.v1."+(document.documentElement.lang==="ru"?"ru":"en"),profileKey="dk.playbackScript.profiles.v1";
+    const scoped=k=>window.DKProfile?.key(k)||k,key=scoped("dk.playbackScript.v1."+(document.documentElement.lang==="ru"?"ru":"en")),profileKey=scoped("dk.playbackScript.profiles.v1");
     try{area.value=localStorage.getItem(key)||"";}catch(_){}
     if(!area.value)area.value=t("volume 100\nspeed 1\nplay","громкость 100\nскорость 1\nвоспроизвести");
     let saved=normalizeScriptProfiles(read(profileKey,[])),running=false,controller=null,closed=false,importEpoch=0;
@@ -10288,7 +10290,7 @@
     picker.type="file";picker.accept=".json,.txt,.dkscript";picker.hidden=true;
     feedback.className="helper";feedback.setAttribute("role","status");row.className="inline-buttons";
     const button=(label,type="button")=>{const b=document.createElement("button");b.type=type;b.className="btn";b.textContent=label;row.append(b);return b;};
-    const run=button(t("Run","Запустить"),"submit"),cancel=button(t("Stop script","Остановить сценарий")),save=button(t("Save script","Сохранить сценарий")),remove=button(t("Delete saved script","Удалить сохранённый сценарий")),importButton=button(t("Import script","Импорт сценария")),exportButton=button(t("Export script","Экспорт сценария")),close=button(t("Close","Закрыть"));
+    const check=button("Validate script"),run=button(t("Run","Запустить"),"submit"),cancel=button(t("Stop script","Остановить сценарий")),save=button(t("Save script","Сохранить сценарий")),remove=button(t("Delete saved script","Удалить сохранённый сценарий")),importButton=button(t("Import script","Импорт сценария")),exportButton=button(t("Export script","Экспорт сценария")),close=button(t("Close","Закрыть"));
     run.classList.add("primary");cancel.disabled=true;
     const refreshProfiles=selected=>{
       profiles.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=t("Saved scripts","Сохранённые сценарии");profiles.append(empty);
@@ -10299,7 +10301,8 @@
     refreshProfiles("");
     const valid=()=>!closed&&panel.isConnected&&current()===item&&item.playbackEpoch===epoch&&!state.stopped;
     const parse=()=>{try{return parsePlaybackScript(area.value);}catch(e){feedback.textContent=e.message==="0"?t("Enter a valid nonempty script.","Введите допустимый непустой сценарий."):t("Invalid command on line ","Недопустимая команда в строке ")+e.message;return null;}};
-    const updateBusy=value=>{running=value;for(const b of [run,save,profiles,name,area,importButton,exportButton])b.disabled=value;cancel.disabled=!value;remove.disabled=value||profiles.value==="";};
+    check.onclick=()=>{const commands=parse();if(!commands)return;const seek=commands.find(c=>c.op==="seek");if(!valid()||seek&&(!canJumpToTime()||seek.n>=playbackDuration())){feedback.textContent="The current media or requested seek is unavailable.";return;}feedback.textContent="Valid: "+commands.length+" commands, "+commands.filter(c=>c.op==="wait").reduce((n,c)=>n+c.n,0).toFixed(1)+" seconds of scripted waiting. Nothing executed.";};
+    const updateBusy=value=>{running=value;for(const b of [check,run,save,profiles,name,area,importButton,exportButton])b.disabled=value;cancel.disabled=!value;remove.disabled=value||profiles.value==="";};
     const persist=next=>{try{localStorage.setItem(profileKey,JSON.stringify(next));saved=next;return true;}catch(_){feedback.textContent=t("Unable to save.","Не удалось сохранить.");return false;}};
     profiles.addEventListener("change",()=>{if(running)return;remove.disabled=profiles.value==="";if(profiles.value==="")return;const p=saved[Number(profiles.value)];if(p){name.value=p.name;area.value=p.source;feedback.textContent="";}});
     save.addEventListener("click",()=>{
@@ -10339,7 +10342,8 @@
       }catch(_){feedback.textContent=t("Unable to export script.","Не удалось экспортировать сценарий.");}
     });
     cancel.addEventListener("click",()=>controller?.abort());
-    const dispose=()=>{closed=true;importEpoch++;controller?.abort();panel.remove();if(playbackScriptPanel===panel)playbackScriptPanel=null;revealControls();};
+    const dispose=()=>{closed=true;clearInterval(mediaGuard);importEpoch++;controller?.abort();panel.remove();if(playbackScriptPanel===panel)playbackScriptPanel=null;revealControls();};
+    const mediaGuard=setInterval(()=>{if(!panel.isConnected||!valid())dispose();},250);
     close.addEventListener("click",dispose);
     panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();if(running)controller?.abort();else dispose();}});
     const wait=(ms,signal)=>new Promise(resolve=>{
@@ -10360,6 +10364,8 @@
           if(!active())throw Error("cancel");
           feedback.textContent=t("Running command ","Выполнение команды ")+(i+1)+"/"+commands.length;
           if(c.op==="volume")setVolume(c.n);
+          else if(c.op==="volume-up"||c.op==="volume-down")setVolume(volumePercent+(c.op==="volume-up"?c.n:-c.n));
+          else if(c.op==="mute"||c.op==="unmute"){if(userMuted!==(c.op==="mute"))byId("mute").click();}
           else if(c.op==="speed"){const control=byId("rate");control.value=String(c.n);control.dispatchEvent(new Event("change",{bubbles:true}));}
           else if(c.op==="play"){if(media.paused)playCurrent();}
           else if(c.op==="pause"){if(!media.paused)media.pause();}

@@ -1,3 +1,7 @@
+# DK Media Window 1.233.0 — VLC automation and shortcuts
+
+VLC automation and hotkey parity increment: use the existing Player/Library shortcut editors and declarative playback-script panel. Add profile-scoped shortcut and script storage (legacy owner keys retained), seven optional Library navigation actions, Library search, individual reset and validated versioned import/export, optional Player favourite and tuned-guide hotkeys, mute/unmute and relative volume script commands, full existing 0.25–3× speed list, dry validation and stale-media editor cancellation. Existing default shortcuts remain unchanged; imports never auto-run. No arbitrary new global accelerators or native engine changes. No Home layout changes. Source syntax and isolated validation fixtures passed; installed acceptance pending.
+
 # DK Media Window 1.232.0 — Live TV Favourites
 
 Live TV Favourites: show a white outline / yellow filled star beside the tuned channel title in the full Player, and directly over the existing guide mini player. Remove the separate TV grid-guide Save action; retain channel card/list stars. Reuse the current profile's Saved Channels store and stable channel identity for IPTV, antenna, tuner and My TV, including antenna channel stepping. Cross-window storage changes refresh guide/card and tile favourite state. No Home layout or logo changes. Installed visual and playback acceptance pending.

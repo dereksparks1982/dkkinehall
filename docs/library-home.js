@@ -5489,9 +5489,9 @@ function connect(){
   $("addFirstFolder").addEventListener("click",()=>void chooseFolder());
   $("scanLibrary").addEventListener("click",()=>void scan(true));
   // Standalone library shortcuts are local to the library, not OS-global.
-  const libraryShortcutKey="dk-kinehall.hotkeys.library.v1";
-  const libraryShortcutDefaults={search:"Ctrl+Shift+F",movies:"Alt+1",tv:"Alt+2",player:"Alt+P",settings:"Alt+S",scan:"",folder:"",back:""};
-  const libraryShortcutNames={search:"Focus library search",movies:"Movies",tv:"TV shows",player:"Open Player",settings:"Open Settings",scan:"Scan library",folder:"Add folder",back:"Back to TV series"};
+  const libraryShortcutKey=window.DKProfile?.key("dk-kinehall.hotkeys.library.v1")||"dk-kinehall.hotkeys.library.v1";
+  const libraryShortcutDefaults={search:"Ctrl+Shift+F",movies:"Alt+1",tv:"Alt+2",player:"Alt+P",settings:"Alt+S",scan:"",folder:"",back:"",home:"",library:"",live:"",radio:"",favorites:"",collections:"",dvr:""};
+  const libraryShortcutNames={search:"Focus library search",movies:"Movies",tv:"TV shows",player:"Open Player",settings:"Open Settings",scan:"Scan library",folder:"Add folder",back:"Back to TV series",home:"Windows / Home",library:"Library",live:"Live TV",radio:"Radio TV",favorites:"Favourites",collections:"Collections",dvr:"DVR Centre"};
   const libraryCombo=e=>{
     if(e.metaKey||e.isComposing)return "";
     const key=e.key.length===1?e.key.toUpperCase():e.key;
@@ -5500,25 +5500,35 @@ function connect(){
     return (e.ctrlKey?"Ctrl+":"")+(e.altKey?"Alt+":"")+(e.shiftKey?"Shift+":"")+key;
   };
   const libraryValid=value=>typeof value==="string"&&(value===""||/^(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?(?:[A-Z0-9]|F(?:[2-9]|10|12))$/.test(value)&&(/^(Ctrl|Alt)\+/.test(value)||/^F/.test(value))&&!["Ctrl+A","Ctrl+C","Ctrl+V","Ctrl+X","Ctrl+Z","Ctrl+R","Ctrl+W","Ctrl+Q","Ctrl+N","Ctrl+P","Ctrl+F","Ctrl+L","Ctrl+S","Ctrl+O","Alt+F4","Ctrl+Shift+I","Ctrl+Shift+J","Ctrl+Shift+R"].includes(value));
+  function validateLibraryShortcuts(raw){
+    if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error("Invalid shortcut profile");
+    const next={...libraryShortcutDefaults};for(const [id,key] of Object.entries(raw)){if(!Object.hasOwn(next,id)||!libraryValid(key))throw Error("Invalid shortcut");next[id]=key;}
+    const used=Object.values(next).filter(Boolean);if(new Set(used).size!==used.length)throw Error("Duplicate shortcut");return next;
+  }
   let libraryShortcuts={...libraryShortcutDefaults};
-  try{const raw=JSON.parse(localStorage.getItem(libraryShortcutKey)||"{}");for(const id of Object.keys(libraryShortcuts))if(libraryValid(raw[id]))libraryShortcuts[id]=raw[id];const used=Object.values(libraryShortcuts).filter(Boolean);if(new Set(used).size!==used.length)libraryShortcuts={...libraryShortcutDefaults};}catch(_){}
+  try{libraryShortcuts=validateLibraryShortcuts(JSON.parse(localStorage.getItem(libraryShortcutKey)||"{}"));}catch(_){}
+  window.addEventListener("storage",e=>{if(e.key===libraryShortcutKey){try{libraryShortcuts=validateLibraryShortcuts(JSON.parse(e.newValue||"{}"));}catch(_){}}});
   if(nativeBridge?.internalPages)document.addEventListener("keydown",event=>{
     if(event.defaultPrevented||event.repeat||event.target?.matches?.("input,textarea,select,[contenteditable=true]")||event.target?.isContentEditable||document.querySelector("dialog[open]")||!$("libraryContextMenu").hidden)return;
     const combo=libraryCombo(event);if(!combo)return;
     const id=Object.keys(libraryShortcuts).find(k=>libraryShortcuts[k]===combo);if(!id)return;
-    const ids={movies:"tabMovies",tv:"tabTV",player:"showPlayer",settings:"librarySettings",scan:"scanLibrary",folder:"addLibraryFolder",back:"backToSeries"};
+    const ids={movies:"tabMovies",tv:"tabTV",player:"showPlayer",settings:"librarySettings",scan:"scanLibrary",folder:"addLibraryFolder",back:"backToSeries",home:"dkNavHome",library:"dkNavLibrary",live:"libraryLiveTV",radio:"libraryRadio",favorites:"dkNavWatch",collections:"dkNavCollections",dvr:"dkNavRecordings"};
     const searchId=cinema?.main.classList.contains("dk-live-active")?"dkLiveSearch":cinema?.main.classList.contains("dk-dvr-active")?"dkDvrSearch":"dkCinemaSearch";
     const target=$(id==="search"?searchId:ids[id]);if(!target||target.disabled||target.hidden||target.closest("[hidden]"))return;
     event.preventDefault();event.stopImmediatePropagation();if(id==="search"){target.focus();target.select();}else target.click();
   });
   function libraryShortcutPanel(){
     const section=create("section","player-settings-section dk-hotkey-settings"),title=create("strong",null,"Library hotkeys"),note=create("p","helper","Choose Assign and press a modified shortcut. Escape cancels."),feedback=create("p","helper");feedback.setAttribute("role","status");
-    section.append(title,note,feedback);const rows=new Map();let capture=null;
+    const search=create("input","select");search.type="search";search.placeholder="Search shortcut actions";search.setAttribute("aria-label",search.placeholder);section.append(title,note,search,feedback);const rows=new Map();let capture=null;
     const paint=()=>{for(const [id,row] of rows){row.value.textContent=libraryShortcuts[id]||"Unassigned";row.assign.textContent=capture===id?"Press keys…":"Assign";}};
     const save=next=>{const values=Object.values(next).filter(Boolean);if(values.some(v=>!libraryValid(v))||new Set(values).size!==values.length){feedback.textContent="Reserved or conflicting shortcut.";return;}try{localStorage.setItem(libraryShortcutKey,JSON.stringify(next));libraryShortcuts=next;capture=null;feedback.textContent="Saved.";paint();}catch(_){feedback.textContent="Could not save shortcuts.";}};
-    for(const [id,label] of Object.entries(libraryShortcutNames)){const row=create("div","dk-hotkey-row"),value=create("code"),assign=create("button","btn small","Assign"),clear=create("button","btn small","Clear");assign.type=clear.type="button";rows.set(id,{value,assign});row.append(create("span",null,label),value,assign,clear);section.append(row);
+    for(const [id,label] of Object.entries(libraryShortcutNames)){const row=create("div","dk-hotkey-row"),value=create("code"),assign=create("button","btn small","Assign"),clear=create("button","btn small","Clear");assign.type=clear.type="button";const resetOne=create("button","btn small","Reset");resetOne.type="button";resetOne.onclick=()=>save({...libraryShortcuts,[id]:libraryShortcutDefaults[id]});rows.set(id,{value,assign,row});row.append(create("span",null,label),value,assign,clear,resetOne);section.append(row);
       assign.onclick=()=>{capture=id;paint();assign.focus();};assign.onkeydown=e=>{if(capture!==id)return;e.preventDefault();e.stopImmediatePropagation();if(e.key==="Escape"){capture=null;paint();return;}if(["Control","Alt","Shift","Meta"].includes(e.key))return;const combo=libraryCombo(e);if(!combo){feedback.textContent="Choose a supported combination.";return;}save({...libraryShortcuts,[id]:combo});};assign.onblur=()=>{if(capture===id){capture=null;paint();}};clear.onclick=()=>save({...libraryShortcuts,[id]:""});}
-    const reset=create("button","btn small","Restore default library shortcuts");reset.type="button";reset.onclick=()=>save({...libraryShortcutDefaults});section.append(reset);paint();return section;
+    const reset=create("button","btn small","Restore default library shortcuts");reset.type="button";reset.onclick=()=>save({...libraryShortcutDefaults});const exportBtn=create("button","btn small","Export shortcuts"),importBtn=create("button","btn small","Import shortcuts"),picker=create("input");exportBtn.type=importBtn.type="button";picker.type="file";picker.accept=".json";picker.hidden=true;
+    search.oninput=()=>{const q=search.value.trim().toLowerCase();for(const [id,o] of rows)o.row.hidden=!!q&&!libraryShortcutNames[id].toLowerCase().includes(q)&&!String(libraryShortcuts[id]).toLowerCase().includes(q);};
+    exportBtn.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:"dk-kinehall-library-hotkeys",version:1,bindings:libraryShortcuts},null,2)],{type:"application/json"}));const a=create("a");a.href=url;a.download="DK-Media-Window-library-hotkeys.json";document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}};
+    importBtn.onclick=()=>{picker.value="";picker.click();};picker.onchange=async()=>{const file=picker.files?.[0];if(!file)return;try{if(file.size>16384)throw Error("Too large");const data=JSON.parse(await file.text());if(!section.isConnected)return;if(data.format!=="dk-kinehall-library-hotkeys"||data.version!==1)throw Error("Version");save(validateLibraryShortcuts(data.bindings));}catch(_){feedback.textContent="Invalid shortcut profile. No changes saved.";}};
+    section.append(reset,exportBtn,importBtn,picker);paint();return section;
   }
   // Standalone navigation only; leave the hosted library unchanged.
   if(nativeBridge?.internalPages){

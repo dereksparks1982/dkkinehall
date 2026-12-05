@@ -1,0 +1,13 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+const host=read("desktop/codec-host.cjs"),preload=read("desktop/codec-preload.cjs"),player=read("docs/player.js");
+const start=host.indexOf("function teletextPage("),end=host.indexOf("\nasync function subtitleVtt",start);
+const page=new Function(host.slice(start,end)+"\nreturn teletextPage")();
+assert.equal(page(),"subtitle");assert.equal(page("888"),"888");
+for(const v of ["999","099","888;bad",888,"*"])assert.throws(()=>page(v));
+assert(host.includes('"-txt_format","bitmap","-txt_page",active.liveTeletext.page'));
+assert(host.includes("network&&track.codec===\"dvb_teletext\""));
+assert(preload.includes("teletextPage:typeof styledOptions.teletextPage"));
+assert(player.includes("isLiveTeletext(item,selectedTrack)"));
+console.log("PASS native teletext page validation and source wiring");

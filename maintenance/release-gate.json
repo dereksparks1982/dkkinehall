@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "VLC external subtitle extension registry and manual load compatibility; installed acceptance pending.",
+  "reason": "Restore pure white queue cards across all themes and states; installed acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.252.0",
+  "development_version": "1.253.0",
   "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

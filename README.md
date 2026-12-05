@@ -311,3 +311,7 @@ Support finite sequential TTML body/div paragraph blocks in the original plain-t
 ### 1.252.0 · VLC external subtitle loading parity
 
 Use the subtitle converter's single supported-extension registry for the Player file chooser and manual file validation. Restore manual access to PJS, AQTitle, MPSub, RealText, JACOSub, VPlayer, UTF, WebVTT and recognised legacy TXT content already supported by the converter. Reject files above the existing 8 MiB text limit before reading. Original ASS/SSA native styling, encoding, frame-rate settings and sidecar behaviour remain unchanged. Add regression fixtures for registry and chooser integration. Installed acceptance pending.
+
+### 1.253.0 · Permanent white Up Next cards
+
+Restore pure white (#FFFFFF) on both the queued-item row and its playback button, including the current item and hover/keyboard/pressed states. Exclude queue controls from generic Metro menu button styling; enforce the card surface in the existing priority semantic-controls layer. Retain the red current-item outline, dark readable text, bare dark unsaved and gold saved favourite stars, red remove glyph, drag/drop indicators, artwork and card geometry. Add browser computed-style regression fixture. Includes prior 1.251.0 and 1.252.0 VLC subtitle increments; no new VLC feature or playback changes in this visual repair. Installed acceptance pending.

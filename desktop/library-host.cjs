@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.246.0";
+const VERSION="1.247.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6924,14 +6924,16 @@ function install(originalWindow,originalPlayer){
     if(action==="resume"){
       const checked=await native.checkVideo(String(row?.id||""),String(row?.path||""));p.target=checked.target;p.position=Math.max(0,Math.min(86400,Number(row?.position)||0));
     }else{
+      if(worldRadioId(row?.id)){if(!worldRadioMap.has(row.id))await worldRadioDirectory();const station=worldRadioMap.get(row.id);if(!station)throw Error("Station no longer in directory");await streamTarget(station.url);const detected=await preflightLiveStream(station.url,null);p.grant=await grantExplicitLiveStream(station.url,null,detected);p.worldRadio=true;}else{
       const channel=virtualTV.channels.find(c=>c.id===row?.id&&c.kind==="radio");if(!channel)throw Error("Unknown radio station");
       const station=await virtualTV.tuningRow(channel);if(!station.count||station.offAir)throw Error("Radio station off air");
       const grantToken=randomBytes(24).toString("hex");networkGrants.set(grantToken,{virtual:station.url,virtualId:station.id,clients:new Set()});p.grant={token:grantToken,src:"http://127.0.0.1:"+port+"/media/"+grantToken};
+      }
     }
     if(activePage!=="library"){if(p.grant)dropTVGrant(p.grant.token);throw Error("Tile preview cancelled");}
     for(const [old,x] of metroTileGrants)if(x.kind===action)closeMetroTile(old);
     p.timer=setTimeout(()=>closeMetroTile(token),action==="radio"?10*60*1000:6*60*60*1000);p.timer.unref?.();metroTileGrants.set(token,p);
-    return {token,src:p.radio?p.grant.src+".webm":"http://127.0.0.1:"+port+"/metro-tile/"+token,offset:p.position||0};
+    return {token,src:p.radio&&!p.worldRadio?p.grant.src+".webm":"http://127.0.0.1:"+port+"/metro-tile/"+token,offset:p.position||0};
   });
   ipcMain.handle("dk-live-tv:metro-preview",async(event,action,row)=>{
     if(!allowed(event))throw Error("Preview request rejected");
@@ -7925,7 +7927,7 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event))throw Error("Native deletion rejected");
     return native.deleteVideo(id,filePath,{dialog,shell,window:home,trashOnly:trashOnly===true});
   });
-  ipcMain.handle("dk-library:show-tuned-guide",(event,token)=>{
+  ipcMain.handle("dk-library:show-tuned-guide",(event,token,preserveRadio=false)=>{
     if(!onlyPlayer(event)||typeof token!=="string"||!home||home.isDestroyed())return false;
     const entry=networkGrants.get(token);
     const target=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);
@@ -7934,7 +7936,7 @@ function install(originalWindow,originalPlayer){
     if(home.isFullScreen())home.setFullScreen(false);
     libraryView={...libraryView,homePage:null,series:null,season:null,collectionBrowseId:null,live:!radio,radio,dvr:false,scroll:0,mainScroll:0,homeScroll:0};
     const result=showPage("library");
-    if(result)home.webContents.send("dk-library:open-tuned-guide",{kind:target.kind,value:target.value,name:target.name||"",radio});
+    if(result)home.webContents.send("dk-library:open-tuned-guide",{kind:target.kind,value:target.value,name:target.name||"",radio,preserveRadio:radio&&preserveRadio===true});
     return result;
   });
   ipcMain.handle("dk-library:show-home",(event,category)=>{
@@ -7942,6 +7944,7 @@ function install(originalWindow,originalPlayer){
     // A request from the video player may focus the existing library.
     if(!onlyPlayer(event)&&!allowed(event))return false;
     if(home.isFullScreen())home.setFullScreen(false);
+    if(category==="radio"){libraryView={...libraryView,homePage:null,series:null,season:null,collectionBrowseId:null,live:false,radio:true,dvr:false};const result=showPage("library");if(result)home.webContents.send("dk-library:open-tuned-guide",{radio:true,preserveRadio:true});return result;}
     if(category==="start"||category==="home"){
       libraryView={...libraryView,homePage:category,series:null,season:null,collectionBrowseId:null,live:false,radio:false,dvr:false,scroll:0,mainScroll:0,homeScroll:0};
       const result=showPage("library");home.webContents.send("dk-library:restore-navigation",libraryView);return result;

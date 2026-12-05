@@ -4872,7 +4872,7 @@ function setupCinema(){
   b.replaceChildren(svg,create("span","dk-cinema-nav-label",say(en,ru)));return b;
  }
  nav.append(navButton("dkNavHome","▦","Windows","Windows",()=>navigateCinema("start")),navButton("dkNavLibrary","⌂","Library","Library",()=>navigateCinema("home")));
- for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"],["libraryRadio","♫","Radio TV","Radio TV"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
+ for(const [id,icon,en,ru] of [["tabMovies","▣","Movies","Фильмы"],["tabTV","▤","TV Shows","Сериалы"],["libraryLiveTV","▦","Live TV","Прямой эфир"],["libraryRadio","♫","Radio","Radio"]]){const b=adopt($(id),icon,en,ru);if(b)nav.append(b);}
  nav.append(navButton("dkNavWatch","☆","Favourites","Список просмотра",()=>navigateCinema("watch")),navButton("dkNavCollections","▥","Collections","Коллекции",()=>navigateCinema("collections")),
   navButton("dkNavRecordings","▣","DVR Centre","DVR Centre",()=>{
    homePage=null;
@@ -5091,7 +5091,7 @@ async function metroMedia(id,exclude=[],previous){
 }
 async function resolveMetroMedia(id,exclude=[],previous){
  if(id==="showPlayer"){try{const p=await nativeBridge?.metroNowPlaying?.();if(!p?.name)return null;let blob=null;const dataBlob=src=>{const m=/^data:(image\/(?:jpeg|png|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(src||"");return m&&src.length<400000?new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]}):null;};blob=dataBlob(p.radio?p.art:p.frame)||dataBlob(p.art);const row=p.id&&catalogueItem(p.id);if(!blob&&row){for(const k of [backdropKey(row,row.kind==="tv"?"series":"item"),artId(row,row.kind==="tv"),row.id]){try{const a=await store.artwork(k);if(a?.blob){blob=a.blob;break;}}catch(_){}}}return {key:"player:"+p.key,selection:{name:p.name,radio:p.radio,music:p.music||null,player:true,local:row||null},blob};}catch(_){return null;}}
- if(id==="libraryRadio")return await window.DKLiveTV?.metroRadioTile(previous);
+ if(id==="libraryRadio")return await window.DKLiveTV?.metroRadioTile(previous,exclude);
  if(!metroPools||metroPoolSource!==all||Date.now()-metroPoolTime>60000){
   const rows=all.filter(r=>cinemaEligible(r)&&!r.missing&&!r.unavailable&&!r.userHidden);
   const movies=rows.filter(r=>r.kind==="movie"),tv=uniqueSeries(rows.filter(r=>r.kind==="tv"));
@@ -5167,7 +5167,7 @@ function syncCinema(){
  $("libraryUpNextSection").hidden=!home||live;
  if(home&&!live)applyHomeShelfFolds();
  if(!home||live){if(featureTimer||externalBusy||externalShowing)clearFeature();}
- n.heading.textContent=studioOpen?"DVR Centre":recordings?say("DVR Centre","DVR Centre"):live?(window.DKLiveTV?.isRadio?.()?"Radio TV":say("Live TV","Прямой эфир")):home?"Library":watch?say("Favourites","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
+ n.heading.textContent=studioOpen?"DVR Centre":recordings?say("DVR Centre","DVR Centre"):live?(window.DKLiveTV?.isRadio?.()?"Radio":say("Live TV","Прямой эфир")):home?"Library":watch?say("Favourites","Список просмотра"):collections?say("Collections","Коллекции"):mode==="tv"?say("TV Shows","Сериалы"):collectionFilter.kind==="collection"?say("Collections","Коллекции"):say("Movies","Фильмы");
  // Count available library titles, not individual TV episodes. Preserve
  // source records and use the existing series grouping; never mutate data.
  n.titleCount.hidden=home||watch||collections||live||studioOpen;
@@ -5490,7 +5490,7 @@ function connect(){
   // Standalone library shortcuts are local to the library, not OS-global.
   const libraryShortcutKey=window.DKProfile?.key("dk-kinehall.hotkeys.library.v1")||"dk-kinehall.hotkeys.library.v1";
   const libraryShortcutDefaults={search:"Ctrl+Shift+F",movies:"Alt+1",tv:"Alt+2",player:"Alt+P",settings:"Alt+S",scan:"",folder:"",back:"",home:"",library:"",live:"",radio:"",favorites:"",collections:"",dvr:""};
-  const libraryShortcutNames={search:"Focus library search",movies:"Movies",tv:"TV shows",player:"Open Player",settings:"Open Settings",scan:"Scan library",folder:"Add folder",back:"Back to TV series",home:"Windows / Home",library:"Library",live:"Live TV",radio:"Radio TV",favorites:"Favourites",collections:"Collections",dvr:"DVR Centre"};
+  const libraryShortcutNames={search:"Focus library search",movies:"Movies",tv:"TV shows",player:"Open Player",settings:"Open Settings",scan:"Scan library",folder:"Add folder",back:"Back to TV series",home:"Windows / Home",library:"Library",live:"Live TV",radio:"Radio",favorites:"Favourites",collections:"Collections",dvr:"DVR Centre"};
   const libraryCombo=e=>{
     if(e.metaKey||e.isComposing)return "";
     const key=e.key.length===1?e.key.toUpperCase():e.key;
@@ -5615,7 +5615,7 @@ function connect(){
     tv.setAttribute("aria-controls","liveTvPanel");
     $("tabTV").after(tv);
     tv.addEventListener("click",()=>{homePage=null;window.DKLiveTV?.open("tv");if(cinema)syncCinema();recordNavigation();});
-    const radio=create("button","btn primary","Radio TV");radio.type="button";radio.id="libraryRadio";radio.setAttribute("role","tab");radio.setAttribute("aria-selected","false");radio.setAttribute("aria-controls","liveTvPanel");tv.after(radio);
+    const radio=create("button","btn primary","Radio");radio.type="button";radio.id="libraryRadio";radio.setAttribute("role","tab");radio.setAttribute("aria-selected","false");radio.setAttribute("aria-controls","liveTvPanel");tv.after(radio);
     radio.addEventListener("click",()=>{homePage=null;window.DKLiveTV?.open("radio");if(cinema)syncCinema();recordNavigation();});
     window.DKLocale?.apply();
   }

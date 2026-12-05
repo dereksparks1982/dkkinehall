@@ -9,7 +9,7 @@
  const sizes={small:[1,1],medium:[2,2],wide:[4,2],large:[4,4]};
  const catalog=[
  ["dkNavLibrary","Library","⌂","#315c91","wide"],["tabMovies","Movies","▣","#ad2449","large"],["tabTV","TV Shows","▤","#6942ad","wide"],
- ["libraryLiveTV","Live TV","▦","#006eaa","medium"],["libraryRadio","Radio TV","♫","#a64c19","medium"],["dkNavWatch","Favourites","☆","#a92267","medium"],
+ ["libraryLiveTV","Live TV","▦","#006eaa","medium"],["libraryRadio","Radio","♫","#a64c19","medium"],["dkNavWatch","Favourites","☆","#a92267","medium"],
  ["dkNavCollections","Collections","▥","#087c79","medium"],["dkNavRecordings","DVR Centre","▣","#236bba","wide"],["showPlayer","Player","▶","#287c35","medium"],
  ["dkNavStudio","Video Editing","▰","#354e70","medium"],["dkNavAddons","Add-ons","◇","#067b85","medium"],["dkNavSkins","Skins","◈","#9b4e21","medium"],
  ["librarySettings","Settings","⚙","#506379","medium"],["dkSidebarServer","Server","●","#297543","medium"],["discover","Discover","✦","#7651a8","wide"],["resume","Continue Watching","▷","#2e659c","wide"],["next","Up Next","»","#236b76","medium"]

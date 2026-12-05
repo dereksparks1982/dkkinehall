@@ -3334,7 +3334,7 @@
     metroPreviewPause=null;
     const item=current();if(!item)return;
     if(canOnDemand(item)&&!media.paused&&!state.stopped){void switchOnDemand(true);return;}
-    if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else if(media.paused)playCurrent();else stopCurrent();return;}
+    if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else if(media.paused)playCurrent();else stopCurrent(true);return;}
     if(isStream(item)&&!state.stopped){
       if(bufferGate||networkRetryTimer!==null||(!media.paused&&!media.ended)||item.networkStarting){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();status("");return;}
       item.autoplayRequested=true;item.streamPrimed=false;
@@ -5740,7 +5740,7 @@
       togglePlayback();
     }, 330);
   });
-  const stopCurrent = () => {
+  const stopCurrent = (returnRadioGuide=false) => {
     clearWatchCheckin();episodeFlow?.reset();
     clearAB();
     resetSeamlessAudio();
@@ -5748,6 +5748,7 @@
     if (seekPreview) seekPreview.reset();
     const item = current();
     if (!item) return;
+    const returnGuide=returnRadioGuide===true&&isLiveRadio(item),radioToken=returnGuide?(item.tvOriginal?.token||item.networkToken):null;
     cancelVideoClick();
     const preserveLibraryPosition=Boolean(window.DKLibraryBridge?.internalPages);
     if(preserveLibraryPosition)rememberPosition();
@@ -5783,9 +5784,10 @@
     keepControlsVisible();
     updateButtons();
     updateTime();
+    if(returnGuide){void (async()=>{try{if(radioToken&&await liveControlBridge?.showTunedGuide?.(radioToken,true))return;await liveControlBridge?.showLibrary?.("radio");}catch(_){status("Could not return to the Radio Guide.");}})();}
   };
   window.DKFlushProfilePlayback=async()=>{const item=current();if(item&&!state.stopped)stopCurrent();await Promise.all(state.queue.map(row=>row.historyWrites||Promise.resolve()));if(codecPlayback)await codecPlayback.stop();return true;};
-  byId("stop").addEventListener("click", stopCurrent);
+  byId("stop").addEventListener("click",()=>stopCurrent(true));
   let antennaStepBusy=false;
   const surfAntenna=direction=>{
     const item=current();
@@ -10605,7 +10607,7 @@
         }
       }
       else if(command==="toggle")togglePlayback();
-      else if(command==="stop")stopCurrent();
+      else if(command==="stop")stopCurrent(true);
       else if(command==="volume")setVolume(request.value);
       else if(command==="mute")byId("mute").click();
       else if(command==="seek"){

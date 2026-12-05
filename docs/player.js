@@ -10316,8 +10316,11 @@
     for(const id of toolbarIds)byId(id).hidden=false;
     const click=id=>{const node=byId(id);if(node&&!node.disabled)node.click();};
     const categoryAvailable=id=>Boolean(byId("playerSettingsPanel")?.querySelector('[data-category="'+id+'"]'));
+    let lastSettingsOrigin=null;
     const settings=(category,origin=null)=>{
       if(!settingsDetails)return;
+      if(origin&&settingsDetails.open&&lastSettingsOrigin===origin){settingsDetails.open=false;lastSettingsOrigin=null;keepControlsVisible();return;}
+      lastSettingsOrigin=origin;
       const panel=byId("playerSettingsPanel");
       const trigger=origin||menu.querySelector('.dk-app-menu-trigger[data-menu="settings"]');
       const visible=element=>element?.isConnected&&element.getBoundingClientRect().width>0&&element.getBoundingClientRect().height>0;

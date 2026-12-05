@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.219.0  
+**Current version:** 1.220.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -156,3 +156,8 @@ Radio migrates to Channel List by default, with only List and Cards choices; Liv
 ### 1.219.0 · Home-style shelf arrows and VLC Blu-ray playlist browser
 
 1.219.0: Continue Watching and Up Next shelf arrows match Home's 52px charcoal translucent controls, with centered SVG chevrons and zoom-corrected vertical alignment. Home controls and card layouts are unchanged; whole-card scrolling is preserved. VLC parity increment: Blu-ray playlist search by ID or duration, sort by number/longest/most chapters, keep unparsed IDs without invented times, retain selection and explicit play action. Interactive authored Blu-ray menus remain incomplete. Source syntax and isolated playlist/scroll fixtures passed; installed rendering, disc playback and touch verification pending.
+
+
+### 1.220.0 · Cinema Home and live tile interactions
+
+1.220.0: Cinema Home introduces an aligned 12-column layout: Watch Now (Continue Watching, Up Next, Discover), Media Centre (Library, Movies, TV Shows, Player, Favourites, Collections, Live TV, Radio TV), and Tools. All 17 tiles remain available. The previous layout is retained in its preset and copied to Previous Home Layout where named-layout capacity permits. Artwork captions use dark gradients and wrapped titles; utility tiles use charcoal with narrow colour accents. Library/View actions reveal on hover or touch; the displayed title opens its own details. Suggestions hold for 60 seconds (Continue Watching 90) and pause during interaction. Picture/Audio toolbar settings now toggle closed on the same trigger and use one outside-click owner. JS syntax, timer and 17-tile no-overlap fixtures passed; installed visual, touch and playback acceptance remain pending.

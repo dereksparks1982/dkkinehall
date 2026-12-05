@@ -37,7 +37,8 @@
  document.addEventListener("pointerdown",event=>{
   if(topDialog())return;
   const settings=document.querySelector(".player-bar-settings[open]"),panel=document.getElementById("playerSettingsPanel");
-  if(settings&&!settings.contains(event.target)&&!panel?.contains(event.target)&&!event.target.closest?.('[data-menu="settings"]'))settings.open=false;
+  // The anchored popover owns its outside-click handling, including its trigger.
+  if(settings&&!panel?.classList.contains("dk-anchored-settings")&&!settings.contains(event.target)&&!panel?.contains(event.target)&&!event.target.closest?.('[data-menu="settings"],button[data-action="picture"],button[data-action="audio"]'))settings.open=false;
   const info=document.getElementById("mediaInfo");if(info&&!info.hidden&&!info.contains(event.target))info.hidden=true;
   const chapters=document.getElementById("chapterPicker");if(chapters&&!chapters.hidden&&!chapters.contains(event.target)&&!event.target.closest?.("#chapters"))chapters.hidden=true;
  },true);

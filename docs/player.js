@@ -1897,6 +1897,10 @@
   let bufferGate=null,stallSince=0,lastStreamTime=0,lastProgressAt=0,stableSince=0,lastStatsAt=0,statsPending=false,streamStats=null,statsNode=null;
   const isStream=item=>Boolean(streamBridge&&item?.kind==="network"&&!item.tvReplay);
   const isIPTV=item=>Boolean(isStream(item)&&item.liveChannel&&(!item.networkTransport||["http","atsc","virtual"].includes(item.networkTransport)));
+  const iptvInitialProfile=quality=>({auto:"balanced","360":"balanced","480":"standard","720":"hd"}[quality]||null);
+  const iptvLowerProfile=profile=>({hd:"standard",standard:"balanced",balanced:"low",low:null}[profile]||null);
+  const iptvProfileLabel=profile=>({hd:"720p / 25 fps",standard:"480p / 25 fps",balanced:"360p / 24 fps",low:"270p / 15 fps"}[profile]||"");
+  const iptvProfileSrc=item=>item.iptvCompatibleSrc+"/"+item.iptvProfile;
   const bufferTarget=item=>streamPrefs.buffer==="auto"?Math.min(30,5+5*(item?.streamLevel||0)):Number(streamPrefs.buffer);
   function bufferedAhead(){
     try{const at=media.currentTime,rs=media.buffered;for(let i=0;i<rs.length;i++)if(rs.start(i)<=at+.1&&rs.end(i)>=at)return Math.max(0,rs.end(i)-at);}catch(_){}
@@ -1944,7 +1948,7 @@
       const item=current(),now=Date.now();
       if(!isStream(item)||state.stopped){if(statsNode)statsNode.hidden=true;return;}
       const ahead=bufferedAhead(),at=Number(media.currentTime)||0;
-      if(Math.abs(at-lastStreamTime)>.05){lastStreamTime=at;lastProgressAt=now;if(!media.paused&&media.readyState>=3){if(!stableSince)stableSince=now;if(now-stableSince>60000){item.networkRetries=0;if(streamPrefs.buffer==="auto"&&(item.streamLevel||0)>0)item.streamLevel--;stableSince=now;}}}
+      if(Math.abs(at-lastStreamTime)>.05){lastStreamTime=at;lastProgressAt=now;if(!media.paused&&media.readyState>=3){if(!stableSince)stableSince=now;if(now-stableSince>60000){item.networkRetries=0;if(item.iptvCompatibleActive)item.iptvLowRetries=0;if(streamPrefs.buffer==="auto"&&(item.streamLevel||0)>0)item.streamLevel--;stableSince=now;}}}
       const gate=bufferGate;
       if(gate){
         if(ahead>gate.peak+.2){gate.peak=ahead;gate.progressAt=now;}
@@ -1968,7 +1972,7 @@
       if(!streamPrefs.stats)return;
       if(!statsPending&&now-lastStatsAt>=2500&&streamBridge.networkStreamStats){lastStatsAt=now;statsPending=true;Promise.all([streamBridge.networkStreamStats(item.networkToken),rawCodecBridge?.streamStatus?.(item.networkToken).catch(()=>null)]).then(([value,decoder])=>{if(current()===item)streamStats={...value,decoder};}).catch(()=>{}).finally(()=>statsPending=false);}
       const quality=media.getVideoPlaybackQuality?.(),bps=Number(streamStats?.measuredBps)||0,selected=Number(streamStats?.selectedBitrate)||0;
-      statsNode.textContent=[streamSay("Buffer","Буфер")+": "+ahead.toFixed(1)+"/"+bufferTarget(item)+" "+streamSay("s","с"),media.videoWidth?media.videoWidth+"×"+media.videoHeight:"",bps?streamSay("Download","Загрузка")+": "+(bps/1e6).toFixed(2)+" "+streamSay("Mbps","Мбит/с"):"",selected?streamSay("Stream bitrate","Битрейт потока")+": "+(selected/1e6).toFixed(2)+" "+streamSay("Mbps","Мбит/с"):"",quality?streamSay("Dropped frames","Пропущено кадров")+": "+quality.droppedVideoFrames+"/"+quality.totalVideoFrames:"",streamSay("Stalls","Остановки")+": "+(item.streamStalls||0),streamStats?.segmentRetries?streamSay("Segment retries","Повторные запросы фрагментов")+": "+streamStats.segmentRetries:"",streamStats?.adaptiveActive?streamSay("In-play quality changes","Смены качества при воспроизведении")+": "+streamStats.adaptiveSwitches:"",streamStats?.datagramDrops?streamSay("Dropped datagrams","Отброшено пакетов")+": "+streamStats.datagramDrops:"",item.nativePassthrough?.video?streamSay("Video passthrough","Видео без перекодирования"):"",item.nativePassthrough?.audio?streamSay("Audio passthrough","Звук без перекодирования"):"",streamStats?.decoder?.hardware==="vaapi"?streamSay("Hardware decoding: VA-API","Аппаратное декодирование: VA-API"):streamStats?.decoder?.hardware==="vaapi-pending"?streamSay("Hardware initialization","Инициализация аппаратного декодера"):streamStats?.decoder?.hardwareFallback?streamSay("Software decoding (fallback)","Программное декодирование (резерв)"):streamStats?.decoder?.hardware==="software"?streamSay("Software decoding","Программное декодирование"):"",Number.isFinite(streamStats?.decoder?.speed)?streamSay("Decoder speed","Скорость декодирования")+": "+streamStats.decoder.speed.toFixed(2)+"×":""].filter(Boolean).join("\n");
+      statsNode.textContent=[item.iptvCompatibleActive?"IPTV compatible · "+iptvProfileLabel(item.iptvProfile):"",streamSay("Buffer","Буфер")+": "+ahead.toFixed(1)+"/"+bufferTarget(item)+" "+streamSay("s","с"),media.videoWidth?media.videoWidth+"×"+media.videoHeight:"",bps?streamSay("Download","Загрузка")+": "+(bps/1e6).toFixed(2)+" "+streamSay("Mbps","Мбит/с"):"",selected?streamSay("Stream bitrate","Битрейт потока")+": "+(selected/1e6).toFixed(2)+" "+streamSay("Mbps","Мбит/с"):"",quality?streamSay("Dropped frames","Пропущено кадров")+": "+quality.droppedVideoFrames+"/"+quality.totalVideoFrames:"",streamSay("Stalls","Остановки")+": "+(item.streamStalls||0),streamStats?.segmentRetries?streamSay("Segment retries","Повторные запросы фрагментов")+": "+streamStats.segmentRetries:"",streamStats?.adaptiveActive?streamSay("In-play quality changes","Смены качества при воспроизведении")+": "+streamStats.adaptiveSwitches:"",streamStats?.datagramDrops?streamSay("Dropped datagrams","Отброшено пакетов")+": "+streamStats.datagramDrops:"",item.nativePassthrough?.video?streamSay("Video passthrough","Видео без перекодирования"):"",item.nativePassthrough?.audio?streamSay("Audio passthrough","Звук без перекодирования"):"",streamStats?.decoder?.hardware==="vaapi"?streamSay("Hardware decoding: VA-API","Аппаратное декодирование: VA-API"):streamStats?.decoder?.hardware==="vaapi-pending"?streamSay("Hardware initialization","Инициализация аппаратного декодера"):streamStats?.decoder?.hardwareFallback?streamSay("Software decoding (fallback)","Программное декодирование (резерв)"):streamStats?.decoder?.hardware==="software"?streamSay("Software decoding","Программное декодирование"):"",Number.isFinite(streamStats?.decoder?.speed)?streamSay("Decoder speed","Скорость декодирования")+": "+streamStats.decoder.speed.toFixed(2)+"×":""].filter(Boolean).join("\n");
     },250);
   }
   const idle = () => {
@@ -2212,7 +2216,8 @@
     item.compatPending = false;
     inspectSelectedMkv(item);
     item.requestedFormat = item.file?.dvdToken||["atsc","virtual","udp","rtp","rtsp","rtmp","rtmps","srt","rist","dash","mms","ftp","sftp","smb"].includes(item.networkTransport)?"auto":playbackSettings.format;
-    item.iptvCompatibleActive=!!(item.liveChannel&&!item.radio&&item.iptvCompatibleSrc&&item.requestedFormat==="auto");
+    item.iptvProfile=iptvInitialProfile(streamPrefs.quality);item.iptvLowRetries=0;
+    item.iptvCompatibleActive=!!(item.liveChannel&&!item.radio&&item.iptvCompatibleSrc&&item.requestedFormat==="auto"&&item.iptvProfile);
     item.deinterlaceMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?deinterlacePreference:"off";
     item.activeDeinterlace="off";
     item.smoothingMode=item.kind!=="network"&&standaloneDeinterlace&&item.requestedFormat!=="original"?smoothingPreference:"off";
@@ -2240,7 +2245,7 @@
     const cannotConvert = forcingContainer && !directFormat && !needsRemux;
     media.removeAttribute("crossorigin");
     if(item.kind==="network")media.crossOrigin="anonymous";
-    if(item.iptvCompatibleActive&&!item.tvReplay){media.preload="auto";media.src=item.iptvCompatibleSrc;item.playbackMethod="IPTV compatible WebM";}else if(item.fastSrc&&!item.tvReplay){media.src=item.fastSrc;item.playbackMethod="My TV fast WebM";}else if (item.file?.dvdToken || item.kind==="network"&&(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback) || needsRemux || cannotConvert) {
+    if(item.iptvCompatibleActive&&!item.tvReplay){media.preload="auto";media.src=iptvProfileSrc(item);item.playbackMethod="IPTV compatible WebM · "+iptvProfileLabel(item.iptvProfile);}else if(item.fastSrc&&!item.tvReplay){media.src=item.fastSrc;item.playbackMethod="My TV fast WebM";}else if (item.file?.dvdToken || item.kind==="network"&&(["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||forcingContainer||item.liveChannel&&item.requestedFormat!=="original"&&codecPlayback) || needsRemux || cannotConvert) {
       // Do not play an MKV under an MP4/WebM label before remuxing finishes.
       media.removeAttribute("src");
     } else {
@@ -2577,16 +2582,18 @@
     if(item.kind!=="network"||item.networkStarting||state.stopped||metroPreviewPause||!item.autoplayRequested||networkRetryTimer!==null)return false;
     if(item.networkRetries>=5){cancelBufferGate();item.streamBuffering=false;item.autoplayRequested=false;media.pause();if(codecPlayback?.isActive(item))void codecPlayback.stop();updateButtons();status(networkErrorText(item),false,true);return false;}
     const epoch=item.playbackEpoch,at=item.liveChannel&&!item.tvReplay?0:Math.max(0,Number(item.networkLastPosition)||0);
-    const compatibleRetry=item.iptvCompatibleActive&&item.networkRetries<1;
+    const lowerProfile=item.iptvCompatibleActive?iptvLowerProfile(item.iptvProfile):null;
+    const compatibleRetry=item.iptvCompatibleActive&&(!!lowerProfile||(item.iptvLowRetries||0)<1);
+    if(compatibleRetry){if(lowerProfile)item.iptvProfile=lowerProfile;else item.iptvLowRetries=(item.iptvLowRetries||0)+1;item.playbackMethod="IPTV compatible WebM · "+iptvProfileLabel(item.iptvProfile);}
     const native=!compatibleRetry&&(forceNative||item.iptvCompatibleActive||["dash","mms","ftp","sftp","smb","virtual"].includes(item.networkTransport)||codecPlayback?.isActive(item)||["mp4","webm"].includes(item.requestedFormat));
     cancelBufferGate();item.networkRetries++;if(isIPTV(item))item.networkSoftwareOnly=true;item.streamPrimed=false;item.streamBuffering=true;item.streamLevel=Math.min(5,Math.max(item.streamLevel||0,item.networkRetries-1));updateButtons();
-    status(streamSay("Reconnecting to network media…","Повторное подключение к сетевому потоку…"));
+    status(compatibleRetry?"Reconnecting IPTV · "+iptvProfileLabel(item.iptvProfile):streamSay("Reconnecting to network media…","Повторное подключение к сетевому потоку…"));
     networkRetryTimer=setTimeout(async()=>{
       networkRetryTimer=null;
       if(current()!==item||item.playbackEpoch!==epoch||state.stopped||!item.autoplayRequested){item.streamBuffering=false;return;}
       if(native&&item.requestedFormat!=="original"&&codecPlayback){
         if(isIPTV(item)){
-          media.pause();item.networkStarting=true;
+          media.pause();if(item.iptvCompatibleActive){media.removeAttribute("src");media.load();}item.networkStarting=true;
           try{await codecPlayback.stop();}finally{if(item.playbackEpoch===epoch)item.networkStarting=false;}
           if(current()!==item||item.playbackEpoch!==epoch||state.stopped||!item.autoplayRequested){item.streamBuffering=false;return;}
           lastProgressAt=Date.now();
@@ -2603,7 +2610,7 @@
         }
       }else{
         item.networkResume=at;
-        media.pause();media.crossOrigin="anonymous";media.preload="auto";media.src=compatibleRetry?item.iptvCompatibleSrc:item.src;media.load();
+        media.pause();media.crossOrigin="anonymous";media.preload="auto";media.src=compatibleRetry?iptvProfileSrc(item):item.src;media.load();
         if(isStream(item)&&primeStream(item,"reconnect"))return;
         lastProgressAt=Date.now();item.streamBuffering=false;
         const play=media.play();
@@ -3276,7 +3283,7 @@
       if(bufferGate||networkRetryTimer!==null||(!media.paused&&!media.ended)||item.networkStarting){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();status("");return;}
       item.autoplayRequested=true;item.streamPrimed=false;
       if(item.networkStarting)return;
-      if(media.error||media.ended||item.networkRetries>=5||!media.getAttribute("src")){item.networkRetries=0;item.codecAttempted=false;if(item.iptvCompatibleActive){recoverNetwork(item,false);return;}if(item.requestedFormat!=="original"&&codecPlayback){void startNetworkDecoder(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0)).then(ok=>{if(!ok&&current()===item&&!state.stopped&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});}else recoverNetwork(item,false);return;}
+      if(media.error||media.ended||item.networkRetries>=5||!media.getAttribute("src")){item.networkRetries=0;item.codecAttempted=false;if(item.iptvCompatibleActive){item.iptvLowRetries=0;recoverNetwork(item,false);return;}if(item.requestedFormat!=="original"&&codecPlayback){void startNetworkDecoder(item,item.liveChannel?0:Math.max(0,Number(item.networkLastPosition)||0)).then(ok=>{if(!ok&&current()===item&&!state.stopped&&!recoverNetwork(item,true))status(networkErrorText(item),false,true);});}else recoverNetwork(item,false);return;}
     }
     if (media.paused || media.ended) playCurrent();
     else {resetSeamlessAudio();media.pause();}

@@ -1,3 +1,7 @@
+# DK Media Window 1.224.0 — IPTV quality ladder and recovery
+
+1.224.0: Automatic IPTV compatible playback starts at up to 640×360/24fps; existing network quality preferences 360/480/720 select balanced/standard/HD caps. Recovery steps down through compatible WebM profiles to the original 480×270/15fps preview profile, retries low once, then uses the existing native decoder. Source and 1080 retain the native path. Compatible reconnect replaces stale decoder jobs; native fallback unloads compatible source first. Stream statistics show the selected profile. Home preview settings and layout unchanged. JavaScript syntax and profile/fallback fixtures passed; live channel and installed acceptance pending.
+
 # DK Media Window 1.223.0 — IPTV compatible playback
 
 1.223.0: Automatic IPTV URL playback uses the same low-overhead continuous WebM encoding profile as the working Home preview (up to 480×270, 15 fps, VP8/Opus), through a dedicated token-scoped player endpoint without the preview's ten-minute duration limit. The preview retains its existing profile. One compatible-path reconnect precedes fallback to the existing native decoder; stall watchdog allows 45 seconds rather than 25 on the compatible path. Explicit playback formats, antenna, My TV and radio retain their existing paths. This is a new connection, not a transfer of the preview buffer. Source syntax and profile equivalence checked; real channel, decoder load and fullscreen acceptance pending.

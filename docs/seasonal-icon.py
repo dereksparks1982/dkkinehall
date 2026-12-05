@@ -12,7 +12,7 @@ import zlib
 
 # The three colours are background, window panes and the DK monogram.
 PALETTES = {
-    "standard": ("#24262e", "#e7b832", "#24262e"),
+    "standard": ("#24262e", "#a855f7", "#24262e"),
     "christmas": ("#b91c2b", "#16834a", "#ffffff"),
     "halloween": ("#ff7917", "#171717", "#ff9b40"),
     "thanksgiving": ("#bd571e", "#efc568", "#713415"),
@@ -151,7 +151,7 @@ def preference(home):
 def icon_for(home,now=None,enabled=None):
     enabled=preference(home) if enabled is None else enabled
     palette=palette_for(now or dt.datetime.now(),enabled)
-    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v1-"+palette+".png")
+    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v2-"+palette+".png")
     if not target.is_file():
         atomic_write(target,render_png(palette))
     return target,palette
@@ -200,6 +200,7 @@ def self_test():
         assert palette_for(dt.datetime(2026,12,5,hour))=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour),False)=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour))=="christmas"
+    assert PALETTES["standard"][1]=="#a855f7"
     for key in PALETTES:
         png=render_png(key,32)
         assert png.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",png[16:24])==(32,32)

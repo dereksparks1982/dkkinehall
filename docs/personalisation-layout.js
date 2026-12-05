@@ -2,7 +2,8 @@
 (function(root,factory){"use strict";const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;else root.DKPersonalisationLayout=api;})(typeof window!=="undefined"?window:globalThis,function(){
 "use strict";
 const ids=Object.freeze(["open","queue","more","windows","library","guide","picture","audio","record"]);
-const defaults=()=>({version:1,order:[...ids],liveTop:4,locked:false,appearance:{}});
+const defaultOrder=Object.freeze(["windows","picture","audio","more","queue","library","open","record","guide"]);
+const defaults=()=>({version:2,order:[...defaultOrder],liveTop:4,locked:false,appearance:{}});
 const colour=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():"";
 function style(raw){
  const result={};
@@ -20,9 +21,9 @@ function ink(hex){
 }
 function normalize(raw){
  const safe=defaults();
- if(raw?.version!==1)return safe;
+ if(![1,2].includes(raw?.version))return safe;
  const order=Array.isArray(raw.order)?[...new Set(raw.order.filter(x=>ids.includes(x)))]:[];
- if(order.length===ids.length)safe.order=order;
+ if(order.length===ids.length&&!(raw.version===1&&order.join("|")===ids.join("|")&&raw.liveTop!==5))safe.order=order;
  safe.liveTop=raw.liveTop===5?5:4;
  safe.locked=raw.locked===true;
  for(const id of ids){const entry=style(raw.appearance?.[id]);if(Object.keys(entry).length)safe.appearance[id]=entry;}

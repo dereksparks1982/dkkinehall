@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.214.0  
+**Current version:** 1.215.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -17,7 +17,7 @@ Local playback does not require an account, a subscription or an internet connec
 - Playback queues, resume positions, chapter navigation, frame stepping, playback speed, A–B repeat, zoom, fullscreen and picture-in-picture.
 - Embedded and external subtitles, audio track selection, picture adjustments, equalizer and volume up to 200%. External plain-text import includes PJS, AQTitle, MPSub, VPlayer, basic RealText and basic JACOSub, plus UTF/WebVTT aliases. Explicit sidecar extensions are discovered automatically; ambiguous TXT/SUB variants are manual imports. Frame-based subtitles use the selected source FPS. Expanded manual subtitle encodings include UTF-16, UTF-32, Central European, Greek, Turkish, Hebrew, Baltic, Vietnamese, Thai, KOI8, Big5, EUC-JP and DOS Cyrillic.
 - Network playback and playlist imports for supported streams.
-- Bright yellow playback timeline and handle with a charcoal remaining track; chapter ticks and existing seek controls are retained.
+- Purple playback timeline and handle with a charcoal remaining track; chapter ticks and existing seek controls are retained.
 
 ### Movies and Television Library
 
@@ -130,4 +130,9 @@ Disconnected native volumes are excluded from the visible library, including Fav
 
 ### Calendar icon
 
-The existing window silhouette with a DK monogram is generated from one master, not separately designed holiday artwork. Charcoal and gold is the permanent standard icon at every hour; the previous yellow artwork and day/night switching have been retired. Optional calendar events override the standard icon: Christmas on 24–25 December and 7 January uses the same red/green design; Russian, British, American and other holiday palettes are built in. Toggle Holiday Icons in Settings > Appearance. Disabling holidays always uses the standard charcoal-and-gold icon. The original Ubuntu desktop launcher identity is retained. Tile scrolling no longer changes volume; the main Player wheel control remains intact.
+The existing window silhouette with a DK monogram is generated from one master, not separately designed holiday artwork. Charcoal and purple is the permanent standard icon at every hour; the previous yellow artwork and day/night switching have been retired. Optional calendar events override the standard icon: Christmas on 24–25 December and 7 January uses the same red/green design; Russian, British, American and other holiday palettes are built in. Toggle Holiday Icons in Settings > Appearance. Disabling holidays always uses the standard charcoal-and-purple icon. The original Ubuntu desktop launcher identity is retained. Tile scrolling no longer changes volume; the main Player wheel control remains intact.
+
+
+### 1.215.0 · Purple identity and Player toolbar repair
+
+Default top: Windows, Picture, Audio, More. Default bottom: Up Next, Library, Open Files, Record. Guide stays conditional. Existing customised orders and per-button appearances remain profile-local; old untouched defaults migrate. One pointer gesture handles mouse, pen and touch, with a visible insertion target and durable drop commit. Windows uses purple, Picture teal, Audio rust, More charcoal, Up Next green, Library blue, Open Files burnt orange and Record red. Gold Metro accents and the standard calendar launcher artwork change to purple; holiday colours and launcher identity are preserved. No Home tile arrangement changes. Installed mouse/touch and launcher validation still required.

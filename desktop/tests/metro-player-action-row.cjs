@@ -8,6 +8,6 @@ assert.match(css,/@layer dk-metro-controls\s*\{\s*html[^\n]+\.dk-metro-player-ac
 assert.doesNotMatch(css,/\.dk-metro-player-actions>button\{display:flex!important/);
 assert.match(html,/data-action="guide"[^>]* hidden>/);
 assert.match(css,/#dkCinemaSearch\{background:#0078c6!important/);
-assert.match(css,/#seek::-webkit-slider-runnable-track\{background:linear-gradient\(to right,#ffc400/);
+assert.match(css,/#seek::-webkit-slider-runnable-track\{background:linear-gradient\(to right,#a855f7/);
 assert.match(css,/button\.dk-chapter-marker::after\{background:#fff!important\}/);
 console.log("Metro action layout, hidden Guide, search, seek and chapter styles: PASS");

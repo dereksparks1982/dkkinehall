@@ -51,3 +51,6 @@ Automatic/Desktop/Tablet/Large control density, native posture detection where a
 P02 initial delivery at 1.212.0: Player button labels and colours with contrast and individual reset. Stable action IDs and old layout migration retained. Home/sidebar/TV/Radio/DVR unified registry and custom icons remain subsequent work.
 
 P03 initial delivery at 1.213.0: validated profile-local background colour and font presets, immediate apply and reset. Wallpaper, gradients, arbitrary font selection, opacity and advanced CSS remain planned.
+
+
+1.215.0: corrected default order and purple Windows branding; replace native drag-and-drop with one pointer gesture and ignore unrelated root class mutations. Preserve custom orders, label/colour overrides, lock and conditional Guide. Verify mouse and touch drop, reload persistence and both toolbar directions on installed desktop.

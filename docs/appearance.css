@@ -23,7 +23,7 @@ html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls :is(#p
 html.dk-standalone[data-dk-appearance] body:has(#media) .topbar .dk-app-menu-trigger:not([aria-expanded="true"]){background:#393f48!important;border-color:#7c8796!important;}
 
 /* Metro desktop palette */
-html.dk-standalone[data-dk-appearance="metro"] #dkNavHome{--metro-role:#ffc400;}
+html.dk-standalone[data-dk-appearance="metro"] #dkNavHome{--metro-role:#a855f7;}
 html.dk-standalone[data-dk-appearance="metro"] #dkNavLibrary{--metro-role:#0078c6;}
 html.dk-standalone[data-dk-appearance="metro"] #tabMovies{--metro-role:#a20075;}
 html.dk-standalone[data-dk-appearance="metro"] #tabTV{--metro-role:#008577;}
@@ -112,7 +112,7 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .volume-
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-group-name{font-size:24px!important;font-weight:300!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkExperimental.dk-metro .dk-metro-tile .dk-exp-label{font-weight:400!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button.dk-cinema-nav-button{background:var(--metro-role,#565656)!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important}
- html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button#dkNavHome{background:var(--dk-home-custom,var(--metro-role,#ffc400))!important;color:var(--dk-home-ink,#101722)!important}
+ html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button#dkNavHome{background:var(--dk-home-custom,var(--metro-role,#a855f7))!important;color:var(--dk-home-ink,#101722)!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar button.dk-cinema-nav-button:is([aria-current="page"],:hover,:focus-visible){border-color:#fff!important;outline:0!important}
  html.dk-standalone[data-dk-appearance="metro"] #liveTvPanel .dk-live-tile{background:var(--metro-tv,#398500)!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;border-image:none!important;box-shadow:none!important}
  html.dk-standalone[data-dk-appearance="metro"] #liveTvPanel .dk-live-tile[aria-pressed=true]{border-color:#fff!important}
@@ -169,7 +169,7 @@ html.dk-standalone[data-dk-appearance="metro"] body.dk-metro-queue-open:has(#pag
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroOpen{--metro-top-role:#0078c6}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroQueue{--metro-top-role:#008577}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#565656}
- html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{--metro-top-role:var(--dk-home-custom,#ffc400)}
+ html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{--metro-top-role:var(--dk-home-custom,#a855f7)}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>#returnToLibrary{color:var(--dk-home-ink,#101722)!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(:hover,:focus-visible,[aria-expanded="true"]){border-color:white!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .screen>#volumeOverlay{position:absolute!important;z-index:120!important;top:20px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;background:#202024f2!important;border:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;font-size:clamp(15px,1.4vw,21px)!important;font-weight:700!important;line-height:1.25!important;padding:8px 15px!important;pointer-events:none!important}
@@ -211,7 +211,7 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body :is(#dkDvrCenter,#dkStudio,.dk-live-panel,.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog,.dk-movie-details) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea){
   background:#1d1b20!important;color:#fff!important;border:1px solid #77717b!important;border-radius:0!important;box-shadow:none!important;
  }
- html.dk-standalone[data-dk-appearance="metro"] body :is(#dkDvrCenter,#dkStudio,.dk-live-panel,.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog) :is(input[type="checkbox"],input[type="radio"],input[type="range"]){accent-color:#ffc400}
+ html.dk-standalone[data-dk-appearance="metro"] body :is(#dkDvrCenter,#dkStudio,.dk-live-panel,.dk-inline-library-settings,.dk-library-settings-dialog,.dk-radio-settings,.dk-foreign-addons-dialog,.dk-collection-dialog) :is(input[type="checkbox"],input[type="radio"],input[type="range"]){accent-color:#a855f7}
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-header,.dk-dvr-toolbar,.dk-dvr-controls,.dk-dvr-workspace,.dk-dvr-groups,.dk-dvr-main,.dk-dvr-inspector,.dk-dvr-inspector-head,.dk-dvr-inspector-tabs,.dk-dvr-footer,.dk-dvr-studio-tabs,.dk-dvr-schedule-day,.dk-dvr-preview-link){
   background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;
  }
@@ -241,10 +241,10 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row:nth-child(odd){background:#252329!important}
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row:nth-child(even){background:#302d35!important}
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row:hover{background:#454149!important}
- html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row[aria-selected="true"]{background:#3d3a43!important;outline:2px solid #ffc400!important;outline-offset:-2px}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-row[aria-selected="true"]{background:#3d3a43!important;outline:2px solid #a855f7!important;outline-offset:-2px}
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter :is(.dk-dvr-cell,.dk-dvr-file,.dk-dvr-settings,.dk-dvr-series){border-color:#55515a!important}
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-meter{background:#17161a!important;border-color:#777!important;border-radius:0!important}
- html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-meter-fill{background:#ffc400!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-meter-fill{background:#a855f7!important}
  html.dk-standalone[data-dk-appearance="metro"] body #dkDvrCenter .dk-dvr-splitter{background:#56525c!important;border-color:#777!important}
  html.dk-standalone[data-dk-appearance="metro"] body #dkStudio :is(.dk-studio-header,.dk-studio-work,.dk-studio-projects,.dk-studio-tabs,.dk-studio-actions,.dk-studio-fields,.dk-studio-assets,.dk-studio-inspector,.dk-studio-timeline,.dk-studio-timeline-track,.dk-studio-time-canvas,.dk-studio-ruler,.dk-studio-time-lane,.dk-studio-time-label,.dk-studio-program,.dk-studio-delivery,.dk-iso-panel,.dk-iso-output){background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important;color:#fff!important}
  html.dk-standalone[data-dk-appearance="metro"] body #dkStudio :is(.dk-studio-tabs,.dk-studio-pages,.dk-studio-actions) button{background:#6a00ad!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important}
@@ -262,7 +262,7 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
 /* Windows navigation: approved white four-pane/play glyph on gold. */
 @layer dk-metro-controls {
  html.dk-standalone[data-dk-appearance="metro"] #dkCinemaSidebar #dkNavHome :is(.dk-cinema-nav-icon,.dk-sidebar-metro-glyph),html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary svg{color:#fff!important;fill:#fff!important}
- html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{background:var(--dk-home-custom,#ffc400)!important;color:var(--dk-home-ink,#101722)!important}
+ html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{background:var(--dk-home-custom,#a855f7)!important;color:var(--dk-home-ink,#101722)!important}
 }
 
 /* Up Next controls outrank the generic Metro button rule, including active states. */
@@ -290,7 +290,7 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
  html.dk-standalone[data-dk-appearance="metro"] body .shell>.topbar>#dkApplicationMenu .dk-app-menu-group>button.dk-app-menu-trigger:is([aria-expanded="true"],:hover,:focus-visible),
  html.dk-standalone[data-dk-appearance="metro"] body .shell>.topbar>#dkApplicationMenu .dk-app-menu-group>.dk-app-menu-panel>button:is(:hover,:focus-visible):not(:disabled){border-color:#fff!important;outline:0!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkApplicationMenu .dk-app-menu-panel>button:disabled{opacity:.45!important;cursor:default!important}
- html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#7953a4}
+ html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#565656}
 }
 
 /* Station selection is a player overlay; it never resizes the radio face. */
@@ -308,22 +308,22 @@ html.dk-standalone[data-dk-appearance="metro"] #page-player aside .sidebar-title
 .dk-radio-wheel .dk-wheel-centre{position:absolute;inset:28% 28%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none}
 .dk-radio-wheel .dk-wheel-centre-art{width:70%;max-height:54%;object-fit:contain}
 .dk-radio-wheel .dk-wheel-centre strong{font-size:clamp(14px,2vw,24px);line-height:1.1;overflow-wrap:anywhere}
-.dk-radio-wheel .dk-wheel-centre small{color:#ffc400;font-weight:bold}
+.dk-radio-wheel .dk-wheel-centre small{color:#a855f7;font-weight:bold}
 .dk-radio-wheel .dk-wheel-footer{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0}
 .dk-radio-wheel>span{display:block;font-size:12px;opacity:.8}
 @layer dk-metro-controls{
  html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-network,.dk-wheel-page){background:#008577!important;color:white!important;border:2px solid transparent!important;border-radius:0!important}
  html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-off,.dk-wheel-close){background:#b91d1d!important;color:white!important;border:2px solid transparent!important;border-radius:0!important}
  html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button.dk-wheel-station{background:#514c56!important;color:white!important;border:2px solid #74717a!important;border-radius:50%!important;padding:5px!important}
- html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-station,.dk-wheel-network)[aria-pressed="true"]{border-color:#ffc400!important;background:#0078c6!important}
- html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:focus-visible{outline:2px solid #ffc400!important;outline-offset:2px}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:is(.dk-wheel-station,.dk-wheel-network)[aria-pressed="true"]{border-color:#a855f7!important;background:#0078c6!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .dk-radio-wheel button:focus-visible{outline:2px solid #a855f7!important;outline-offset:2px}
 }
 
 /* Selected live channel in card/list guides, independent of the guide layout. */
-html.dk-standalone[data-dk-appearance="metro"] .dk-live-card.dk-metro-tuned{outline:2px solid #ffc400!important;outline-offset:-2px}
+html.dk-standalone[data-dk-appearance="metro"] .dk-live-card.dk-metro-tuned{outline:2px solid #a855f7!important;outline-offset:-2px}
 
 /* Gold-and-white DK Media Window identity, independent of the old flag palette. */
-html.dk-standalone[data-dk-appearance="metro"] .brandname .dk-brand-red{color:#ffc400!important;text-shadow:none!important}
+html.dk-standalone[data-dk-appearance="metro"] .brandname .dk-brand-red{color:#a855f7!important;text-shadow:none!important}
 html.dk-standalone[data-dk-appearance="metro"] .brandname :is(.dk-brand-white,.dk-brand-blue){color:#fff!important;text-shadow:none!important}
 html.dk-standalone[data-dk-appearance="metro"] .dk-branded-footer,html.dk-standalone[data-dk-appearance="metro"] .dk-branded-footer a{color:#fff!important;text-shadow:none!important}
 html.dk-standalone[data-dk-appearance="metro"] .dk-branded-footer a.dk-repo-link{color:#fff!important}
@@ -340,12 +340,12 @@ html.dk-standalone[data-dk-appearance="metro"]:not(.dk-desktop-fullscreen) body.
 @media(prefers-reduced-motion:reduce){html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar,html.dk-standalone[data-dk-appearance="metro"] #page-player :is(.dk-metro-player-actions,.now-playing),html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.footer{transition:none!important}}
 
 /* Dedicated Metro seek colours; leave volume untouched. */
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek{accent-color:#ffc400!important;appearance:none;-webkit-appearance:none;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;height:17px;--dk-seek-progress:0%}
-html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,#ffc400 0%,#ffc400 var(--dk-seek-progress),#555 var(--dk-seek-progress),#555 100%)}
-html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:#ffc400;margin-top:-5px;box-shadow:none}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek{accent-color:#a855f7!important;appearance:none;-webkit-appearance:none;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;height:17px;--dk-seek-progress:0%}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,#a855f7 0%,#a855f7 var(--dk-seek-progress),#555 var(--dk-seek-progress),#555 100%)}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border:0;border-radius:50%;background:#a855f7;margin-top:-5px;box-shadow:none}
 html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-track{height:6px;border-radius:3px;background:#555}
-html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-progress{height:6px;border-radius:3px;background:#ffc400}
-html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#ffc400}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-progress{height:6px;border-radius:3px;background:#a855f7}
+html.dk-standalone[data-dk-appearance="metro"] .screen .controls #seek::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:#a855f7}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker::after,html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker:is(:hover,:focus-visible)::after{width:2px;height:6px;background:#fff!important;box-shadow:none!important}
 
 /* Metro Obsidian — original charcoal with quiet angular shapes.
@@ -376,7 +376,7 @@ html.dk-standalone[data-dk-appearance="metro"]{
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player).dk-cinematic-menus-hidden{background:#000!important}
  html.dk-standalone[data-dk-appearance="metro"].dk-desktop-fullscreen,html.dk-standalone[data-dk-appearance="metro"].dk-desktop-fullscreen body{background:#000!important}
  html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star,html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite{color:#fff!important;background:#17171cdb!important;border:1px solid #fff8!important;border-radius:0!important;box-shadow:none!important}
- html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star[aria-pressed="true"],html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite[aria-pressed="true"]{color:#ffc400!important;border-color:#ffc400!important}
+ html.dk-standalone[data-dk-appearance="metro"] body .library-card>.dk-favorite-star[aria-pressed="true"],html.dk-standalone[data-dk-appearance="metro"] body #page-player .queue li>.dk-queue-favorite[aria-pressed="true"]{color:#a855f7!important;border-color:#a855f7!important}
 }
 
 /* Guide video is the original player view, not a second stream. */
@@ -416,9 +416,9 @@ html.dk-standalone body :is(input[type="search"],#dkCinemaSearch,#dkLiveSearch,#
 html.dk-standalone body :is(input[type="search"],#dkCinemaSearch,#dkLiveSearch,#dkDvrSearch):focus-visible{outline:2px solid #a7a7a7!important;outline-offset:1px;box-shadow:none!important}
 
 /* Yellow playback progress, not a yellow library search field. */
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek{accent-color:#ffc400!important}
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek::-webkit-slider-runnable-track{background:linear-gradient(to right,#ffc400 0%,#ffc400 var(--dk-seek-progress,0%),#ffffff25 var(--dk-seek-progress,0%),#ffffff25 100%)!important}
-html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek::-webkit-slider-thumb{background:#ffc400!important;border:1px solid #ffdf70!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek{accent-color:#a855f7!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek::-webkit-slider-runnable-track{background:linear-gradient(to right,#a855f7 0%,#a855f7 var(--dk-seek-progress,0%),#ffffff25 var(--dk-seek-progress,0%),#ffffff25 100%)!important}
+html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek::-webkit-slider-thumb{background:#a855f7!important;border:1px solid #d8b4fe!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek:hover::-webkit-slider-thumb{background:#ffda54!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek::-moz-range-track{background:#ffffff25}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker::after{background:#fff!important}
@@ -456,20 +456,25 @@ html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button
  html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button[data-dk-personal-action]>svg{display:block!important;flex:0 0 22px!important;width:22px!important;height:22px!important}
  html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button[data-dk-personal-action]>span{display:inline!important;min-width:0;overflow:hidden;text-overflow:ellipsis}
 }
-[data-dk-personal-action="open"],[data-dk-personal-action="library"]{--dk-personal-role:#0078c6}
-[data-dk-personal-action="queue"]{--dk-personal-role:#008577}
-[data-dk-personal-action="more"]{--dk-personal-role:#7953a4}
-[data-dk-personal-action="windows"]{--dk-personal-role:var(--dk-home-custom,#ffc400)}
-[data-dk-personal-action="picture"]{--dk-personal-role:#6a00ad}
-[data-dk-personal-action="audio"]{--dk-personal-role:#c94b16}
+[data-dk-personal-action="open"]{--dk-personal-role:#a84b0a}
+[data-dk-personal-action="library"]{--dk-personal-role:#0078c6}
+[data-dk-personal-action="queue"]{--dk-personal-role:#367c35}
+[data-dk-personal-action="more"]{--dk-personal-role:#565656}
+[data-dk-personal-action="windows"]{--dk-personal-role:#7935b8}
+[data-dk-personal-action="picture"]{--dk-personal-role:#008577}
+[data-dk-personal-action="audio"]{--dk-personal-role:#b04716}
 [data-dk-personal-action="record"]{--dk-personal-role:#b91d1d}
 [data-dk-personal-action="guide"]{--dk-personal-role:#398500}
 [data-dk-drag-unlocked="true"]{touch-action:none}
 .dk-personal-dragging{opacity:.55!important}
-.dk-personal-drop{outline:2px dashed #e7b832!important;outline-offset:-2px}
+.dk-personal-drop{outline:2px dashed #a855f7!important;outline-offset:-2px}
 .dk-player-personal-menu{max-width:min(340px,90vw);background:#252329;color:#fff;border:1px solid #777;padding:12px}
 .dk-player-personal-menu[open]{display:grid;gap:5px}
 .dk-player-personal-menu button{padding:7px 10px;text-align:left}
 .dk-player-personal-menu::backdrop{background:#0005}
 
 .dk-player-personal-menu label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.dk-player-personal-menu input[type=text]{max-width:100%;min-width:0;flex:1}
+
+/* Insertion edge remains visible without moving the original button during a drag. */
+.dk-personal-before{outline:2px solid #a855f7!important;outline-offset:-2px;box-shadow:inset 5px 0 #a855f7!important}
+.dk-personal-after{outline:2px solid #a855f7!important;outline-offset:-2px;box-shadow:inset -5px 0 #a855f7!important}

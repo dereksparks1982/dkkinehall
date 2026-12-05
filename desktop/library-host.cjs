@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.193.0";
+const VERSION="1.194.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1639,6 +1639,10 @@ async function checkTV(value,force=false){
 async function liveResource(value,kind,guideNames=[]){
  if(typeof value!=="string"||value.length>4096||!["playlist","guide","logo","catalog"].includes(kind)||liveResourceBusy>=6)throw Error("TV resource unavailable");
  if(kind==="logo"){const hit=logoDiskGet(value);if(hit)return hit;}
+ // The fixed public worldwide source gets a disk cache, not a partial localStorage copy.
+ const world=kind==="playlist"&&value==="https://iptv-org.github.io/iptv/index.m3u",cached=world?tvRead("worldwide-playlist.json",null):null;
+ const usable=!!(cached&&typeof cached.text==="string"&&cached.text.startsWith("#EXTM3U")&&cached.text.length<=8*1024*1024);
+ if(usable&&Date.now()-cached.at<12*3600000)return {text:cached.text,url:value};
  const limit=kind==="logo"?2*1024*1024:kind==="guide"?32*1024*1024:kind==="catalog"?32*1024*1024:8*1024*1024;
  liveResourceBusy++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),kind==="guide"&&Array.isArray(guideNames)&&guideNames.length?360000:45000);if(kind==="logo")tvBackground.add(controller);
  try{
@@ -1664,8 +1668,9 @@ async function liveResource(value,kind,guideNames=[]){
    const result={mime,base64:data.toString("base64")};logoDiskPut(value,result);return result;
   }
   if(data[0]===31&&data[1]===139)data=require("node:zlib").gunzipSync(data,{maxOutputLength:kind==="guide"?64*1024*1024:limit});
-  return {text:data.toString("utf8"),url:url.href};
- }finally{clearTimeout(timer);tvBackground.delete(controller);liveResourceBusy--;}
+  const text=data.toString("utf8");if(world&&text.startsWith("#EXTM3U")&&text.includes("#EXTINF:")){try{tvWrite("worldwide-playlist.json",{at:Date.now(),text});}catch(_){}}
+  return {text,url:url.href};
+ }catch(error){if(usable)return {text:cached.text,url:value};throw error;}finally{clearTimeout(timer);tvBackground.delete(controller);liveResourceBusy--;}
 }
 // Join the current public catalog schemas in main, and return only compact
 // matches for the channels actually requested by the Library.

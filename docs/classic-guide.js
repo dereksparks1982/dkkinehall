@@ -23,7 +23,7 @@
   return m?Number(m[1])*10000+Number(m[2]||0):Infinity;
  }
  function render(o){
-  const {grid,rows,programmes,attachLogo,play,schedule,save,isSaved,key,onShift,onSelect,selection,offset=0,translate}=o;
+  const {grid,rows,programmes,attachLogo,play,tune,schedule,save,isSaved,key,onShift,onSelect,selection,offset=0,translate}=o;
   const t=(en,ru)=>translate?translate(en,ru):en;
   const time=seconds=>new Date(seconds*1000).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
   const now=Date.now()/1000,from=Math.floor(now/1800)*1800+offset*3600,to=from+7200;
@@ -34,15 +34,16 @@
   head.append(details,nav);
   slots.append(element("strong","dk-classic-date",new Date(from*1000).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})));
   for(let i=0;i<4;i++)slots.append(element("strong","dk-classic-hour",time(from+i*1800)));
-  let focused=null;
+  let focused=null,keyboardMoving=false;
+  const tuneRow=row=>{if(!radio&&!row.radio&&!row.offAir&&!row.guidePending&&typeof tune==="function")tune(row);};
   function choose(row,event,cell){
    details.replaceChildren();
    const description=element("div","dk-classic-copy"),controls=element("div","dk-classic-actions");
    description.append(element("small","dk-classic-channel-label",[o.sourceLabel?.(row),row.number,row.name].filter(Boolean).join(" · ")),
     element("strong","dk-classic-programme-title",row.guidePending?"Checking local media…":row.offAir?"Off Air":radio?row.name:event?.title||row.name),
     element("small","dk-classic-programme-time",event?time(event.start)+" – "+time(event.end):t("No published programme listing","Нет данных программы")));
-   if(event?.desc&&!radio)description.append(element("p","dk-classic-description",event.desc));
-   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":radio?"Listen Live":t("Watch Live","Смотреть"),()=>play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>now&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
+   if(event?.desc&&!radio){description.title=event.desc;description.append(element("p","dk-classic-description",event.desc));}
+   const watch=btn(row.guidePending?"Checking media…":row.offAir?"Off Air":radio?"Listen Live":t("Watch Live","Смотреть"),()=>radio||row.radio?play(row):typeof tune==="function"?tuneRow(row):play(row));watch.disabled=!!(row.offAir||row.guidePending);controls.append(watch,btn(t("Schedule","Расписание"),()=>schedule(row)));if(row.kind==="url"&&event&&event.end>now&&o.record)controls.append(btn("Record programme",()=>o.record(row,event)));
    const favorite=btn(isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить"),()=>{
     save(row);favorite.textContent=isSaved(row)?t("★ Saved","★ Сохранено"):t("☆ Save","☆ Сохранить");
    });
@@ -54,16 +55,16 @@
   let initialRow=null,initialEvent=null,initialCell=null;
   for(const row of sorted){
    const rowKey=key(row),line=element("div","dk-classic-row"+(row.kind==="virtual"?" dk-classic-local":"")+(row.offAir?" dk-classic-off-air":""));
-   line.dataset.stationKey=rowKey;const station=btn("",()=>choose(row,null,station),"dk-classic-station");station.setAttribute("aria-pressed","false");
+   line.dataset.stationKey=rowKey;const station=btn("",e=>{choose(row,(programmes(row)||[]).find(p=>p.start<=now&&p.end>now)||null,station);if(!keyboardMoving&&e.detail<=1)tuneRow(row);},"dk-classic-station");station.setAttribute("aria-pressed","false");
    const logo=element("span","dk-classic-logo");attachLogo(logo,row);
    station.append(element("strong","dk-classic-number",row.number||"TV"),logo,element("span","dk-classic-station-name",radio?row.name:row.name+" · "+(o.sourceLabel?.(row)||"TV")));
-   station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>play(row));
+   station.title=[row.number,row.name].filter(Boolean).join(" · ");station.addEventListener("dblclick",()=>{if(!row.offAir&&!row.guidePending)play(row);});
    const strip=element("div","dk-classic-slotlist"),events=programmes(row)||[];
    for(const part of segments(events,from,to)){
-    const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":radio&&event?row.name:event?.title||t("No guide data","Нет программы"),()=>choose(row,event,cell),"dk-classic-cell"+(event?"":" dk-classic-empty"));
+    const event=part.event,cell=btn(row.guidePending?"Preparing guide…":row.offAir?"Off Air":radio&&event?row.name:event?.title||t("No guide data","Нет программы"),e=>{choose(row,event,cell);if(!keyboardMoving&&e.detail<=1&&(!event||event.start<=now&&event.end>now))tuneRow(row);},"dk-classic-cell"+(event?"":" dk-classic-empty"));
     cell.style.flexBasis=(100*(part.end-part.start)/7200).toFixed(5)+"%";if(event&&event.start<=now&&event.end>now)cell.classList.add("dk-classic-now");
     cell.title=row.offAir?"Off Air — no matching media":event?[event.title,time(event.start)+" – "+time(event.end),event.desc].filter(Boolean).join("\n"):t("No published programme information for this time","Нет программы на это время");
-    cell.addEventListener("dblclick",()=>play(row));
+    cell.addEventListener("dblclick",()=>{if(!row.offAir&&!row.guidePending)play(row);});
     cell.addEventListener("keydown",e=>{if(e.key==="Enter"&&cell.classList.contains("dk-classic-focused")){e.preventDefault();play(row);}});
     strip.append(cell);
     if(selection?.key===rowKey&&selection?.start===(event?.start??null))initialCell=cell;
@@ -76,7 +77,7 @@
     if(selection?.key===rowKey)initialEvent=events.find(e=>e.start===selection.start)||initialEvent;
    }
   }
-  list.addEventListener("keydown",e=>{if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const cell=e.target.closest(".dk-classic-cell,.dk-classic-station"),row=cell?.closest(".dk-classic-row");if(!row)return;const buttons=[...row.querySelectorAll(".dk-classic-station,.dk-classic-cell")],index=buttons.indexOf(cell);let target;if(e.key==="ArrowLeft"||e.key==="ArrowRight")target=buttons[index+(e.key==="ArrowLeft"?-1:1)];else{const other=e.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;if(other){const candidates=[...other.querySelectorAll(".dk-classic-station,.dk-classic-cell")];if(index===0)target=candidates[0];else{const x=cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2;target=candidates.slice(1).find(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<r.right;})||candidates[Math.min(index,candidates.length-1)];}}}if(target){e.preventDefault();target.focus();target.click();}});
+  list.addEventListener("keydown",e=>{if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;const cell=e.target.closest(".dk-classic-cell,.dk-classic-station"),row=cell?.closest(".dk-classic-row");if(!row)return;const buttons=[...row.querySelectorAll(".dk-classic-station,.dk-classic-cell")],index=buttons.indexOf(cell);let target;if(e.key==="ArrowLeft"||e.key==="ArrowRight")target=buttons[index+(e.key==="ArrowLeft"?-1:1)];else{const other=e.key==="ArrowUp"?row.previousElementSibling:row.nextElementSibling;if(other){const candidates=[...other.querySelectorAll(".dk-classic-station,.dk-classic-cell")];if(index===0)target=candidates[0];else{const x=cell.getBoundingClientRect().left+cell.getBoundingClientRect().width/2;target=candidates.slice(1).find(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<r.right;})||candidates[Math.min(index,candidates.length-1)];}}}if(target){e.preventDefault();target.focus();keyboardMoving=true;try{target.click();}finally{keyboardMoving=false;}}});
   root.append(head,slots,list);grid.append(root);
   if(initialRow){if(!initialCell&&selection?.key===key(initialRow)){const i=sorted.indexOf(initialRow);initialCell=list.children[i]?.querySelector(".dk-classic-station");}choose(initialRow,initialEvent,initialCell);}
   

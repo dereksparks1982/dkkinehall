@@ -137,3 +137,16 @@ html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected{position:rel
 html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected :is(.dk-classic-station,.dk-classic-cell){background:#50545d!important;color:white!important}
 html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-selected .dk-classic-focused{box-shadow:inset 0 0 0 2px #fff!important;background:#656b75!important}
 html.dk-standalone #liveTvPanel .dk-classic-row.dk-station-playing .dk-classic-station{box-shadow:inset 5px 0 #56e98b!important}
+
+/* Compact TV guide details: two text lines alongside the existing actions.
+   Radio, guide row height and programme time geometry are unchanged. */
+#liveTvPanel:not(.dk-radio-page) .dk-classic-top{min-height:0!important;padding:3px 6px!important;gap:4px!important;flex-wrap:wrap}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-details{flex:1 1 360px;gap:5px}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;align-items:center}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-programme-title{grid-column:1/-1;grid-row:1;font-size:16px!important;line-height:1.15}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-channel-label{font-size:11px!important;line-height:1.15}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-programme-time{font-size:11px!important;line-height:1.15;white-space:nowrap}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-description{display:none}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-actions,#liveTvPanel:not(.dk-radio-page) .dk-classic-nav{margin:0!important;gap:3px!important}
+#liveTvPanel:not(.dk-radio-page) .dk-classic-top .dk-classic-button{min-height:27px!important;padding:3px 6px!important;font-size:12px!important;white-space:nowrap}
+@container(max-width:680px){#liveTvPanel:not(.dk-radio-page) .dk-classic-details{flex-wrap:wrap}#liveTvPanel:not(.dk-radio-page) .dk-classic-copy{flex-basis:100%}}

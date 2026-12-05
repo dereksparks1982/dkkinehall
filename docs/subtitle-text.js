@@ -43,9 +43,22 @@
   }
   function decodeBytes(bytes,encoding="auto"){
     const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+
+    const le=data[0]===255&&data[1]===254&&data[2]===0&&data[3]===0;
+    const be=data[0]===0&&data[1]===0&&data[2]===254&&data[3]===255;
+    if(encoding==="utf-32le"||encoding==="utf-32be"||encoding==="auto"&&(le||be)){
+      const little=encoding==="auto"?le:encoding==="utf-32le";
+      if(data.length%4||little&&be||!little&&le)throw Error("Invalid UTF-32 subtitle byte order or length");
+      if(data.length>8*1024*1024)throw Error("Subtitle exceeds 8 MiB");
+      const view=new DataView(data.buffer,data.byteOffset,data.byteLength),parts=[];
+      for(let i=le||be?4:0;i<data.length;i+=4){
+        const cp=view.getUint32(i,little);
+        if(cp>0x10ffff||cp>=0xd800&&cp<=0xdfff)throw Error("Invalid UTF-32 subtitle character");
+        parts.push(String.fromCodePoint(cp));
+      }
+      return parts.join("");
+    }
     if(encoding!=="auto")return new TextDecoder(encoding,{fatal:true}).decode(data);
-    if((data[0]===255&&data[1]===254&&data[2]===0&&data[3]===0)||(data[0]===0&&data[1]===0&&data[2]===254&&data[3]===255))
-      throw Error("UTF-32 subtitles are unsupported; convert to UTF-8");
     if(data[0]===255&&data[1]===254)return new TextDecoder("utf-16le",{fatal:true}).decode(data);
     if(data[0]===254&&data[1]===255)return new TextDecoder("utf-16be",{fatal:true}).decode(data);
     return new TextDecoder("utf-8",{fatal:true}).decode(data);

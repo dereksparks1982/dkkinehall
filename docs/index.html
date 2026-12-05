@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.webmanifest?v=20261117-3">
 <link rel="icon" href="./icons/favicon.ico?v=dk-charcoal-standard" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png?v=dk-charcoal-standard">
-<link rel="stylesheet" href="./player.css?v=1.201.0">
+<link rel="stylesheet" href="./player.css?v=1.202.0">
 <link rel="stylesheet" href="./sleep-timer.css?v=20261130-a">
 <script src="./mkv-tracks.js?v=20261125-codecs4" defer></script>
 <script src="./mkv-chapters.js?v=20261126-features1" defer></script>
@@ -22,7 +22,7 @@
 <script src="./mkv-subtitles.js?v=20261117-5" defer></script>
 <script src="./pgs-subtitles.js?v=20261203-pgs110" defer></script>
 <script src="./vobsub.js?v=20261125-vobsub3" defer></script>
-<script src="./subtitle-text.js?v=20261130-vlc-lrc" defer></script>
+<script src="./subtitle-text.js?v=1.202.0" defer></script>
 <script src="./subtitle-sync.js?v=20261130-vlc-four" defer></script>
 <script src="./seek-preview.js?v=20261116-1" defer></script>
 <script src="./jellyfin-artwork.js?v=20261116-1" defer></script>
@@ -61,13 +61,13 @@
 <script src="./audio-replaygain.js?v=20261201-replaygain1" defer></script>
 <script src="./network-sources.js?v=20261201-network-bundle1" defer></script>
 <script src="./network-playlist.js?v=20261201-network-bundle1" defer></script>
-<link rel="stylesheet" href="./appearance.css?v=1.201.0">
-<script src="./appearance.js?v=1.201.0" defer></script>
+<link rel="stylesheet" href="./appearance.css?v=1.202.0">
+<script src="./appearance.js?v=1.202.0" defer></script>
 <link rel="stylesheet" href="./audio-visualizers.css?v=147">
 <script src="./audio-visualizers.js?v=154c" defer></script>
-<link rel="stylesheet" href="./metro-media-preview.css?v=1.201.0">
-<script src="./metro-media-preview.js?v=1.201.0" defer></script>
-<script src="./player.js?v=1.201.0" defer></script>
+<link rel="stylesheet" href="./metro-media-preview.css?v=1.202.0">
+<script src="./metro-media-preview.js?v=1.202.0" defer></script>
+<script src="./player.js?v=1.202.0" defer></script>
 <script src="./sleep-timer.js?v=20261130-a" defer></script>
 <script defer src="./ui-dismiss.js?v=20261201-dialog147"></script>
 <script src="./playback-settings-layer.js?v=20261203-metro118" defer></script>
@@ -148,7 +148,7 @@
   </section>
 </div>
 </div>
-<div class="now-playing"><div style="min-width:0"><div class="media-title" id="nowTitle">Nothing playing</div><div class="media-subtitle" id="nowSource">Select media to get started</div></div><button type="button" id="dkNowFavourite" title="Add to Favourites" aria-label="Add to Favourites" aria-pressed="false" hidden>☆</button><span class="badge" id="kindBadge">Ready</span></div>
+<div class="now-playing"><div class="dk-now-copy"><div class="dk-now-title-line"><div class="media-title" id="nowTitle">Nothing playing</div><button type="button" id="dkNowFavourite" title="Add to Favourites" aria-label="Add to Favourites" aria-pressed="false" hidden>☆</button></div><div class="media-subtitle" id="nowSource">Select media to get started</div></div><span class="badge" id="kindBadge">Ready</span></div>
 <div role="status" aria-live="polite" id="status" class="info-status"></div>
 <div class="dk-metro-player-actions" aria-label="Player app bar"><button type="button" data-action="library" aria-label="Library" title="Library"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 3h5v18H2zM9 3h5v18H9zM16 4l4-1 4 17-4 1z"/></svg><span class="dk-metro-action-label">Library</span></button><button type="button" data-action="guide" aria-label="TV Guide" title="Find current channel in TV Guide" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 3h20v18H2z M4 5v3h16V5z M4 10v3h4v-3z M10 10v3h10v-3z M4 15v4h4v-4z M10 15v4h10v-4z" fill-rule="evenodd"/></svg><span class="dk-metro-action-label">Guide</span></button><button type="button" data-action="picture" aria-label="Picture" title="Picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 4h18v14H3z M5 6v10h14V6z M8 19h8v2H8z"/></svg><span class="dk-metro-action-label">Picture</span></button><button type="button" data-action="audio" aria-label="Audio" title="Audio"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 9h3v6H2zM7 5h3v14H7zM12 2h3v20h-3zM17 6h3v12h-3zM22 10h2v4h-2z"/></svg><span class="dk-metro-action-label">Audio</span></button><button type="button" data-action="record" aria-label="Record" title="Record"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg><span class="dk-metro-action-label">Record</span></button></div>
 </div>

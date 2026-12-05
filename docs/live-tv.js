@@ -180,10 +180,13 @@ function programBlock(label,translated,p){
  d.append(title,el("small","dk-live-program-time",clock(p.start)+" – "+clock(p.end)));
  return d;
 }
-async function play(row){
+let guideTuneBusy=false,guideTuneNext=null;
+async function play(row,stayInGuide=false){
+ stayInGuide=stayInGuide===true&&!row.radio;
  if(row.guidePending){report("Checking local media for this channel…","Checking local media for this channel…");return;}
  if(row.offAir){report("Off Air — no matching media.","Off Air");return;}
- if(busy)return;const rev=serial;setBusy(true);report("Opening channel…","Открытие канала…");
+ if(guideTuneBusy){guideTuneNext={row,stayInGuide,rev:serial};return;}
+ if(busy)return;const rev=serial;guideTuneBusy=true;setBusy(true);report("Opening channel…","Открытие канала…");
  try{
   let id=row.kind==="atsc"?row.device+"|"+row.number:row.id;
   if(row.kind==="tuner"&&!id){
@@ -198,11 +201,12 @@ async function play(row){
   if(!row.radio){guideVideoPending=row;paintGuideVideo(guideVideoState);}
   const playing=!row.radio?await bridge.metroNowPlaying?.(true).catch(()=>null):null;
   if(!epoch(rev))return;
-  if(!row.radio&&matchesTunedTV(playing,{kind,value}))await bridge.showPlayer();
-  else await bridge.liveTvPlay(kind,value,row.name,art,alternates,row.httpHeaders||null,false);
-  if(!row.radio&&epoch(rev)){guideSelected={key:entryKey(row),start:guideInfo(row).current?.start??null};void refreshStationStatus();}
+  if(!row.radio&&matchesTunedTV(playing,{kind,value})){
+   if(!stayInGuide)await bridge.showPlayer();
+  }else await bridge.liveTvPlay(kind,value,row.name,art,alternates,row.httpHeaders||null,stayInGuide);
+  if(!row.radio&&epoch(rev)&&!guideTuneNext){guideSelected={key:entryKey(row),start:guideInfo(row).current?.start??null};paintStationStates();void refreshStationStatus();}
   recent=[{...row,id:["virtual","tuner"].includes(row.kind)?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write((window.DKProfile?.key("dk-kinehall.live.recent.v1")||"dk-kinehall.live.recent.v1"),recent);
-  report("Channel sent to Player.","Channel sent to Player.");
+  if(epoch(rev))report(stayInGuide?"":"Channel sent to Player.","Channel sent to Player.");
  }catch(error){if(epoch(rev)){
   const cause=String(error?.message||"");
   if(row.kind==="atsc")report(
@@ -210,16 +214,20 @@ async function play(row){
     /Updated ATSC stream helper/.test(cause)?"Обновите Kinehall для просмотра эфирных каналов.":/permissions|unavailable|device/i.test(cause)?"ТВ-тюнер недоступен или нет разрешения.":"Не удалось настроить эфирный канал. Повторите поиск и проверьте сигнал.");
   else report((row.kind==="virtual"?"My TV channel unavailable: ":"Channel unavailable: ")+(cause||"No playable source responded.").slice(0,185),"Канал недоступен. Проверьте источник.");
  }}
- finally{setBusy(false);guideVideoPending=null;void refreshStationStatus();}
+ finally{
+  guideTuneBusy=false;setBusy(false);guideVideoPending=null;void refreshStationStatus();
+  const next=guideTuneNext;guideTuneNext=null;
+  if(next&&epoch(next.rev))void play(next.row,next.stayInGuide);
+ }
 }
 let playingStationKey="",tunedStationKey="",stationStatusTimer=null,stationStatusBusy=false,guideVideoBar=null,guideVideoSlot=null,guideVideoTitle=null,guideVideoStatus=null,guideVideoFull=null,guideVideoStop=null,guideVideoLocate=null,guideVideoOnDemand=null,guideVideoTimer=null,guideVideoWanted=false,guideVideoBoundsKey="",guideVideoRequestBusy=false,guideVideoState=null,guideVideoPending=null,locateOnOpen=false;
 function channelKeyForTarget(target){if(!target)return "";if(target.kind==="virtual")return "virtual:"+target.value;if(target.kind==="atsc")return "atsc:"+target.value.replace("|",":");if(target.kind==="url")return "url:"+target.value;if(target.kind==="tuner"){const row=[...tuner,...recent,...saved].find(r=>r.kind==="tuner"&&r.id===target.value);return row?entryKey(row):"";}return "";}
 function syncGuideVideo(){if(!guideVideoSlot)return;const r=guideVideoSlot.getBoundingClientRect(),blocked=!!document.querySelector("dialog[open],.dk-sidebar-tile-menu,.dk-metro-menu");const visible=active&&mode!=="radio"&&guideVideoWanted&&!blocked&&!document.hidden&&r.width>=80&&r.height>=45&&r.top>=0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;const b=visible?{x:Math.round(r.x),y:Math.round(r.y),width:Math.floor(r.width),height:Math.floor(r.height)}:null,k=JSON.stringify(b);if(!bridge.guidePlayer||guideVideoRequestBusy||k===guideVideoBoundsKey)return;guideVideoRequestBusy=true;void bridge.guidePlayer(b).then(ok=>{if(ok)guideVideoBoundsKey=k;}).catch(()=>{}).finally(()=>{guideVideoRequestBusy=false;if(!active||mode==="radio"||!guideVideoWanted){if(k!=="null"){guideVideoBoundsKey="";syncGuideVideo();}}});}
 function hideGuideVideo(){guideVideoWanted=false;guideVideoBoundsKey="";syncGuideVideo();}
-function paintGuideVideo(p){if(!guideVideoBar)return;guideVideoBar.hidden=!active||mode==="radio";const tv=!!(p?.liveChannel&&!p.radio);guideVideoState=tv?p:null;guideVideoWanted=tv;if(tv&&!p.guideVisible&&guideVideoBoundsKey!=="null")guideVideoBoundsKey="";guideVideoTitle.textContent=tv?p.channelName||p.name:guideVideoPending?.name||"Live TV";guideVideoStatus.textContent=tv?(p.playing?"LIVE · "+p.name:p.paused?"Paused / tuning":"Connecting…"):guideVideoPending?"Tuning channel…":"Choose a channel to watch while browsing the guide.";guideVideoFull.disabled=!tv;guideVideoStop.disabled=!tv;guideVideoLocate.disabled=!tv||!p.tuned;if(guideVideoOnDemand)guideVideoOnDemand.disabled=!p?.onDemand;syncGuideVideo();}
+function paintGuideVideo(p){if(!guideVideoBar)return;guideVideoBar.hidden=!active||mode==="radio";const tv=!!(p?.liveChannel&&!p.radio);guideVideoState=tv?p:null;guideVideoWanted=tv;if(tv&&!p.guideVisible&&guideVideoBoundsKey!=="null")guideVideoBoundsKey="";guideVideoTitle.textContent=guideVideoPending?.name||(tv?p.channelName||p.name:"Live TV");guideVideoStatus.textContent=guideVideoPending?"Tuning channel…":tv?(p.playing?"LIVE · "+p.name:p.paused?"Paused / tuning":"Connecting…"):"Choose a channel to watch while browsing the guide.";guideVideoFull.disabled=!tv;guideVideoStop.disabled=!tv;guideVideoLocate.disabled=!tv||!p.tuned;if(guideVideoOnDemand)guideVideoOnDemand.disabled=!p?.onDemand;syncGuideVideo();}
 function centerTuned(){const target=guideVideoState?.tuned;if(!target)return;revealMetroGuide({...target,name:target.name||guideVideoState.channelName},false);}
 function paintStationStates(){if(!grid)return;for(const node of grid.querySelectorAll("[data-station-key]")){const selected=node.dataset.stationKey===guideSelected?.key,playing=node.dataset.stationKey===playingStationKey;node.classList.toggle("dk-station-selected",selected);node.classList.toggle("dk-station-playing",playing);node.classList.toggle("dk-station-tuned",node.dataset.stationKey===tunedStationKey);if(node.matches(".dk-live-card")){node.classList.toggle("dk-metro-tuned",selected);node.setAttribute("aria-current",String(selected));}else node.querySelector(".dk-classic-station")?.setAttribute("aria-pressed",String(selected));const title=node.querySelector(".dk-classic-station-name,.dk-live-channel-title");if(title){let label=title.querySelector(".dk-station-onair");const tuned=node.dataset.stationKey===tunedStationKey;if(tuned){if(!label){label=el("span","dk-station-onair");title.append(label);}label.textContent=playing?"PLAYING":"TUNED";}else label?.remove();}}}
-async function refreshStationStatus(){if(stationStatusBusy||!active||!bridge.metroNowPlaying)return;stationStatusBusy=true;const rev=serial;try{const p=await bridge.metroNowPlaying(true);if(!epoch(rev))return;const radio=mode==="radio",target=radio?(p?.radio&&p.radioStationId?{kind:"virtual",value:p.radioStationId}:null):p?.liveChannel&&!p.radio?p.tuned:null;const key=channelKeyForTarget(target);tunedStationKey=key;playingStationKey=p?.playing?key:"";if(p?.liveChannel&&!p.radio)guideVideoPending=null;paintGuideVideo(p);if(locateOnOpen&&!radio&&target&&!metroTuning){locateOnOpen=false;if(!metroGuideTarget){metroGuideTarget=target;render();}}paintStationStates();}catch(_){}finally{stationStatusBusy=false;}}
+async function refreshStationStatus(){if(stationStatusBusy||!active||!bridge.metroNowPlaying)return;stationStatusBusy=true;const rev=serial;try{const p=await bridge.metroNowPlaying(true);if(!epoch(rev))return;const radio=mode==="radio",target=radio?(p?.radio&&p.radioStationId?{kind:"virtual",value:p.radioStationId}:null):p?.liveChannel&&!p.radio?p.tuned:null;const key=channelKeyForTarget(target);tunedStationKey=key;playingStationKey=p?.playing?key:"";if(p?.liveChannel&&!p.radio&&!guideTuneBusy&&!metroTuning)guideVideoPending=null;paintGuideVideo(p);if(locateOnOpen&&!radio&&target&&!metroTuning){locateOnOpen=false;if(!metroGuideTarget){metroGuideTarget=target;render();}}paintStationStates();}catch(_){}finally{stationStatusBusy=false;}}
 function render(){
  if(!grid)return;
  if(tvSettingsButton)tvSettingsButton.hidden=mode==="radio";if(tvManageButton)tvManageButton.hidden=mode!=="virtual";
@@ -264,7 +272,7 @@ function render(){
   choice.setAttribute("aria-pressed",String(choice.dataset.guideView===guideMode));
  if(!rows.length){grid.append(el("p","dk-live-muted",mode==="world"?tr("Import a playlist with country information.","Импортируйте список с указанием страны."):mode==="saved"?tr("No saved channels yet.","Нет избранных каналов."):mode==="us"||mode==="free"?tr("Loading public channels. Use Refresh Channels if the list is empty.","Загружаются бесплатные каналы. Если список пуст, нажмите «Обновить каналы»."):mode==="antenna"?tr("Connect a compatible tuner to scan antenna TV.","Подключите совместимый тюнер для поиска эфирных каналов."):mode==="virtual"?(!virtualState?"Loading your saved My TV channels…":query?"No matching My TV channels.":"Create a channel from your indexed movies and shows."):mode==="radio"?(radioNetworkFilter==="@amfm"?"Choose an AM/FM receiver in Radio Settings.":radioNetworkFilter==="@favorites"?"No favourite radio stations yet.":"No stations in this network yet."):mode==="mine"?tr("Import a playlist to add your channels.","Импортируйте список, чтобы добавить свои каналы."):tr("Scan a tuner or import a playlist to find channels.","Найдите каналы через тюнер или импортируйте список.")));return;}
  if(guideMode==="grid"&&window.DKClassicGuide){
-  window.DKClassicGuide.render({grid,rows,programmes:programRows,attachLogo,play,schedule:showSchedule,
+  window.DKClassicGuide.render({grid,rows,programmes:programRows,attachLogo,play,tune:row=>void play(row,true),schedule:showSchedule,
    key:entryKey,isSaved,sourceLabel:sourceType,
    record:(row,event)=>void recordRow(row,event),
    wiki:row=>radioWiki(row)?()=>openRadioWiki(row):null,
@@ -291,9 +299,10 @@ function render(){
   if(row.kind==="url"){const badge=el("small","dk-live-check");paintCheck(badge,checks.get(row.url));name.append(badge);observeCheck(card,row.url,badge);}
   const star=el("button","dk-live-small dk-live-save");star.type="button";paintSavedStar(star,row);star.addEventListener("click",()=>saveRow(row,star));
   identity.append(art,name,star);
+  if(!row.radio){identity.addEventListener("click",e=>{if(!e.target.closest("button")&&e.detail<=1)void play(row,true);});identity.addEventListener("dblclick",e=>{if(!e.target.closest("button"))void play(row,false);});}
   const {current,next}=guideInfo(row);
   const info=el("div","dk-live-programs");if(row.guidePending)info.append(el("strong","dk-live-muted","Checking local media…"));else if(row.offAir)info.append(el("strong","dk-live-muted","Off Air — no matching media"));else if(row.radio){const label=el("strong","dk-radio-now",current?.title||"On Air");label.title=current?.title||"On Air";info.append(label);}else info.append(programBlock("Now","Сейчас",current),programBlock("Next","Далее",next));
-  const watch=button(row.guidePending?"Checking media…":row.offAir?"Off Air":row.radio?"Listen Live":"Watch Live","Смотреть",()=>void play(row),"dk-live-small dk-live-watch");watch.disabled=!!(row.offAir||row.guidePending);
+  const watch=button(row.guidePending?"Checking media…":row.offAir?"Off Air":row.radio?"Listen Live":"Watch Live","Смотреть",()=>void play(row,!row.radio),"dk-live-small dk-live-watch");watch.disabled=!!(row.offAir||row.guidePending);
   const actions=el("div","dk-live-card-actions");actions.append(watch,button("Schedule","Расписание",()=>showSchedule(row)));if(row.radio&&radioWiki(row))actions.append(button("Station Wiki","Station Wiki",()=>openRadioWiki(row)));
   if(!row.radio){const record=button("Record","Запись",()=>showRecord(row));record.disabled=row.kind!=="url";actions.append(record);}
   card.append(identity,info,actions);frag.append(card);

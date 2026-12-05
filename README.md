@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.201.0  
+**Current version:** 1.202.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -15,7 +15,7 @@ Local playback does not require an account, a subscription or an internet connec
 
 - Play local video and audio in a wide range of modern and legacy formats, subject to available codec support.
 - Playback queues, resume positions, chapter navigation, frame stepping, playback speed, A–B repeat, zoom, fullscreen and picture-in-picture.
-- Embedded and external subtitles, audio track selection, picture adjustments, equalizer and volume up to 200%. External plain-text import includes PJS, AQTitle, MPSub, VPlayer, basic RealText and basic JACOSub, plus UTF/WebVTT aliases. Explicit sidecar extensions are discovered automatically; ambiguous TXT/SUB variants are manual imports. Frame-based subtitles use the selected source FPS. Expanded manual subtitle encodings include UTF-16, Central European, Greek, Turkish, Hebrew, Baltic, Vietnamese, Thai, KOI8, Big5, EUC-JP and DOS Cyrillic.
+- Embedded and external subtitles, audio track selection, picture adjustments, equalizer and volume up to 200%. External plain-text import includes PJS, AQTitle, MPSub, VPlayer, basic RealText and basic JACOSub, plus UTF/WebVTT aliases. Explicit sidecar extensions are discovered automatically; ambiguous TXT/SUB variants are manual imports. Frame-based subtitles use the selected source FPS. Expanded manual subtitle encodings include UTF-16, UTF-32, Central European, Greek, Turkish, Hebrew, Baltic, Vietnamese, Thai, KOI8, Big5, EUC-JP and DOS Cyrillic.
 - Network playback and playlist imports for supported streams.
 - Bright yellow playback timeline and handle with a charcoal remaining track; chapter ticks and existing seek controls are retained.
 
@@ -33,7 +33,7 @@ Local playback does not require an account, a subscription or an internet connec
 - Watch supported antenna broadcasts, IPTV and network television streams.
 - Worldwide public IPTV directory (IPTV-org) and national and Free-TV directories are preconfigured, with automatic loading from the Home live tile or TV guide. No manual playlist import needed; internet access is required for the first download and playback. Channel availability and programme listings vary.
 - Live TV Home and sidebar tiles feature eligible stations for two minutes, using a saved shuffled rotation across the available channel pool. Failed channels are temporarily skipped and hovering holds the current preview.
-- Browse a programme guide with channel artwork, current programmes and upcoming listings where guide data is available.
+- Browse a compact programme guide with channel artwork, current programmes and upcoming listings where guide data is available. Single-click a TV station or current programme to tune in the embedded guide viewer; double-click or select Full Player to expand. Future programme selection and automatic guide repaint do not retune.
 - Create personal My TV channels using your own media, with independent schedules and continuous programming.
 - Record supported broadcasts and use available live replay controls.
 

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.239.0";
+const VERSION="1.240.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -833,10 +833,36 @@ function sanitizeTVHeaders(input){
  }
  return out;
 }
-function openStream(target,{method="GET",range,timeout=20000,track=()=>{},signal,headers={}}={}){
+// Strip interleaved ICY metadata before delivering audio to the decoder.
+function icyDemux(interval,emitAudio,emitTitle,decode){
+ let audio=interval,remaining=0,metadata=[],lengthByte=false;
+ return chunk=>{
+  let offset=0;
+  while(offset<chunk.length){
+   if(audio>0){
+    const n=Math.min(audio,chunk.length-offset);emitAudio(chunk.subarray(offset,offset+n));offset+=n;audio-=n;
+    if(audio===0)lengthByte=true;
+   }else if(lengthByte){
+    remaining=chunk[offset++]*16;lengthByte=false;metadata=[];
+    if(!remaining)audio=interval;
+   }else{
+    const n=Math.min(remaining,chunk.length-offset);
+    for(let i=0;i<n;i++)metadata.push(chunk[offset+i]);
+    offset+=n;remaining-=n;
+    if(!remaining){
+     const text=decode(Uint8Array.from(metadata)).replace(/\0+$/,"");
+     const m=/(?:^|;)\s*StreamTitle\s*=\s*'([\s\S]*?)'\s*(?:;|$)/i.exec(text);
+     if(m){const title=m[1].replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,500);if(title){const split=title.indexOf(" - ");emitTitle(split>0&&split<title.length-3?{artist:title.slice(0,split).trim(),title:title.slice(split+3).trim(),source:"icy"}:{artist:"",title,source:"icy"});}}
+     metadata=[];audio=interval;
+    }
+   }
+  }
+ };
+}
+function openStream(target,{method="GET",range,timeout=20000,track=()=>{},signal,headers={},icy=false}={}){
   return new Promise((resolve,reject)=>{
     const lib=target.url.protocol==="https:"?netHTTPS:netHTTP;
-    const req=lib.request(target.url,{method,agent:false,signal,headers:{"User-Agent":headers.userAgent||"DK Kinehall","Accept":"*/*","Accept-Encoding":"identity",...(headers.referer?{Referer:headers.referer}:{}),...(range?{Range:range}:{})},...(target.lookup?{lookup:target.lookup,family:4}:{})},resolve);
+    const req=lib.request(target.url,{method,agent:false,signal,headers:{"User-Agent":headers.userAgent||"DK Kinehall","Accept":"*/*","Accept-Encoding":"identity",...(headers.referer?{Referer:headers.referer}:{}),...(range?{Range:range}:{}),...(icy?{"Icy-MetaData":"1"}:{})},...(target.lookup?{lookup:target.lookup,family:4}:{})},resolve);
     track(req);req.setTimeout(timeout,()=>req.destroy(Error("Stream timed out")));req.on("error",reject);req.end();
   });
 }
@@ -1504,7 +1530,8 @@ async function serveNetwork(req,res){
       res.writeHead(200,{"Content-Type":"application/vnd.apple.mpegurl","Content-Length":Buffer.byteLength(rewritten),"Cache-Control":"no-store","Access-Control-Allow-Origin":"null","X-Content-Type-Options":"nosniff"});
       return res.end(rewritten);
     }
-    const {reply,url}=await openTVResource(entry,resource,{method:req.method,range,track,signal:controller.signal});
+    const icy=!!(entry.internetRadio&&root&&!entry.hls&&req.method==="GET"&&(!range||range==="bytes=0-"));
+    const {reply,url}=await openTVResource(entry,resource,{method:req.method,range:icy?undefined:range,icy,track,signal:controller.signal});
     clearTimeout(timer);
     if(!networkGrants.has(token)||res.destroyed){reply.destroy();return;}
     if(![200,206,416].includes(reply.statusCode)){entry.failure=[401,403,451].includes(reply.statusCode)?"denied":reply.statusCode===404||reply.statusCode===410?"offline":"upstream";reply.destroy();return fail(502);}
@@ -1524,10 +1551,21 @@ async function serveNetwork(req,res){
     if(reply.statusCode!==416&&!/^(video\/|audio\/|application\/(?:octet-stream|mp4|mpegts|x-mpegts)$|binary\/octet-stream$)/.test(mime)&&!(resource?.kind==="key"||resource?.kind==="init"||resource?.kind==="segment"&&/^text\/vtt$/.test(mime))){
       entry.failure="format";reply.destroy();return fail(415);
     }
-    for(const k of ["content-length","content-range","accept-ranges"]){if(typeof reply.headers[k]==="string")headers[k]=reply.headers[k];}
+    const interval=Number(reply.headers["icy-metaint"]);
+    const demux=icy&&reply.statusCode===200&&Number.isSafeInteger(interval)&&interval>0&&interval<=16777216;
+    if(!demux)for(const k of ["content-length","content-range","accept-ranges"]){if(typeof reply.headers[k]==="string")headers[k]=reply.headers[k];}
     res.writeHead(reply.statusCode,headers);
     reply.on("error",()=>res.destroy());reply.on("aborted",()=>res.destroy());
     if(req.method==="HEAD"){reply.resume();res.end();}else{
+      if(demux){
+        const {Transform}=require("node:stream");
+        let filter;
+        const parse=icyDemux(interval,chunk=>filter.push(chunk),music=>{if(networkGrants.get(token)===entry){entry.radioMusic=music;entry.radioMusicAt=Date.now();}},bytes=>{const utf8=Buffer.from(bytes).toString("utf8");return utf8.includes("\ufffd")?Buffer.from(bytes).toString("latin1"):utf8;});
+        filter=new Transform({transform(chunk,_encoding,done){try{parse(chunk);done();}catch(e){done(e);}}});
+        filter.on("error",()=>{reply.destroy();res.destroy();});
+        res.once("close",()=>{reply.destroy();filter.destroy();});
+        reply.pipe(filter).pipe(res);return;
+      }
       if(cacheKey&&reply.statusCode===200){
         let chunks=[],bytes=0;
         const expected=Number(reply.headers["content-length"]);
@@ -6925,7 +6963,7 @@ function install(originalWindow,originalPlayer){
     resumePrompted.add(instance);if(resumePrompted.size>200)resumePrompted.delete(resumePrompted.values().next().value);resumePromptOpen=true;
     try{const answer=await dialog.showMessageBox(home,{type:"question",buttons:["Add to Continue Watching","Not now"],defaultId:0,cancelId:1,message:"Add "+String(p.title||"this programme").slice(0,200)+" to Continue Watching?",detail:"Your viewing position will be saved so you can finish it later."});return answer.response===0;}finally{resumePromptOpen=false;}
   });
-  ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event)||!networkGrants.get(token)?.virtual)return null;return virtualTV.currentProgramme(token);});
+  ipcMain.handle("dk-live-tv:programme",(event,token)=>{if(!onlyPlayer(event))return null;const entry=networkGrants.get(token);if(entry?.virtual)return virtualTV.currentProgramme(token);if(entry?.internetRadio&&entry.radioProgramme)return {...entry.radioProgramme,music:entry.radioMusic||null};return null;});
   ipcMain.handle("dk-live-tv:virtual",(event,action,value)=>{
     if(["radio-wiki","radio-artwork"].includes(action)){if(!(allowed(event)&&(activePage==="library"||action==="radio-artwork"))&&!(onlyPlayer(event)&&(activePage==="player"||action==="radio-artwork")))throw Error("Radio request rejected");const c=virtualTV.channels.find(c=>c.kind==="radio"&&c.id===value);if(!c)throw Error("Unknown radio station");if(action==="radio-artwork")return radioWikiArtwork(c);const info=radioWikiInfo(c);if(!info)throw Error("No station Wiki");return shell.openExternal("https://"+info.host+"/wiki/"+encodeURIComponent(info.title)).then(()=>true);}
     if(!allowed(event)||activePage!=="library"&&!(action==="status"&&["radio","tv"].includes(value)))throw Error("Virtual TV request rejected");
@@ -7108,7 +7146,7 @@ function install(originalWindow,originalPlayer){
       }
       if(!grant)throw Error(lastChannelError?.message||"No working source for this channel");
       const entry=networkGrants.get(grant.token);
-      if(entry)entry.guideChannel={kind,value,name};
+      if(entry){entry.guideChannel={kind,value,name};if(station){entry.internetRadio=true;entry.radioProgramme=grant.programme;}}
       if(kind==="url"&&entry?.url&&!grant.radio){entry.iptvCompatibleSource=grant.src;grant.iptvCompatibleSrc="http://127.0.0.1:"+(new URL(grant.src)).port+"/iptv-compatible/"+grant.token;}
       if(kind==="url"&&entry&&!entry.lan)entry.alternates=[...new Set(candidates.slice(selected+1).filter(x=>typeof x==="string"&&x.length<=4096))].slice(0,2);
       await openPlayer(null,false,true);

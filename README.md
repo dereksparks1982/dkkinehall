@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.239.0  
+**Current version:** 1.240.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -255,3 +255,7 @@ Radio TV: tune in-place from station cards, lists and recent stations, keep exis
 ### 1.239.0 · Radio catalogue resilience and white queue cards
 
 World Radio catalogue scan: use the Radio Browser DNS pool and fixed de1 fallback, keep the last usable catalogue if the scan fails, and display cached status, directory entry count and last successful scan time. The Scan World Radio action refreshes catalogue entries, not individual stream reachability. Pure white Player queue cards in all interaction states with dark readable labels; retain current-item highlighting and artwork. No Home layout changes. Independent directory sources, per-stream scanning and installed playback/visual acceptance remain pending.
+
+### 1.240.0 · Live internet radio metadata
+
+World Radio live song information: request ICY metadata on initial direct HTTP(S) audio streams, remove interleaved metadata bytes before decoding, and display broadcaster-supplied artist/title in the existing Player and Radio Guide mini bar via the authenticated programme bridge. No separate player or metadata account. Unknown artist is left blank; unsupported stations and HLS retain the ordinary broadcast display. No Home layout changes. Live broadcaster and installed decoder acceptance pending; HLS timed metadata and song recognition are not included.

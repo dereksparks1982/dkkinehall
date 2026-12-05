@@ -32,3 +32,7 @@ HTML/CSS editors, custom assets and full .dktheme sharing remain in the dedicate
 Recognise portrait and landscape changes when Ubuntu rotates the display; adapt to actual viewport dimensions independently of physical screen orientation. Keep native playback, user layouts and current page unchanged. Portrait uses fewer media columns, wrapping guide details and viewport-bounded menus. Do not require root, force compositor rotation or override an OS rotation lock. Verify physical rotation on the Surface. Long-press starts with Player toolbar controls; remaining surfaces retain native context menus until their gesture acceptance is checked.
 
 Owner addition: global transient notifications must never remain permanently on screen. Default off; opt-in brief messages, local Diagnostic Centre history and export. Inline task/dialog status and detailed existing scan reports are distinct from transient notices.
+
+## Source batch status
+
+1.205.0–1.214.0 committed. T01–T06 and T07 orientation/Player long-press source changes present; P02/P03 initial Player and token foundations; final Blu-ray chapter browser is partial V02 work, not full authored menus. See [acceptance checklist](BATCH_1.205-1.214_ACCEPTANCE.md). Remaining cross-surface gesture, custom asset, HTML/CSS and native disc work stays open. No local update performed by these commits.

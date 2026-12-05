@@ -4550,11 +4550,24 @@
     const bdChange=document.createElement("button");bdChange.type="button";bdChange.className="btn small";bdChange.textContent="Play selected Blu-ray playlist / chapter / angle";bdChange.hidden=true;buttons.push(bdChange);
     const bdSummary=document.createElement("p");bdSummary.className="helper";bdSummary.hidden=true;
     let bdDirectoryRows=[],bdDirectoryRevision=0;
+    const bdChapterList=document.createElement("select");bdChapterList.hidden=true;bdChapterList.setAttribute("aria-label","Authored Blu-ray chapters");
+    bdChapterList.addEventListener("change",()=>{if(bdChapterList.value){bdChapter.value=bdChapterList.value;showBDInfo();}});
+    const bdMainFeature=document.createElement("button");bdMainFeature.type="button";bdMainFeature.className="btn small";bdMainFeature.hidden=true;bdMainFeature.textContent="Choose longest playlist";
+    bdMainFeature.addEventListener("click",()=>{
+      const row=bdDirectoryRows.filter(r=>Number.isFinite(r.duration)&&r.duration>0).slice().sort((a,b)=>b.duration-a.duration||a.playlist-b.playlist)[0];
+      if(!row)return;bdPlaylist.value=String(row.playlist);bdKnown.value=bdPlaylist.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();
+    });
     const bdClock=value=>{const n=Math.floor(value);return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,"0")).join(":");};
     const showBDInfo=()=>{
       const ru=window.DKLocale?.get()==="ru",row=bdDirectoryRows.find(x=>String(x.playlist)===bdPlaylist.value);
       const authoredAngles=Number(row?.angles)||9;
       bdAngle.max=String(Math.max(1,Math.min(9,authoredAngles)));bdChapter.max=String(Number.isInteger(row?.chapterCount)&&row.chapterCount>0?Math.min(999,row.chapterCount):999);
+      const chapterRows=window.DKBlurayChapterBrowser?.chapters(row)||[];
+      bdChapterList.replaceChildren();
+      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Select authored chapter…";bdChapterList.append(placeholder);
+      for(const chapter of chapterRows){const option=document.createElement("option");option.value=String(chapter.number);option.textContent="Chapter "+chapter.number+(chapter.seconds===null?"":" · "+bdClock(chapter.seconds));bdChapterList.append(option);}
+      bdChapterList.hidden=!chapterRows.length;bdChapterList.value=bdChapter.value;
+      bdMainFeature.hidden=!bdDirectoryRows.length;
       bdSummary.hidden=!row;
       bdSummary.textContent=row?(ru?"Длительность: ":"Duration: ")+bdClock(row.duration)+" · "+(ru?"Отметки глав: ":"Chapter marks: ")+(row.chapterCount??row.chapters.length)+" · "+(ru?"Фрагменты: ":"Clips: ")+row.clips+" · "+(ru?"Ракурсы: ":"Angles: ")+row.angles:"";
     };
@@ -4562,7 +4575,7 @@
     bdKnown.addEventListener("change",()=>{bdPlaylist.value=bdKnown.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();});
     bdPlaylist.addEventListener("input",()=>{bdKnown.value=bdPlaylist.value;bdChapter.value="1";bdAngle.value="1";showBDInfo();});
     bdChapter.addEventListener("change",showBDInfo);bdAngle.addEventListener("change",showBDInfo);
-    section.append(bdLabel,bdPlaylist,bdKnown,bdChapterLabel,bdChapter,bdAngleLabel,bdAngle,bdSummary,bdOpen,bdIso,bdDrive,bdChange);
+    section.append(bdLabel,bdPlaylist,bdKnown,bdMainFeature,bdChapterLabel,bdChapter,bdChapterList,bdAngleLabel,bdAngle,bdSummary,bdOpen,bdIso,bdDrive,bdChange);
     const openBluray=async(kind)=>{
       if(choosing)return;
       const value=bdPlaylist.value.trim(),playlist=value===""?-1:Number(value);

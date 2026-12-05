@@ -1,3 +1,7 @@
+# DK Media Window 1.214.0 — Blu-ray authored chapter browsing and batch acceptance
+
+Add chapter selection list using reliable native counts or unambiguous zero-origin authored marks; show times only when mapping is reliable. Choose longest playlist shortcut, explicitly not main-feature identification. Original decoder, source grants and chapter/angle validation unchanged. Full interactive Blu-ray menus remain incomplete. Add cumulative installed acceptance checklist for ten source builds. JS syntax and chapter model fixtures checked; physical discs, packaging and Surface interaction pending. No local update.
+
 # DK Media Window 1.213.0 — P03 appearance tokens and notification housekeeping
 
 Add validated profile-local background colour and font presets, live apply and reset. Add opt-in four-second global Library/Player notifications, bounded 200-entry local history, refresh/export/clear in Diagnostic Centre. Existing scan history and server checks remain separate; no claim of complete secret redaction, review before sharing. Inline dialog/task feedback remains visible where needed. No Home layout, playback engine or local update changes. Source syntax and appearance validation checked; installed notification timing/export pending.

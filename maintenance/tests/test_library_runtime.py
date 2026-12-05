@@ -13,7 +13,7 @@ import unittest
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"maintenance"))
-from library_bundle import LibraryBundle, ORIGINAL, LIBRARY, BOOT
+from library_bundle import LibraryBundle, ORIGINAL, LEGACY_LIBRARY, LIBRARY, BOOT
 from codec_bundle import CodecBundle
 from sync_original_runtime import verify_player_settings, stage_standalone_background
 
@@ -128,6 +128,41 @@ class LibraryRuntimeTest(unittest.TestCase):
         self.bridge.patch_preload("resources/app/preload.cjs",preload)
         with self.assertRaisesRegex(RuntimeError,"More than one"):
             self.bridge.patch_preload("resources/app/extra.cjs",preload)
+
+    @staticmethod
+    def enabled_codec():
+        # Exercise the native-codec path without requiring binary payloads.
+        codec=CodecBundle.__new__(CodecBundle)
+        codec.enabled=True
+        codec.main_count=0
+        codec.main_done=False
+        return codec
+
+    def test_enabled_codec_accepts_all_startup_generations_repeatedly(self):
+        for source in (ORIGINAL, LEGACY_LIBRARY+b"\n"+BOOT, LIBRARY+b"\n"+BOOT):
+            with self.subTest(source=source):
+                data=source
+                for _ in range(3):
+                    codec=self.enabled_codec()
+                    self.assertEqual(codec.patch("resources/app/main.cjs",data),data)
+                    self.assertTrue(codec.main_done)
+                    data=LibraryBundle(ROOT).patch_main(data)
+                    self.assertEqual(data.count(LIBRARY),1)
+                    self.assertEqual(data.count(BOOT),1)
+
+    def test_enabled_codec_rejects_ambiguous_or_incomplete_startup(self):
+        for source in (b"unknown", ORIGINAL+ORIGINAL, ORIGINAL+LIBRARY+BOOT,
+                       LIBRARY, LEGACY_LIBRARY, LIBRARY+LIBRARY+BOOT,
+                       LIBRARY+BOOT+BOOT, ORIGINAL+BOOT):
+            with self.subTest(source=source):
+                with self.assertRaises(RuntimeError):
+                    self.enabled_codec().patch("resources/app/main.cjs",source)
+
+    def test_enabled_codec_rejects_duplicate_main_members(self):
+        codec=self.enabled_codec()
+        codec.patch("resources/app/main.cjs",ORIGINAL)
+        with self.assertRaises(RuntimeError):
+            codec.patch("resources/app/main.cjs",ORIGINAL)
 
     def test_empty_codec_backend_never_claims_bundled_decoder(self):
         codecs=CodecBundle(ROOT)

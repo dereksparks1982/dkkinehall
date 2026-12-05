@@ -9,12 +9,17 @@ from pathlib import Path
 import os
 import tarfile
 
+from library_bundle import (
+    ORIGINAL as MAIN_ANCHOR,
+    LEGACY_LIBRARY as LIBRARY_ANCHOR,
+    LIBRARY as PROFILE_LIBRARY_ANCHOR,
+    BOOT as LIBRARY_BOOT,
+)
+
 APP_PREFIX="resources/app/"
 HOST="resources/app/desktop/codec-host.cjs"
 PRELOAD="resources/app/desktop/codec-preload.cjs"
 BOOT=b'require("./desktop/codec-host.cjs").install(win);'
-MAIN_ANCHOR=b"void win.loadFile(player);"
-LIBRARY_ANCHOR=b'void win.loadFile(player.replace(/index\\.html$/, "library.html"));'
 
 class CodecBundle:
     def __init__(self,root):
@@ -85,9 +90,13 @@ class CodecBundle:
         if not self.enabled:return data
         if name=="resources/app/main.cjs":
             self.main_count+=1
-            marker=MAIN_ANCHOR if MAIN_ANCHOR in data else LIBRARY_ANCHOR
-            if data.count(marker)!=1:
+            # Share the LibraryBundle's accepted startup forms so profile
+            # selection cannot make a previously updated runtime unpatchable.
+            anchors=(MAIN_ANCHOR, LIBRARY_ANCHOR, PROFILE_LIBRARY_ANCHOR)
+            if self.main_count!=1 or sum(data.count(anchor) for anchor in anchors)!=1:
                 raise RuntimeError("Cannot find unique approved Chromium player bootstrap")
+            if data.count(LIBRARY_BOOT)!=(0 if MAIN_ANCHOR in data else 1):
+                raise RuntimeError("Library Home bootstrap incomplete or ambiguous")
             # Codec IPC is installed by desktop/library-host.cjs on each
             # actual Player window. Never attach it to the Library Home.
             self.main_done=True

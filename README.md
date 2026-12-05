@@ -75,6 +75,8 @@ bash -c 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/derekspar
 
 The updater is intended for an existing installation, not a fresh installation. It handles application shutdown, backup and synchronisation. The default installation directory is `~/DKLab/Projects/DK Media Window`; existing installations under `DK Kinehall` are also recognized.
 
+The 1.197.0 maintenance hotfix accepts original, legacy Library Home and profile-aware Chromium startup sequences when preserving installed native codecs. It retains the unique startup/preload checks and rollback protection; no player UI or native codec binaries are changed by this hotfix.
+
 ## Getting Started
 
 1. Open **Library**, select **Movies** or **TV Shows**, and choose **Add Folder**.

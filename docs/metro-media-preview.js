@@ -69,11 +69,6 @@ function hover(tile,video,owner,activate,release){
    const source=ctx.createMediaElementSource(video);source.connect(gain);graph={ctx,gain,source};sound();
   }).catch(()=>{void ctx.close().catch(()=>{});fallback();}).finally(()=>{creating=null;});
  }
- const wheel=event=>{
-  if(closed||document.hidden||!tile.matches(":hover")||!wheelEligible(event))return;
-  event.preventDefault();event.stopPropagation();level=wheelVolume(level,event.deltaY);saveVolume(kind,level);
-  showVolume(tile,level);if(level>100)boost();sound();
- };
  const retrySound=()=>{if(!valid()||!active||owner.deferSound)return;sound();};
  const releaseSafe=()=>{try{return Promise.resolve(release()).catch(()=>{});}catch(_){return Promise.resolve();}};
  const leave=()=>{++epoch;wanted=false;active=false;hideVolume(tile);silence();if(audible===owner)audible=null;void releaseSafe();};
@@ -94,17 +89,17 @@ function hover(tile,video,owner,activate,release){
  };
  owner.leave=leave;
  owner.isAuditioning=()=>valid()&&active;
- silence();tile.addEventListener("wheel",wheel,{passive:false});tile.addEventListener("pointerenter",enter);tile.addEventListener("pointerleave",leave);
+ silence();tile.addEventListener("pointerenter",enter);tile.addEventListener("pointerleave",leave);
  tile.addEventListener("pointercancel",leave);tile.addEventListener("pointerdown",leave);
  video.addEventListener("playing",retrySound);video.addEventListener("loadeddata",retrySound);
  window.addEventListener("blur",leave);
  const hidden=()=>{if(document.hidden)leave();};
  document.addEventListener("visibilitychange",hidden);if(tile.matches(":hover"))enter();
- return ()=>{closed=true;leave();tile.removeEventListener("wheel",wheel);if(graph){graph.source.disconnect();graph.gain.disconnect();void graph.ctx.close().catch(()=>{});graph=null;}tile.removeEventListener("pointerenter",enter);tile.removeEventListener("pointerleave",leave);tile.removeEventListener("pointercancel",leave);tile.removeEventListener("pointerdown",leave);video.removeEventListener("playing",retrySound);video.removeEventListener("loadeddata",retrySound);window.removeEventListener("blur",leave);document.removeEventListener("visibilitychange",hidden);};
+ return ()=>{closed=true;leave();if(graph){graph.source.disconnect();graph.gain.disconnect();void graph.ctx.close().catch(()=>{});graph=null;}tile.removeEventListener("pointerenter",enter);tile.removeEventListener("pointerleave",leave);tile.removeEventListener("pointercancel",leave);tile.removeEventListener("pointerdown",leave);video.removeEventListener("playing",retrySound);video.removeEventListener("loadeddata",retrySound);window.removeEventListener("blur",leave);document.removeEventListener("visibilitychange",hidden);};
 }
 const states=new Map();
 const playerSelector='#showPlayer.dk-sidebar-live-face, #dkExperimental [data-tile="showPlayer"]:has(.dk-exp-live:not(:empty))';
-let playerBusy=false,playerGate=null,playerHoverAt=0,playerHasMedia=false,playerWheelQueue=Promise.resolve();
+let playerBusy=false,playerGate=null,playerHoverAt=0,playerHasMedia=false;
 function visible(n){return !!n&&n.isConnected&&!document.hidden&&n.getClientRects().length>0&&n.getBoundingClientRect().width>0;}
 function clear(tile){
  const s=states.get(tile);if(!s)return Promise.resolve();
@@ -190,15 +185,6 @@ async function paintPlayer(){
  }catch(_){playerHasMedia=false;setPlayerGate(false);}finally{playerBusy=false;}
 }
 if(typeof document!=="undefined"&&document.querySelector('script[src*="library-home.js"]')){
- document.addEventListener("wheel",event=>{
-  const tile=event.target?.closest?.(playerSelector);
-  if(!tile||!playerHasMedia||!visible(tile)||!tile.matches(":hover")||!wheelEligible(event))return;
-  event.preventDefault();event.stopPropagation();const delta=event.deltaY<0?5:-5;
-  playerWheelQueue=playerWheelQueue.catch(()=>{}).then(async()=>{
-   const result=await bridge()?.metroTileMedia("player-volume",{delta});
-   if(Number.isFinite(result)&&visible(tile)&&tile.matches(":hover"))showVolume(tile,result);
-  }).catch(()=>{});
- },{passive:false,capture:true});
  setInterval(paintPlayer,250);document.addEventListener("visibilitychange",()=>{if(document.hidden){setPlayerGate(false);playerHoverAt=0;}});window.addEventListener("pagehide",()=>setPlayerGate(false));
 }
 if(typeof document!=="undefined"){setInterval(sweep,1000);document.addEventListener("visibilitychange",sweep);window.addEventListener("pagehide",()=>{for(const tile of states.keys())void clear(tile);});}

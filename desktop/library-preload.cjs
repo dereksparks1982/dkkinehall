@@ -16,6 +16,7 @@ const nativeLibrary=Object.freeze({
   viewerRemoteMode:mode=>libIpc.invoke("dk-library:viewer-remote-mode",String(mode)),
   viewerPreview:action=>libIpc.invoke("dk-library:viewer-preview",String(action)),
   publishViewerCatalog:rows=>libIpc.invoke("dk-library:viewer-catalog",rows),
+  calendarIcon:(enabled=null)=>libIpc.invoke("dk-library:calendar-icon",enabled===null?null:enabled===true),
   getInterfaceLanguage:fallback=>libIpc.invoke("dk-library:language-get",fallback==="ru"?"ru":"en"),
   setInterfaceLanguage:value=>libIpc.invoke("dk-library:language-set",value==="ru"?"ru":"en"),
   onInterfaceLanguage:callback=>subscribe("dk-library:language-changed",callback),

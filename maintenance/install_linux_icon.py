@@ -103,6 +103,18 @@ def install(app_dir):
     # Point both launcher and Nautilus metadata at a FRESH icon path, never at
     # docs/icons/dk-media-player-512.png which previous GNOME sessions cached.
     icon = home / ".local" / "share" / "icons" / "hicolor" / "512x512" / "apps" / (APP_ICON_NAME + ".png")
+    # Use the same master calendar as the running application. Preserve the
+    # old approved assets as a fallback and keep the existing desktop ID.
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("dk_seasonal_icon", app_dir / "docs" / "seasonal-icon.py")
+        calendar = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(calendar)
+        calendar.self_test()
+        icon, palette = calendar.icon_for(home)
+        print("Calendar icon:", palette)
+    except Exception as error:
+        print("Calendar icon unavailable; using original gold icon:", error)
     content = launcher_entry(binary, icon, app_dir)
     project_launcher = app_dir / "DK Kinehall.desktop"
     menu_launcher = home / ".local" / "share" / "applications" / DESKTOP_ID

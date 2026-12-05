@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.196.0  
+**Current version:** 1.197.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -54,7 +54,7 @@ Hardware radio requires a compatible receiver and its system tools. Native FM us
 ### Interface and Home Media Access
 
 - Metro Obsidian styling with customisable dashboard and sidebar tiles, named layouts, resizing and layout locks.
-- Live media previews with mouse-wheel volume control, keyboard shortcuts and configurable player controls.
+- Live media previews, keyboard shortcuts and configurable player controls.
 - One-click series, film and radio Favourites from Now Playing; queue stars remain episode-specific.
 - Live TV tile opens the guide and locates the selected channel.
 - Optional Jellyfin integration and a home-network companion viewer.
@@ -99,4 +99,8 @@ DK Softworks' original software is free for personal and business use under the 
 
 ### Library availability and touch controls
 
-Disconnected native volumes are excluded from the visible library, including Favourites, while cached metadata and profile history remain stored. Mount topology is checked every three seconds, with live tile faces and navigation history invalidated on availability changes. Reconnect at the original mount path to restore visibility; a changed device identity may require the existing incremental scan. Live tile arrow targets are enlarged up to 44 CSS pixels and remain visible on touch-capable devices. Local films prefer a main English soundtrack unless a saved manual selection takes precedence. The volume indicator, slider and speaker use white (0–50%), yellow (above 50–100%) and red (above 100%). Muted uses a white speaker with a red X.
+Disconnected native volumes are excluded from the visible library, including Favourites, while cached metadata and profile history remain stored. Mount topology is checked every three seconds, with live tile faces and navigation history invalidated on availability changes. Reconnect at the original mount path to restore visibility; a changed device identity may require the existing incremental scan. Live tile arrow targets are enlarged up to 44 CSS pixels and remain visible on touch-capable devices. Local films prefer a main English soundtrack unless a saved manual selection takes precedence. The volume slider and speaker use white (0–50%), yellow (above 50–100%) and red (above 100%). Muted uses a white speaker with a red X. The numeric volume display remains white.
+
+### Calendar icon
+
+The existing window silhouette with a DK monogram is generated from one master, not separately designed holiday artwork. On ordinary days the gold icon appears from 07:00 until 19:00 local time, then charcoal/gold until 07:00. Calendar events override day/night: Christmas on 24–25 December and 7 January uses the same red/green design; Russian, British, American and other holiday palettes are built in. Toggle Seasonal and day/night icon in Settings > Appearance. The original Ubuntu desktop launcher identity is retained. Tile scrolling no longer changes volume; the main Player wheel control remains intact.

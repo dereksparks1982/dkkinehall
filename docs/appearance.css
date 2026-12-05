@@ -424,7 +424,7 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .control
 
 /* Volume is a level indicator, independent of the seek bar and skin palette. */
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn:is(.is-muted,:not(.is-muted)){background-image:none!important;background-color:#161b24!important;border-color:var(--dk-volume-colour,#f5f7fb)!important;color:var(--dk-volume-colour,#f5f7fb)!important;box-shadow:none!important}
-html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volumeValue{color:var(--dk-volume-colour,#f5f7fb)!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volumeValue{color:#ffffff!important}
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume{accent-color:var(--dk-volume-colour,#f5f7fb)!important}
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--dk-volume-colour,#f5f7fb) 0%,var(--dk-volume-colour,#f5f7fb) var(--dk-volume-progress,0%),#ffffff25 var(--dk-volume-progress,0%),#ffffff25 100%)!important}
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume::-webkit-slider-thumb,html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume:hover::-webkit-slider-thumb{background:var(--dk-volume-colour,#f5f7fb)!important}

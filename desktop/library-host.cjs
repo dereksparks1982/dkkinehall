@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.196.0";
+const VERSION="1.197.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6467,6 +6467,35 @@ function install(originalWindow,originalPlayer){
   if(!originalWindow?.webContents||typeof originalPlayer!=="string")
     throw new Error("Existing DK Kinehall window was not provided");
   installed=true;home=originalWindow;playerFile=originalPlayer;
+  // Run only our bundled calendar script. An absolute dated icon filename
+  // also helps desktop shells distinguish it from a cached earlier palette.
+  let iconTask=Promise.resolve(),lastIcon="",iconClosed=false;
+  const refreshCalendarIcon=(enabled=null)=>{
+    const work=iconTask.catch(()=>{}).then(()=>new Promise(resolve=>{
+      if(iconClosed||process.platform!=="linux"){resolve({enabled:false,available:false});return;}
+      const script=path.join(path.dirname(originalPlayer),"seasonal-icon.py");
+      const args=[script,...(enabled===true?["--enable"]:enabled===false?["--disable"]:[])];
+      require("node:child_process").execFile("/usr/bin/python3",args,{timeout:12000,maxBuffer:16384},(error,stdout)=>{
+        try{
+          if(error)throw error;const result=JSON.parse(stdout);
+          if(typeof result.path!=="string"||!path.isAbsolute(result.path)||!/^dk-media-window-calendar-v1-[a-z-]+\.png$/.test(path.basename(result.path)))throw Error("Invalid calendar icon");
+          if(!iconClosed&&result.path!==lastIcon&&!home.isDestroyed()){
+            const icon=nativeImage.createFromPath(result.path);
+            if(!icon.isEmpty()){home.setIcon(icon);lastIcon=result.path;}
+          }
+          resolve({enabled:result.enabled===true,palette:result.palette,available:true});
+        }catch(_){resolve({enabled:true,available:false});}
+      });
+    }));iconTask=work;return work;
+  };
+  void refreshCalendarIcon();
+  const iconTimer=setInterval(()=>void refreshCalendarIcon(),30000);
+  const iconFocus=()=>void refreshCalendarIcon();home.on("focus",iconFocus);
+  home.once("closed",()=>{iconClosed=true;clearInterval(iconTimer);home?.removeListener("focus",iconFocus);});
+  ipcMain.handle("dk-library:calendar-icon",(event,enabled)=>{
+    if(!allowed(event)||!(enabled===null||typeof enabled==="boolean"))throw Error("Calendar icon request rejected");
+    return refreshCalendarIcon(enabled);
+  });
   ipcMain.on("dk-library:profile-context",event=>{event.returnValue=(allowed(event)||onlyPlayer(event))&&activeProfile?activeProfile:null;});
   ipcMain.handle("dk-library:profiles",profileAction);
   // YouTube requires the registered desktop application identity for embeds
@@ -6708,10 +6737,6 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:metro-tile-media",async(event,action,row)=>{
     if(!allowed(event))throw Error("Tile media request rejected");
     if(action==="player-silent"){if(activePage!=="library"){setPlayerTileSilent(false);return false;}setPlayerTileSilent(row?.on===true);return true;}
-    if(action==="player-volume"){
-      if(activePage!=="library"||!installedWindow()||player.webContents.isCrashed()||![5,-5].includes(row?.delta))return null;
-      try{return await player.webContents.executeJavaScript("window.DKMetroAdjustVolume?.("+JSON.stringify(row.delta)+") ?? null");}catch(_){return null;}
-    }
     if(action==="close")return closeMetroTile(row?.token);
     if(action==="audio"){const p=metroTileGrants.get(row?.token);return activePage==="library"&&!!p&&previewAudio(p,row.on===true);}
     if(activePage!=="library"||!["resume","radio"].includes(action))throw Error("Tile preview unavailable");

@@ -216,10 +216,10 @@ if [[ ! -e "$JELLYFIN" ]]; then
   fi
 fi
 
-echo "Registering the approved gold Metro icon for the desktop and dock..."
+echo "Registering the DK calendar icon for the desktop and dock..."
 python3 "$WORK/repo/maintenance/install_linux_icon.py" "$APP"
 
-echo "SUCCESS: DK Media Window updated with approved gold Metro artwork."
+echo "SUCCESS: DK Media Window updated with calendar-driven DK artwork."
 echo "Backup: $BACKUP"
 
 # Open the original desktop player once the update and icon registration

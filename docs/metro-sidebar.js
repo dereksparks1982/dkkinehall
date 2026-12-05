@@ -133,6 +133,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  }
  // Capture before the existing navigation callbacks, even on a cancelled drag.
  side.addEventListener("click",e=>{
+  if(e.target.closest(".dk-sidebar-live-favorite:not([hidden])"))return;
   if(Date.now()<suppress||e.target.closest(".dk-sidebar-tile-grip")){e.preventDefault();e.stopImmediatePropagation();return;}
   if(!e.isTrusted||!liveActive()||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;
   const b=e.target.closest("button"),id=b?.id;if(tile(id)?.live===false||id==="showPlayer")return;
@@ -159,7 +160,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  window.addEventListener("blur",hideSidebarControls);
  document.addEventListener("keydown",e=>{if(e.key==="Escape")hideSidebarControls();});
  function syncFavorite(id){const star=stars.get(id);if(star)window.DKExperimental?.paintTileFavorite(star,faces.get(id)?.item?.selection,id,window.DKCollections);}
- const refreshFavorites=()=>{for(const id of stars.keys())syncFavorite(id);};window.addEventListener("dk-favorites-changed",refreshFavorites);
+ const refreshFavorites=()=>{for(const id of stars.keys())syncFavorite(id);};window.addEventListener("dk-favorites-changed",refreshFavorites);window.addEventListener("dk-radio-favorites-changed",refreshFavorites);
  let generation=0,previewEpoch=0,preview=null,previewPending=false,previewDue=0,previewPrevious="",previewHistory=[],previewIndex=-1,wasLive=false;
  const liveActive=()=>active()&&!document.hidden&&side.isConnected&&side.getClientRects().length>0;
  const delay=id=>id==="showPlayer"?4000:window.DKExperimental?.intervalFor?.(id)||30000;
@@ -219,7 +220,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const h=histories.get(id),i=(h?.index??-1)+dir;
   if(h&&i>=0&&i<h.items.length){h.index=i;setFace(id,h.items[i]);due.set(id,Date.now()+delay(id));}else if(dir>0)void refreshFace(id,true);
  }
- for(const id of liveIDs){const b=byId.get(id);if(!b)continue;const star=document.createElement("span");star.className="dk-sidebar-live-favorite";star.hidden=true;star.setAttribute("aria-hidden","true");star.addEventListener("pointerdown",e=>e.stopPropagation());star.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();window.DKExperimental?.toggleTileFavorite(faces.get(id)?.item?.selection,id,window.DKCollections);});b.append(star);stars.set(id,star);b.setAttribute("aria-keyshortcuts","F");b.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="f"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&window.DKExperimental?.favoriteLabel(faces.get(id)?.item?.selection,id,window.DKCollections)){e.preventDefault();e.stopPropagation();window.DKExperimental.toggleTileFavorite(faces.get(id)?.item?.selection,id,window.DKCollections);}});if(id==="showPlayer")continue;const wrap=document.createElement("span");wrap.className="dk-sidebar-live-arrows";const pair={wrap};
+ for(const id of liveIDs){const b=byId.get(id);if(!b)continue;const star=document.createElement("span");star.className="dk-sidebar-live-favorite";star.hidden=true;star.setAttribute("aria-hidden","true");star.addEventListener("pointerdown",e=>e.stopPropagation());star.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();window.DKExperimental?.toggleTileFavorite(faces.get(id)?.item?.selection,id,window.DKCollections);syncFavorite(id);});b.append(star);stars.set(id,star);b.setAttribute("aria-keyshortcuts","F");b.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="f"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&window.DKExperimental?.favoriteLabel(faces.get(id)?.item?.selection,id,window.DKCollections)){e.preventDefault();e.stopPropagation();window.DKExperimental.toggleTileFavorite(faces.get(id)?.item?.selection,id,window.DKCollections);syncFavorite(id);}});if(id==="showPlayer")continue;const wrap=document.createElement("span");wrap.className="dk-sidebar-live-arrows";const pair={wrap};
   for(const [dir,name,glyph] of [[-1,"prev","‹"],[1,"next","›"]]){const arrow=document.createElement("span");arrow.className="dk-sidebar-live-arrow dk-sidebar-live-"+name;arrow.textContent=glyph;arrow.title=dir<0?"Previous live title":"Next live title";arrow.setAttribute("aria-hidden","true");arrow.addEventListener("pointerdown",e=>e.stopPropagation());arrow.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(arrow.getAttribute("aria-disabled")!=="true")stepLiveFace(id,dir);});wrap.append(arrow);pair[name]=arrow;}
   b.append(wrap);arrows.set(id,pair);syncArrows(id);
   b.addEventListener("pointerdown",e=>{b.dataset.dkTilePointer=e.pointerType;},true);
@@ -236,7 +237,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   for(const id of liveIDs){if(id==="libraryLiveTV"||!byId.has(id)||tile(id)?.live===false)continue;if(!due.has(id))due.set(id,now);if(now>=due.get(id)&&!(id!=="showPlayer"&&byId.get(id)?.matches(":hover"))){void refreshFace(id);break;}}
  }
  const refreshAvailability=()=>{for(const [id,h] of histories){const current=h.items[h.index];h.items=h.items.filter(item=>window.DKLibraryMediaAvailable?.(item)!==false);h.index=h.items.indexOf(current);if(h.index<0)h.index=h.items.length-1;syncArrows(id);}for(const [id,face] of faces)if(window.DKLibraryMediaAvailable?.(face.item)===false){clearFace(id);due.set(id,Date.now());}};window.addEventListener("dk-library-availability-changed",refreshAvailability);
- const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);window.removeEventListener("dk-favorites-changed",refreshFavorites);window.removeEventListener("dk-library-availability-changed",refreshAvailability);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
+ const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);window.removeEventListener("dk-favorites-changed",refreshFavorites);window.removeEventListener("dk-radio-favorites-changed",refreshFavorites);window.removeEventListener("dk-library-availability-changed",refreshAvailability);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
  save();new ResizeObserver(draw).observe(wrap);new MutationObserver(draw).observe(shell,{attributes:true,attributeFilter:["class"]});new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-dk-appearance"]});window.addEventListener("resize",draw);draw();
 }
 return {attach,defaults,normalize,normalizeProfiles,cleanName};

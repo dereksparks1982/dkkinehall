@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.249.0  
+**Current version:** 1.250.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -299,3 +299,7 @@ Remove the Grid Guide option and its render path from Live TV; retain Card and L
 ### 1.249.0 · Mirrored Media Window identity
 
 Replace the connected MW hourglass with the owner-approved upright M and reflected W, separated by a tapered horizontal mirror line. The scalable single-colour master preserves the approved silhouette and omits photographic glow for crisp small-size rendering. Update launcher cache names, Player Windows action, Home glyph, profile/empty-screen art and favicons; retain seasonal palette rules, desktop ID, dock ordering, existing updater and all playback controls. Raster assets are regenerated from the vector during the existing Linux update. Installed visual acceptance and version tag publication remain pending.
+
+### 1.250.0 · Clickable live tile favourites
+
+Home and sidebar live tile stars now subscribe to radio-specific favourite events as well as ordinary library/TV favourite events, including changes originating in the guide or another window. Repaint immediately after mouse/touch and keyboard favourite actions. Sidebar click suppression no longer intercepts a visible favourite. Raise the transparent hit target above live artwork and arrows without adding a box or changing the tile layout. Installed Chromium pointer/touch acceptance pending.

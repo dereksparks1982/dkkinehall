@@ -88,3 +88,7 @@ button.dk-sidebar-floating:has(.dk-sidebar-live-caption) .dk-cinema-nav-label{bo
 #dkCinemaSidebar.dk-sidebar-tiles-active button.dk-tile-controls-visible:not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){visibility:visible!important;opacity:1!important}
 #dkCinemaSidebar.dk-sidebar-tiles-active button.dk-tile-controls-visible:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow{visibility:visible!important}
 #dkCinemaSidebar.dk-sidebar-tiles-active button.dk-tile-controls-visible:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto!important}
+
+/* Favourite hit area stays above live artwork, arrows and the resize grip. */
+#dkCinemaSidebar.dk-sidebar-tiles-active button>.dk-sidebar-live-favorite:not([hidden]){z-index:9;pointer-events:auto!important;width:min(36px,48%);height:min(36px,48%);font-size:18px;place-items:start;text-align:left;align-content:start;justify-content:start;padding:3px;box-sizing:border-box;touch-action:manipulation}
+@media(any-pointer:coarse){#dkCinemaSidebar.dk-sidebar-tiles-active button>.dk-sidebar-live-favorite:not([hidden]){width:min(44px,48%);height:min(44px,48%)}}

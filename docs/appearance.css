@@ -624,3 +624,10 @@ html.dk-standalone body #liveTvPanel.dk-radio-page .dk-radio-mini button.dk-radi
 html.dk-standalone body #liveTvPanel.dk-radio-page .dk-radio-mini button.dk-radio-mini-action:disabled{opacity:.45!important}
 html.dk-standalone body #liveTvPanel.dk-radio-page .dk-radio-mini button.dk-radio-mini-action:focus-visible{outline:2px solid #fff!important;outline-offset:1px!important}
 @media(max-width:780px){#liveTvPanel .dk-radio-mini-controls{display:flex;flex-wrap:wrap;justify-content:center}#liveTvPanel .dk-radio-mini-left{flex:1 1 100%}#liveTvPanel .dk-radio-mini-right{justify-content:center}}
+
+/* Secondary toolbar custom colours use the same priority as semantic controls. */
+@layer dk-semantic-controls {
+ html.dk-standalone[data-dk-appearance="metro"] body button[data-dk-secondary-action][data-dk-secondary-colour="custom"]{background:var(--dk-secondary-colour)!important;background-image:none!important;color:#fff!important;text-shadow:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] body button[data-dk-secondary-action][data-dk-secondary-colour="custom"]>:is(span,svg){color:#fff!important}
+}
+.dk-secondary-personal-menu{max-height:min(85dvh,760px);overflow:auto;box-sizing:border-box}

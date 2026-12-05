@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>TTML timed spans</title><script src="../subtitle-text.js"></script><pre id="result"></pre><script>
+const convert=body=>DKSubtitleText.ttmlToVTT('<tt xmlns="http://www.w3.org/ns/ttml"><body><div>'+body+'</div></body></tt>');
+const check=(input,expected)=>{const out=convert(input);for(const cue of expected)if(!out.includes(cue))throw Error("Missing "+cue+" in "+out);};
+try{check('<p begin="1s" dur="4s">A<span begin="1s" dur="2s"> B</span></p>',["00:00:01.000 --> 00:00:02.000\nA","00:00:02.000 --> 00:00:04.000\nA B","00:00:04.000 --> 00:00:05.000\nA"]);
+check('<p begin="1s" dur="3s"><span begin="1s" dur="9s">One<span begin="1s" dur="1s"> Two</span></span></p>',["00:00:02.000 --> 00:00:03.000\nOne","00:00:03.000 --> 00:00:04.000\nOne Two"]);
+check('<p dur="2s">A<br/>B &amp; C</p>',["00:00:00.000 --> 00:00:02.000\nA\nB &amp; C"]);
+let reject=false;try{convert('<p dur="2s"><span timeContainer="seq">X</span></p>')}catch(e){reject=true}if(!reject)throw Error("Unsupported sequential inline span accepted");
+document.getElementById("result").textContent="PASS timed inline TTML";}catch(e){document.getElementById("result").textContent="FAIL "+e.message;throw e;}
+</script>

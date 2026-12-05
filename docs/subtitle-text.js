@@ -147,22 +147,49 @@
     };
     const cues=[];
     let visited=0;
-    const timed=node=>["begin","end","dur"].some(name=>node.hasAttribute(name));
-    const extract=(node,depth=0)=>{
-      if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
-      let out="";
-      for(const child of node.childNodes){
-        if(child.nodeType===3||child.nodeType===4)out+=child.nodeValue;
-        else if(child.nodeType===1){
-          if(timed(child)||child.getAttribute("timeContainer")==="seq"||child.localName==="set")throw Error("Timed TTML spans and animations are not supported");
-          if(child.localName==="br")out+="\n";
-          else out+=extract(child,depth+1);
+    let outputChars=0;
+    // Resolve timed parallel inline fragments to a non-overlapping series
+    // of plain-text cues, preserving source order at every time boundary.
+    const paragraph=(node,start,end)=>{
+      const pieces=[],boundaries=new Set([start,end]);
+      const extract=(n,begin,finish,depth=0)=>{
+        if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
+        for(const child of n.childNodes){
+          if(child.nodeType===3||child.nodeType===4){
+            if(pieces.length>=4096)throw Error("Too many TTML inline fragments");
+            pieces.push({begin,finish,text:child.nodeValue});
+          }else if(child.nodeType===1){
+            if(child.localName==="set"||child.localName==="animate"||child.getAttribute("timeContainer")==="seq")throw Error("Sequential inline TTML and animations are not supported");
+            const offset=parseTime(child.getAttribute("begin"))??0,from=begin+offset;
+            const e=parseTime(child.getAttribute("end")),dur=parseTime(child.getAttribute("dur"));
+            const to=Math.min(finish,e===null?Infinity:begin+e,dur===null?Infinity:from+dur);
+            if(from>=to)continue;
+            if(!Number.isFinite(from)||!Number.isFinite(to))throw Error("Invalid inline TTML interval");
+            boundaries.add(from);boundaries.add(to);
+            if(boundaries.size>256)throw Error("Too many TTML inline timing boundaries");
+            if(child.localName==="br"){
+              if(pieces.length>=4096)throw Error("Too many TTML inline fragments");
+              pieces.push({begin:from,finish:to,text:"\n"});
+            }else extract(child,from,to,depth+1);
+          }
         }
+      };
+      extract(node,start,end);
+      const times=[...boundaries].sort((a,b)=>a-b),local=[];
+      for(let i=0;i<times.length-1;i++){
+        const a=times[i],b=times[i+1];
+        if(Math.round(b*1000)<=Math.round(a*1000))continue;
+        const body=pieces.filter(x=>x.begin<=a&&x.finish>a).map(x=>x.text).join("").replace(/\r/g,"").trim();
+        if(!body)continue;
+        const safe=body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        const previous=local.at(-1);
+        if(previous&&previous.end===a&&previous.body===safe)previous.end=b;
+        else {outputChars+=safe.length;if(outputChars>16*1024*1024||cues.length+local.length>=100000)throw Error("TTML cue output limit exceeded");local.push({start:a,end:b,body:safe});}
       }
-      return out;
+      cues.push(...local);
     };
     // TTML media time: seq children are relative to the preceding active end.
-    // Keep plain-text paragraphs; timed inline spans remain deliberately unsupported.
+    // Plain-text paragraphs support parallel timed inline spans.
     const visit=(node,referenceBegin,parentEnd,depth=0,inSequence=false)=>{
       if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
       const container=node.getAttribute("timeContainer")||"par";
@@ -177,11 +204,7 @@
         if(container==="seq")throw Error("Sequential TTML inline spans are not supported");
         if(inSequence&&!explicit)throw Error("Sequential TTML paragraph requires a finite end or duration");
         if(!Number.isFinite(end))throw Error("TTML paragraph has no finite end time");
-        const body=extract(node).replace(/\r/g,"").trim();
-        if(body&&Math.round(end*1000)>Math.round(start*1000)){
-          if(cues.length>=100000)throw Error("Too many TTML cues");
-          cues.push({start,end,body:body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")});
-        }
+        paragraph(node,start,end);
         return end;
       }
       let cursor=start,last=start;

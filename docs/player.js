@@ -10545,8 +10545,8 @@
       trigger.setAttribute("aria-expanded","false");trigger.setAttribute("aria-controls","dk-app-menu-"+index);
       panel.id="dk-app-menu-"+index;panel.className="dk-app-menu-panel";panel.hidden=true;
       const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="dk-menu-close";dismiss.textContent="×";dismiss.setAttribute("aria-label",streamSay("Close","Закрыть"));dismiss.onclick=()=>closeMenu(true);panel.append(dismiss);
-      const items=actions.map(([text,action,available])=>{
-        const item=document.createElement("button");item.type="button";item.textContent=text;item.dataset.menuAction=/^(Stop|Clear|Mute|Remove|Forget|Reset)/i.test(text)?"stop":/^(Record media)/i.test(text)?"record":/^(Open|Choose|Import|Load|Save)/i.test(text)?"file":"";
+      const items=actions.map(([text,action,available],actionIndex)=>{
+        const item=document.createElement("button");item.type="button";item.textContent=text;item.dataset.dkMenuPersonalId=String(actionIndex)+"-"+String(text).toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,80);item.dataset.menuAction=/^(Stop|Clear|Mute|Remove|Forget|Reset)/i.test(text)?"stop":/^(Record media)/i.test(text)?"record":/^(Open|Choose|Import|Load|Save)/i.test(text)?"file":"";
         item.addEventListener("click",()=>{if(item.disabled)return;closeMenu();action();});
         panel.append(item);return {item,available};
       });
@@ -10560,14 +10560,14 @@
     document.addEventListener("pointerdown",event=>{if(active&&!menu.contains(event.target))closeMenu();},true);
     document.addEventListener("focusin",event=>{if(active&&!menu.contains(event.target))closeMenu();});
     document.addEventListener("keydown",event=>{
-      if(!active&&!menu.contains(event.target))return;
+      if(document.querySelector(".dk-secondary-personal-menu[open]")||!active&&!menu.contains(event.target))return;
       if(event.key==="Escape"&&active){event.preventDefault();event.stopImmediatePropagation();closeMenu(true);return;}
       if(!["ArrowLeft","ArrowRight","ArrowDown","ArrowUp","Home","End"].includes(event.key))return;
       const group=active||groups.find(row=>row.trigger===event.target);
       if(!group)return;
       event.preventDefault();event.stopImmediatePropagation();
       if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
-        const next=groups[(groups.indexOf(group)+(event.key==="ArrowRight"?1:groups.length-1))%groups.length];
+        const ordered=[...menu.children].map(node=>groups.find(row=>row.trigger.parentElement===node)).filter(Boolean);const next=ordered[(ordered.indexOf(group)+(event.key==="ArrowRight"?1:ordered.length-1))%ordered.length];
         if(active)openMenu(next);next.trigger.focus();return;
       }
       if(!active)openMenu(group);
@@ -10582,7 +10582,7 @@
     const setMore=value=>{document.body.classList.toggle("dk-metro-more-open",value);more?.setAttribute("aria-expanded",String(value));if(!value)closeMenu();revealControls();};
     more?.addEventListener("click",()=>setMore(!document.body.classList.contains("dk-metro-more-open")));open?.addEventListener("click",()=>void openLocalFiles("open"));
     queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));revealControls();});
-    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!document.querySelector(".dk-secondary-personal-menu[open]")&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
     for(const tile of appbar?.querySelectorAll("button[data-action]")||[])tile.addEventListener("click",()=>{const action=tile.dataset.action;if(action==="library"){if(window.DKLibraryBridge?.showLibrary)void window.DKLibraryBridge.showLibrary("home");else byId("returnToLibrary")?.click();}else if(action==="guide")void openTunedGuide();else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
     const recording=byId("recordVideo"),recordTile=appbar?.querySelector('[data-action="record"]');if(recording&&recordTile){const sync=()=>{recordTile.disabled=recording.disabled;recordTile.setAttribute("aria-pressed",recording.getAttribute("aria-pressed")||"false");};new MutationObserver(sync).observe(recording,{attributes:true,attributeFilter:["disabled","aria-pressed"]});sync();}
   }

@@ -10686,7 +10686,17 @@
         }catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,music:radio?p?.music||null:null,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,music:radio?p?.music||null:null,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,volume:volumePercent,muted:userMuted,volumeMax:volumeLimit,art,frame};
+    };
+    window.DKMetroRadioVolume=(station,level)=>{
+      const item=current();if(!isLiveRadio(item)||state.stopped||item.radioStationId!==station||!Number.isInteger(level)||level<0||level>volumeLimit)return false;
+      setVolume(level);return true;
+    };
+    window.DKMetroRadioPause=(station,paused)=>{
+      const item=current();if(!isLiveRadio(item)||state.stopped||item.radioStationId!==station)return false;
+      if(paused){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();return true;}
+      if(media.error||media.ended||!media.getAttribute("src"))load(state.current,true);else playCurrent();
+      return true;
     };
     window.DKMetroStopPlaying=()=>{if(!current()||state.stopped)return false;stopCurrent();return true;};
   }

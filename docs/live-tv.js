@@ -110,7 +110,7 @@ const radioWiki=row=>/^GTA (?:V|Vice City)$/.test(row.network||"");
 const openRadioWiki=row=>void bridge.virtualTV("radio-wiki",row.id).catch(e=>report(String(e.message||e),"Wiki unavailable"));
 function paintSavedStar(star,row){
  const selected=isSaved(row),label=selected?tr("Remove from saved channels","Убрать из избранных каналов"):tr("Save channel","Сохранить канал");
- star.textContent=selected?"★":"☆";
+ if(star===radioMiniStar)paintMiniIcon(star,"star");else star.textContent=selected?"★":"☆";
  star.setAttribute("aria-pressed",String(selected));
  star.setAttribute("aria-label",label);
  star.title=label;
@@ -230,19 +230,23 @@ async function play(row,stayInGuide=false){
   if(next&&epoch(next.rev))void play(next.row,next.stayInGuide);
  }
 }
-let radioNavRows=[],radioMiniPrev=null,radioMiniNext=null;
+let radioNavRows=[],radioMiniPrev=null,radioMiniNext=null,radioMiniPause=null,radioMiniBusy=false,radioMiniVolume=null,radioVolumePanel=null,radioVolumeRange=null,radioVolumeValue=null,radioVolumeBusy=false;
+const miniIcons={volume:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/>',muted:'<path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/>',radio:'<circle cx="12" cy="12" r="1.6"/><path d="M8.5 8.5a5 5 0 0 0 0 7m7 0a5 5 0 0 0 0-7M5.5 5.5a9 9 0 0 0 0 13m13 0a9 9 0 0 0 0-13"/>',previous:'<path d="M5 5v14m14-14L8 12l11 7z"/>',next:'<path d="M19 5v14M5 5l11 7-11 7z"/>',pause:'<circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/>',play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',star:'<path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z"/>'};
+function paintMiniIcon(node,name){if(node.dataset.miniIcon===name)return;node.dataset.miniIcon=name;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");svg.innerHTML=miniIcons[name];node.replaceChildren(svg);}
 let radioMini=null,radioMiniName=null,radioMiniSong=null,radioMiniArt=null,radioMiniStop=null,radioMiniOpen=null,radioMiniStar=null,radioMiniState=null,radioMiniArtKey="",radioRecentShelf=null,radioRecentKey="";
 let playingStationKey="",tunedStationKey="",stationStatusTimer=null,stationStatusBusy=false,guideVideoBar=null,guideVideoSlot=null,guideVideoTitle=null,guideVideoStatus=null,guideVideoFull=null,guideVideoStop=null,guideVideoLocate=null,guideVideoOnDemand=null,guideVideoTimer=null,guideVideoWanted=false,guideVideoBoundsKey="",guideVideoRequestBusy=false,guideVideoState=null,guideVideoPending=null,locateOnOpen=false;
 function paintRadioMini(p){
  if(!radioMini)return;const on=active&&mode==="radio"&&!!p?.radio;
- radioMini.hidden=!on;radioMiniState=on?p:null;if(!on)return;
+ radioMini.hidden=!on;radioMiniState=on?p:null;if(!on){if(radioVolumePanel)radioVolumePanel.hidden=true;if(radioMiniVolume)radioMiniVolume.setAttribute("aria-expanded","false");return;}
  radioMiniName.textContent=p.channelName||p.name||"Radio";
- radioMiniSong.textContent=p.music?[p.music.artist,p.music.title].filter(Boolean).join(" · "):p.playing?"On air":"Tuning / paused";
+ if(radioMiniVolume){const max=Number(p.volumeMax)||100,level=p.muted?0:Number(p.volume)||0;paintMiniIcon(radioMiniVolume,level?"volume":"muted");radioMiniVolume.title="Volume "+level+"%";radioMiniVolume.setAttribute("aria-label",radioMiniVolume.title);radioVolumeRange.max=String(max);if(!radioVolumeBusy&&document.activeElement!==radioVolumeRange){radioVolumeRange.value=String(level);radioVolumeValue.textContent=level+"%";}}
+ radioMiniSong.textContent=p.paused?"Paused":p.music?[p.music.artist,p.music.title].filter(Boolean).join(" · "):p.playing?"On air":"Tuning…";
+ if(radioMiniPause){const paused=p.paused===true;paintMiniIcon(radioMiniPause,paused?"play":"pause");radioMiniPause.title=paused?"Play":"Pause";radioMiniPause.setAttribute("aria-label",radioMiniPause.title);radioMiniPause.disabled=radioMiniBusy||!p.radioStationId;}
  radioMiniStop.disabled=false;radioMiniOpen.disabled=false;const nav=radioNavRows.filter(r=>!r.guidePending&&!r.offAir);const canStep=nav.length>1&&nav.some(r=>r.id===p.radioStationId);if(radioMiniPrev)radioMiniPrev.disabled=!canStep;if(radioMiniNext)radioMiniNext.disabled=!canStep;
  const row=allRadioRows().find(r=>r.id===p.radioStationId);
  if(row&&p.playing&&recent[0]?.id!==row.id){recent=[{...row},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write((window.DKProfile?.key("dk-kinehall.live.recent.v1")||"dk-kinehall.live.recent.v1"),recent);}
  radioMiniStar.hidden=!row;if(row)paintSavedStar(radioMiniStar,row);
- const k=row?.id||"";if(k!==radioMiniArtKey){radioMiniArtKey=k;radioMiniArt.replaceChildren();if(row)attachLogo(radioMiniArt,row);else radioMiniArt.textContent="♫";}
+ paintMiniIcon(radioMiniArt,"radio");
 }
 function paintRadioRecents(){
  if(!radioRecentShelf||mode!=="radio")return;
@@ -1095,10 +1099,19 @@ function init(){
  radioMiniStop=button("Stop","Stop",()=>void bridge.metroStopPlaying?.().then(()=>refreshStationStatus()).catch(()=>{}),"dk-radio-mini-action");
  radioMiniStar=button("☆","Favourite station",()=>{const r=allRadioRows().find(r=>r.id===radioMiniState?.radioStationId);if(r)saveRow(r,radioMiniStar);},"dk-radio-mini-action dk-live-save");radioMiniStar.hidden=true;
  const stepRadio=direction=>{if(guideTuneBusy)return;const rows=radioNavRows.filter(r=>!r.offAir&&!r.guidePending),at=rows.findIndex(r=>r.id===radioMiniState?.radioStationId);if(at<0||rows.length<2)return;const next=rows[(at+direction+rows.length)%rows.length];metroGuideTarget={kind:next.internetRadio?"radio":"virtual",value:next.id};render();void play(next,true);};
- radioMiniPrev=button("◀","Previous station in current filtered list",()=>stepRadio(-1),"dk-radio-mini-action");
- radioMiniNext=button("▶","Next station in current filtered list",()=>stepRadio(1),"dk-radio-mini-action");
- radioMiniPrev.disabled=radioMiniNext.disabled=true;
- radioMini.append(radioMiniArt,radioMiniInfo,radioMiniPrev,radioMiniNext,radioMiniStar,radioMiniOpen,radioMiniStop);
+ radioMiniPrev=button("","",()=>stepRadio(-1),"dk-radio-mini-action dk-radio-transport-icon");
+ radioMiniNext=button("","",()=>stepRadio(1),"dk-radio-mini-action dk-radio-transport-icon");
+ radioMiniPause=button("","",async()=>{const p=radioMiniState;if(radioMiniBusy||!p?.radioStationId||!bridge.metroRadioPause)return;radioMiniBusy=true;radioMiniPause.disabled=true;try{if(!await bridge.metroRadioPause(p.radioStationId,!p.paused))report("Radio control unavailable.","Radio control unavailable.");}catch(e){report("Radio control unavailable.","Radio control unavailable.");}finally{radioMiniBusy=false;radioMiniPause.disabled=false;void refreshStationStatus();}},"dk-radio-mini-action dk-radio-transport-icon");
+ for(const [b,name,label] of [[radioMiniPrev,"previous","Previous station"],[radioMiniPause,"pause","Pause"],[radioMiniNext,"next","Next station"]]){paintMiniIcon(b,name);b.title=label;b.setAttribute("aria-label",label);}
+ radioMiniPrev.disabled=radioMiniPause.disabled=radioMiniNext.disabled=true;
+ const left=el("div","dk-radio-mini-left"),transport=el("div","dk-radio-mini-transport"),right=el("div","dk-radio-mini-right");
+ radioMiniVolume=button("","",()=>{radioVolumePanel.hidden=!radioVolumePanel.hidden;radioMiniVolume.setAttribute("aria-expanded",String(!radioVolumePanel.hidden));if(!radioVolumePanel.hidden)radioVolumeRange.focus();},"dk-radio-mini-action dk-radio-volume-icon");paintMiniIcon(radioMiniVolume,"volume");radioMiniVolume.setAttribute("aria-label","Volume");radioMiniVolume.setAttribute("aria-expanded","false");
+ radioVolumePanel=el("div","dk-radio-volume-panel");radioVolumePanel.hidden=true;radioVolumeRange=el("input");radioVolumeRange.type="range";radioVolumeRange.min="0";radioVolumeRange.max="200";radioVolumeRange.step="1";radioVolumeRange.setAttribute("aria-label","Radio volume");radioVolumeValue=el("span","","100%");radioVolumePanel.append(el("strong","","Volume"),radioVolumeRange,radioVolumeValue);
+ let pendingVolume=null;const flushVolume=async()=>{if(radioVolumeBusy)return;radioVolumeBusy=true;try{while(pendingVolume){const request=pendingVolume;pendingVolume=null;if(radioMiniState?.radioStationId!==request.station)continue;await bridge.metroRadioVolume?.(request.station,request.level);}}catch(_){report("Radio volume unavailable.","Radio volume unavailable.");}finally{radioVolumeBusy=false;void refreshStationStatus();}};
+ radioVolumeRange.addEventListener("input",()=>{const station=radioMiniState?.radioStationId,level=Number(radioVolumeRange.value);radioVolumeValue.textContent=level+"%";if(station){pendingVolume={station,level};void flushVolume();}});
+ radioVolumePanel.addEventListener("keydown",e=>{if(e.key==="Escape"){radioVolumePanel.hidden=true;radioMiniVolume.setAttribute("aria-expanded","false");radioMiniVolume.focus();}});
+ document.addEventListener("pointerdown",e=>{if(!radioVolumePanel.hidden&&!radioVolumePanel.contains(e.target)&&!radioMiniVolume.contains(e.target)){radioVolumePanel.hidden=true;radioMiniVolume.setAttribute("aria-expanded","false");}});
+ left.append(radioMiniArt,radioMiniInfo);transport.append(radioMiniPrev,radioMiniPause,radioMiniNext);right.append(radioMiniVolume,radioMiniStar,radioMiniOpen,radioMiniStop);radioMini.append(left,transport,right,radioVolumePanel);
  panel.append(notice,searchRow,top,workspace,guideVideoBar,guideBar,grid,radioMini);
  $("libraryStatus").after(panel);
  fetch("./assets/channel_logos/manifest.json").then(r=>r.json()).then(m=>{logoFiles=m.files.map(x=>x.name);if(active)render();}).catch(()=>{});

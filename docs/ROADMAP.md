@@ -1,3 +1,7 @@
+# DK Media Window 1.244.0 — Reference radio mini bar and bare favourites
+
+Owner-approved radio mini bar reference: neutral #212121 rounded single row, small radio glyph and station text left, independent equal-track centre for Back/Play-Pause/Next, bare favourite and Full Player/Stop text actions right. Radio pause/resume controls the existing Player without opening it; Stop stays separate. Global glyph-only favourite styling across Player, queue, library, radio, TV guide, sidebar and Home tiles, with saved colour and keyboard focus indication preserved. No other Home layout changes. Source checks passed; actual installed visual comparison and playback testing pending.
+
 # DK Media Window 1.243.0 — Radio station navigation
 
 
@@ -2178,3 +2182,5 @@ Owner-directed priority: universal native video format coverage beyond VLC; keep
 First historical format increment: Autodesk Animator FLI and FLC animation. Accept .fli/.flc through existing Add Files, folder ingestion and Library classification; native discovery recognizes valid FLIC headers and permits small classic animations below the existing 1 MiB threshold. Existing Automatic playback probes the source video codec and routes non-browser FLIC video through bundled FFmpeg. Require the flic decoder and demuxer in future verified codec payloads. No additional end-user dependencies or UI changes. Existing installed codec binaries remain unchanged by the standard updater; FLIC must be present in that payload for playback.
 
 Five complete JavaScript syntax checks and filename classification checks passed. A generated three-frame palette-based FLC sample was probed and decoded/transcoded by this environment's system FFmpeg to VP9 WebM; FFprobe confirmed all three decoded output frames. This validates a representative codec path, not installed Kinehall playback, the existing installed decoder inventory, or every FLI/FLC variant. Installed acceptance remains pending. No tag published through available connector.
+
+Radio mini bar volume: bare speaker glyph before favourite; transient slider shares the Player's actual volume, including the supported boost range. No extra permanent row or independent audio level.

@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.243.0  
+**Current version:** 1.244.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -273,3 +273,9 @@ Radio replay stage: extend the existing bounded 60-segment rolling buffer to Wor
 Radio navigation: Previous/Next in the Radio Guide mini bar follow the current filtered station order across pages; Full Player Previous/Next on World Radio follow alphabetical stations in the current country, while My Radio retains its network order. Full Player radio face opens the guide for World Radio. Preserve existing player position and queue surfing behavior, retain replay eligibility on local radio station steps and wheel selection, and allow seek bar and ten-second skips during recorded replay only. Radio recents include confirmed listening from the Player. No Home layout changes. Live tiles, independent directory providers and acoustic recognition remain pending; installed station and decoder acceptance pending.
 
 The Full Player now uses a searchable, paginated rectangular station menu rather than the radial wheel. It lists local radio networks and already loaded World Radio stations, highlights the current station, and supports cross-network tuning. No Home layout changes. MusicID acoustic recognition remains outstanding; no song titles are guessed for untagged recordings.
+
+### 1.244.0 · Reference radio mini bar and bare favourites
+
+Owner-approved radio mini bar reference: neutral #212121 rounded single row, small radio glyph and station text left, independent equal-track centre for Back/Play-Pause/Next, bare favourite and Full Player/Stop text actions right. Radio pause/resume controls the existing Player without opening it; Stop stays separate. Global glyph-only favourite styling across Player, queue, library, radio, TV guide, sidebar and Home tiles, with saved colour and keyboard focus indication preserved. No other Home layout changes. Source checks passed; actual installed visual comparison and playback testing pending.
+
+Radio mini bar volume: bare speaker glyph before favourite; transient slider shares the Player's actual volume, including the supported boost range. No extra permanent row or independent audio level.

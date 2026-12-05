@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.243.0";
+const VERSION="1.244.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -7580,6 +7580,14 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library")throw Error("Player tile request rejected");
     if(!installedWindow()||player.webContents.isCrashed())return null;
     try{const p=await player.webContents.executeJavaScript("window.DKMetroNowPlaying?.("+JSON.stringify(statusOnly===true)+") || null");if(!p)return null;const entry=p.liveChannel&&networkGrants.get(p.networkToken);const tuned=entry?.guideChannel||(entry?.atsc?{kind:"atsc",value:entry.atsc.device+"|"+entry.atsc.number}:entry?.virtualId?{kind:"virtual",value:entry.virtualId}:null);delete p.networkToken;return {...p,tuned:tuned||null,guideVisible:!!guidePlayerBounds};}catch(_){return null;}
+  });
+  ipcMain.handle("dk-library:metro-radio-volume",async(event,station,level)=>{
+    if(!allowed(event)||activePage!=="library"||!installedWindow()||typeof station!=="string"||station.length>150||!Number.isInteger(level)||level<0||level>200)return false;
+    try{return await player.webContents.executeJavaScript("window.DKMetroRadioVolume?.("+JSON.stringify(station)+","+JSON.stringify(level)+") || false");}catch(_){return false;}
+  });
+  ipcMain.handle("dk-library:metro-radio-pause",async(event,station,paused)=>{
+    if(!allowed(event)||activePage!=="library"||!installedWindow()||typeof station!=="string"||station.length>150||typeof paused!=="boolean")return false;
+    try{return await player.webContents.executeJavaScript("window.DKMetroRadioPause?.("+JSON.stringify(station)+","+JSON.stringify(paused)+") || false");}catch(_){return false;}
   });
   ipcMain.handle("dk-library:metro-stop-playing",async event=>{
     if(!allowed(event)||activePage!=="library"||!installedWindow())return false;

@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Radio station navigation and replay controls; installed acceptance pending.",
+  "reason": "Reference radio mini bar and bare favourites; installed acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.243.0",
+  "development_version": "1.244.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

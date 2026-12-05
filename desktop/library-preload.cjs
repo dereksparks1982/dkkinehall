@@ -24,6 +24,8 @@ const nativeLibrary=Object.freeze({
   metroNowPlaying:(statusOnly=false)=>libIpc.invoke("dk-library:metro-now-playing",statusOnly===true),
   metroAudioVisualiser:(action,value=null)=>libIpc.invoke("dk-library:metro-audio-visualiser",action,value),
   guidePlayer:bounds=>libIpc.invoke("dk-live-tv:guide-player",bounds),
+  metroRadioVolume:(station,level)=>libIpc.invoke("dk-library:metro-radio-volume",String(station),level),
+  metroRadioPause:(station,paused)=>libIpc.invoke("dk-library:metro-radio-pause",String(station),paused===true),
   metroStopPlaying:()=>libIpc.invoke("dk-library:metro-stop-playing"),
   metroTVPreview:(action,row=null)=>libIpc.invoke("dk-live-tv:metro-preview",String(action),row),
   metroTileMedia:(action,row=null)=>libIpc.invoke("dk-library:metro-tile-media",String(action),row),

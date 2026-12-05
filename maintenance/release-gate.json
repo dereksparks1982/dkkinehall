@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Internet radio ICY metadata; installed acceptance pending.",
+  "reason": "Radio cleanup, chapter metadata and audio recording; installed acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.240.0",
+  "development_version": "1.241.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

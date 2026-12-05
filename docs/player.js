@@ -1726,15 +1726,15 @@
    dlg.addEventListener("close",()=>{dlg.remove();if(wheelDialog===dlg)wheelDialog=null;radioDisplay.focus({preventScroll:true});},{once:true});
    document.body.append(dlg);paint();dlg.showModal();stationButtons[selected]?.focus();
   }
-  const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";const radioBack=document.createElement("button");radioBack.type="button";radioBack.className="btn small";radioBack.textContent="← Radio Guide";radioBack.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});radioIdentity.append(radioNetwork,radioName,radioTitle,radioClock,radioProgress,radioWikiButton,radioBack);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
+  const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";const radioBack=document.createElement("button");radioBack.type="button";radioBack.className="btn small";radioBack.textContent="← Radio Guide";radioBack.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});const radioHeading=document.createElement("div");radioHeading.className="dk-radio-heading";radioHeading.append(radioName);radioIdentity.append(radioNetwork,radioHeading,radioTitle,radioClock,radioProgress,radioWikiButton,radioBack);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(isLiveRadio(item)&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
-   radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);if(!on){if(wheelDialog?.open)wheelDialog.close();return;}radioWikiButton.hidden=!item.radioWiki;
+   radioDisplay.hidden=!on;screen.classList.toggle("dk-radio-playing",on);const star=byId("dkNowFavourite"),home=byId("nowTitle")?.parentElement;if(star){if(on&&star.parentElement!==radioHeading)radioHeading.append(star);else if(!on&&home&&star.parentElement!==home)home.append(star);}if(!on){if(wheelDialog?.open)wheelDialog.close();return;}radioWikiButton.hidden=!item.radioWiki;
    queueMicrotask(()=>{if(current()===item&&!state.stopped){syncViz();}});
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"",p.internet?"INTERNET RADIO":"MY RADIO"].filter(Boolean).join(" · ");
-   radioName.textContent=p.channel||item.name;radioTitle.textContent=p.music?[p.music.artist,p.music.title].filter(Boolean).join(" · "):p.title||"";radioTitle.title=p.music?[p.music.album,p.music.year,p.music.source==="icy"?"Live broadcaster metadata":p.music.source==="tags"?"Embedded music tags":"Timed track list"].filter(Boolean).join(" · "):"";
+   radioName.textContent=p.channel||item.name;radioTitle.textContent=p.music?[p.music.artist,p.music.title].filter(Boolean).join(" · "):p.internet?"Live broadcast":"Song information unavailable";radioTitle.title=p.music?[p.music.album,p.music.year,p.music.source==="icy"?"Live broadcaster metadata":p.music.source==="tags"?"Embedded music tags":p.music.source==="chapters"?"Embedded track chapters":"Timed track list"].filter(Boolean).join(" · "):"";
    const span=Math.max(0,p.end-p.start),elapsed=Math.max(0,Math.min(span,Date.now()/1000-p.start));radioProgress.value=span?elapsed/span:0;
    radioProgress.hidden=!!(p.hardware||p.internet);radioClock.textContent=p.internet?(media.paused?"TUNING":"ON AIR")+" · LIVE":p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
   }
@@ -7958,11 +7958,12 @@
         }).finally(()=>{nativeAtscBusy=false;refreshQuick();});
         return;
       }
-      if(![...source.options].some(option=>option.value==="dk-player-video")){
-        const option=node("option",t("Player Video (no desktop or controls)","Видео плеера без рабочего стола и кнопок"));
-        option.value="dk-player-video";source.prepend(option);
+      const captureId=isLiveRadio(channel)?"dk-player-audio":"dk-player-video";
+      if(![...source.options].some(option=>option.value===captureId)){
+        const option=node("option",captureId==="dk-player-audio"?"Radio audio only":t("Player Video (no desktop or controls)","Видео плеера без рабочего стола и кнопок"));
+        option.value=captureId;source.prepend(option);
       }
-      source.value="dk-player-video";format.value="webm";labels();void begin();
+      source.value=captureId;format.value="webm";labels();void begin();
     });
     const indicator=button();indicator.className="dk-recording-indicator";indicator.hidden=true;screen.append(indicator);
     indicator.onclick=()=>{if(recording&&!dialog.open){dialog.show();labels();}};
@@ -8033,7 +8034,7 @@
       if(opening||recording||!source.value)return;opening=true;labels();
       let grant=null,stream=null,mix=null,tap=null,audioInputs=[];
       try{
-        const audioOnly=source.value==="dk-microphone",playerCapture=source.value==="dk-player-video",noAudio=format.value==="mp4"&&audioCodec.value==="none",systemId=audioOnly||noAudio||playerCapture?"":systemDevice.value;
+        const radioCapture=source.value==="dk-player-audio",audioOnly=source.value==="dk-microphone"||radioCapture,playerCapture=source.value==="dk-player-video"||radioCapture,noAudio=format.value==="mp4"&&audioCodec.value==="none",systemId=audioOnly||noAudio||playerCapture?"":systemDevice.value;
         const wantMic=!audioOnly&&!noAudio&&!playerCapture&&mic.checked,expectAudio=audioOnly||wantMic||!!systemId||playerCapture;
         const explicitWebm=format.value==="webm"&&!audioOnly&&["vp8","vp9"].includes(videoCodec.value);
         let audioLabel="";
@@ -8046,10 +8047,11 @@
         const audioConstraint=audioDevice.value?{deviceId:{exact:audioDevice.value}}:true;
         stream=playerCapture?(media.captureStream?.()||media.mozCaptureStream?.()):audioOnly?await navigator.mediaDevices.getUserMedia({audio:audioConstraint,video:false}):await navigator.mediaDevices.getUserMedia({audio:false,video:grant.sourceId==="dk-camera"?{...(cameraDevice.value?{deviceId:{exact:cameraDevice.value}}:{}),width:{ideal:width,max:width},height:{ideal:height,max:height},...(fps===null?{}:{frameRate:{ideal:fps,max:fps}})}:{mandatory:{chromeMediaSource:"desktop",chromeMediaSourceId:grant.sourceId,maxWidth:width,maxHeight:height,...(fps===null?{}:{maxFrameRate:fps})}}});
         if(playerCapture){
-          if(!stream||!stream.getVideoTracks().some(track=>track.readyState==="live"))
+          if(!radioCapture&&(!stream||!stream.getVideoTracks().some(track=>track.readyState==="live")))
             throw Error(t("Video capture unavailable for this media.","Невозможно записать видео."));
           // HTMLMediaElement.captureStream() captures the decoded picture only.
           // No window, mouse, seek bar or controls ever enter this stream.
+          if(radioCapture){const captured=stream;stream=new MediaStream(captured?.getAudioTracks()||[]);if(captured)for(const track of captured.getVideoTracks())track.stop();audioLabel="Radio audio only";}
           if(!stream.getAudioTracks().length&&ensureVolumeBoost()){
             const graph=volumeAudioGraph;await graph.context.resume();
             const audioDest=graph.context.createMediaStreamDestination();
@@ -8127,7 +8129,7 @@
         if(mix)await mix.close().catch(()=>{});
         if(grant)try{await bridge.screenRecordAction("cancel",grant.token);}catch(_){}
         if(recording){clearInterval(recording.timer);recording=null;}
-        message.textContent=t("Capture could not start: ","Не удалось начать запись: ")+String(error?.message||error?.name||error);
+        message.textContent=t("Capture could not start: ","Не удалось начать запись: ")+String(error?.message||error?.name||error);if(!dialog.open)status(message.textContent,false,true);
       }finally{opening=false;labels();}
     }
     refresh.onclick=()=>void sources();source.onchange=mic.onchange=format.onchange=resolution.onchange=rate.onchange=audioCodec.onchange=videoRate.onchange=labels;start.onclick=()=>void begin();stop.onclick=()=>stopNow(recording);

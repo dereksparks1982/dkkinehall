@@ -31,6 +31,19 @@ function musicTrackSheet(raw){
  tracks.sort((a,b)=>a.start-b.start);
  return tracks.some((t,i)=>i&&tracks[i-1].end>t.start)?[]:tracks;
 }
+// Prefer exact chapter artist/title tags over guesses from a station name.
+function musicChapters(raw){
+ if(!Array.isArray(raw)||raw.length>2000)return [];
+ const rows=[];
+ for(const ch of raw){
+  const tags=Object.fromEntries(Object.entries(ch?.tags||{}).map(([k,v])=>[k.toLowerCase(),v]));
+  let artist=musicText(tags.artist||tags.performer),title=musicText(tags.title);
+  if(!artist&&title.includes(" - ")){const i=title.indexOf(" - ");artist=musicText(title.slice(0,i));title=musicText(title.slice(i+3));}
+  if(!artist||!title)continue;
+  rows.push({start:Number(ch.start_time),end:Number(ch.end_time),artist,title,album:musicText(tags.album),year:musicText(tags.date||tags.year).slice(0,4)});
+ }
+ return musicTrackSheet({version:1,tracks:rows}).map(x=>({...x,source:"chapters"}));
+}
 function musicAt(tracks,tags,offset,span){
  if(!Number.isFinite(offset)||offset<0||offset>=span)return null;
  if(tracks.length){const t=tracks.find(t=>t.start<=offset&&offset<t.end&&t.end<=span+1);return t?{...t,end:Math.min(t.end,span)}:null;}
@@ -845,7 +858,7 @@ class VirtualTV{
  duration(item){
   const existing=this.durations[item.path];
   const valid=existing&&existing.mtime===item.mtime&&existing.seconds>0;
-  const needsMusic=item.kind==="radio"&&(!valid||!Object.hasOwn(existing,"music"));
+  const needsMusic=item.kind==="radio"&&(!valid||!Object.hasOwn(existing,"music")||!Object.hasOwn(existing,"musicChapters"));
   if(valid&&!needsMusic)return {seconds:existing.seconds,estimated:false};
   // Never spawnSync from Electron's main process: repeated 1200ms probes
   // made live tuning and EPG refresh block for many seconds.
@@ -859,18 +872,18 @@ class VirtualTV{
    const item=this.probeQueue.shift(),probe=this.executable("ffprobe");
    if(!probe){this.probeQueued.delete(item.path);return;}
    this.probeActive++;
-   const radio=item.kind==="radio",args=radio?["-v","error","-show_entries","format=duration:format_tags=title,artist,album,date,year","-of","json","--",item.path]:["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path];
+   const radio=item.kind==="radio",args=radio?["-v","error","-show_entries","format=duration:format_tags=title,artist,album,date,year:chapter=start_time,end_time:chapter_tags=title,artist,performer,album,date,year","-of","json","--",item.path]:["-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","--",item.path];
    execFile(probe,args,
-    {encoding:"utf8",timeout:5500,maxBuffer:32768,env:this.codecEnv(probe)},(error,stdout)=>{
+    {encoding:"utf8",timeout:5500,maxBuffer:radio?512*1024:32768,env:this.codecEnv(probe)},(error,stdout)=>{
       if(!this.closed&&!error){
-       let format=null;try{if(radio)format=JSON.parse(stdout||"{}").format;}catch(_){}
+       let format=null,chapterRows=[];try{if(radio){const info=JSON.parse(stdout||"{}");format=info.format;chapterRows=musicChapters(info.chapters);}}catch(_){}
        const seconds=Math.ceil(Number(radio?format?.duration:String(stdout||"").trim()));
        if(Number.isSafeInteger(seconds)&&seconds>=5&&seconds<=24*3600&&(radio||this.durations[item.path]?.mtime!==item.mtime)){
-        this.durations[item.path]={mtime:item.mtime,seconds,...(radio?{music:musicTags(format?.tags,seconds)}:{})};
+        this.durations[item.path]={mtime:item.mtime,seconds,...(radio?{music:musicTags(format?.tags,seconds),musicChapters:chapterRows}:{})};
         this.queueDurationSave();
        }
       }
-      if(radio){const d=this.durations[item.path];if(!d||d.mtime!==item.mtime||!Object.hasOwn(d,"music")){this.radioProbeRetry.set(item.path,Date.now()+60000);while(this.radioProbeRetry.size>4096)this.radioProbeRetry.delete(this.radioProbeRetry.keys().next().value);}else this.radioProbeRetry.delete(item.path);}
+      if(radio){const d=this.durations[item.path];if(!d||d.mtime!==item.mtime||(!Object.hasOwn(d,"music")||!Object.hasOwn(d,"musicChapters"))){this.radioProbeRetry.set(item.path,Date.now()+60000);while(this.radioProbeRetry.size>4096)this.radioProbeRetry.delete(this.radioProbeRetry.keys().next().value);}else this.radioProbeRetry.delete(item.path);}
       this.probeQueued.delete(item.path);this.probeActive--;this.pumpProbes();
     });
   }
@@ -932,7 +945,7 @@ class VirtualTV{
    }
   }catch(_){}
   const d=this.durations[point.path],tags=d?.mtime===point.mtime?d.music:null;
-  return musicAt(tracks,tags,offset,point.end-point.start);
+  return musicAt(tracks.length?tracks:(d?.mtime===point.mtime&&Array.isArray(d.musicChapters)?d.musicChapters:[]),tags,offset,point.end-point.start);
  }
  programme(channel,point){return point?{channel:channel.name,network:channel.network||"",number:String(channel.number),audioOnly:!!point.audioOnly,title:point.title,kind:point.kind,series:point.series||"",year:point.year||0,season:point.season||0,episode:point.episode||0,id:point.id||"",start:point.start,end:point.end,estimated:!!point.estimated,...(point.kind==="radio"?{music:this.musicAtPoint(point,point.offset)}:{})}:null;}
  currentProgramme(token){const session=[...this.fastSessions.values()].find(s=>[...s.subscribers.values()].some(x=>x.token===token));const clients=[...this.clients].filter(c=>c.token===(session?.producerToken||token)&&!c.stopped&&c.programme);const c=clients.at(-1);return c?{...c.programme,...(c.radioPoint?{music:this.musicAtPoint(c.radioPoint,Math.max(0,c.radioPoint.offset+(Date.now()-c.radioStarted)/1000))}:{}),completed:c.completed||null}:null;}

@@ -1,3 +1,7 @@
+# DK Media Window 1.241.0 — Radio cleanup, track chapters and audio recording
+
+Radio Player cleanup: hide duplicate Now Playing footer during radio, relocate the existing favourite button to the station heading, retire Player resize/reset buttons without changing other dialog sizing, and keep the radio visualiser and Guide return. My Radio reads embedded timed artist/title chapters in addition to existing .musicid.json track sheets and single-song tags. No guessed track names; recordings with no track metadata display Song information unavailable. Record now selects audio-only WebM/Opus for radio using the existing player capture and recording finalization. Installed playback, recording and UI acceptance pending. Full radio replay and recognition of untagged recordings are not yet implemented. Home layout unchanged.
+
 # DK Media Window 1.240.0 — Live internet radio metadata
 
 World Radio live song information: request ICY metadata on initial direct HTTP(S) audio streams, remove interleaved metadata bytes before decoding, and display broadcaster-supplied artist/title in the existing Player and Radio Guide mini bar via the authenticated programme bridge. No separate player or metadata account. Unknown artist is left blank; unsupported stations and HLS retain the ordinary broadcast display. No Home layout changes. Live broadcaster and installed decoder acceptance pending; HLS timed metadata and song recognition are not included.

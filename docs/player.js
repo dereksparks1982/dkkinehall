@@ -1409,7 +1409,7 @@
     ["playPause", "stop"].forEach(id => { byId(id).disabled = !item; });
     const radio=isLiveRadio(item),antennaNavigation=item?.kind==="network"&&(item.networkTransport==="atsc"||radio);
     byId("rate").disabled=radio;if(radio&&media.playbackRate!==1){media.playbackRate=1;byId("rate").value="1";}
-    if(radio){byId("playPause").title=state.stopped?"Tune in":"Turn radio off";byId("playPause").setAttribute("aria-label",byId("playPause").title);}
+    if(radio){if(modernTransport)setTransportGlyph("playPause","play");byId("playPause").title="Start radio";byId("playPause").setAttribute("aria-label","Start radio");byId("playPause").disabled=!state.stopped&&!media.paused;byId("stop").disabled=state.stopped;byId("stop").title="Stop radio";byId("stop").setAttribute("aria-label","Stop radio");}else{byId("stop").title="Stop";byId("stop").setAttribute("aria-label","Stop");}
     byId("previous").disabled = !antennaNavigation&&(state.current < 0 ||
       (state.current === 0 && !(playbackOrder.loop === "all" && state.queue.length > 1)));
     byId("next").disabled = !antennaNavigation&&(state.current < 0 ||
@@ -1690,8 +1690,8 @@
   const radioPanel=document.createElement("div");radioPanel.className="dk-radio-face";
   const radioLogo=document.createElement("img");radioLogo.alt="Station artwork";radioLogo.hidden=true;
   const radioIdentity=document.createElement("div");radioIdentity.className="dk-radio-identity";
-  const radioNetwork=document.createElement("small"),radioName=document.createElement("strong"),radioTitle=document.createElement("span"),radioClock=document.createElement("small"),radioProgress=document.createElement("progress");
-  radioProgress.max=1;radioProgress.value=0;radioProgress.setAttribute("aria-label","Current recording progress");
+  const radioNetwork=document.createElement("small"),radioName=document.createElement("strong"),radioTitle=document.createElement("span"),radioClock=document.createElement("small");
+
   const radioWikiButton=document.createElement("button");radioWikiButton.type="button";radioWikiButton.className="btn small";radioWikiButton.textContent="Station Wiki";radioWikiButton.hidden=true;
   const openStationWiki=()=>{const id=current()?.radioStationId;if(id)void window.DKLibraryBridge?.virtualTV?.("radio-wiki",id).catch(e=>status(String(e.message||e)));};
   radioWikiButton.addEventListener("click",event=>{event.stopPropagation();openStationWiki();});
@@ -1720,7 +1720,7 @@
    dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close();});
    document.body.append(dlg);paint();dlg.showModal();search.focus();
   }
-  const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";const radioBack=document.createElement("button");radioBack.type="button";radioBack.className="btn small";radioBack.textContent="← Radio Guide";radioBack.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});const radioHeading=document.createElement("div");radioHeading.className="dk-radio-heading";radioHeading.append(radioName);radioIdentity.append(radioNetwork,radioHeading,radioTitle,radioClock,radioProgress,radioWikiButton,radioBack);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
+  const radioVizSlot=document.createElement("div");radioVizSlot.className="dk-radio-viz-slot";const radioBack=document.createElement("button");radioBack.type="button";radioBack.className="btn small";radioBack.textContent="← Radio Guide";radioBack.addEventListener("click",e=>{e.stopPropagation();void openTunedGuide();});const radioHeading=document.createElement("div");radioHeading.className="dk-radio-heading";radioHeading.append(radioName);radioIdentity.append(radioNetwork,radioHeading,radioTitle,radioClock,radioWikiButton,radioBack);radioPanel.append(radioLogo,radioIdentity,radioVizSlot);radioDisplay.append(radioPanel);screen.append(radioDisplay);
   const radioArtAllowed=src=>typeof src==="string"&&src.length<=400000&&/^data:image\/(?:png|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src);
   function paintRadio(item,p){
    const on=!!(isLiveRadio(item)&&p?.kind==="radio"&&p.audioOnly&&!state.stopped);
@@ -1729,8 +1729,8 @@
    const art=item.channelArtwork;if(radioArtAllowed(art)){if(radioLogo.getAttribute("src")!==art){radioLogo.src=art;}radioLogo.hidden=false;}else{radioLogo.removeAttribute("src");radioLogo.hidden=true;}
    radioNetwork.textContent=[p.network,p.number?"CH "+p.number:"",p.internet?"INTERNET RADIO":"MY RADIO"].filter(Boolean).join(" · ");
    radioName.textContent=p.channel||item.name;radioTitle.textContent=item.tvReplay?"Recorded radio replay":p.music?[p.music.artist,p.music.title].filter(Boolean).join(" · "):p.internet?"Live broadcast":"Song information unavailable";radioTitle.title=p.music?[p.music.album,p.music.year,p.music.source==="icy"?"Live broadcaster metadata":p.music.source==="tags"?"Embedded music tags":p.music.source==="chapters"?"Embedded track chapters":"Timed track list"].filter(Boolean).join(" · "):"";
-   const span=Math.max(0,p.end-p.start),elapsed=Math.max(0,Math.min(span,Date.now()/1000-p.start));radioProgress.value=span?elapsed/span:0;
-   radioProgress.hidden=!!(item.tvReplay||p.hardware||p.internet);radioClock.textContent=item.tvReplay?"REPLAY · "+time(media.currentTime):p.internet?(media.paused?"TUNING":"ON AIR")+" · LIVE":p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
+   const span=Math.max(0,p.end-p.start),elapsed=Math.max(0,Math.min(span,Date.now()/1000-p.start));
+   radioClock.textContent=item.tvReplay?"REPLAY · "+time(media.currentTime):p.internet?(media.paused?"TUNING":"ON AIR")+" · LIVE":p.hardware?"LIVE · ANTENNA":(media.paused?"TUNING":"ON AIR")+" · "+time(elapsed)+" / "+(p.estimated?"~":"")+time(span);
   }
   const paintProgramme=()=>{const item=current(),p=item?.networkTransport==="virtual"||isLiveRadio(item)?item.programme:null;paintRadio(item,p);programmeOverlay.hidden=!p||state.stopped||!radioDisplay.hidden;if(!p||state.stopped)return;const name=p.kind==="radio"&&p.music?[p.music.artist,p.music.title].filter(Boolean).join(" · "):programmeTitle(p);programmeOverlay.textContent=item.name+" · "+name;byId("nowTitle").textContent=name;byId("nowSource").textContent=item.name+(p.kind==="radio"?(p.internet?" · World Radio":" · My Radio"):" · Live TV");byId("nowSource").hidden=false;};
   // Never count a late tune-in, partial watch or a mere clock-based guide event.
@@ -3334,7 +3334,7 @@
     metroPreviewPause=null;
     const item=current();if(!item)return;
     if(canOnDemand(item)&&!media.paused&&!state.stopped){void switchOnDemand(true);return;}
-    if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else stopCurrent();return;}
+    if(isLiveRadio(item)){if(state.stopped)load(state.current,true);else if(media.paused)playCurrent();else stopCurrent();return;}
     if(isStream(item)&&!state.stopped){
       if(bufferGate||networkRetryTimer!==null||(!media.paused&&!media.ended)||item.networkStarting){item.autoplayRequested=false;cancelNetworkRetry();item.streamBuffering=false;media.pause();updateButtons();status("");return;}
       item.autoplayRequested=true;item.streamPrimed=false;
@@ -10686,7 +10686,7 @@
         }catch(_){}
       }
       const art=!statusOnly&&typeof item.channelArtwork==="string"&&item.channelArtwork.length<=400000?item.channelArtwork:"";
-      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,music:radio?p?.music||null:null,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,volume:volumePercent,muted:userMuted,volumeMax:volumeLimit,art,frame};
+      return {id:String(id).slice(0,500),key:String(item.key||item.networkToken||id||name).slice(0,700),name:String(name||"Player").slice(0,250),source:String(byId("nowSource")?.textContent||"").slice(0,250),radio,music:radio?p?.music||null:null,audio:!!item.audio,onDemand:canOnDemand(item),liveChannel:item.liveChannel===true,networkToken:item.tvOriginal?.token||item.networkToken||"",channelName:item.name||"",radioStationId:item.radioStationId||"",playing:!media.paused&&media.readyState>=2&&!item.streamBuffering,paused:media.paused,volume:volumePercent,muted:userMuted,volumeMax:volumeLimit,radioPosition:radio?String(byId("currentTime").textContent||""):null,radioDuration:radio?String(byId("duration").textContent||""):null,radioProgress:radio?Number(byId("seek").value)/1000:null,radioFinite:radio?Boolean(item.tvReplay||item.networkTransport==="virtual"&&!p?.internet&&!p?.hardware&&Number(p?.end)>Number(p?.start)):false,art,frame};
     };
     window.DKMetroRadioVolume=(station,level)=>{
       const item=current();if(!isLiveRadio(item)||state.stopped||item.radioStationId!==station||!Number.isInteger(level)||level<0||level>volumeLimit)return false;

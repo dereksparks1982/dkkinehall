@@ -283,3 +283,7 @@ Radio mini bar volume: bare speaker glyph before favourite; transient slider sha
 ### 1.245.0 · Compact workspace controls
 
 Radio country, region and genre filters, card/list icons, matching station count and page navigation share one compact toolbar. Language, decade, clear filters and directory scanning remain in Radio Settings. First/previous/next/last page and direct page jump are available for TV and Radio; disabled end controls remain visible. Shared white SVG card/list controls begin with library and guide views. Remove the branded bottom strip and its reserved height. Narrow windows retain horizontal access to the toolbar. Installed Chromium visual and playback acceptance pending.
+
+### 1.246.0 · Standard Radio transport
+
+Replace the experimental Radio Guide mini bar with the normal player-style purple timeline, original white transport glyphs, inline yellow volume slider and white percentage. Station navigation, start/stop, favourite and Full Player remain available; move the transport slightly left. The guide timeline reflects actual player progress and is read-only; unknown-duration broadcasts show LIVE, and replay seeking remains in the Full Player. Remove the duplicate yellow station-card progress indicator, retaining the Full Player timeline. Normal movie and TV playback layout remains unchanged. Installed visual and playback acceptance pending.

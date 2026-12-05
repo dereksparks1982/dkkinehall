@@ -8844,12 +8844,14 @@
   const styleReset=document.createElement("button");styleReset.type="button";styleReset.className="btn small";styleReset.textContent="Reset subtitle appearance";styleReset.onclick=()=>{Object.assign(subtitleStyle,subtitleStyleDefaults);for(const [key,input] of Object.entries(styleInputs))input.value=subtitleStyle[key];write(subtitleStyleKey,subtitleStyle);applySubtitleStyle();};
   const styleHelp=document.createElement("p");styleHelp.className="helper";styleHelp.textContent="Text appearance overrides apply to ordinary text cues. Original ASS/SSA styling uses the included libass filter when available, with plain dialogue as fallback. Reopen an external file after changing its encoding.";
   subtitleStyleBox.append(styleReset,styleHelp);subtitleSection.append(subtitleStyleBox);applySubtitleStyle();
+  if(window.DKSubtitleText?.externalExtensions)byId("subtitlePicker").accept=window.DKSubtitleText.externalExtensions.map(ext=>"."+ext).concat(["text/vtt","application/x-subrip"]).join(",");
   byId("subtitlePicker").addEventListener("change", async event => {
     const file = event.target.files && event.target.files[0];
     event.target.value = "";
     const selectedItem = current();
     if (!file || !selectedItem) return;
-    if (!/\.(srt|vtt|ass|ssa|sub|smi|sami|mpl|mpl2|sbv|ttml|dfxp|xml|lrc)$/i.test(file.name)) { status("Choose a supported text subtitle file."); return; }
+    if (!window.DKSubtitleText?.supportsFilename(file.name)) { status("Choose a supported text subtitle file."); return; }
+    if(file.size>8*1024*1024){status("Subtitle file exceeds 8 MiB.");return;}
     try {
       if(/\.(ass|ssa)$/i.test(file.name)&&codecPlayback&&selectedItem.kind==="file"&&!selectedItem.file?.dvdToken&&selectedItem.requestedFormat!=="original"){
         selectedItem.externalStyledFile=file;

@@ -319,6 +319,8 @@
     return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
   }
 
+  const externalExtensions=Object.freeze(["srt","vtt","ass","ssa","sub","smi","sami","mpl","mpl2","sbv","ttml","dfxp","xml","lrc","pjs","aqt","mpsub","rt","jss","vplayer","utf","webvtt","txt"]);
+  const supportsFilename=name=>typeof name==="string"&&externalExtensions.includes(/\.([^.]+)$/.exec(name)?.[1]?.toLowerCase());
   function toWebVTT(input, filename, options={}) {
     const text = clean(input);
     if(text.length>8*1024*1024)throw Error("Subtitle text exceeds 8 MiB");
@@ -351,5 +353,5 @@
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");
   }
-  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,lrcToVTT,decodeBytes};
+  return {toWebVTT,assToVTT,legacyToVTT,sbvToVTT,ttmlToVTT,lrcToVTT,decodeBytes,externalExtensions,supportsFilename};
 });

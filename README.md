@@ -307,3 +307,7 @@ Home and sidebar live tile stars now subscribe to radio-specific favourite event
 ### 1.251.0 · VLC TTML sequential timing
 
 Support finite sequential TTML body/div paragraph blocks in the original plain-text subtitle decoder. Each sequential child starts relative to the previous active end; nested containers, explicit duration/end and ancestor clipping are handled, retaining parallel timing. Reject untimed sequential paragraphs rather than guessing their duration. Timed inline spans, styling, animation and non-media time bases remain unsupported. Reference: W3C TTML1 third edition §10.2.4 and media time semantics, https://www.w3.org/TR/ttml1/. No player or Home layout changes. Browser regression fixtures added; installed acceptance pending. Synchronize host version with development gate after intervening 1.250.0 changes.
+
+### 1.252.0 · VLC external subtitle loading parity
+
+Use the subtitle converter's single supported-extension registry for the Player file chooser and manual file validation. Restore manual access to PJS, AQTitle, MPSub, RealText, JACOSub, VPlayer, UTF, WebVTT and recognised legacy TXT content already supported by the converter. Reject files above the existing 8 MiB text limit before reading. Original ASS/SSA native styling, encoding, frame-rate settings and sidecar behaviour remain unchanged. Add regression fixtures for registry and chooser integration. Installed acceptance pending.

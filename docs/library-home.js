@@ -3346,20 +3346,84 @@ async function pollJellyfin(){
     }
   }catch(_){paintJellyfinState({state:"unknown",enabled:false,controllable:false});}finally{jfPollBusy=false;}
 }
-async function showFixMatch(){
-  const row=contextRow;hideContextMenu();if(!row||!nativeBridge?.metadataRequest)return;
+
+function metadataAuditIssues(row){
+ const movie=row.kind==="movie",d=movie?row.movieDetails||{}:row.episodeDetails||{};
+ const text=v=>typeof v==="string"&&v.trim().length>0,issues=[];
+ if(!text(movie?row.title:row.episodeTitle))issues.push("title");
+ if(movie&&!(Number.isInteger(Number(row.year))&&Number(row.year)>=1800&&Number(row.year)<=2100))issues.push("year");
+ if(!text(movie?d.description:row.episodeDescription)||!movie&& !text(row.episodeDescription)&&!text(d.description)){
+  if(movie||!text(d.description))issues.push("description");
+ }
+ if(movie&&!(Array.isArray(d.genres)&&d.genres.some(text)))issues.push("genre");
+ if(movie&&!row.movieMetadataVerified||!movie&&!row.metadataVerified)issues.push("unverified");
+ return issues;
+}
+function metadataAuditStatus(row){
+ const issues=metadataAuditIssues(row),locked=Object.keys(row.manualFields||{}).filter(k=>row.manualFields[k]===true);
+ return {issues,locked,manual:!!row.manualMatch};
+}
+function metadataMatchScope(row,entries){
+ if(row.kind==="movie")return entries.filter(x=>x.id===row.id&&x.kind==="movie"&&!x.userHidden&&!x.scopeExcluded&&!x.resetArchived);
+ const key=seriesIdentity(row);
+ return entries.filter(x=>x.kind==="tv"&&!x.userHidden&&!x.scopeExcluded&&!x.resetArchived&&x.nativeRoot===row.nativeRoot&&seriesIdentity(x)===key);
+}
+function openMetadataAudit(){
+ const dlg=create("dialog","dk-library-filter-dialog"),heading=create("h2",null,"Metadata manager"),controls=create("div","dk-library-filter-form"),search=create("input","select"),scope=create("select","select"),filter=create("select","select"),list=create("div","dk-library-history-list"),msg=create("p","helper"),footer=create("p","helper");
+ const opt=(v,t)=>{const o=create("option",null,t);o.value=v;return o;};
+ scope.append(opt("","Movies and episodes"),opt("movie","Movies"),opt("tv","Episodes"));scope.setAttribute("aria-label","Media type");
+ const labels={title:"Missing title",year:"Missing movie year",description:"Missing description",genre:"Missing movie genre",unverified:"Not provider verified"};
+ filter.append(opt("","All titles"),opt("incomplete","Any missing field / unverified"),...Object.entries(labels).map(([k,v])=>opt(k,v)),opt("locked","Protected fields"),opt("manual","Manual provider match"),opt("complete","No audited issues"));filter.setAttribute("aria-label","Metadata status");
+ search.type="search";search.placeholder="Search title, year or filename";search.setAttribute("aria-label","Search metadata");
+ let records=[],limit=80,closed=false,ready=false,timer=null;
+ const more=cinemaButton("Show more","Show more",()=>{limit+=80;draw();});
+ function draw(){
+  if(closed||!ready)return;
+  const q=seriesKey(search.value),f=filter.value;
+  const rows=records.filter(({row,title,s})=>(!scope.value||row.kind===scope.value)&&(!q||seriesKey(title+" "+(row.filename||"")).includes(q))&&(!f||f==="incomplete"&&s.issues.length||f==="locked"&&s.locked.length||f==="manual"&&s.manual||f==="complete"&&!s.issues.length||s.issues.includes(f)));
+  list.replaceChildren();
+  for(const {row,title,s} of rows.slice(0,limit)){
+   const box=create("div","dk-library-history-row"),copy=create("div");
+   copy.append(create("strong",null,title),create("p","helper",s.issues.map(k=>labels[k]).join(" · ")||"No audited issues"));
+   if(s.locked.length||s.manual)copy.append(create("p","helper",[s.locked.length?"Protected: "+s.locked.join(", "):"",s.manual?"Manual provider match":""].filter(Boolean).join(" · ")));
+   box.append(copy);
+   const latest=()=>catalogueItem(row.id)||row;
+   const edit=cinemaButton("Edit","Edit",()=>{dlg.close();void editMetadataDialog(latest(),false);});
+   const match=cinemaButton("Fix Match","Fix Match",()=>{dlg.close();void showFixMatch(latest());});
+   const details=cinemaButton("Details","Details",()=>{dlg.close();void showMovieDetails(latest(),false);});
+   match.disabled=!nativeBridge?.metadataRequest||!!(row.missing||row.unavailable);
+   box.append(edit,match,details);list.append(box);
+  }
+  footer.textContent="Showing "+Math.min(limit,rows.length)+" of "+rows.length+" matching records · "+records.length+" audited.";more.hidden=rows.length<=limit;if(!rows.length)list.append(create("p","helper","No matching metadata records."));
+ }
+ scope.onchange=filter.onchange=()=>{limit=80;draw();};search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{limit=80;draw();},150);};
+ controls.append(scope,filter,search);more.hidden=true;msg.textContent="Inspecting cached metadata…";
+ dlg.append(heading,create("p","helper","Review cached movie and episode metadata. Missing or unverified fields are not necessarily incorrect. Edits are local; Fix Match uses the existing provider engine and may apply to the entire TV series."),controls,msg,list,footer,more,cinemaButton("Close","Close",()=>dlg.close()));
+ document.body.append(dlg);dlg.addEventListener("close",()=>{closed=true;clearTimeout(timer);dlg.remove();},{once:true});dlg.showModal();
+ void (async()=>{try{
+  const snapshot=all.slice();
+  for(let i=0;i<snapshot.length;i++){if(closed)return;const row=snapshot[i];if(["movie","tv"].includes(row.kind)&&!row.userHidden&&!row.scopeExcluded&&!row.resetArchived&&cinemaEligible(row)){
+    const title=row.kind==="movie"?(row.title||row.filename)+(row.year?" ("+row.year+")":""):[displaySeriesName(row),formatCode(row),row.episodeTitle||row.filename].filter(Boolean).join(" · ");
+    records.push({row,title,s:metadataAuditStatus(row)});
+   }if(i%512===511)await uiYield();}
+  if(closed)return;records.sort((a,b)=>nameSort(a.title,b.title));ready=true;msg.textContent=records.filter(x=>x.s.issues.length).length+" records with missing fields or unverified metadata · "+records.filter(x=>x.s.locked.length).length+" with protected fields · "+records.filter(x=>x.s.manual).length+" manually matched.";draw();
+ }catch(_){if(!closed)msg.textContent="Could not inspect cached metadata.";}})();
+}
+
+async function showFixMatch(row=contextRow){
+  hideContextMenu();if(!row||!nativeBridge?.metadataRequest)return;
   const dialog=document.createElement("dialog");dialog.className="dk-movie-details dk-fix-match";
   const title=create("h2",null,say("Fix Match","Исправить совпадение"));
   const form=document.createElement("form"),name=document.createElement("input"),year=document.createElement("input");
   name.type="text";name.required=true;name.maxLength=160;name.value=row.kind==="movie"?row.title:row.series;
-  year.type="number";year.min="1800";year.max="2100";year.placeholder=say("Year (optional)","Год (необязательно)");if(row.kind==="movie"&&row.year)year.value=row.year;
+  year.type="number";year.min="1800";year.max="2100";year.placeholder=say("Year (optional)","Год (необязательно)");const knownYear=row.kind==="movie"?row.year:seriesEdition(row).year;if(knownYear)year.value=knownYear;
   name.setAttribute("aria-label",say("Title","Название"));year.setAttribute("aria-label",say("Year","Год"));
   const search=create("button","btn",say("Search","Поиск"));search.type="submit";
   const close=create("button","btn",say("Close","Закрыть"));close.type="button";
   const message=create("p","helper",say("Search the metadata engine and choose the correct title. For TV, this changes the entire series.","Найдите правильное название. Для телесериала изменяется весь сериал."));
   message.setAttribute("role","status");
   const results=create("div","dk-fix-match-results");let busy=false;
-  async function directSeriesChoices(){if(row.kind!=="tv"||!artworkFinder?.searchSeries)return;const choices=await artworkFinder.searchSeries(name.value.trim(),year.value);for(const choice of choices){const b=create("button","btn",choice.title+(choice.year?" ("+choice.year+")":"")+" · TVmaze");b.type="button";b.onclick=async()=>{if(busy)return;setBusy(true);try{const entries=(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesIdentity(row)&&x.nativeRoot===row.nativeRoot);for(const entry of entries)await store.updateMetadata(entry.id,{manualMatch:{providerIds:choice.providerIds,title:choice.title,year:choice.year}});await store.saveHierarchyMetadata(artId(row,true),choice,true);dialog.close();await refreshSingleMetadata(row,true);}catch(e){message.textContent="Could not save match: "+String(e.message||e);setBusy(false);}};results.append(b);}}
+  async function directSeriesChoices(){if(row.kind!=="tv"||!artworkFinder?.searchSeries)return;const choices=await artworkFinder.searchSeries(name.value.trim(),year.value);for(const choice of choices){const b=create("button","btn",choice.title+(choice.year?" ("+choice.year+")":"")+" · TVmaze");b.type="button";b.onclick=async()=>{if(busy)return;setBusy(true);try{const entries=metadataMatchScope(row,await store.entries());if(!entries.length)throw Error("Series no longer indexed");for(const entry of entries)await store.updateMetadata(entry.id,{manualMatch:{providerIds:choice.providerIds,title:choice.title,year:choice.year}});await store.saveHierarchyMetadata(artId(row,true),choice,true);dialog.close();await refreshSingleMetadata(row,true);}catch(e){message.textContent="Could not save match: "+String(e.message||e);setBusy(false);}};results.append(b);}}
   const params={id:row.id,path:row.nativePath,type:row.kind==="movie"?"Movie":"Series"};
   const setBusy=value=>{busy=value;search.disabled=value;close.disabled=value;name.disabled=value;year.disabled=value;for(const button of results.querySelectorAll("button"))button.disabled=value;};
   close.addEventListener("click",()=>{if(!busy)dialog.close();});
@@ -3378,7 +3442,7 @@ async function showFixMatch(){
           try{
             const applied=await jfCall("apply",{...params,ticket:choice.ticket});
             if(!applied.applied)throw Error("Match not applied");
-            const rows=row.kind==="movie"?[row]:(await store.entries()).filter(x=>x.kind==="tv"&&seriesKey(x.series)===seriesIdentity(row)&&x.nativeRoot===row.nativeRoot);
+            const rows=metadataMatchScope(row,await store.entries());if(!rows.length)throw Error("Title no longer indexed");
             for(const entry of rows){
               await store.updateMetadata(entry.id,{manualMatch:{providerIds:applied.providerIds,title:choice.name,year:choice.year}});
               artAttempted.delete(artId(entry));titleAttempted.delete(entry.id);
@@ -3443,6 +3507,9 @@ const advancedMetadataFields=[
 ];
 function metadataEditor(form,record,initialLocks,includeYear){
  const fields={},locks={};
+ const lockTools=create("div","dk-library-filter-form"),lockCount=create("span","helper");
+ const paintLocks=()=>{lockCount.textContent=Object.values(locks).filter(n=>n.checked).length+" / "+Object.keys(locks).length+" fields protected";};
+ lockTools.append(cinemaButton("Lock all fields","Lock all fields",()=>{for(const n of Object.values(locks))n.checked=true;paintLocks();}),cinemaButton("Unlock all fields","Unlock all fields",()=>{for(const n of Object.values(locks))n.checked=false;paintLocks();}),lockCount);form.append(lockTools);
  function add(key,en,ru,value,type){
   const row=create("div","dk-meta-edit-row"),label=create("label",null,say(en,ru)),node=create(type==="textarea"?"textarea":"input");
   if(type!=="textarea")node.type=type==="rating"?"number":type;
@@ -3454,13 +3521,13 @@ function metadataEditor(form,record,initialLocks,includeYear){
   label.append(node);
   const lockLabel=create("label","dk-meta-lock"),lock=create("input");lock.type="checkbox";lock.checked=!!initialLocks?.[key];lockLabel.append(lock,create("span",null,say("Lock","Защитить")));
   lock.setAttribute("aria-label",say("Lock "+en,"Защитить: "+ru));
-  node.addEventListener("input",()=>{lock.checked=true;});
+  node.addEventListener("input",()=>{lock.checked=true;paintLocks();});lock.addEventListener("change",paintLocks);
   row.append(label,lockLabel);form.append(row);fields[key]=node;locks[key]=lock;
  }
  form.append(create("p","helper",say("Editing a field locks it automatically. Uncheck Lock to allow future provider refreshes. Only checked fields are protected.","При изменении поля защита включается автоматически. Снимите отметку, чтобы разрешить обновление из источника. Защищены только отмеченные поля.")));
  add("title","Title","Название",record.title,"text");
  if(includeYear)add("year","Year","Год",record.year,"number");
- for(const [key,en,ru,type] of advancedMetadataFields)add(key,en,ru,record.details?.[key],type);
+ for(const [key,en,ru,type] of advancedMetadataFields)add(key,en,ru,record.details?.[key],type);paintLocks();
  const translated=create("details","dk-localized-fields");translated.append(create("summary",null,say("English and Russian metadata","Английские и русские метаданные")));
  translated.append(create("p","helper",say("Optional local translations. The selected interface language uses its saved text. Blank fields use source metadata; nothing is automatically translated.","Необязательные локальные переводы. Для выбранного языка используются сохранённые тексты. Пустые поля используют исходные метаданные; автоматический перевод не выполняется.")));
  const translations={};
@@ -3508,8 +3575,8 @@ async function localSidecarDialog(){
  add("Export Artwork",async row=>{const art=await store.artwork(artId(row));if(!art?.blob)return "No cached artwork to export.";const name=await nativeBridge.sidecarMetadata(row.id,row.nativePath,"write-art",{mime:art.blob.type,bytes:new Uint8Array(await art.blob.arrayBuffer())});return name?"Created "+name:null;});
  dialog.append(close,message);dialog.showModal();
 }
-async function editMetadataDialog(){
- const row=contextRow,series=contextSeries;hideContextMenu();if(!row)return;
+async function editMetadataDialog(row=contextRow,series=contextSeries){
+ hideContextMenu();if(!row)return;
  if(series){await editHierarchyDialog(row,"series");return;}
  const latest=await store.item(row.id)||row;
  const {dialog,message,close}=localEditDialog(say("Edit Metadata","Редактировать метаданные"));
@@ -4718,7 +4785,7 @@ function setupCinema(){
  let searchTimer=null;input.addEventListener("input",()=>{homeFilters.query=input.value;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{visibleCount=72;void render();},180);});
  const controls={};for(const key of ["genre","year","rating","watched","sort"]){const s=create("select","select");s.addEventListener("change",()=>{homeFilters[key]=s.value;visibleCount=72;void render();});controls[key]=s;filters.append(s);}
  const reset=cinemaButton("Clear Filters","Сбросить фильтры",()=>{if(!homePage&&mode==="tv"&&!selectedSeries)tvSmartFilter=normalizeTVSmart();homeFilters={query:"",genre:"",year:"",rating:"",watched:"",sort:"title"};collectionFilter={kind:"",value:"",query:"",saved:false};watchedFilter="";input.value="";visibleCount=72;void render();});filters.append(reset);
- const advanced=cinemaButton("Advanced Filters","Advanced Filters",openSmartMovieFilters),history=cinemaButton("Viewing History","Viewing History",openLibraryHistory);const advancedTV=cinemaButton("Advanced TV Filters","Advanced TV Filters",openSmartTVFilters);advanced.hidden=history.hidden=advancedTV.hidden=true;const watchLater=cinemaButton("Watchlist","Watchlist",openWatchLater);watchLater.hidden=true;const creditsBrowser=cinemaButton("Cast & Crew","Cast & Crew",openLocalCredits);creditsBrowser.hidden=true;filters.append(advanced,advancedTV,history,watchLater,creditsBrowser);
+ const advanced=cinemaButton("Advanced Filters","Advanced Filters",openSmartMovieFilters),history=cinemaButton("Viewing History","Viewing History",openLibraryHistory);const advancedTV=cinemaButton("Advanced TV Filters","Advanced TV Filters",openSmartTVFilters);advanced.hidden=history.hidden=advancedTV.hidden=true;const watchLater=cinemaButton("Watchlist","Watchlist",openWatchLater);watchLater.hidden=true;const creditsBrowser=cinemaButton("Cast & Crew","Cast & Crew",openLocalCredits);creditsBrowser.hidden=true;const metadataAudit=cinemaButton("Metadata Manager","Metadata Manager",openMetadataAudit);metadataAudit.hidden=true;filters.append(advanced,advancedTV,history,watchLater,creditsBrowser,metadataAudit);
  const shelves=create("div","dk-cinema-shelves");shelves.id="dkCinemaShelves";
  function shelf(kind,en,ru){
   const section=create("section","library-section"),head=create("div","section-heading"),title=create("h2"),list=create("div","library-posters dk-cinema-shelf");
@@ -4758,7 +4825,7 @@ function setupCinema(){
  },{passive:false});}
  main.prepend($("libraryStatus"));$("libraryStatus").after(discoverSection);discoverSection.append(discoverHeading,hero);discoverSection.after(filters);$("libraryUpNextSection").after(shelves);
  const collection=$("libraryCollection").closest(".library-section");collection.id="dkCinemaCollection";
- cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,clearCollection:clearCollectionButton,forgetFolder,rescan,fullScan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,advanced,advancedTV,history,watchLater,creditsBrowser,shelves,movies,tv,episodes,collection};
+ cinema={shell,main,side,nav,bottom,collapse,heading,titleCount,viewSwitches,syncViewSwitches,addFolder,clearCollection:clearCollectionButton,forgetFolder,rescan,fullScan,hero,discoverSection,discoverHeading,discoverToggle,discoverChevron,filters,input,controls,reset,advanced,advancedTV,history,watchLater,creditsBrowser,metadataAudit,shelves,movies,tv,episodes,collection};
  window.addEventListener("dk-live-route-change",()=>{if(cinema)syncCinema();});
  $("languageSelect").addEventListener("change",()=>queueMicrotask(()=>{clearFeature();void render();}));
 }
@@ -4897,7 +4964,7 @@ function syncCinema(){
  n.discoverHeading.hidden=!home||live;n.hero.hidden=!home||live||discoverMinimized;
  n.shelves.hidden=!(home||watch)||live;n.collection.hidden=home||watch||live;
  n.filters.hidden=live||studioOpen;for(const control of Object.values(n.controls))control.hidden=collections;
- const dedicated=!start&&!home&&!watch&&!collections&&!live&&!studioOpen;n.advanced.hidden=!dedicated||mode!=="movie";n.advancedTV.hidden=!dedicated||mode!=="tv"||!!selectedSeries;n.advancedTV.textContent=tvSmartActive()?"Advanced TV Filters (active)":"Advanced TV Filters";n.history.hidden=!dedicated;n.watchLater.hidden=!dedicated;n.creditsBrowser.hidden=!dedicated;
+ const dedicated=!start&&!home&&!watch&&!collections&&!live&&!studioOpen;n.advanced.hidden=!dedicated||mode!=="movie";n.advancedTV.hidden=!dedicated||mode!=="tv"||!!selectedSeries;n.advancedTV.textContent=tvSmartActive()?"Advanced TV Filters (active)":"Advanced TV Filters";n.history.hidden=!dedicated;n.watchLater.hidden=!dedicated;n.creditsBrowser.hidden=!dedicated;n.metadataAudit.hidden=!dedicated;
  if(home&&!live)decorateDiscover();
  n.addFolder.hidden=home||watch||collections||live;
  n.rescan.hidden=n.addFolder.hidden||studioOpen;n.fullScan.hidden=n.rescan.hidden;

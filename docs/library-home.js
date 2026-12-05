@@ -4064,12 +4064,14 @@ function openDiscoverDetails(chosen){
  const info=create("div","dk-discover-details-body");
  info.append(create("p","dk-discover-details-meta",[chosen.kind==="series"?"TV Series":"Movie",chosen.year,...chosen.genres.slice(0,4)].filter(Boolean).join(" · ")));
  if(chosen.description)info.append(create("p","dk-discover-details-description",chosen.description));
+ const actions=create("div","dk-discover-details-actions");
  if(chosen.local){
-  const actions=create("div","dk-discover-details-actions");
-  actions.append(cinemaButton("▶ Play in Kinehall","▶ Play in Kinehall",()=>{dialog.close();void openVideo(chosen.local);}),
-   cinemaButton("Movie details","Movie details",()=>{dialog.close();contextRow=chosen.local;contextSeries=false;void showMovieDetails();}));
-  info.append(actions);
+  const detailsLabel=chosen.local.kind==="tv"?"Episode Details":"Movie Details";
+  actions.append(cinemaButton("▶ Play","▶ Play",()=>{dialog.close();void openVideo(chosen.local);}),
+   cinemaButton(detailsLabel,detailsLabel,()=>{dialog.close();contextRow=chosen.local;contextSeries=false;void showMovieDetails();}));
  }
+ actions.append(cinemaButton("Library","Library",()=>{dialog.close();navigateCinema("home");}));
+ info.append(actions);
  info.append(cinemaButton("Watch Trailer","Watch Trailer",()=>showCinemaTrailer({title:chosen.name,year:chosen.year,kind:chosen.kind,id:previewID(chosen.imdbId)})),
   discoverySearchSources(chosen.name,chosen.genres,chosen.year,chosen.imdbId,chosen.kind));
  dialog.append(head,info);

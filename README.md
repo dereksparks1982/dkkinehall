@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.221.0  
+**Current version:** 1.222.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -166,3 +166,8 @@ Radio migrates to Channel List by default, with only List and Cards choices; Liv
 ### 1.221.0 · Original Home restoration and Library arrows
 
 1.221.0: Undo the Cinema Home redesign. Restore the saved pre-Cinema layout, including tile positions, dimensions, colours, locks and live preferences, using the previous named backup or an unambiguous saved preset. Do not migrate users who never adopted Cinema Home or who already switched layouts. Restore original Home artwork captions and utility styling. Keep Library/View actions, slower suggestions and settings menu toggles. Library shelf arrows are excluded from the higher-specificity legacy blue button theme and explicitly styled as translucent charcoal with centered SVG chevrons, hover/focus visibility and touch access. Source syntax checked; installed layout restoration and visual acceptance pending.
+
+
+### 1.222.0 · Transparent captions, Home arrows and suggestion navigation
+
+1.222.0: Remove only the coloured caption backgrounds on Home artwork and Live TV preview tiles, retaining existing text, sizing, positions, tile colours, artwork gradients and layout. Home arrows reveal on individual mouse/pen hover, keyboard focus or explicit first touch, and dismiss on pointer leave, outside tap or window blur; touchscreen capability alone no longer forces visibility. Discover suggestion dialog adds a direct Library action, closes before navigating, and uses Play and content-appropriate Details labels. JavaScript syntax checked; installed visual and touch acceptance pending.

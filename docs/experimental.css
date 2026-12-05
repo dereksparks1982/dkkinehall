@@ -122,11 +122,10 @@
 #dkExperimental.dk-metro .dk-metro-tile .dk-metro-tv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;background:#101010;z-index:0}
 #dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-tv-video{opacity:1}
 #dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-exp-icon{visibility:hidden}
-#dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-copy{position:relative;z-index:1;align-self:flex-start;background:#398500e8;padding:6px 8px;margin:-6px;text-shadow:0 1px 2px #000}
+#dkExperimental.dk-metro .dk-metro-tile.dk-metro-tv-preview .dk-metro-copy{position:relative;z-index:1;align-self:flex-start;background:transparent;padding:6px 8px;margin:-6px;text-shadow:0 1px 2px #000}
 
 /* Only reveal the quiet navigation affordance while hovering or keyboard-focused. */
 #dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows{position:absolute;bottom:5px;left:5px;right:auto;display:flex;gap:4px;z-index:6;opacity:0;pointer-events:none;transition:opacity .14s ease}
-#dkExperimental.dk-metro .dk-metro-tile:is(:hover,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrows{opacity:1;pointer-events:auto}
 #dkExperimental.dk-metro .dk-tile-arrow{display:grid;place-items:center;width:23px;height:23px;line-height:1;font-size:23px;font-weight:400;color:#fff;background:#151515c9;border:1px solid #ffffff40;border-radius:2px;cursor:pointer;text-shadow:none}
 #dkExperimental.dk-metro .dk-tile-arrow:hover{background:#353535e8;border-color:#fff}
 #dkExperimental.dk-metro .dk-tile-arrow[aria-disabled="true"]{opacity:.35;cursor:default;pointer-events:none}
@@ -147,7 +146,6 @@
 #dkExperimental.dk-metro .dk-metro-tile:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:28px}
 #dkExperimental.dk-metro .dk-metro-tile[data-compact="true"]:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:20px}
 #dkExperimental.dk-metro[data-preset="list"] .dk-metro-tile:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:0;margin-left:42px;padding-right:20px}
-#dkExperimental.dk-metro.dk-metro-editing .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1;pointer-events:auto}
 #dkExperimental.dk-metro .dk-metro-tile.dk-metro-dragging .dk-tile-arrows{opacity:0;pointer-events:none}
 #dkExperimental.dk-metro.dk-metro-editing .dk-metro-grip{opacity:1}
 #dkExperimental.dk-metro button.dk-metro-dragging:not(.dk-metro-floating){outline:2px dashed #fff;opacity:.4}
@@ -191,7 +189,6 @@
 #dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows,#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrows{inset:0;display:block;pointer-events:none!important}
 #dkExperimental.dk-metro .dk-tile-arrow{position:absolute;top:50%;transform:translateY(-50%);pointer-events:none}
 #dkExperimental.dk-metro .dk-tile-prev{left:3px}#dkExperimental.dk-metro .dk-tile-next{right:3px}
-#dkExperimental.dk-metro .dk-metro-tile:is(:hover,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
 #dkExperimental.dk-metro .dk-metro-tile:has(.dk-tile-arrows) .dk-metro-copy,#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"]:has(.dk-tile-arrows) .dk-metro-copy{margin-bottom:0}
 #dkExperimental.dk-metro[data-preset="list"] .dk-metro-tile:has(.dk-tile-arrows) .dk-metro-copy{margin-left:0;padding-right:0}
 #dkExperimental.dk-metro .dk-tile-favorite{position:absolute;top:4px;left:4px;z-index:8;display:grid;place-items:center;width:28px;height:28px;background:#17171cdb;color:#fff;border:1px solid #fff8;font-size:23px;line-height:1;cursor:pointer;pointer-events:auto;text-shadow:none}
@@ -205,8 +202,6 @@
    still report a fine primary pointer, so any-pointer is deliberate. */
 #dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrow,#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrow{box-sizing:border-box;width:min(52px,calc(50% - 4px));height:min(52px,90%);font-size:35px;touch-action:manipulation}
 @media(any-pointer:coarse){
- #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
- #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
  #dkExperimental.dk-metro .dk-metro-tile .dk-tile-favorite:not([hidden]){width:min(44px,48%);height:min(44px,38%);font-size:28px;touch-action:manipulation}
 }
 
@@ -215,11 +210,15 @@
 #dkExperimental.dk-metro .dk-library-tile-actions[hidden]{display:none!important}
 #dkExperimental.dk-metro .dk-library-tile-action{display:grid;place-items:center;box-sizing:border-box;min-height:34px;padding:3px 9px;color:#fff;background:#151515c9;border:1px solid #ffffff40;font-size:13px;line-height:1.1;cursor:pointer;touch-action:manipulation}
 #dkExperimental.dk-metro .dk-library-tile-action:hover{background:#353535e8;border-color:#fff}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:is(.dk-library-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-library-tile-actions{opacity:1;pointer-events:auto}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:not(.dk-library-controls-visible):not(:focus-visible) .dk-tile-arrows{opacity:0}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:not(.dk-library-controls-visible):not(:focus-visible) .dk-tile-arrow{pointer-events:none!important}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"].dk-library-controls-visible:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
-#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"].dk-library-controls-visible:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
+#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:is(.dk-tile-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-library-tile-actions{opacity:1;pointer-events:auto}
+#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:not(.dk-tile-controls-visible):not(:focus-visible) .dk-tile-arrows{opacity:0}
+#dkExperimental.dk-metro .dk-metro-tile[data-tile="dkNavLibrary"]:not(.dk-tile-controls-visible):not(:focus-visible) .dk-tile-arrow{pointer-events:none!important}
 @media(any-pointer:coarse){#dkExperimental.dk-metro .dk-library-tile-action{min-height:44px}}
 @media(prefers-reduced-motion:reduce){#dkExperimental.dk-metro .dk-library-tile-actions{transition:none}}
 
+
+/* Reveal only on the individual tile's actual pointer interaction, not device capabilities. */
+#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrows{opacity:0;pointer-events:none!important}
+#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrow{pointer-events:none!important}
+#dkExperimental.dk-metro .dk-metro-tile:is(.dk-tile-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
+#dkExperimental.dk-metro .dk-metro-tile:is(.dk-tile-controls-visible,:focus-visible):not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto!important}

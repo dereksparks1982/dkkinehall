@@ -1,0 +1,1 @@
+(()=>{"use strict";const bridge=window.DKLibraryBridge;const id=bridge?.internalPages?bridge.profileContext?.():"owner";if(bridge?.internalPages&&!(id==="owner"||/^[a-f0-9]{32}$/.test(id||"")))throw Error("No active viewing profile");const active=id||"owner";window.DKProfile=Object.freeze({id:active,key:key=>active==="owner"?key:"dk-profile:"+active+":"+key});})();

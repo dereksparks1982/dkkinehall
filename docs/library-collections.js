@@ -2,7 +2,8 @@
 (() => {
 "use strict";
 if(!window.DKLibraryBridge?.internalPages)return;
-const key="dk-kinehall.library.watchlist.v1",norm=s=>String(s??"").normalize("NFKC").trim().toLocaleLowerCase();
+if(window.DKLibraryBridge?.internalPages&&!window.DKProfile)return;
+const key=(window.DKProfile?.key("dk-kinehall.library.watchlist.v1")||"dk-kinehall.library.watchlist.v1"),norm=s=>String(s??"").normalize("NFKC").trim().toLocaleLowerCase();
 const words=v=>Array.isArray(v)?v.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()):[];
 let saved=new Set(),versionIds=new Map();
 function setVersionGroups(groups){versionIds=new Map();for(const g of groups||[]){const ids=g.filter(r=>r.kind==="movie").map(r=>r.id);for(const id of ids)versionIds.set(id,ids);}}
@@ -138,7 +139,7 @@ function setEdition(row,value){
  const editions={...custom.editions};if(value)editions[row.id]=value;else delete editions[row.id];
  return persist({...custom,editions});
 }
-const versionPreferenceKey="dk-kinehall.library.preferred-versions.v1";
+const versionPreferenceKey=(window.DKProfile?.key("dk-kinehall.library.preferred-versions.v1")||"dk-kinehall.library.preferred-versions.v1");
 function readVersionPreferences(){
  const raw=localStorage.getItem(versionPreferenceKey);if(raw===null)return new Map();
  const data=JSON.parse(raw);if(!Array.isArray(data)||data.some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=="string"||typeof x[1]!=="string"))throw Error("Invalid preferred versions");
@@ -197,12 +198,12 @@ function filter(rows,kind,value,query,onlySaved){
   return !q||[row.title,row.series,row.episodeTitle,row.filename,...words(row.movieDetails?.cast),...words(row.movieDetails?.directors),...words(row.movieDetails?.genres)].some(x=>norm(x).includes(q));
  });
 }
-const radioKey="dk-kinehall.radio.favorites.v1";
-function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){const a=JSON.parse(raw);return new Set(Array.isArray(a)?a.filter(x=>/^[a-f0-9]{16}$/.test(x)):[]);}const old=JSON.parse(localStorage.getItem("dk-kinehall.live.saved.v1")||"[]");return new Set(Array.isArray(old)?old.filter(x=>x.radio&&/^[a-f0-9]{16}$/.test(x.id)).map(x=>x.id):[]);}catch(_){return new Set();}}
+const radioKey=(window.DKProfile?.key("dk-kinehall.radio.favorites.v1")||"dk-kinehall.radio.favorites.v1");
+function radioIds(){try{const raw=localStorage.getItem(radioKey);if(raw!==null){const a=JSON.parse(raw);return new Set(Array.isArray(a)?a.filter(x=>/^[a-f0-9]{16}$/.test(x)):[]);}const old=JSON.parse(localStorage.getItem((window.DKProfile?.key("dk-kinehall.live.saved.v1")||"dk-kinehall.live.saved.v1"))||"[]");return new Set(Array.isArray(old)?old.filter(x=>x.radio&&/^[a-f0-9]{16}$/.test(x.id)).map(x=>x.id):[]);}catch(_){return new Set();}}
 const radioHas=id=>radioIds().has(id);
 function radioToggle(id){if(!/^[a-f0-9]{16}$/.test(id))return false;const ids=radioIds();if(ids.has(id))ids.delete(id);else ids.add(id);try{localStorage.setItem(radioKey,JSON.stringify([...ids]));window.dispatchEvent(new Event("dk-radio-favorites-changed"));return true;}catch(_){return false;}}
 window.addEventListener("storage",e=>{if(e.key===radioKey)window.dispatchEvent(new Event("dk-radio-favorites-changed"));});
-const ratingsKey="dk-kinehall.library.personal-ratings.v1";
+const ratingsKey=(window.DKProfile?.key("dk-kinehall.library.personal-ratings.v1")||"dk-kinehall.library.personal-ratings.v1");
 function readRatings(){try{const r=JSON.parse(localStorage.getItem(ratingsKey)||"{}");return r&&typeof r==="object"&&!Array.isArray(r)?r:{};}catch(_){return {};}}
 function ratingKey(row){if(!row?.id)return "";return row.kind==="movie"?"film:"+(movieIdentity(row)||row.id):"episode:"+row.id;}
 function personalRating(row){const key=ratingKey(row),n=Number(readRatings()[key]);return Number.isInteger(n)&&n>=1&&n<=5?n:0;}
@@ -214,12 +215,12 @@ function relatedMovies(row,rows,limit=8){
  for(const r of rows||[]){if(!r||r.kind!=="movie"||r.id===row.id||r.userHidden||r.scopeExcluded||r.resetArchived||r.missing||r.unavailable)continue;const id=movieIdentity(r)||r.id;if(id===key)continue;const rd=r.movieDetails||{},sharedCast=overlaps(cast,names(rd.cast)),sharedDirectors=overlaps(directors,names(rd.directors)),sharedGenres=overlaps(genres,names(rd.genres)),sameCollection=groupMembers.has(r.id);const score=(sameCollection?20:0)+Math.min(3,sharedCast)*4+sharedDirectors*5+Math.min(3,sharedGenres)*2;if(!score)continue;const ry=Number(r.year)||0,reason=sameCollection?"Same collection":sharedDirectors?"Same director":sharedCast?"Shared cast":"Shared genres";const match={row:r,score:score+(year&&ry&&Math.abs(year-ry)<=10?1:0),reason};if(!unique.has(id)||unique.get(id).score<match.score)unique.set(id,match);}
  return [...unique.values()].sort((a,b)=>b.score-a.score||String(a.row.title).localeCompare(String(b.row.title))).slice(0,Math.max(1,Math.min(24,Number(limit)||8)));
 }
-const smartKey="dk-kinehall.library.smart-filters.v1",smartKinds=new Set(["","genre","decade","year","actor","director","collection","edition","versions","studio","country","certificate","personalRating"]);
+const smartKey=(window.DKProfile?.key("dk-kinehall.library.smart-filters.v1")||"dk-kinehall.library.smart-filters.v1"),smartKinds=new Set(["","genre","decade","year","actor","director","collection","edition","versions","studio","country","certificate","personalRating"]);
 function smartFilters(){try{const data=JSON.parse(localStorage.getItem(smartKey)||"[]");return Array.isArray(data)?data.filter(x=>x&&typeof x.name==="string"&&x.name.trim()&&smartKinds.has(x.kind)&&typeof x.value==="string"&&typeof x.query==="string").slice(0,100):[];}catch(_){return [];}}
 function saveSmartFilter(name,f){name=String(name||"").trim().slice(0,60);if(!name||!smartKinds.has(f.kind))return false;const rows=smartFilters().filter(x=>norm(x.name)!==norm(name));if(rows.length>=100)return false;rows.push({name,kind:f.kind,value:String(f.value||"").slice(0,250),query:String(f.query||"").slice(0,250),saved:!!f.saved});try{localStorage.setItem(smartKey,JSON.stringify(rows));return true;}catch(_){return false;}}
 function deleteSmartFilter(name){try{localStorage.setItem(smartKey,JSON.stringify(smartFilters().filter(x=>norm(x.name)!==norm(name))));return true;}catch(_){return false;}}
 
-const smartCollectionKey="dk-kinehall.library.smart-collections.v1";
+const smartCollectionKey=(window.DKProfile?.key("dk-kinehall.library.smart-collections.v1")||"dk-kinehall.library.smart-collections.v1");
 const smartCollectionFields=new Set(["title","genre","decade","year","actor","director","studio","country","certificate","edition","personalRating","favorite","watched"]);
 function normalizeSmartCollection(input){
  if(!input||typeof input.name!=="string"||!input.name.trim()||input.name.trim().length>100||!Array.isArray(input.rules)||input.rules.length<1||input.rules.length>12)return null;

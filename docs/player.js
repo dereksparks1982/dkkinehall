@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  if(window.DKLibraryBridge?.internalPages&&!window.DKProfile){document.body.textContent="No viewing profile selected. Reopen DK Media Window.";return;}
   const byId = id => document.getElementById(id);
   const media = byId("media");
   // Follow the actual lower action dimensions, including changes in dock width.
@@ -21,17 +22,17 @@
   const pgsCanvas = byId("pgsOverlay");
   const queueView = byId("queue");
   const store = {
-    resume: "dkmedia.web.resume.v1",
+    resume: (window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"),
     volume: "dkmedia.web.volume.v2",
-    lastMedia: "dkmedia.web.last-media.v1",
-    subtitlePreference: "dkmedia.web.subtitle-preference.v1",
-    subtitleDelays: "dkmedia.web.subtitle-delays.v1",
-    audioPreferences: "dkmedia.web.audio-preferences.v1",
-    embeddedSubtitlePreferences: "dkmedia.web.mkv-subtitle-preferences.v1",
+    lastMedia: (window.DKProfile?.key("dkmedia.web.last-media.v1")||"dkmedia.web.last-media.v1"),
+    subtitlePreference: (window.DKProfile?.key("dkmedia.web.subtitle-preference.v1")||"dkmedia.web.subtitle-preference.v1"),
+    subtitleDelays: (window.DKProfile?.key("dkmedia.web.subtitle-delays.v1")||"dkmedia.web.subtitle-delays.v1"),
+    audioPreferences: (window.DKProfile?.key("dkmedia.web.audio-preferences.v1")||"dkmedia.web.audio-preferences.v1"),
+    embeddedSubtitlePreferences: (window.DKProfile?.key("dkmedia.web.mkv-subtitle-preferences.v1")||"dkmedia.web.mkv-subtitle-preferences.v1"),
     folderName: "dkmedia.web.folder-name.v1",
     playbackSettings: "dkmedia.web.playback-settings.v1",
-    queueOrder: "dk-kinehall.queue-order.v1",
-    queueSequence: "dk-kinehall.queue-sequence.v1"
+    queueOrder: (window.DKProfile?.key("dk-kinehall.queue-order.v1")||"dk-kinehall.queue-order.v1"),
+    queueSequence: (window.DKProfile?.key("dk-kinehall.queue-sequence.v1")||"dk-kinehall.queue-sequence.v1")
   };
   const read = (key, fallback) => {
     try {
@@ -70,7 +71,7 @@
       } : {mode: "off"};
     })()
   };
-  window.addEventListener("storage",event=>{if(event.key==="dkmedia.web.resume.v1")state.resume=read(store.resume,{});if(event.key==="dk-kinehall.library-reset.v1"){state.resume=read(store.resume,{});try{const reset=JSON.parse(event.newValue||"{}"),ids=new Set(reset.ids||[]);for(const item of state.queue){if(reset.kind==="all"||ids.has(item.libraryId)||ids.has(item.file?.nativeId)){delete state.resume[item.key];item.watchPending=0;item.historyReady=false;item.historyResumeTarget=0;item.libraryId=null;}}}catch(_){}}});
+  window.addEventListener("storage",event=>{if(event.key===(window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"))state.resume=read(store.resume,{});if(event.key==="dk-kinehall.library-reset.v1"){state.resume=read(store.resume,{});try{const reset=JSON.parse(event.newValue||"{}"),ids=new Set(reset.ids||[]);for(const item of state.queue){if(reset.kind==="all"||ids.has(item.libraryId)||ids.has(item.file?.nativeId)){delete state.resume[item.key];item.watchPending=0;item.historyReady=false;item.historyResumeTarget=0;item.libraryId=null;}}}catch(_){}}});
   const validPlaybackFormats = ["auto","original","mp4","webm"];
   const savedPlayback = read(store.playbackSettings, {});
   const playbackSettings = {
@@ -532,7 +533,7 @@
   // Local playback remains possible even if IndexedDB is unavailable.
   const handleDb = "dkmedia.web.local-files.v1";
   const handleStore = "handles";
-  const lastHandleKey = "lastPlayingFile";
+  const lastHandleKey = window.DKProfile?.key("lastPlayingFile")||"lastPlayingFile";
   const folderHandleKey = "selectedMediaFolder";
   const openHandleDatabase = () => new Promise((resolve, reject) => {
     if (!window.indexedDB) { reject(new Error("IndexedDB unavailable")); return; }
@@ -5629,6 +5630,7 @@
     updateButtons();
     updateTime();
   };
+  window.DKFlushProfilePlayback=async()=>{const item=current();if(item&&!state.stopped)stopCurrent();await Promise.all(state.queue.map(row=>row.historyWrites||Promise.resolve()));if(codecPlayback)await codecPlayback.stop();return true;};
   byId("stop").addEventListener("click", stopCurrent);
   let antennaStepBusy=false;
   const surfAntenna=direction=>{

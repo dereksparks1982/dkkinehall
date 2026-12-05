@@ -2,7 +2,7 @@
 (() => {
 "use strict";
 const bridge=window.DKLibraryBridge;
-if(!bridge?.internalPages)return;
+if(!bridge?.internalPages||!window.DKProfile)return;
 const builtin=window.DKLiveSources;
 const $=id=>document.getElementById(id);
 const ru=()=>document.documentElement.lang==="ru";
@@ -11,10 +11,10 @@ const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=
 const button=(en,russian,fn,cls="dk-live-small")=>{const b=el("button",cls,tr(en,russian));b.type="button";b.addEventListener("click",fn);return b;};
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k))??fallback;}catch(_){return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(_){return false;}};
-const keys={playlist:"dk-kinehall.live.playlist.v1",saved:"dk-kinehall.live.saved.v1",host:"dk-kinehall.live.host.v1",state:"dk-kinehall.live.state.v1"};
+const keys={playlist:"dk-kinehall.live.playlist.v1",saved:(window.DKProfile?.key("dk-kinehall.live.saved.v1")||"dk-kinehall.live.saved.v1"),host:"dk-kinehall.live.host.v1",state:"dk-kinehall.live.state.v1"};
 const validURL=value=>{try{const u=new URL(value);return /^https?:$/.test(u.protocol)&&!u.username&&!u.password&&!u.hash&&u.href.length<=4096?u.href:null;}catch(_){return null;}};
 const checkPending=new Map();
-let checks=new Map(),checkObserver=null,checkQueue=[],checking=0,availableOnly=false,guideRestored=false,guideSaveTimer=null,recent=read("dk-kinehall.live.recent.v1",[]);if(!Array.isArray(recent))recent=[];
+let checks=new Map(),checkObserver=null,checkQueue=[],checking=0,availableOnly=false,guideRestored=false,guideSaveTimer=null,recent=read((window.DKProfile?.key("dk-kinehall.live.recent.v1")||"dk-kinehall.live.recent.v1"),[]);if(!Array.isArray(recent))recent=[];
 let catalogPending=false,catalogAgain=false,catalogAt=0,categoryFilter="",languageFilter="",filters=null,guideRefreshTimer=null;const catalogMatches=new Map();
 let directory=[],directoryCountry="",guideSources=new Set(),guideLast=new Map(),logoObserver=null,logoGeneration=0,logoQueue=[],logoBusy=0;const logoCache=new Map();
 let imported=read(keys.playlist,[]);if(!Array.isArray(imported))imported=[];
@@ -201,7 +201,7 @@ async function play(row){
   if(!row.radio&&matchesTunedTV(playing,{kind,value}))await bridge.showPlayer();
   else await bridge.liveTvPlay(kind,value,row.name,art,alternates,row.httpHeaders||null,false);
   if(!row.radio&&epoch(rev)){guideSelected={key:entryKey(row),start:guideInfo(row).current?.start??null};void refreshStationStatus();}
-  recent=[{...row,id:["virtual","tuner"].includes(row.kind)?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write("dk-kinehall.live.recent.v1",recent);
+  recent=[{...row,id:["virtual","tuner"].includes(row.kind)?row.id:undefined},...recent.filter(x=>entryKey(x)!==entryKey(row))].slice(0,50);write((window.DKProfile?.key("dk-kinehall.live.recent.v1")||"dk-kinehall.live.recent.v1"),recent);
   report("Channel sent to Player.","Channel sent to Player.");
  }catch(error){if(epoch(rev)){
   const cause=String(error?.message||"");

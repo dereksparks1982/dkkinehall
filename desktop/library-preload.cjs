@@ -11,6 +11,9 @@ const subscribe=(channel,callback)=>{
 };
 const nativeLibrary=Object.freeze({
   internalPages:true,
+  profileContext:()=>libIpc.sendSync("dk-library:profile-context"),
+  profiles:(action,data=null)=>libIpc.invoke("dk-library:profiles",String(action),data),
+  viewerRemoteMode:mode=>libIpc.invoke("dk-library:viewer-remote-mode",String(mode)),
   viewerPreview:action=>libIpc.invoke("dk-library:viewer-preview",String(action)),
   publishViewerCatalog:rows=>libIpc.invoke("dk-library:viewer-catalog",rows),
   getInterfaceLanguage:fallback=>libIpc.invoke("dk-library:language-get",fallback==="ru"?"ru":"en"),

@@ -3,7 +3,9 @@
  * remain in their original directories. There are no background processes.
  */
 (function(root,factory) {
- const api=factory();
+ if(root.DKLibraryBridge?.internalPages&&!root.DKProfile)return;
+ const profileId=root.DKProfile?.id||"owner";
+ const api=factory({profileId});
  if(typeof module==="object"&&module.exports){module.exports=api;return;}
  // Use the exact production parser and database transactions in a dedicated
  // Blob worker. Verify shared IndexedDB before dispatching any writes.
@@ -12,7 +14,7 @@
  const pending=new Map();
  function workerProgram(){
  globalThis.DKMediaMetadata=globalThis.__dkParserFactory();
- const store=globalThis.__dkStoreFactory({workerMode:true,nativeMode:true}),allowed=new Set(globalThis.__dkWorkerOperations);
+ const store=globalThis.__dkStoreFactory({workerMode:true,nativeMode:true,profileId:globalThis.__dkProfileId}),allowed=new Set(globalThis.__dkWorkerOperations);
  store.onChange(event=>postMessage({type:"change",event}));
  globalThis.onmessage=async ({data:m})=>{
    if(m.type==="probe"){try{postMessage({type:"ready",ok:await store.workerProbe(m.token,"read")===m.token});}catch(_){postMessage({type:"ready",ok:false});}return;}
@@ -30,7 +32,7 @@
      try{
        token=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,"0")).join("");
        await api.workerProbe(token,"write");
-       const code="globalThis.__dkParserFactory=("+root.DKMediaMetadataWorkerSource+");globalThis.__dkStoreFactory=("+factory.toString()+");globalThis.__dkWorkerOperations="+JSON.stringify([...operations])+";("+workerProgram.toString()+")();";
+       const code="globalThis.__dkParserFactory=("+root.DKMediaMetadataWorkerSource+");globalThis.__dkStoreFactory=("+factory.toString()+");globalThis.__dkProfileId="+JSON.stringify(profileId)+";globalThis.__dkWorkerOperations="+JSON.stringify([...operations])+";("+workerProgram.toString()+")();";
        url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
        candidate=new Worker(url,{name:"DK Kinehall catalogue"});
        const ok=await new Promise(resolve=>{
@@ -79,14 +81,21 @@
  const exposed={...api,workerStatus:()=>({state:!root.DKLibraryBridge?.internalPages?"not-applicable":typeof Worker!=="function"||!root.DKMediaMetadataWorkerSource?"unavailable":workerState,pending:pending.size})};
  for(const op of operations)exposed[op]=(...args)=>call(op,args);
  exposed.entries=async()=>{
-   if(!root.DKLibraryBridge?.internalPages)return api.entries();
+   if(!root.DKLibraryBridge?.internalPages)return api.profileEntries();
    if(!prepared)prepared=call("prepareNativeCatalogue",[]).catch(error=>{prepared=null;throw error;});
-   await prepared;return api.entries({skipRepair:true});
+   await prepared;return api.profileEntries({skipRepair:true});
  };
+ exposed.item=api.profileItem;
+ exposed.setUnavailable=async(...args)=>api.profileRow(await api.setUnavailable(...args));
+ exposed.relocateNative=async(...args)=>api.profileRow(await call("relocateNative",args));
  root.DKLibraryStore=Object.freeze(exposed);
 })(typeof window!=="undefined"?window:globalThis,function(options){
 "use strict";
-const {workerMode=false,nativeMode=false}=options||{};
+const {workerMode=false,nativeMode=false,profileId="owner"}=options||{};
+const historyFields=["position","lastPlayed","completed","watchedSeconds","sequenceStartedAt","continueSelectedAt","watchResetAt","watchedChangedAt","continueHidden"];
+function historyView(row,id=profileId){if(!row)return row;const {profileHistory,...shared}=row;if(id==="owner")return shared;for(const key of historyFields)delete shared[key];const record=profileHistory?.[id]||{},patch={};for(const key of historyFields)if(Object.hasOwn(record,key))patch[key]=record[key];return {...shared,position:0,lastPlayed:0,completed:false,...patch};}
+function historyWrite(raw,patch,id=profileId){if(id==="owner"){const next={...raw};for(const key of historyFields)if(Object.hasOwn(patch,key))next[key]=patch[key];if(Number.isFinite(patch.duration))next.duration=patch.duration;return next;}const next={...(raw.profileHistory?.[id]||{})};for(const key of historyFields)if(Object.hasOwn(patch,key))next[key]=patch[key];return {...raw,profileHistory:{...raw.profileHistory,[id]:next},...(Number.isFinite(patch.duration)?{duration:Math.max(Number(raw.duration)||0,patch.duration)}:{})};}
+function mergeProfileHistory(a,b){const result={...a?.profileHistory,...b?.profileHistory};for(const id of Object.keys(a?.profileHistory||{})){const x=a.profileHistory[id],y=b?.profileHistory?.[id];if(!y||duplicateHistoryTime(x)>duplicateHistoryTime(y))result[id]=x;}return result;}
 const DB_NAME="dk-kinehall.local-library.v1",VERSION=1;
 const MAX_FILES=25000,MAX_VISITS=60000,MAX_DEPTH=12,MAX_IMAGE_BYTES=3*1024*1024;
 const CHANNEL="dk-kinehall-library";
@@ -180,7 +189,7 @@ async function putBatch(table,rows){
         if(live?.userHidden) return;
         const protectedMeta={};if(live&&live.kind===row.kind){for(const key of ["manualMatch","manualFields","localizations","jellyfinIdentity"])if(live[key]!==undefined)protectedMeta[key]=live[key];if(live.manualMatch||live.manualFields){for(const key of ["title","year","episodeTitle","episodeDetails","episodeDescription","metadataVerified","movieDetails","movieProvider","movieMetadataVerified"])if(live[key]!==undefined)protectedMeta[key]=live[key];}}
         s.put(live?{...row,...protectedMeta,position:live.position||0,duration:live.duration||0,
-          lastPlayed:live.lastPlayed||0,completed:!!live.completed,continueHidden:!!live.continueHidden,watchedSeconds:live.watchedSeconds,sequenceStartedAt:live.sequenceStartedAt,continueSelectedAt:live.continueSelectedAt,watchResetAt:live.watchResetAt,watchedChangedAt:live.watchedChangedAt}:row);
+          lastPlayed:live.lastPlayed||0,completed:!!live.completed,continueHidden:!!live.continueHidden,watchedSeconds:live.watchedSeconds,sequenceStartedAt:live.sequenceStartedAt,continueSelectedAt:live.continueSelectedAt,watchResetAt:live.watchResetAt,watchedChangedAt:live.watchedChangedAt,profileHistory:live.profileHistory}:row);
       };
     }
     tx.oncomplete=()=>resolve();
@@ -334,6 +343,8 @@ async function entries({skipRepair=false}={}){
  if(!skipRepair&&(nativeMode||globalThis.DKLibraryBridge?.internalPages))await repairGoldenGun();
  return list("entries");
 }
+async function profileEntries(options){return (await entries(options)).map(row=>historyView(row));}
+async function profileItem(id){return historyView(await item(id));}
 async function workerProbe(token,action){
  if(typeof token!=="string"||!/^[a-f0-9]{32}$/.test(token))throw Error("Invalid worker probe");
  const id="dk-worker-probe:"+token;
@@ -457,7 +468,7 @@ async function scanFolder(folder,{manual=false,onProgress=()=>{},signal}={}){
       const previous=oldMatches.get(key)||[];
       if(previous.length!==1||discovered.length!==1)continue;
       const from=previous[0],to=discovered[0];
-      const merged={...to,
+      const merged={...to,profileHistory:mergeProfileHistory(from,to),
         position:from.position||0,duration:from.duration||0,
         lastPlayed:from.lastPlayed||0,completed:from.completed||false,watchedSeconds:from.watchedSeconds,sequenceStartedAt:from.sequenceStartedAt,continueSelectedAt:from.continueSelectedAt,watchResetAt:from.watchResetAt,watchedChangedAt:from.watchedChangedAt,continueHidden:!!from.continueHidden,
         episodeTitle:from.metadataVerified?
@@ -593,7 +604,7 @@ async function resetNativeLibrary(kind,keepHistory){
    if(kind==="all"||row.kind===kind){
     removed.push({id:row.id,filename:row.filename,size:row.size,modified:row.modified});art.delete(row.id);
     if(keepHistory){
-     const saved={};for(const key of ["id","source","kind","title","series","season","episode","year","folderId","nativePath","nativeRoot","volumeIdentity","filename","relative","size","modified","fileNode","position","duration","lastPlayed","completed","watchedSeconds","sequenceStartedAt","continueSelectedAt","watchResetAt","watchedChangedAt","continueHidden","manualClassification"])if(row[key]!==undefined)saved[key]=row[key];
+     const saved={};for(const key of ["id","source","kind","title","series","season","episode","year","folderId","nativePath","nativeRoot","volumeIdentity","filename","relative","size","modified","fileNode","position","duration","lastPlayed","completed","watchedSeconds","sequenceStartedAt","continueSelectedAt","watchResetAt","watchedChangedAt","continueHidden","manualClassification","profileHistory"])if(row[key]!==undefined)saved[key]=row[key];
      cursor.update({...saved,resetArchived:true,missing:true,scopeExcluded:!!row.scopeExcluded});
     }else cursor.delete();
    }cursor.continue();
@@ -741,7 +752,7 @@ async function mergeNativeRows(old,target,candidate=null){
         const other=recent===from?to:from;
         if(!recent.completed&&!(Number(recent.position)>2)&&
           !other.completed&&Number(other.position)>2)recent=other;
-        const updated={...to,localizations:{...from.localizations,...to.localizations},position:recent.position||0,duration:recent.duration||to.duration||0,
+        const updated={...to,profileHistory:mergeProfileHistory(from,b.result||to),localizations:{...from.localizations,...to.localizations},position:recent.position||0,duration:recent.duration||to.duration||0,
           lastPlayed:recent.lastPlayed||0,completed:!!recent.completed,watchedSeconds:recent.watchedSeconds,sequenceStartedAt:recent.sequenceStartedAt,continueSelectedAt:recent.continueSelectedAt,watchResetAt:recent.watchResetAt,watchedChangedAt:recent.watchedChangedAt,continueHidden:!!recent.continueHidden};
         const watchedSource=(from.watchedChangedAt||0)>(to.watchedChangedAt||0)?from:(to.watchedChangedAt?to:(from.completed?from:to.completed?to:recent));
         updated.completed=!!watchedSource.completed;updated.watchedChangedAt=watchedSource.watchedChangedAt;
@@ -816,7 +827,7 @@ async function hideEntry(id){
         nativeRoot:row.nativeRoot,volumeIdentity:row.volumeIdentity,filename:row.filename,
         relative:row.relative,size:row.size,modified:row.modified,userHidden:true,
         position:row.position,duration:row.duration,lastPlayed:row.lastPlayed,
-        completed:row.completed,watchedSeconds:row.watchedSeconds,sequenceStartedAt:row.sequenceStartedAt,continueSelectedAt:row.continueSelectedAt,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true});
+        completed:row.completed,watchedSeconds:row.watchedSeconds,sequenceStartedAt:row.sequenceStartedAt,continueSelectedAt:row.continueSelectedAt,watchResetAt:row.watchResetAt,watchedChangedAt:row.watchedChangedAt,continueHidden:true,profileHistory:row.profileHistory});
       tx.objectStore("art").delete(id);hidden=true;
     };
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Remove from library failed"));
@@ -855,7 +866,7 @@ async function openFile(row,{requestPermission=false}={}){
 async function resolvePlaybackEntry(file,preferredId=null){
   if(!file||typeof file.name!=="string"||!Number.isFinite(file.size)||
      !Number.isFinite(file.lastModified))return null;
-  const rows=await entries();
+  const rows=await profileEntries();
   const exact=rows.find(row=>row.id===preferredId||row.id===file.nativeId);
   if(exact)return exact;
   if(file.nativePath){
@@ -876,8 +887,8 @@ async function markContinueSelected(id,observedAt=Date.now()){
  const db=await open();let saved=false;
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries"),req=object.get(id);
-  req.onsuccess=()=>{const row=req.result;if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
-   object.put({...row,continueSelectedAt:Math.max(Number(row.continueSelectedAt)||0,observedAt)});saved=true;};
+  req.onsuccess=()=>{const raw=req.result,row=historyView(raw);if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
+   object.put(historyWrite(raw,{continueSelectedAt:Math.max(Number(row.continueSelectedAt)||0,observedAt)}));saved=true;};
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not record selection"));
  });
  if(saved)changed({progress:true,id});return saved;
@@ -886,8 +897,8 @@ async function markPlaybackStarted(id,observedAt=Date.now()){
  const db=await open();let saved=false;
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries"),req=object.get(id);
-  req.onsuccess=()=>{const row=req.result;if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
-   object.put({...row,sequenceStartedAt:Math.max(Number(row.sequenceStartedAt)||0,observedAt),lastPlayed:Math.max(Number(row.lastPlayed)||0,observedAt),continueHidden:false});saved=true;};
+  req.onsuccess=()=>{const raw=req.result,row=historyView(raw);if(!row||row.resetArchived||row.scopeExcluded||row.userHidden||Number(row.watchResetAt)>observedAt)return;
+   object.put(historyWrite(raw,{sequenceStartedAt:Math.max(Number(row.sequenceStartedAt)||0,observedAt),lastPlayed:Math.max(Number(row.lastPlayed)||0,observedAt),continueHidden:false}));saved=true;};
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not record playback start"));
  });
  if(saved)changed({progress:true,id});return saved;
@@ -897,7 +908,7 @@ async function setContinueHidden(id,hidden=true){
   await new Promise((resolve,reject)=>{
     const tx=db.transaction("entries","readwrite"),object=tx.objectStore("entries");
     const request=object.get(id);
-    request.onsuccess=()=>{const row=request.result;if(!row)return;object.put({...row,continueHidden:!!hidden});saved=true;};
+    request.onsuccess=()=>{const row=request.result;if(!row)return;object.put(historyWrite(row,{continueHidden:!!hidden}));saved=true;};
     tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Could not update Continue Watching"));
   });
   if(saved)changed({progress:true,id});
@@ -913,8 +924,8 @@ async function setWatched(ids,watched){
       const request=object.get(id);
       request.onsuccess=()=>{
         const row=request.result;if(!row)return;
-        object.put({...row,completed:!!watched,position:0,watchedSeconds:0,continueSelectedAt:0,
-          watchResetAt:now,watchedChangedAt:now,sequenceStartedAt:0,continueHidden:false});
+        object.put(historyWrite(row,{completed:!!watched,position:0,watchedSeconds:0,continueSelectedAt:0,
+          watchResetAt:now,watchedChangedAt:now,sequenceStartedAt:0,continueHidden:false}));
         saved++;
       };
     }
@@ -933,7 +944,7 @@ async function updateProgress(id,position,duration,completed=false,playedDelta=0
     const object=tx.objectStore("entries");
     const request=object.get(id);
     request.onsuccess=()=>{
-      const row=request.result;
+      const raw=request.result,row=historyView(raw);
       if(!row||row.resetArchived||row.scopeExcluded)return;
       const seconds=Number(position),length=Number(duration);
       const progress=Number.isFinite(seconds)?Math.max(0,seconds):row.position||0;
@@ -950,9 +961,9 @@ async function updateProgress(id,position,duration,completed=false,playedDelta=0
       // Old records have only a saved position, not measured watch time.
       // Preserve their existing eligibility when transitioning to the new clock.
       const prior=Number.isFinite(row.watchedSeconds)?row.watchedSeconds:Math.min(10,Math.max(0,Number(row.position)||0));
-      object.put({...row,position:done?0:progress,duration:total,
+      object.put(historyWrite(raw,{position:done?0:progress,duration:total,
         lastPlayed:standalone?Math.max(Number(row.lastPlayed)||0,Number(row.sequenceStartedAt)||0,Number(observedAt)||0):Date.now(),completed:done,
-        ...(standalone?{watchedSeconds:Math.min(10,prior+delta),watchedChangedAt:done&&!row.completed?Date.now():row.watchedChangedAt}: {})});
+        ...(standalone?{watchedSeconds:Math.min(10,prior+delta),watchedChangedAt:done&&!row.completed?Date.now():row.watchedChangedAt}: {})}));
       saved=true;
     };
     tx.oncomplete=()=>resolve();
@@ -1213,7 +1224,7 @@ async function inheritDuplicateHistory(target,source){
  await new Promise((resolve,reject)=>{
   const tx=db.transaction("entries","readwrite"),table=tx.objectStore("entries"),a=table.get(target.id),b=table.get(source.id);
   b.onsuccess=()=>{
-   const to=a.result,from=b.result;
+   const raw=a.result,to=historyView(raw),from=historyView(b.result);
    const same=(r,s)=>r&&!r.missing&&!r.unavailable&&!excludedDiscovery(r)&&r.nativePath===s.nativePath&&r.size===s.size&&r.modified===s.modified&&r.fileNode===s.fileNode&&r.volumeIdentity===s.volumeIdentity&&JSON.stringify(r.duplicateEvidence)===JSON.stringify(s.duplicateEvidence)&&r.kind===s.kind&&r.series===s.series&&r.title===s.title&&r.year===s.year&&r.season===s.season&&r.episode===s.episode;
    if(!same(to,target)||!same(from,source))return;
    result=to;
@@ -1221,7 +1232,7 @@ async function inheritDuplicateHistory(target,source){
    const patch={...to};for(const k of ["position","lastPlayed","completed","watchedSeconds","sequenceStartedAt","continueSelectedAt","watchResetAt","watchedChangedAt","continueHidden"])patch[k]=from[k];
    const duration=Number(to.duplicateEvidence?.quality?.duration)||Number(to.duration)||Number(from.duration)||0;
    patch.duration=duration;patch.position=Math.max(0,Math.min(Number(from.position)||0,duration||Infinity));if(patch.completed)patch.position=0;
-   table.put(patch);result=patch;
+   table.put(historyWrite(raw,patch));result=patch;
   };
   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Duplicate history handoff failed"));
  });return result;
@@ -1279,7 +1290,7 @@ async function saveArtwork(id,blob,credit="",manual=false){
   return true;
 }
 return Object.freeze({workerProbe,forwardWorkerChange,prepareNativeCatalogue,excludedDiscovery,knownFeatureSpecial,repairCachedFeature,repairKnownEpisode,
-  folders,addFolder,removeFolder,entries,item,classify,scanFolder,scanAll,
+  folders,addFolder,removeFolder,entries,item,profileEntries,profileItem,profileRow:historyView,classify,scanFolder,scanAll,
   ingestNative,applyNativeScope,resetNativeLibrary,classifyAssigned,reconcileNative,relocationMatches,relocateNative,setUnavailable,emptyTrash,removeEntry,hideEntry,
   checkReadPermission,openFile,resolvePlaybackEntry,updateProgress,markPlaybackStarted,markContinueSelected,setWatched,setContinueHidden,updateMetadata,applyVerifiedClassification,reclassifyNative,editLocalMetadata,hierarchyMetadata,hierarchyMetadataBatch,saveHierarchyMetadata,personCache,savePersonCache,recordScanAttempt,recordDuplicateEvidence,inheritDuplicateHistory,loadScanJournal,hasScanJournal,beginScanJournal,advanceScanJournal,artwork,artworkBatch,artworkPresenceBatch,saveArtwork,removeArtwork,onChange,
   MAX_FILES,MAX_VISITS

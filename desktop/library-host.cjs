@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.191.0";
+const VERSION="1.192.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -3185,6 +3185,73 @@ function jfWrite(file,data){
 }
 // One desktop power switch controls both the private metadata engine and
 // the detached account-free home-network streaming service.
+const profileFile=()=>path.join(app.getPath("userData"),"dk-profiles-v1.json");
+let activeProfile=null,profileChanging=false,profileLeaving=false,profileDeferredExternal=[];
+const profileColors=["#20558a","#765682","#326b58","#955329","#52618f","#844d58"];
+function profileName(value){if(typeof value!=="string")throw Error("Enter a profile name");const name=value.trim().normalize("NFC");if(!name||name.length>40||/[\x00-\x1f\x7f]/.test(name))throw Error("Enter a valid profile name");return name;}
+function readProfiles(){
+ const file=profileFile();let saved;
+ try{saved=JSON.parse(fs.readFileSync(file,"utf8"));}catch(error){
+  if(error.code!=="ENOENT")throw Error("Profile file could not be read; restore its backup");
+  saved={version:1,defaultId:null,profiles:[{id:"owner",name:"Derek",color:profileColors[0]},{id:randomBytes(16).toString("hex"),name:"Megan",color:profileColors[1]}]};
+  fs.mkdirSync(path.dirname(file),{recursive:true});jfWrite(file,JSON.stringify(saved));return saved;
+ }
+ if(saved?.version!==1||!Array.isArray(saved.profiles)||!saved.profiles.length||saved.profiles.length>24||saved.profiles[0]?.id!=="owner")throw Error("Invalid profile file");
+ const ids=new Set(),names=new Set();
+ for(const row of saved.profiles){if(!row||!(row.id==="owner"||/^[a-f0-9]{32}$/.test(row.id))||ids.has(row.id)||profileName(row.name)!==row.name||names.has(row.name.toLocaleLowerCase())||!/^#[0-9a-f]{6}$/i.test(row.color))throw Error("Invalid profile record");ids.add(row.id);names.add(row.name.toLocaleLowerCase());}
+ if(saved.defaultId!==null&&!ids.has(saved.defaultId))throw Error("Invalid default profile");
+ return saved;
+}
+function saveProfiles(value){const file=profileFile();jfWrite(file+".bak",fs.readFileSync(file,"utf8"));jfWrite(file,JSON.stringify(value));}
+function startupPage(library){try{activeProfile=readProfiles().defaultId;return activeProfile?library:"profiles.html";}catch(_){activeProfile=null;return "profiles.html";}}
+function profilePageAllowed(event){return home&&!home.isDestroyed()&&event.sender===home.webContents&&event.senderFrame?.url?.startsWith("file://")&&event.senderFrame.url.split("?")[0].endsWith("/profiles.html");}
+function profileSnapshot(){return {...readProfiles(),activeId:activeProfile};}
+async function profileAction(event,action,data){
+ const chooser=profilePageAllowed(event),library=allowed(event);
+ if(!chooser&&!library)throw Error("Profile request rejected");
+ if(action==="status")return profileSnapshot();
+ if(profileChanging)throw Error("Profile switch already in progress");
+ if(action==="choose"){
+  if(!library)throw Error("Profile chooser already open");
+  if(scanActive||scanPromise||maintenanceBusy||metadataRefreshing)throw Error("Finish or stop the current library task before switching profiles.");
+  profileChanging=true;profileLeaving=true;
+  try{
+   await playerOpenQueue.catch(()=>{});
+   if(installedWindow()){
+    const flushed=await player.webContents.executeJavaScript("window.DKFlushProfilePlayback?.() || false");
+    if(flushed!==true)throw Error("Could not save the current profile's playback. Try again.");
+   }
+   for(const id of luaExtensions.keys())stopLuaExtension(id,true);
+   stopMetroPreview();stopTVBackground();for(const token of metroTileGrants.keys())closeMetroTile(token);
+   if(installedWindow())disposeFailedPlayer(player);
+   setLibraryWatch(false);guidePlayerBounds=null;guidePlayerCompact=false;navHistory=[];navIndex=-1;lastNavigationInput=null;activePage="library";
+   activeProfile=null;
+   await home.loadFile(path.join(path.dirname(playerFile),"profiles.html"));
+   return true;
+  }finally{profileChanging=false;profileLeaving=false;}
+ }
+ if(!chooser)throw Error("Open Profiles to make changes");
+ const value=readProfiles(),id=data?.id;
+ if(action==="enter"){
+  if(!value.profiles.some(row=>row.id===id))throw Error("Unknown profile");
+  profileChanging=true;
+  try{activeProfile=id;await home.loadFile(path.join(path.dirname(playerFile),"library.html"));}
+  catch(error){activeProfile=null;throw error;}finally{profileChanging=false;}
+  for(const args of profileDeferredExternal.splice(0))enqueueExternal(...args);return true;
+ }
+ if(action==="default"){
+  if(id!==null&&!value.profiles.some(row=>row.id===id))throw Error("Unknown profile");
+  value.defaultId=id;
+ }else if(action==="create"||action==="rename"){
+  const name=profileName(data?.name);
+  if(value.profiles.some(row=>row.id!==id&&row.name.toLocaleLowerCase()===name.toLocaleLowerCase()))throw Error("That profile name already exists");
+  if(action==="create"){if(value.profiles.length>=24)throw Error("Maximum 24 local profiles");value.profiles.push({id:randomBytes(16).toString("hex"),name,color:profileColors[value.profiles.length%profileColors.length]});}
+  else{const row=value.profiles.find(row=>row.id===id);if(!row)throw Error("Unknown profile");row.name=name;if(data?.color!==undefined){if(!/^#[0-9a-f]{6}$/i.test(data.color))throw Error("Invalid profile colour");row.color=data.color;}}
+ }else throw Error("Unknown profile action");
+ saveProfiles(value);return profileSnapshot();
+}
+const viewerRemoteFile=()=>path.join(app.getPath("userData"),"viewer-remote-v1.json");
+function viewerRemoteMode(){try{return JSON.parse(fs.readFileSync(viewerRemoteFile(),"utf8")).mode==="open"?"open":"private";}catch(_){return "private";}}
 const viewerStatePath=()=>path.join(app.getPath("userData"),"viewer-state.json");
 const viewerScriptPath=()=>path.join(__dirname,"library-indexer.cjs");
 let viewerChild=null,viewerLaunchAt=0,viewerLastDigest="";
@@ -3271,7 +3338,7 @@ function viewerAddresses(){
 function viewerStatus(){
  const record=viewerProcessRecord(),running=!!record&&Date.now()-Number(record.heartbeat)<7000;
  const urls=running?viewerAddresses():[];
- return {running,starting:!running&&!!viewerChild&&Date.now()-viewerLaunchAt<10000,urls,url:running?(urls[0]||"http://127.0.0.1:8097"):null};
+ return {running,starting:!running&&!!viewerChild&&Date.now()-viewerLaunchAt<10000,urls,url:running?(urls[0]||"http://127.0.0.1:8097"):null,remoteMode:viewerRemoteMode(),port:8097,externalVerified:false};
 }
 function viewerStart(){
  if(jfClosing||!jfEnabled()||viewerProcessRecord()||viewerChild)return;
@@ -5969,6 +6036,7 @@ async function openPlayer(id,external=false,settingsOnly=false){
 }
 async function openPlayerUnlocked(id,external=false,settingsOnly=false){
   if(!home||home.isDestroyed())throw Error("Library window was closed");
+  if(!activeProfile||profileLeaving)throw Error("Choose a viewing profile first");
   const nav=id===null&&!external;
   if(!nav&&(typeof id!=="string"||id.length<1||id.length>500||id.includes("\0")))
     throw Error("Invalid library selection");
@@ -6364,6 +6432,7 @@ async function openExternal(argv,cwd){
   return true;
 }
 function enqueueExternal(argv,cwd){
+  if(!activeProfile||profileChanging){if(profileDeferredExternal.length<16)profileDeferredExternal.push([argv,cwd]);return;}
   const external=argv.filter(arg=>typeof arg==="string"&&/^magnet:/i.test(arg));
   for(const uri of external){
     if(!dvrDownloads)continue;
@@ -6383,6 +6452,8 @@ function install(originalWindow,originalPlayer){
   if(!originalWindow?.webContents||typeof originalPlayer!=="string")
     throw new Error("Existing DK Kinehall window was not provided");
   installed=true;home=originalWindow;playerFile=originalPlayer;
+  ipcMain.on("dk-library:profile-context",event=>{event.returnValue=(allowed(event)||onlyPlayer(event))&&activeProfile?activeProfile:null;});
+  ipcMain.handle("dk-library:profiles",profileAction);
   // YouTube requires the registered desktop application identity for embeds
   // loaded from a local document. This is the desktop ID installed by
   // maintenance/install_linux_icon.py, not a third-party website identity.
@@ -7175,6 +7246,7 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event))throw new Error("Library command rejected");
     return openPlayer(id);
   });
+  ipcMain.handle("dk-library:viewer-remote-mode",(event,mode)=>{if(!allowed(event)||activePage!=="library"||!["private","open"].includes(mode))throw Error("Invalid remote access mode");jfWrite(viewerRemoteFile(),JSON.stringify({mode}));return viewerStatus();});
   ipcMain.handle("dk-library:viewer-preview",(event,action)=>{if(!allowed(event)||activePage!=="library")throw Error("Viewer request rejected");return viewerPreview(action);});
   ipcMain.handle("dk-library:viewer-catalog",(event,rows)=>{if(!allowed(event))throw Error("Viewer catalog request rejected");return viewerPublish(rows);});
   ipcMain.handle("dk-library:jellyfin-power",(event,enabled)=>{if(!allowed(event))throw Error("Server control rejected");return jfSetPower(enabled);});
@@ -7623,4 +7695,4 @@ function install(originalWindow,originalPlayer){
     player=null;home=null;
   });
 }
-module.exports={install,checkPlayableSource,resolveNetworkMedia,rtspOptions,mmsCandidates,selectMMS,networkTransport:token=>networkGrants.get(token)?.virtual?"virtual":networkGrants.get(token)?.rtsp?"rtsp":networkGrants.get(token)?.rtmp?(networkGrants.get(token).rtmpSecure?"rtmps":"rtmp"):networkGrants.get(token)?.srt?"srt":networkGrants.get(token)?.rist?"rist":networkGrants.get(token)?.dash?"dash":networkGrants.get(token)?.mms?"mms":networkGrants.get(token)?.transferProtocol||networkGrants.get(token)?.datagram?.protocol||"http",networkFailure:token=>networkGrants.get(token)?.failure||null};
+module.exports={install,startupPage,checkPlayableSource,resolveNetworkMedia,rtspOptions,mmsCandidates,selectMMS,networkTransport:token=>networkGrants.get(token)?.virtual?"virtual":networkGrants.get(token)?.rtsp?"rtsp":networkGrants.get(token)?.rtmp?(networkGrants.get(token).rtmpSecure?"rtmps":"rtmp"):networkGrants.get(token)?.srt?"srt":networkGrants.get(token)?.rist?"rist":networkGrants.get(token)?.dash?"dash":networkGrants.get(token)?.mms?"mms":networkGrants.get(token)?.transferProtocol||networkGrants.get(token)?.datagram?.protocol||"http",networkFailure:token=>networkGrants.get(token)?.failure||null};

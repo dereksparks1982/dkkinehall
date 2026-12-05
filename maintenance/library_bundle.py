@@ -23,7 +23,8 @@ VIRTUAL_TV="resources/app/desktop/virtual-tv.cjs"
 MARKER=b"/* DK Kinehall library preload start */"
 END=b"/* DK Kinehall library preload end */"
 ORIGINAL=b"void win.loadFile(player);"
-LIBRARY=b'void win.loadFile(player.replace(/index\\.html$/, "library.html"));'
+LEGACY_LIBRARY=b'void win.loadFile(player.replace(/index\\.html$/, "library.html"));'
+LIBRARY=b'void win.loadFile(player.replace(/index\\.html$/, require("./desktop/library-host.cjs").startupPage("library.html")));'
 BOOT=b'require("./desktop/library-host.cjs").install(win, player);'
 
 class LibraryBundle:
@@ -104,6 +105,9 @@ class LibraryBundle:
             if data.count(ORIGINAL)!=1:
                 raise RuntimeError("Original player window bootstrap must be unique")
             data=data.replace(ORIGINAL,LIBRARY+b"\n"+BOOT,1)
+        elif LEGACY_LIBRARY in data:
+            if BOOT not in data or data.count(LEGACY_LIBRARY)!=1:raise RuntimeError("Library Home bootstrap incomplete")
+            data=data.replace(LEGACY_LIBRARY,LIBRARY,1)
         elif LIBRARY in data:
             if BOOT not in data:raise RuntimeError("Library Home bootstrap incomplete")
         else:

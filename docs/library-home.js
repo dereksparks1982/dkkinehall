@@ -4,6 +4,7 @@
  */
 (() => {
 "use strict";
+if(window.DKLibraryBridge?.internalPages&&!window.DKProfile){document.body.textContent="No viewing profile selected. Reopen DK Media Window.";return;}
 const store=window.DKLibraryStore;
 const nativeBridge=window.DKLibraryBridge?.nativeLibrary?
   window.DKLibraryBridge:null;
@@ -26,7 +27,7 @@ const viewKeys=["home-continue","home-upNext","home-movie","home-tv","movie","tv
  const shelfViewKey=kind=>(homePage==="watch"?"watch-":"home-")+kind;
  const cardViewKey=(row,resume,next,series=false)=>resume?"home-continue":next?"home-upNext":homePage==="home"||homePage==="watch"?shelfViewKey(homePage==="watch"&&row.kind==="tv"&&!series?"episode":row.kind):collectionViewKey();
 const discoverTasteApi=window.DKDiscoverTaste;
-const discoverTasteKey="dk-kinehall.discover.taste.v1";
+const discoverTasteKey=(window.DKProfile?.key("dk-kinehall.discover.taste.v1")||"dk-kinehall.discover.taste.v1");
 const discoverMinKey="dk-kinehall.discover.minimized.v1";
 let discoverTaste=(()=>{let v=null;try{v=JSON.parse(localStorage.getItem(discoverTasteKey)||"null");}catch(_){}return discoverTasteApi?.normalize(v)||{period:"80s-early90s",genres:[],movies:4};})();
 let discoverMinimized=(()=>{try{return localStorage.getItem(discoverMinKey)==="1";}catch(_){return false;}})();
@@ -213,7 +214,7 @@ let networkArtworkCount=0,artworkBudgetAt=Date.now();
 let networkTitleCount=0;
 const TITLE_LOOKUP_LIMIT=400;
 let legacyResume={},legacyProgressById=new Map();
-try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}
+try{legacyResume=JSON.parse(localStorage.getItem((window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"))||"{}")||{};}
 catch(_){legacyResume={};}
 const nativeJSON=nativeBridge?.metadataRequest?async(url,opts)=>{
   const result=await nativeBridge.metadataRequest(String(url),"json");
@@ -1927,13 +1928,13 @@ async function markHistory(rows,watched){
   try{
     await store.setWatched(rows.map(row=>row.id),watched);
     // Old resume snapshots must not resurrect manually reset history.
-    const resume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};
+    const resume=JSON.parse(localStorage.getItem((window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"))||"{}")||{};
     const fingerprints=new Map(rows.map(row=>["file:"+row.filename+":"+row.size,row.modified]));
     for(const key of Object.keys(resume)){
       const split=key.lastIndexOf(":");
       if(fingerprints.has(key.slice(0,split))&&Math.abs(Number(key.slice(split+1))-Number(fingerprints.get(key.slice(0,split))))<=1)delete resume[key];
     }
-    localStorage.setItem("dkmedia.web.resume.v1",JSON.stringify(resume));
+    localStorage.setItem((window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"),JSON.stringify(resume));
     // Update only history indicators unless an active filter requires
     // rebuilding the collection. Do not reload posters on each click.
     if(watchedFilter)await render();
@@ -2101,8 +2102,8 @@ function compareContinueRecency(a,b){
 // Both horizontal shelves use one stable insertion-order model. Later
 // progress writes and metadata refreshes cannot send a new card rightward.
 const historyShelfKeys={
- continue:"dk-kinehall.shelf.continue-order.v1",
- next:"dk-kinehall.shelf.up-next-order.v1"
+ continue:(window.DKProfile?.key("dk-kinehall.shelf.continue-order.v1")||"dk-kinehall.shelf.continue-order.v1"),
+ next:(window.DKProfile?.key("dk-kinehall.shelf.up-next-order.v1")||"dk-kinehall.shelf.up-next-order.v1")
 };
 const historyShelfStates={};
 for(const [kind,key] of Object.entries(historyShelfKeys)){
@@ -2259,7 +2260,7 @@ function scheduleHistoryRefresh(id=null,ids=null,force=false){
   try{
    if(full){lastHistoryFull=Date.now();const rows=(await store.entries()).filter(row=>!nativeBridge||!store.excludedDiscovery?.(row));if(revision!==historyRevision){historyFull=true;return;}const latest=new Map(rows.map(row=>[row.id,row]));all=all.map(row=>latest.get(row.id)||row);const known=new Set(all.map(row=>row.id));for(const row of rows)if(!known.has(row.id)&&needsContinue(row))all.push(row);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);}
    else{for(let i=0;i<keys.length;i+=64){const rows=await Promise.all(keys.slice(i,i+64).map(key=>store.item(key)));for(const row of rows)if(row)updateCatalogueRow(row);if(i)await uiYield();}}
-   try{legacyResume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}")||{};}catch(_){legacyResume={};}
+   try{legacyResume=JSON.parse(localStorage.getItem((window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"))||"{}")||{};}catch(_){legacyResume={};}
    if(!document.hidden&&!cinema?.main.classList.contains("dk-live-active")&&!cinema?.main.classList.contains("dk-dvr-active")){paintContinueWatching();refreshWatchedCards();}
   }catch(_){}finally{if(historyFull||historyDirtyIds.size)scheduleHistoryRefresh();}
  },250);
@@ -2500,7 +2501,7 @@ function openMediaPlaylists(addRow=null,wholeSeries=false){
  dlg.append(heading,create("p","helper","Saved playlists are independent of Favorites, Watchlist and the current queue. Add movies or episodes, reorder them, and append available items to the player queue. Existing queue duplicates are skipped."),tools,count,list,more,search,matches,moreMatches,msg,actions);document.body.append(dlg);dlg.addEventListener("close",()=>{closed=true;clearTimeout(timer);dlg.remove();},{once:true});reload();load("");moreMatches.hidden=true;if(addRow&&!loadError)appendRows(wholeSeries?seriesRows(addRow).slice().sort((a,b)=>a.season-b.season||a.episode-b.episode):[addRow]);dlg.showModal();
 }
 
-const watchLaterKey="dk-kinehall.library.watch-later.v1";
+const watchLaterKey=(window.DKProfile?.key("dk-kinehall.library.watch-later.v1")||"dk-kinehall.library.watch-later.v1");
 function readWatchLater(){
  const raw=localStorage.getItem(watchLaterKey);if(raw===null)return [];
  const rows=JSON.parse(raw);if(!Array.isArray(rows)||rows.some(x=>!x||!["movie","series","episode"].includes(x.type)||typeof x.id!=="string"||typeof x.title!=="string"||!Number.isFinite(x.added)))throw Error("Invalid Watchlist storage");return rows;
@@ -3276,10 +3277,10 @@ async function openLibraryManagement(){
   if(!confirm(say("Clear the selected library catalog? Video files will not be deleted. "+(keep?"Keep viewing history.":"Erase viewing history."),"Очистить выбранную медиатеку? Видеофайлы не будут удалены. "+(keep?"Сохранить историю просмотров.":"Удалить историю просмотров."))))return;
   const removed=await store.resetNativeLibrary(kind,keep);
   if(!keep){try{
-   const resume=JSON.parse(localStorage.getItem("dkmedia.web.resume.v1")||"{}");
+   const resume=JSON.parse(localStorage.getItem((window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"))||"{}");
    const fingerprints=new Map(removed.map(row=>["file:"+row.filename+":"+row.size,row.modified]));
    for(const key of Object.keys(resume)){const split=key.lastIndexOf(":");if(kind==="all"||fingerprints.has(key.slice(0,split))&&Math.abs(Number(key.slice(split+1))-Number(fingerprints.get(key.slice(0,split))))<=1)delete resume[key];}
-   localStorage.setItem("dkmedia.web.resume.v1",JSON.stringify(resume));
+   localStorage.setItem((window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"),JSON.stringify(resume));
    localStorage.setItem("dk-kinehall.library-reset.v1",JSON.stringify({kind,ids:removed.map(r=>r.id),time:Date.now()}));
   }catch(_){}}
   selectedSeries=null;selectedSeason=null;visibleCount=72;artAttempted.clear();titleAttempted.clear();
@@ -4167,7 +4168,7 @@ function cinemaReferenceLinks(title,year,kind="movie",imdbId=""){
 }
 let discoveryServicePickerCleanup=null;
 // Local-only provider preference. Initial Disney+ selection was requested by the owner.
-const discoveryServiceKey="dk-kinehall.discover.subscriptions.v1";
+const discoveryServiceKey=(window.DKProfile?.key("dk-kinehall.discover.subscriptions.v1")||"dk-kinehall.discover.subscriptions.v1");
 function subscribedServices(){
  try{
   const saved=JSON.parse(localStorage.getItem(discoveryServiceKey));
@@ -5609,7 +5610,9 @@ function connect(){
     const close=create("button","btn dk-ui-close","×");close.type="button";close.setAttribute("aria-label",say("Close","Закрыть"));
     const feedback=create("p","helper");feedback.setAttribute("role","status");
     const body=create("div","playback-settings-panel dk-library-settings-content");
-    header.append(title,close);dlg.append(header,feedback,body);document.querySelector(".library-shell > main").prepend(dlg);
+    const profiles=cinemaButton("Profiles","Profiles",async()=>{if(!nativeBridge.profiles)return;try{await nativeBridge.profiles("choose");}catch(error){feedback.textContent=String(error?.message||error);}});
+    if(nativeBridge.profiles)void nativeBridge.profiles("status").then(r=>{const active=r.profiles.find(p=>p.id===r.activeId);if(active)profiles.textContent="Profiles · "+active.name;}).catch(()=>{});
+    header.append(title,profiles,close);dlg.append(header,feedback,body);document.querySelector(".library-shell > main").prepend(dlg);
     dlg.id="dkInlineLibrarySettings";button.setAttribute("aria-controls",dlg.id);button.setAttribute("aria-expanded","false");
     let epoch=0,busy=false,selectedCategory=null;
     const categories=[["appearance","Appearance","Appearance"],["playback","Playback","Воспроизведение"],["picture","Picture Settings","Настройки изображения"],["audio","Audio","Звук"],["subtitles","Subtitles","Субтитры"],["general","General","Общие"],["library-hotkeys","Library Hotkeys","Library Hotkeys"],["tools","Tools","Инструменты"]];
@@ -5725,11 +5728,14 @@ function connect(){
     const note=create("p","helper",say("Open the displayed address on your home network. Away from home, use your public IPv4 address and port 8097; your router must forward TCP port 8097 to this computer. Streaming starts automatically. Anyone who can reach this address can watch the shared library.","В домашней сети откройте указанный адрес. Вне дома используйте публичный адрес IPv4 и порт 8097; маршрутизатор должен перенаправлять порт TCP 8097 на этот компьютер. Просмотр запускается автоматически. Любой, кому доступен этот адрес, может смотреть общую медиатеку."));
     function drawViewer(r){
      viewerAddressURL=r?.url||null;
+     if(!remoteToggle.disabled)remoteToggle.checked=r?.remoteMode==="open";
      openPreview.disabled=!viewerAddressURL;copyURL.disabled=!viewerAddressURL;
      previewStatus.textContent=r?.running?say("Watch on your devices: ","Смотрите на своих устройствах: ")+(r.urls?.length?r.urls.join(" · "):r.url):r?.starting?say("Server starting…","Запуск сервера…"):jfLast?.enabled?say("Viewer unavailable. Check Diagnostics.","Просмотр недоступен. Проверьте диагностику."):say("Server off.","Сервер выключен.");
     }
     async function viewerPreviewAction(){if(nativeBridge.viewerPreview)try{drawViewer(await nativeBridge.viewerPreview("status"));}catch(_){drawViewer(null);}}
-    if(nativeBridge.viewerPreview){previewStatus.id="dkViewerAddress";serverPanel.append(openPreview,copyURL,note,previewStatus);serverPanel.updateViewer=drawViewer;}
+    const remoteLabel=create("label","helper"),remoteToggle=create("input");remoteToggle.type="checkbox";remoteLabel.append(remoteToggle,document.createTextNode(" Allow unrestricted internet access (no sign-in)"));const remoteNote=create("p","helper","Private access is login-free for home network devices. For public access, enable this option, forward TCP 8097 to this computer, and test the public address on mobile data. Anyone who can reach the public address can watch; HTTP is not encrypted. Router/ISP access is not verified. A private VPN is safer.");
+    remoteToggle.onchange=async()=>{const enabled=remoteToggle.checked;if(enabled&&!window.confirm("Allow anyone who reaches your public address to browse and stream the shared library without a password?")){remoteToggle.checked=false;return;}remoteToggle.disabled=true;try{const result=await nativeBridge.viewerRemoteMode(enabled?"open":"private");remoteToggle.disabled=false;drawViewer(result);}catch(error){previewStatus.textContent=String(error?.message||error);remoteToggle.checked=!enabled;}finally{remoteToggle.disabled=false;}};
+    if(nativeBridge.viewerPreview){previewStatus.id="dkViewerAddress";serverPanel.append(openPreview,copyURL,remoteLabel,remoteNote,previewStatus);serverPanel.updateViewer=drawViewer;}
     const networkDiagPanel=create("section","dk-server-settings dk-network-diagnostic");networkDiagPanel.hidden=true;dlg.append(networkDiagPanel);
     const networkDiagFacts=create("dl"),networkDiagMessage=create("p","helper");
     networkDiagMessage.setAttribute("role","status");
@@ -5937,7 +5943,7 @@ function connect(){
   });
   document.addEventListener("visibilitychange",refreshOnReturn);
   if(nativeBridge)window.addEventListener("storage",event=>{
-    if(event.key!=="dkmedia.web.resume.v1")return;
+    if(event.key!==(window.DKProfile?.key("dkmedia.web.resume.v1")||"dkmedia.web.resume.v1"))return;
     scheduleHistoryRefresh(null,null,true);
   });
   if(nativeBridge&&!cinema){

@@ -47,3 +47,19 @@ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-densit
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .dk-cinema-filters :is(button,select,input[type="search"]){min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;box-sizing:border-box}
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-dvr-center,#dkStudio,.dk-sidebar-tile-menu,.dk-metro-menu){scrollbar-width:auto}
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-dvr-toolbar,.dk-dvr-controls,.dk-studio-actions,.dk-studio-clip-controls){gap:var(--dk-touch-gap)}
+
+/* T07: rotation follows the compositor/viewport, not a guessed accelerometer.
+   No saved layout coordinates are changed when the window rotates. */
+@media(orientation:portrait){
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .library-shell.dk-cinema:not(.dk-cinema-collapsed):not(.dk-start-shell){--dk-cinema-pad:10px;--dk-poster-columns:3;--dk-history-columns:2}
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-guide-video-bar:not([hidden]){flex-wrap:wrap;gap:6px}
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-guide-video-info{flex:1 1 200px}
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-classic-details{flex-wrap:wrap}
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-classic-copy{flex-basis:100%}
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-app-menu-panel,.player-context-menu,.dk-player-personal-menu,.dk-radio-settings){max-width:calc(100vw - 20px);max-height:80dvh;overflow:auto}
+ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .screen .controls .buttons-row{overflow-x:auto;justify-content:flex-start}
+}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){opacity:1}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto}

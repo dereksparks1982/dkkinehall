@@ -1,3 +1,7 @@
+# DK Media Window 1.211.0 — T07 orientation and touch gestures
+
+Track screen orientation and viewport aspect independently; portrait adapts guide details, history/poster columns and menu bounds in touch modes. Keep tile previews visible in touch modes even with an attached mouse. Player toolbar long-press opens existing context controls, drag threshold/cancel/resize guards; Home/sidebar retain their existing native context menus. OS rotation must be enabled; no sensor privilege or display rotation commands. JS syntax and four orientation fixtures passed. Installed physical rotation and touch acceptance pending. No local update.
+
 # DK Media Window 1.210.0 — T06 DVR, Studio and library menu touch sizing
 
 DVR actions, categories and inspector tabs; Studio tools; library filters and Home/sidebar context menus sized for touch. Timeline geometry and media card layout preserved. Source stylesheet and integration checks; installed visual acceptance pending. No local update.

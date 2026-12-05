@@ -9,7 +9,8 @@ const elements={open:document.getElementById("dkMetroOpen"),queue:document.getEl
 for(const id of ["library","guide","picture","audio","record"])elements[id]=bottom.querySelector('[data-action="'+id+'"]');
 if(api.ids.some(id=>!elements[id]))return;
 const guide=elements.guide;
-let state=api.defaults(),drag=null,touch=null,suppressUntil=0;
+let state=api.defaults(),drag=null,touch=null,suppressUntil=0,holdTimer=null;
+const cancelHold=()=>{clearTimeout(holdTimer);holdTimer=null;};
 try{state=api.normalize(JSON.parse(localStorage.getItem(key)||"null"));}catch(_){}
 for(const id of api.ids)elements[id].dataset.dkPersonalAction=id;
 const metro=()=>root.dataset.dkAppearance==="metro"&&!root.classList.contains("dk-guide-mini-player");
@@ -44,7 +45,7 @@ const locate=(x,y)=>{
  if(index<0)index=children.length;
  return {row:row.dataset.dkPersonalToolbar,index};
 };
-function clean(){drag=null;touch=null;for(const n of [top,bottom,...Object.values(elements)])n.classList.remove("dk-personal-dragging","dk-personal-drop");}
+function clean(){cancelHold();drag=null;touch=null;for(const n of [top,bottom,...Object.values(elements)])n.classList.remove("dk-personal-dragging","dk-personal-drop");}
 function commit(id,target){if(target&&metro()&&!state.locked)persist(api.move(state,id,target.row,target.index,live()));clean();suppressUntil=performance.now()+350;}
 function showTarget(target){for(const n of [top,bottom])n.classList.toggle("dk-personal-drop",target?.row===n.dataset.dkPersonalToolbar);}
 for(const id of api.ids){
@@ -55,10 +56,11 @@ for(const id of api.ids){
  });
  n.addEventListener("dragend",()=>{clean();suppressUntil=performance.now()+350;});
  n.addEventListener("pointerdown",e=>{
-  if(e.pointerType==="mouse"||!e.isPrimary||!metro()||state.locked)return;
-  touch={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,started:false};
+  if(e.pointerType==="mouse"||!e.isPrimary||!metro())return;
+  cancelHold();touch={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,started:false};
+  holdTimer=setTimeout(()=>{if(!touch||touch.started)return;clean();suppressUntil=performance.now()+900;openMenu(id);},550);
  });
- n.addEventListener("contextmenu",e=>{if(!metro())return;e.preventDefault();e.stopPropagation();clean();openMenu(id);});
+ n.addEventListener("contextmenu",e=>{if(!metro())return;e.preventDefault();e.stopPropagation();if(menu.open)return;clean();openMenu(id);});
 }
 for(const row of [top,bottom]){
  row.addEventListener("dragover",e=>{if(!drag||state.locked)return;e.preventDefault();e.dataTransfer.dropEffect="move";showTarget(locate(e.clientX,e.clientY));});
@@ -67,10 +69,12 @@ for(const row of [top,bottom]){
 document.addEventListener("pointermove",e=>{
  if(!touch||e.pointerId!==touch.pointer)return;
  if(!touch.started&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)<12)return;
+ cancelHold();if(state.locked){clean();return;}
  touch.started=true;elements[touch.id].classList.add("dk-personal-dragging");e.preventDefault();showTarget(locate(e.clientX,e.clientY));
 },{capture:true,passive:false});
 document.addEventListener("pointerup",e=>{if(!touch||e.pointerId!==touch.pointer)return;if(touch.started){e.preventDefault();commit(touch.id,locate(e.clientX,e.clientY));}else clean();},true);
 document.addEventListener("pointercancel",clean,true);
+window.addEventListener("resize",clean);window.addEventListener("blur",clean);
 document.addEventListener("click",e=>{if(performance.now()<suppressUntil&&e.target.closest("[data-dk-personal-action]")){e.preventDefault();e.stopImmediatePropagation();}},true);
 const menu=document.createElement("dialog");menu.className="dk-player-personal-menu";menu.setAttribute("aria-label","Customise Player buttons");document.body.append(menu);
 let previous=null;

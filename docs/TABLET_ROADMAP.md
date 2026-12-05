@@ -26,3 +26,7 @@ The automatic mode should use Linux SW_TABLET_MODE if readable, then identify a 
 Testing: verify normal/touch/large mode with/without cover; verify guide remains playable; inspect every surface at narrow and wide widths, actual touch and keyboard, scrollbar, focus, menu dismissal and playback continuity. Source checks are not installed acceptance. Keep release tags subject to existing acceptance workflow.
 
 HTML/CSS editors, custom assets and full .dktheme sharing remain in the dedicated personalisation roadmap.
+
+## Rotation requirement (owner addition)
+
+Recognise portrait and landscape changes when Ubuntu rotates the display; adapt to actual viewport dimensions independently of physical screen orientation. Keep native playback, user layouts and current page unchanged. Portrait uses fewer media columns, wrapping guide details and viewport-bounded menus. Do not require root, force compositor rotation or override an OS rotation lock. Verify physical rotation on the Surface. Long-press starts with Player toolbar controls; remaining surfaces retain native context menus until their gesture acceptance is checked.

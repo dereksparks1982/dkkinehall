@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.179.1";
+const VERSION="1.180.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -7035,7 +7035,8 @@ function install(originalWindow,originalPlayer){
     if(!allowed(event)||activePage!=="library"||typeof raw!=="string"||raw.length>4096)throw Error("Cinema link rejected");
     const url=new URL(raw);
     const domains=["justwatch.com","youtube.com","youtu.be","netflix.com","disneyplus.com","paramountplus.com","amazon.com","primevideo.com","hulu.com","max.com","hbomax.com","apple.com","peacocktv.com","tubitv.com","pluto.tv","roku.com","starz.com","britbox.com","mubi.com","crunchyroll.com","fandango.com","vudu.com","google.com","microsoft.com","plex.tv","amcplus.com","kanopy.com","hoopladigital.com","criterionchannel.com","shudder.com","sundancenow.com","acorn.tv","rakuten.tv","imdb.com","wikipedia.org","archive.org","loc.gov","fubo.tv","sling.com","philo.com"];
-    if(url.protocol!=="https:"||url.username||url.password||url.port||!domains.some(d=>url.hostname===d||url.hostname.endsWith("."+d)))throw Error("Cinema destination rejected");
+    const indexSearch=url.hostname==="thepiratebay.org"&&/^\/search\/[^/]+\/1\/99\/0$/.test(url.pathname)&&!url.search&&!url.hash;
+    if(url.protocol!=="https:"||url.username||url.password||url.port||!(indexSearch||domains.some(d=>url.hostname===d||url.hostname.endsWith("."+d))))throw Error("Cinema destination rejected");
     await shell.openExternal(url.href);return true;
   });
   ipcMain.handle("dk-library:metadata-request",(event,url,kind)=>{

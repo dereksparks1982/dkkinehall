@@ -997,7 +997,8 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)stopCinemaP
 function cinemaExternalURL(value){
  try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port)return "";
   const domains=["justwatch.com","youtube.com","youtu.be","netflix.com","disneyplus.com","paramountplus.com","amazon.com","primevideo.com","hulu.com","max.com","hbomax.com","apple.com","peacocktv.com","tubitv.com","pluto.tv","roku.com","starz.com","britbox.com","mubi.com","crunchyroll.com","fandango.com","vudu.com","google.com","microsoft.com","plex.tv","amcplus.com","kanopy.com","hoopladigital.com","criterionchannel.com","shudder.com","sundancenow.com","acorn.tv","rakuten.tv","imdb.com","wikipedia.org","archive.org","loc.gov","fubo.tv","sling.com","philo.com"];
-  return domains.some(d=>u.hostname===d||u.hostname.endsWith("."+d))?u.href:"";
+  const indexSearch=u.hostname==="thepiratebay.org"&&/^\/search\/[^/]+\/1\/99\/0$/.test(u.pathname)&&!u.search&&!u.hash;
+  return indexSearch||domains.some(d=>u.hostname===d||u.hostname.endsWith("."+d))?u.href:"";
  }catch(_){return "";}
 }
 function cinemaExternal(anchor,url){
@@ -4233,6 +4234,16 @@ function discoverySearchSources(title,genres,year,imdbId="",kind="movie"){
  };
  document.addEventListener("pointerdown",outside);
  discoveryServicePickerCleanup=()=>document.removeEventListener("pointerdown",outside);
+ // Keep the external search action independent of asynchronous streaming offers.
+ const indexSource=discoverySources.find(s=>s.name==="The Pirate Bay");
+ if(query&&indexSource){
+  const row=create("div","dk-discovery-source-row");
+  const url=indexSource.origin+indexSource.path(query);
+  const link=make(indexSource.name,url);
+  link.title="Title search; results are not verified";
+  link.setAttribute("aria-label","Search The Pirate Bay for "+query);
+  if(cinemaExternal(link,url)){row.append(link);list.append(row);}
+ }
  list.append(cinemaReferenceLinks(title,year,kind,imdbId));return list;
 }
 async function discover(ticket,kind="movie"){

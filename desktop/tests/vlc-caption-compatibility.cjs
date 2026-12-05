@@ -1,0 +1,25 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const api=require("../../docs/subtitle-text.js"),side=require("../subtitle-sidecar.cjs");
+const lrc=api.toWebVTT("[00:01.00]A\n[00:01.00]B\n[00:01.00]A\n[00:02.00]\n[00:03.00]C","x.lrc");
+assert(lrc.includes("00:00:01.000 --> 00:00:02.000\nA\nB"));
+assert(lrc.includes("00:00:03.000 --> 00:00:11.000\nC"));
+assert.throws(()=>api.toWebVTT("00:00:03,000 --> 00:00:01,000\nBad","x.srt"),/end must follow/);
+assert.throws(()=>api.decodeBytes(new Uint8Array(8*1024*1024+1),"windows-1252"),/8 MiB/);
+const ass=api.toWebVTT("[Events]\nFormat: Start, End, Text\nDialogue: 0:00:03.00,0:00:01.00,Bad\nDialogue: 0:00:01.00,0:00:02.00,Good","x.ass");
+assert(!ass.includes("Bad")&&ass.includes("Good"));
+assert(api.toWebVTT("00:00:01:A\n00:00:01:B\n00:00:02:","x.vplayer").includes("00:00:01.000 --> 00:00:02.000\nB"));
+assert(side.ambiguousTextSubtitle("x.sub",Buffer.from("{25}{50}Hello")));
+assert(!side.ambiguousTextSubtitle("x.sub",Buffer.from([0,0,1,186])));
+const xml='<tt xmlns="http://www.w3.org/ns/ttml"><body/></tt>';
+assert(side.ambiguousTextSubtitle("x.xml",Buffer.from(xml)));
+assert(side.ambiguousTextSubtitle("x.xml",Buffer.concat([Buffer.from([255,254]),Buffer.from(xml,"utf16le")])));
+assert(!side.ambiguousTextSubtitle("x.xml",Buffer.from("<movie><title>Film</title></movie>")));
+assert(!side.ambiguousTextSubtitle("x.xml",Buffer.from("<!DOCTYPE tt>"+xml)));
+const player=fs.readFileSync(path.join(__dirname,"../../docs/player.js"),"utf8"),host=fs.readFileSync(path.join(__dirname,"../codec-host.cjs"),"utf8");
+assert(player.includes("item.sidecarRequest!==request"));
+assert(player.includes("for(const sidecar of candidates)"));
+for(const codec of ["subviewer","subviewer1","mpl2","jacosub","pjs","vplayer","stl","eia_608"]){assert(player.includes("|"+codec));assert(host.includes("|"+codec));}
+assert(host.includes("No captions found on the selected teletext page"));
+assert(player.includes("remaining>20){if(seamlessWarm)"));
+console.log("PASS VLC caption compatibility group");

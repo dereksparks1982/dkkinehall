@@ -12,6 +12,7 @@
   const format = (hours, minutes, seconds, ms) =>
     String(Number(hours || 0)).padStart(2, "0") + ":" + minutes + ":" +
       seconds + "." + ms.padEnd(3, "0");
+  const timeSeconds=value=>{const [h,m,s]=value.split(":").map(Number);return h*3600+m*60+s;};
   function assTime(value) {
     const m=/^(\d+):(\d{2}):(\d{2})[.](\d{1,3})$/.exec(value.trim());
     if(!m||+m[2]>59||+m[3]>59)return null;
@@ -30,7 +31,7 @@
       const values=match[1].split(",");
       if(values.length<fields.length)continue;
       const start=assTime(values[fields.indexOf("start")]||""),end=assTime(values[fields.indexOf("end")]||"");
-      if(!start||!end||start===end)continue;
+      if(!start||!end||timeSeconds(end)<=timeSeconds(start))continue;
       // Plain text fallback. Do not execute override tags, drawings or effects.
       const raw=values.slice(fields.length-1).join(",");
       if(/\{[^}]*\\p[1-9]\d*[^}]*\}/i.test(raw))continue;
@@ -43,6 +44,7 @@
   }
   function decodeBytes(bytes,encoding="auto"){
     const data=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+    if(data.length>8*1024*1024)throw Error("Subtitle exceeds 8 MiB");
 
     const le=data[0]===255&&data[1]===254&&data[2]===0&&data[3]===0;
     const be=data[0]===0&&data[1]===0&&data[2]===254&&data[3]===255;
@@ -141,7 +143,7 @@
       if(frames){const f=+frames[4],sf=+(frames[5]||0);if(f>=nominal||sf>=subframes)throw Error("Invalid TTML frame time");return +frames[1]*3600+ +frames[2]*60+ +frames[3]+(f+sf/subframes)/fps;}
       const clock=/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,9}))?$/.exec(input);
       if(clock){if(+clock[2]>59||+clock[3]>59)throw Error("Invalid TTML clock time");return +(clock[1]||0)*3600+ +clock[2]*60+ +clock[3]+Number("0."+(clock[4]||"0"));}
-      const offset=/^(\d+(?:\.\d+)?)(ms|h|m|s|f|t)$/.exec(input);
+      const offset=/^((?:\d+(?:\.\d+)?|\.\d+))(ms|h|m|s|f|t)$/.exec(input);
       if(offset){const scale={h:3600,m:60,s:1,ms:.001,f:1/fps,t:tick===null?NaN:1/tick};const time=+offset[1]*scale[offset[2]];if(Number.isFinite(time))return time;}
       throw Error("Unsupported TTML time expression");
     };
@@ -154,16 +156,24 @@
       const pieces=[],boundaries=new Set([start,end]);
       const extract=(n,begin,finish,depth=0)=>{
         if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
+        const container=n.getAttribute("timeContainer")||"par";
+        if(!["par","seq"].includes(container))throw Error("Unsupported TTML inline container");
+        let cursor=begin;
         for(const child of n.childNodes){
           if(child.nodeType===3||child.nodeType===4){
+            if(container==="seq"){if(child.nodeValue.trim())throw Error("Sequential TTML requires explicitly timed spans");continue;}
             if(pieces.length>=4096)throw Error("Too many TTML inline fragments");
             pieces.push({begin,finish,text:child.nodeValue});
           }else if(child.nodeType===1){
-            if(child.localName==="set"||child.localName==="animate"||child.getAttribute("timeContainer")==="seq")throw Error("Sequential inline TTML and animations are not supported");
-            const offset=parseTime(child.getAttribute("begin"))??0,from=begin+offset;
+            if(child.localName==="set"||child.localName==="animate")throw Error("TTML animations are not supported");
+            if(container==="seq"&&cursor>=finish)break;
+            const reference=container==="seq"?cursor:begin;
+            const offset=parseTime(child.getAttribute("begin"))??0,from=reference+offset;
             const e=parseTime(child.getAttribute("end")),dur=parseTime(child.getAttribute("dur"));
-            const to=Math.min(finish,e===null?Infinity:begin+e,dur===null?Infinity:from+dur);
+            if(container==="seq"&&e===null&&dur===null)throw Error("Sequential TTML inline child requires end or duration");
+            const to=Math.min(finish,e===null?Infinity:reference+e,dur===null?Infinity:from+dur);
             if(from>=to)continue;
+            if(container==="seq")cursor=to;
             if(!Number.isFinite(from)||!Number.isFinite(to))throw Error("Invalid inline TTML interval");
             boundaries.add(from);boundaries.add(to);
             if(boundaries.size>256)throw Error("Too many TTML inline timing boundaries");
@@ -189,7 +199,7 @@
       cues.push(...local);
     };
     // TTML media time: seq children are relative to the preceding active end.
-    // Plain-text paragraphs support parallel timed inline spans.
+    // Plain-text paragraphs support parallel and explicitly timed sequential inline spans.
     const visit=(node,referenceBegin,parentEnd,depth=0,inSequence=false)=>{
       if(depth>64||++visited>100000)throw Error("TTML complexity limit exceeded");
       const container=node.getAttribute("timeContainer")||"par";
@@ -201,7 +211,6 @@
       if(!Number.isFinite(start))throw Error("Invalid TTML start time");
       if(start>=end)return Math.min(start,parentEnd);
       if(node.localName==="p"){
-        if(container==="seq")throw Error("Sequential TTML inline spans are not supported");
         if(inSequence&&!explicit)throw Error("Sequential TTML paragraph requires a finite end or duration");
         if(!Number.isFinite(end))throw Error("TTML paragraph has no finite end time");
         paragraph(node,start,end);
@@ -238,7 +247,6 @@
       const markers=[...line.matchAll(tag)];
       if(!markers.length)continue;
       const body=line.replace(tag,"").replace(/<\d{1,3}:[0-5]\d(?:[.:]\d{1,3})?>/g,"").trim();
-      if(!body)continue;
       const safe=body.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       for(const m of markers){
         const fraction=m[3]||"0";
@@ -249,12 +257,13 @@
     if(!cues.length)throw Error("No readable synchronized LRC lyrics");
     cues.sort((a,b)=>a.start-b.start||a.order-b.order);
     const result=[];
-    for(let i=0;i<cues.length;i++){
-      const cue=cues[i];let next=i+1;
-      while(next<cues.length&&cues[next].start<=cue.start)next++;
-      const end=Math.min(next<cues.length?cues[next].start:Infinity,cue.start+8);
-      result.push(stamp(cue.start)+" --> "+stamp(Math.max(end,cue.start+.1))+"\n"+cue.body);
+    for(let i=0;i<cues.length;){
+      const start=cues[i].start;let next=i+1;while(next<cues.length&&cues[next].start===start)next++;
+      const end=Math.min(cues[next]?.start??Infinity,start+8),body=[...new Set(cues.slice(i,next).map(c=>c.body).filter(Boolean))].join("\n");
+      if(body&&Math.round(end*1000)>Math.round(start*1000))result.push(stamp(start)+" --> "+stamp(end)+"\n"+body);
+      i=next;
     }
+    if(!result.length)throw Error("No readable synchronized LRC lyrics");
     return "WEBVTT\n\n"+result.join("\n\n")+"\n";
   }
 
@@ -330,13 +339,10 @@
     }
     rows.sort((a,b)=>a.start-b.start||a.order-b.order);
     const cues=[];
-    for(let i=0;i<rows.length;i++){
-      const r=rows[i];
-      if(!r.body)continue; // Empty markers still terminate the preceding cue.
-      let next=i+1;
-      while(next<rows.length&&rows[next].start<=r.start)next++;
-      const end=r.end??(rows[next]?.start??r.start+3);
-      if(end>r.start)cues.push(stamp(r.start)+" --> "+stamp(end)+"\n"+r.body);
+    for(let i=0;i<rows.length;){
+      let next=i+1;while(next<rows.length&&rows[next].start===rows[i].start)next++;
+      for(let j=i;j<next;j++){const r=rows[j],end=r.end??(rows[next]?.start??r.start+3);if(r.body&&Math.round(end*1000)>Math.round(r.start*1000))cues.push(stamp(r.start)+" --> "+stamp(end)+"\n"+r.body);}
+      i=next;
     }
     if(!cues.length)throw Error("No readable "+kind+" subtitle cues");
     return "WEBVTT\n\n"+cues.join("\n\n")+"\n";
@@ -369,9 +375,10 @@
       const [all, h1, m1, s1, ms1, h2, m2, s2, ms2, extras] = found;
       if (Number(m1) > 59 || Number(s1) > 59 || Number(m2) > 59 || Number(s2) > 59)
         throw new Error("Invalid subtitle timestamp");
+      const start=format(h1,m1,s1,ms1),end=format(h2,m2,s2,ms2);
+      if(timeSeconds(end)<=timeSeconds(start))throw Error("Subtitle end must follow its start");
       cues++;
-      return format(h1, m1, s1, ms1) + " --> " +
-        format(h2, m2, s2, ms2) + extras;
+      return start+" --> "+end+extras;
     });
     if (!cues) throw new Error("No subtitle cues found");
     return "WEBVTT\n\n" + lines.join("\n");

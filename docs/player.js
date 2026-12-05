@@ -247,14 +247,14 @@
     const from=current(),next=state.queue[state.current+1]||(playbackOrder.loop==="all"?state.queue[0]:null);
     const eligible=playbackSettings.continuousAudio&&!state.stopped&&!media.paused&&!media.seeking&&
       !activeAB()&&playbackOrder.loop!=="one"&&media.playbackRate===1&&seamlessAllowed()&&
-      continuousAudioPair(from,next,playbackSettings.format)&&!continuousAudioResume(next,state.resume)&&
+      continuousAudioPair(from,next,playbackSettings.format)&&typeof next.src==="string"&&!!next.src&&!continuousAudioResume(next,state.resume)&&
       seamlessAllowed(from,next)&&!codecPlayback?.isActive(from);
     if(!eligible){
       if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}
       return;
     }
     const remaining=Number(media.duration)-Number(media.currentTime);
-    if(!Number.isFinite(remaining)||remaining<0||remaining>20)return;
+    if(!Number.isFinite(remaining)||remaining<0||remaining>20){if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}return;}
     if(seamlessWarm?.from===from&&seamlessWarm?.next===next&&seamlessWarm.source===next.src)return;
     if(seamlessWarm)disposeSeamlessAudio(seamlessWarm);
     const audio=new Audio();audio.preload="auto";audio.volume=seamlessGain();
@@ -287,6 +287,7 @@
     if(!seamlessAllowed(handoff.next,handoff.next)||handoff.next.historyResumeTarget>0||handoff.next.src!==handoff.source){resetSeamlessAudio();return;}
     if(media.currentSrc!==handoff.audio.currentSrc||!media.currentSrc||media.paused||media.seeking||media.readyState<3||handoff.audio.paused)return;
     handoff.started=true;
+    if(Number.isFinite(handoff.audio.duration)&&handoff.audio.duration-handoff.audio.currentTime<.05){resetSeamlessAudio();return;}
     if(!handoff.synchronized){
       handoff.synchronized=true;
       const position=Number(handoff.audio.currentTime);
@@ -949,7 +950,7 @@
     (window.DKPGS && window.DKPGS.canRender(track.codec)) ||
     (window.DKVobSub && window.DKVobSub.canRender(track.codec)));
   const isTextNativeSubtitle = track =>
-    /^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext|dvb_teletext)$/i
+    /^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext|subviewer|subviewer1|mpl2|jacosub|pjs|vplayer|stl|eia_608|dvb_teletext)$/i
       .test(String(track?.codec||""));
   // Defined below with the existing subtitle-switching functions. The
   // status updater may run before menu initialization during startup.
@@ -1159,18 +1160,21 @@
     if(!window.DKLibraryBridge?.internalPages||!localCodecBridge?.sidecarSubtitle||
        !window.DKSubtitleText||!item?.file||item.file.dvdToken||
        item.kind!=="file"||state.stopped||item.sidecarEpoch===item.playbackEpoch)return;
-    item.sidecarEpoch=item.playbackEpoch;item.adjacentChoices=[];
+    item.sidecarEpoch=item.playbackEpoch;item.adjacentChoices=[];const request={};item.sidecarRequest=request;
     const epoch=item.playbackEpoch,subtitleEpoch=state.subtitleEpoch;
     try{
       const result=await localCodecBridge.sidecarSubtitle(item.file);
-      if(current()!==item||state.stopped||item.playbackEpoch!==epoch)return;
+      if(current()!==item||state.stopped||item.playbackEpoch!==epoch||item.sidecarRequest!==request)return;
       item.adjacentChoices=result?[result,...(result.alternatives||[])].slice(0,8).map(({name,language,data})=>({name,language,data})):[];
       updateSubtitleStatus();
       if(!item.adjacentChoices.length||state.subtitleEpoch!==subtitleEpoch||state.subtitleNode||state.nativeSubtitle||state.activePgsTrack)return;
       const pref=state.subtitlePreference;
-      const sidecar=item.adjacentChoices.find(x=>pref.label&&x.name===pref.label)||item.adjacentChoices.find(x=>pref.language&&normalizeSubtitleLanguage(x.language)===normalizeSubtitleLanguage(pref.language))||item.adjacentChoices[0];
-      const activate=pref.mode==="track"&&(!pref.label||pref.label===sidecar.name||pref.language&&normalizeSubtitleLanguage(pref.language)===normalizeSubtitleLanguage(sidecar.language));
-      installAdjacentChoice(sidecar,activate);
+      const rank=x=>pref.label&&x.name===pref.label?0:pref.language&&normalizeSubtitleLanguage(x.language)===normalizeSubtitleLanguage(pref.language)?1:2;
+      const candidates=[...item.adjacentChoices].sort((a,b)=>rank(a)-rank(b));
+      for(const sidecar of candidates){
+        const activate=pref.mode==="track"&&(!pref.label||rank(sidecar)<2);
+        try{installAdjacentChoice(sidecar,activate);break;}catch(_){/* An unreadable first candidate must not block other available subtitles. */}
+      }
     }catch(_){/* Missing/unsupported subtitle sidecars never block video. */}
   };
   const rememberEmbeddedSubtitle = track => {

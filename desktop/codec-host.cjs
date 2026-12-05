@@ -1329,7 +1329,7 @@ async function subtitleVtt(localPath,index,page="subtitle") {
   }
   // FFmpeg's WebVTT encoder converts text captions. Bitmap subtitles such
   // as PGS or DVD VobSub require the separate graphics path.
-  if(!teletext&&!/^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext)$/.test(codec))
+  if(!teletext&&!/^(subrip|ass|ssa|webvtt|mov_text|text|ttml|microdvd|sami|realtext|subviewer|subviewer1|mpl2|jacosub|pjs|vplayer|stl|eia_608)$/.test(codec))
     throw new Error("This subtitle track is graphical or unsupported");
   const data=await processOutput(binary("ffmpeg"),[
     "-hide_banner","-v","error","-nostdin",
@@ -1339,6 +1339,8 @@ async function subtitleVtt(localPath,index,page="subtitle") {
   ],90000,4*1024*1024);
   if(!/^WEBVTT\s/m.test(data)||data.length>4*1024*1024)
     throw new Error("This subtitle track cannot be converted to text captions");
+  if(!/^\s*(?:\d+:)?[0-5]\d:[0-5]\d\.\d{3}\s*-->\s*(?:\d+:)?[0-5]\d:[0-5]\d\.\d{3}/m.test(data))
+    throw new Error(teletext?"No captions found on the selected teletext page":"No timed text captions found in this track");
   return data;
 }
 function clearConversionProgress() {

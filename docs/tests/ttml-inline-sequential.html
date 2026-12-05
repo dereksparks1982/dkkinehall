@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Sequential inline TTML</title><script src="../subtitle-text.js"></script><pre id="result"></pre><script>
+const convert=body=>DKSubtitleText.ttmlToVTT('<tt xmlns="http://www.w3.org/ns/ttml"><body><div>'+body+'</div></body></tt>');
+const check=(input,expected)=>{const out=convert(input);for(const cue of expected)if(!out.includes(cue))throw Error("Missing "+cue+" in "+out);};
+try{check('<p begin="1s" dur="5s" timeContainer="seq"><span dur="2s">First</span>\n<span begin=".5s" dur="1s">Second</span></p>',["00:00:01.000 --> 00:00:03.000\nFirst","00:00:03.500 --> 00:00:04.500\nSecond"]);
+check('<p dur="3s"><span timeContainer="seq" dur="3s"><span dur="1s">One</span><span dur="4s">Two</span></span></p>',["00:00:00.000 --> 00:00:01.000\nOne","00:00:01.000 --> 00:00:03.000\nTwo"]);
+let reject=false;try{convert('<p dur="2s" timeContainer="seq"><span>Untimed</span></p>')}catch(e){reject=true}if(!reject)throw Error("Untimed sequential child accepted");
+document.getElementById("result").textContent="PASS sequential inline TTML";}catch(e){document.getElementById("result").textContent="FAIL "+e.message;throw e;}
+</script>

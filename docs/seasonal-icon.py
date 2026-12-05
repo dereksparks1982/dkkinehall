@@ -84,7 +84,7 @@ def palette_for(now,enabled=True):
         return "maslenitsa"
     return "standard"
 
-# Single approved SVG master. All raster sizes use the same butt caps and bevel joins.
+# Mirrored M/W and tapered mirror line share one filled vector master.
 MASTER=Path(__file__).resolve().parent/"assets"/"mw-monogram.svg"
 SIG=b"\x89PNG\r\n\x1a\n"
 @lru_cache(maxsize=1)
@@ -93,31 +93,23 @@ def master_geometry():
     root=ET.parse(MASTER).getroot()
     p=root.find("{http://www.w3.org/2000/svg}path")
     assert root.attrib["viewBox"]=="0 0 128 128"
-    assert p.attrib["stroke-linecap"]=="butt" and p.attrib["stroke-linejoin"]=="bevel" and p.attrib["fill"]=="none"
-    tokens=re.findall(r"[MVL]|-?\d+(?:\.\d+)?",p.attrib["d"])
-    paths=[]; i=0
+    tokens=re.findall(r"[MLZ]|-?\d+(?:\.\d+)?",p.attrib["d"])
+    polygons=[]; current=None; i=0
     while i<len(tokens):
-        op=tokens[i];i+=1
+        op=tokens[i]; i+=1
         if op=="M":
-            paths.append([(float(tokens[i]),float(tokens[i+1]))]);i+=2
+            assert current is None
+            current=[(float(tokens[i]),float(tokens[i+1]))]; i+=2
         elif op=="L":
-            paths[-1].append((float(tokens[i]),float(tokens[i+1])));i+=2
-        elif op=="V":
-            paths[-1].append((paths[-1][-1][0],float(tokens[i])));i+=1
-        else: raise ValueError("Unsupported MW vector command")
-    half=float(p.attrib["stroke-width"])/2
-    polygons=[]
-    for path in paths:
-        normals=[]
-        for (ax,ay),(bx,by) in zip(path,path[1:]):
-            dx,dy=bx-ax,by-ay; length=math.hypot(dx,dy)
-            nx,ny=-dy*half/length,dx*half/length
-            normals.append((nx,ny))
-            polygons.append([(ax+nx,ay+ny),(bx+nx,by+ny),(bx-nx,by-ny),(ax-nx,ay-ny)])
-        for (x,y),(nx,ny),(mx,my) in zip(path[1:-1],normals,normals[1:]):
-            for sign in (-1,1):
-                polygons.append([(x,y),(x+sign*nx,y+sign*ny),(x+sign*mx,y+sign*my)])
-    return p.attrib["stroke"],polygons
+            assert current is not None
+            current.append((float(tokens[i]),float(tokens[i+1]))); i+=2
+        elif op=="Z":
+            assert current is not None and len(current)>=3
+            polygons.append(current); current=None
+        else:
+            raise ValueError("Unsupported mirrored MW vector command")
+    assert current is None
+    return p.attrib["fill"],polygons
 
 def icon_colour(palette):
     if palette=="standard":return master_geometry()[0]
@@ -186,7 +178,7 @@ def preference(home):
 def icon_for(home,now=None,enabled=None):
     enabled=preference(home) if enabled is None else enabled
     palette=palette_for(now or dt.datetime.now(),enabled)
-    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v5-mw-"+palette+".png")
+    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v6-mirror-"+palette+".png")
     if not target.is_file():
         atomic_write(target,render_png(palette))
     return target,palette
@@ -236,7 +228,13 @@ def self_test():
         assert palette_for(dt.datetime(2026,12,24,hour),False)=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour))=="christmas"
     assert master_geometry()[0]=="#A855F7"
-    assert len(master_geometry()[1])==20
+    _,polygons=master_geometry()
+    assert len(polygons)==3
+    assert [(x,128-y) for x,y in polygons[0]]==polygons[1]
+    assert max(y for _,y in polygons[0])<min(y for _,y in polygons[2])
+    assert max(y for _,y in polygons[2])<min(y for _,y in polygons[1])
+    mask=coverage(128)
+    assert mask[64*128+64]>0 and mask[60*128+64]==0 and mask[67*128+64]==0
     assert coverage(32)[0]==0 and 255 in coverage(32)
     assert all(0<=v<=255 for v in coverage(32))
     assert render_png("christmas",32)!=render_png("standard",32)

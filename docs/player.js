@@ -254,7 +254,7 @@
     }
     const remaining=Number(media.duration)-Number(media.currentTime);
     if(!Number.isFinite(remaining)||remaining<0||remaining>20)return;
-    if(seamlessWarm?.from===from&&seamlessWarm?.next===next&&seamlessWarm.source===next.src&&!seamlessWarm.failed)return;
+    if(seamlessWarm?.from===from&&seamlessWarm?.next===next&&seamlessWarm.source===next.src)return;
     if(seamlessWarm)disposeSeamlessAudio(seamlessWarm);
     const audio=new Audio();audio.preload="auto";audio.volume=seamlessGain();
     const entry={from,next,audio,source:next.src};
@@ -283,7 +283,7 @@
   const finishSeamlessHandoff=()=>{
     const handoff=seamlessHandoff;
     if(!handoff||handoff.next!==current()||state.stopped)return;
-    if(!seamlessAllowed(handoff.next,handoff.next)||continuousAudioResume(handoff.next,state.resume)||handoff.next.src!==handoff.source){resetSeamlessAudio();return;}
+    if(!seamlessAllowed(handoff.next,handoff.next)||handoff.next.historyResumeTarget>0||handoff.next.src!==handoff.source){resetSeamlessAudio();return;}
     if(media.currentSrc!==handoff.audio.currentSrc||!media.currentSrc||media.paused||media.seeking||media.readyState<3||handoff.audio.paused)return;
     handoff.started=true;
     if(!handoff.synchronized){

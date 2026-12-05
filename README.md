@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.203.0  
+**Current version:** 1.204.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -81,6 +81,8 @@ The 1.197.0 maintenance hotfix accepts original, legacy Library Home and profile
 The updater checks source and startup fixtures before stopping the application. On failure after shutdown it attempts to reopen the previous installation after restoring the backup. Detached startup output is retained at `$XDG_STATE_HOME/dk-media-window/startup.log` (default `~/.local/state/dk-media-window/startup.log`). A valid profile backup can recover a damaged or missing profile catalogue; the original damaged file is retained and the profile chooser opens. If neither profile file is readable, the app does not reset existing profiles.
 
 An optional Linux interactive DVD snapshot navigator uses the already bundled libdvdnav to execute authored button commands. It exposes root/title menu calls, direction selection, activation and a title/chapter handoff. It is not continuous interactive DVD playback: animated menus, DVD SPU graphics and VM state transfer into the title decoder remain incomplete. The existing authored preview browser is retained as fallback.
+
+The Metro Player top and bottom toolbars are now directly rearrangeable by dragging original controls. Layouts are profile-local, unlocked by default, limited to four per row (one row can have five during live TV); right-click or Shift+F10 for movement, lock and reset. See [Personalisation Studio roadmap](docs/PERSONALISATION_ROADMAP.md) for the staged visual, CSS and restricted HTML customisation architecture.
 
 ## Getting Started
 

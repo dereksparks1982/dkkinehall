@@ -55,7 +55,7 @@
       if(!details.open||details.contains(event.target)||panel.contains(event.target)||anchor?.contains(event.target))return;
       // Switching between Picture and Audio is one continuous interaction,
       // not a close/reopen race between native details and popover events.
-      if(event.target.closest?.('.dk-metro-player-actions button:is([data-action="picture"],[data-action="audio"])'))return;
+      if(event.target.closest?.(':is(.dk-metro-player-actions,.header-tools) button:is([data-action="picture"],[data-action="audio"])'))return;
       details.open=false;
     });
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&details.open){event.preventDefault();event.stopImmediatePropagation();const previous=anchor;details.open=false;if(visibleRect(previous,innerHeight))previous.focus();}},true);

@@ -438,3 +438,35 @@ html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extra
 /* Keep the muted speaker white and its X red regardless of hover. */
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted:is(:hover,:focus-visible,:active) .speaker-body{fill:#f5f7fb!important}
 html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted:is(:hover,:focus-visible,:active) .speaker-off{stroke:#ff4545!important}
+
+/* Personalisation stage 1: same action colour and equal widths in either row.
+   Scoped to the standalone Metro Player; Home and other themes are untouched. */
+html.dk-standalone[data-dk-appearance="metro"][data-dk-personal-player="ready"] body:has(#page-player) .shell>.topbar>.header-tools[data-dk-personal-toolbar]{display:flex!important;flex-wrap:nowrap!important;align-items:center!important}
+html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden]){flex:1 1 0!important;min-width:0!important;width:0!important;max-width:none!important;overflow:hidden!important}
+@layer dk-metro-controls{
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden]){
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:7px!important;padding:3px 6px!important;
+  height:var(--dk-metro-action-height)!important;min-height:var(--dk-metro-action-height)!important;max-height:var(--dk-metro-action-height)!important;
+  background:var(--dk-personal-role)!important;color:#fff!important;border:2px solid transparent!important;box-shadow:none!important;
+  font-size:clamp(11px,1.3vw,15px)!important;white-space:nowrap!important;
+ }
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action][hidden]{display:none!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action]:is(:focus-visible,[aria-expanded="true"]){border-color:white!important}
+ html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button[data-dk-personal-action]>svg{display:block!important;flex:0 0 22px!important;width:22px!important;height:22px!important}
+ html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button[data-dk-personal-action]>span{display:inline!important;min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+[data-dk-personal-action="open"],[data-dk-personal-action="library"]{--dk-personal-role:#0078c6}
+[data-dk-personal-action="queue"]{--dk-personal-role:#008577}
+[data-dk-personal-action="more"]{--dk-personal-role:#7953a4}
+[data-dk-personal-action="windows"]{--dk-personal-role:var(--dk-home-custom,#ffc400)}
+[data-dk-personal-action="picture"]{--dk-personal-role:#6a00ad}
+[data-dk-personal-action="audio"]{--dk-personal-role:#c94b16}
+[data-dk-personal-action="record"]{--dk-personal-role:#b91d1d}
+[data-dk-personal-action="guide"]{--dk-personal-role:#398500}
+[data-dk-drag-unlocked="true"]{touch-action:none}
+.dk-personal-dragging{opacity:.55!important}
+.dk-personal-drop{outline:2px dashed #e7b832!important;outline-offset:-2px}
+.dk-player-personal-menu{max-width:min(340px,90vw);background:#252329;color:#fff;border:1px solid #777;padding:12px}
+.dk-player-personal-menu[open]{display:grid;gap:5px}
+.dk-player-personal-menu button{padding:7px 10px;text-align:left}
+.dk-player-personal-menu::backdrop{background:#0005}

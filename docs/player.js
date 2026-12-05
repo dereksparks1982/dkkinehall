@@ -2127,7 +2127,7 @@
   function refreshLiveControls(){
     const item=current(),live=!!item?.liveChannel&&!isLiveRadio(item)&&!state.stopped;
     if(livePanel)livePanel.hidden=!item?.liveChannel||state.stopped||["udp","rtp","rtsp","rtmp","rtmps","srt","rist","atsc","virtual"].includes(item?.networkTransport);
-    const guide=document.querySelector('.dk-metro-player-actions [data-action="guide"]');if(guide)guide.hidden=!live;
+    const guide=document.querySelector('#page-player [data-action="guide"],.header-tools [data-action="guide"]');if(guide)guide.hidden=!live;
     const overlay=byId("dkPlayerTunedGuide");if(overlay)overlay.hidden=!live;
   }
   async function openTunedGuide(){
@@ -10478,7 +10478,7 @@
     more?.addEventListener("click",()=>setMore(!document.body.classList.contains("dk-metro-more-open")));open?.addEventListener("click",()=>void openLocalFiles("open"));
     queue?.addEventListener("click",()=>{const visible=document.body.classList.toggle("dk-metro-queue-open");queue.setAttribute("aria-expanded",String(visible));revealControls();});
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("dk-metro-more-open"))setMore(false);});
-    appbar?.addEventListener("click",event=>{const tile=event.target.closest("button[data-action]"),action=tile?.dataset.action;if(action==="library"){if(window.DKLibraryBridge?.showLibrary)void window.DKLibraryBridge.showLibrary("home");else byId("returnToLibrary")?.click();}else if(action==="guide")void openTunedGuide();else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
+    for(const tile of appbar?.querySelectorAll("button[data-action]")||[])tile.addEventListener("click",()=>{const action=tile.dataset.action;if(action==="library"){if(window.DKLibraryBridge?.showLibrary)void window.DKLibraryBridge.showLibrary("home");else byId("returnToLibrary")?.click();}else if(action==="guide")void openTunedGuide();else if(action==="picture"||action==="audio")settings(action,tile);else if(action==="record")byId("recordVideo")?.click();});
     const recording=byId("recordVideo"),recordTile=appbar?.querySelector('[data-action="record"]');if(recording&&recordTile){const sync=()=>{recordTile.disabled=recording.disabled;recordTile.setAttribute("aria-pressed",recording.getAttribute("aria-pressed")||"false");};new MutationObserver(sync).observe(recording,{attributes:true,attributeFilter:["disabled","aria-pressed"]});sync();}
   }
   // Local remote controls invoke the existing playback handlers, so queue,

@@ -1,3 +1,7 @@
+# DK Media Window 1.209.0 — T05 TV and Radio touch sizing
+
+TV source buttons, view selectors, programme actions, search and radio tools receive density-dependent touch targets. Keep existing guide layout, mini-player and station tuning behavior. Source stylesheet and integration checks; installed visual acceptance pending. No local update.
+
 # DK Media Window 1.208.0 — T04 Player and menu touch sizing
 
 Larger Player transport hit areas, app menus, settings, dialogs, checkboxes, sliders and scrollbars; narrow transport row remains scrollable. Preserve video and existing seek/volume colours. Desktop density unchanged. Source stylesheet and integration checks; installed visual acceptance pending. No local update.

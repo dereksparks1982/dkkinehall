@@ -24,3 +24,15 @@ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-densit
  html.dk-standalone[data-dk-appearance="metro"]:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) body:has(#page-player){--dk-metro-action-height:var(--dk-touch-target)!important}
  html.dk-standalone[data-dk-appearance="metro"]:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) [data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden]){font-size:clamp(12px,1.5vw,var(--dk-touch-font))!important}
 }
+
+/* T05: TV/Radio controls stay compact in Desktop; touch modes use readable targets. */
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel :is(.dk-live-toolbar,.dk-live-guidebar,.dk-classic-top,.dk-guide-video-actions,.dk-radio-network-tabs,.dk-live-card-actions,.dk-radio-settings) button:not([hidden]){
+ min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;touch-action:manipulation;padding-inline:9px!important;
+}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel:not(.dk-radio-page) .dk-live-toolbar .dk-live-tile{height:auto!important;min-height:var(--dk-touch-target)!important}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel :is(.dk-live-page-search input,.dk-live-guidebar select,.dk-radio-settings select){min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-classic-cell{font-size:var(--dk-touch-font);touch-action:manipulation}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-classic-station{touch-action:manipulation}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel :is(.dk-live-guidebar,.dk-classic-actions,.dk-classic-nav){gap:var(--dk-touch-gap)!important}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #liveTvPanel .dk-classic-rows{scrollbar-width:auto}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .dk-radio-wheel :is(.dk-wheel-network,.dk-wheel-page,.dk-wheel-off,.dk-wheel-close){min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;touch-action:manipulation}

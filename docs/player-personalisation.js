@@ -17,7 +17,7 @@ function applyAppearance(layout){
   if(s.label)n.setAttribute("aria-label",s.label+" ("+(o.aria||o.label)+")");
   else if(o.aria)n.setAttribute("aria-label",o.aria);
   n.title=s.label?s.label+" · "+o.title:o.title;
-  if(s.color){n.style.setProperty("--dk-personal-custom",s.color);n.style.setProperty("--dk-personal-custom-ink",api.ink(s.color));n.dataset.dkPersonalColour="custom";}
+  if(s.color){n.style.setProperty("--dk-personal-custom",s.color);n.style.setProperty("--dk-personal-custom-ink","#ffffff");n.dataset.dkPersonalColour="custom";}
   else{n.style.removeProperty("--dk-personal-custom");n.style.removeProperty("--dk-personal-custom-ink");delete n.dataset.dkPersonalColour;}
  }
 }
@@ -101,7 +101,7 @@ function openMenu(id){
  const style=state.appearance[id]||{},nameField=document.createElement("input");
  nameField.type="text";nameField.maxLength=36;nameField.value=style.label||"";nameField.placeholder=original[id].label;
  const nameLabel=document.createElement("label");nameLabel.textContent="Button label ";nameLabel.append(nameField);
- menu.append(nameLabel,window.DKColourPicker.create({current:style.color,fallback:getComputedStyle(elements[id]).getPropertyValue("--dk-personal-role").trim(),apply:colour=>{persist(api.customise(state,id,{label:nameField.value,color:colour}));menu.close();},cancel:()=>menu.close(),restore:()=>{persist(api.customise(state,id,{}));menu.close();}}));
+ menu.append(nameLabel,window.DKColourPicker.create({fixedWhiteInk:true,current:style.color,fallback:getComputedStyle(elements[id]).getPropertyValue("--dk-personal-role").trim(),apply:colour=>{persist(api.customise(state,id,{label:nameField.value,color:colour}));menu.close();},cancel:()=>menu.close(),restore:()=>{persist(api.customise(state,id,{}));menu.close();}}));
  add(state.locked?"Unlock buttons":"Lock buttons",()=>persist({...state,locked:!state.locked}));
  add("Restore original layout",()=>persist(api.defaults()));
  add("Close",()=>{});

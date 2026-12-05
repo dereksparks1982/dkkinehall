@@ -12,7 +12,7 @@ function create(options){
  label.append(toggle,d.createTextNode("Custom colour"),input);
  const preview=make("div","dk-shared-colour-preview","Live colour preview"),swatches=make("div","dk-shared-colour-swatches"),actions=make("div","dk-shared-colour-actions");
  const button=(text,fn)=>{const b=make("button","",text);b.type="button";b.addEventListener("click",fn);return b;};
- function paint(){toggle.checked=s.enabled;input.disabled=!s.enabled;input.value=s.colour;const c=s.enabled?s.colour:s.base;preview.style.backgroundColor=c;const channels=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);preview.style.color=.2126*channels[0]+.7152*channels[1]+.0722*channels[2]>.179?"#181818":"#ffffff";for(const b of swatches.children)b.setAttribute("aria-pressed",String(s.enabled&&b.dataset.colour===s.colour));}
+ function paint(){toggle.checked=s.enabled;input.disabled=!s.enabled;input.value=s.colour;const c=s.enabled?s.colour:s.base;preview.style.backgroundColor=c;const channels=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);preview.style.color=options.fixedWhiteInk===true?"#ffffff":.2126*channels[0]+.7152*channels[1]+.0722*channels[2]>.179?"#181818":"#ffffff";for(const b of swatches.children)b.setAttribute("aria-pressed",String(s.enabled&&b.dataset.colour===s.colour));}
  toggle.addEventListener("change",()=>{s.enabled=toggle.checked;paint();});
  input.addEventListener("input",()=>{s.colour=valid(input.value)||s.base;paint();});
  input.addEventListener("change",()=>{s.colour=valid(input.value)||s.base;paint();});

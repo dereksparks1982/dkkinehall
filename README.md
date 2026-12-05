@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.234.0  
+**Current version:** 1.235.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -231,3 +231,8 @@ VLC automation and hotkey parity increment: use the existing Player/Library shor
 ### 1.234.0 · Subtitle timing and disc navigation
 
 VLC subtitle and optical navigation increment: TTML/DFXP plain-text captions support media-clock frame/subframe times, frame-rate multipliers, frame and explicit tick offsets, inherited parallel-container timing, ancestor end clipping and finite durations. Reject unsupported sequential, drop-frame, non-media and timed-span/animation semantics instead of silently mistiming. Keep bounded XML, escaped plain text and existing renderer. Blu-ray preserves authoritative chapter counts even when duration is unknown and suppresses times from malformed, duplicate or unordered marks; longest-playlist shortcut requires known duration. DVD VM actions remain bound to the originally opened media item. Full native interactive menus, live teletext decoding, TTML styling and physical disc verification remain open. Reference: https://www.w3.org/TR/ttml1/. No Home layout changes. Source syntax and isolated model fixtures passed; installed acceptance pending.
+
+
+### 1.235.0 · White Player toolbar lettering
+
+Player toolbar colour correction: all nine Metro Player actions retain white lettering and white currentColor glyphs in either toolbar, including light custom backgrounds, menu-open states and saved layouts. The Player-specific colour preview uses white ink; other shared colour-picker users retain their existing contrast logic. No changes to backgrounds, action order, Home, Library tile styling, transport status icons or favourite stars. Source syntax and scoped colour checks passed; installed visual acceptance pending.

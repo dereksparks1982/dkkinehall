@@ -165,12 +165,12 @@ html.dk-standalone[data-dk-appearance="metro"] body.dk-metro-queue-open:has(#pag
 
 /* Metro app-bar and optional Up Next panel role colours. */
 @layer dk-metro-controls {
- html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(#dkMetroOpen,#dkMetroQueue,#dkMetroMore,#returnToLibrary){background:var(--metro-top-role)!important;background-image:none!important;color:white!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;flex-direction:column;gap:2px!important;font-weight:400!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(#dkMetroOpen,#dkMetroQueue,#dkMetroMore,#returnToLibrary){background:var(--dk-personal-custom,var(--metro-top-role))!important;background-image:none!important;color:var(--dk-personal-custom-ink,white)!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;flex-direction:column;gap:2px!important;font-weight:400!important}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroOpen{--metro-top-role:#0078c6}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroQueue{--metro-top-role:#008577}
  html.dk-standalone[data-dk-appearance="metro"] #dkMetroMore{--metro-top-role:#565656}
  html.dk-standalone[data-dk-appearance="metro"] #returnToLibrary{--metro-top-role:var(--dk-home-custom,#a855f7)}
- html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>#returnToLibrary{color:var(--dk-home-ink,#101722)!important}
+ html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>#returnToLibrary{color:var(--dk-personal-custom-ink,var(--dk-home-ink,#101722))!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell>.topbar>.header-tools>button:is(:hover,:focus-visible,[aria-expanded="true"]){border-color:white!important}
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .screen>#volumeOverlay{position:absolute!important;z-index:120!important;top:20px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;background:#202024f2!important;border:1px solid #aaa!important;border-radius:0!important;box-shadow:none!important;color:#fff!important;font-size:clamp(15px,1.4vw,21px)!important;font-weight:700!important;line-height:1.25!important;padding:8px 15px!important;pointer-events:none!important}
  html.dk-standalone[data-dk-appearance="metro"] #page-player aside button:is(#addQueueFiles,#clearQueue,#shuffleQueue,#loopQueue,#selectFolder,#reopenFolder,#forgetFolder,#playerServer){background:var(--metro-queue-role)!important;background-image:none!important;color:#fff!important;border:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;font-weight:400!important}
@@ -493,4 +493,11 @@ html.dk-standalone[data-dk-appearance="metro"]{--dk-brand-purple:#a855f7;--dk-br
  html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-guide-view-mode{border-radius:7px!important;min-height:44px!important}
  html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-guide-view-mode[aria-pressed="true"]{background:#7935b8!important;color:white!important;border-color:#a855f7!important}
  html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-radio-recent-card{background:#30213f!important;border-radius:8px!important}
+}
+
+/* Explicit custom colours belong to the action, independent of its row and menu state. */
+@layer dk-metro-controls {
+ html.dk-standalone[data-dk-appearance="metro"][data-dk-personal-player="ready"] body:has(#page-player) .shell :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action][data-dk-personal-colour="custom"]:not([hidden]){
+  background:var(--dk-personal-custom)!important;background-image:none!important;color:var(--dk-personal-custom-ink,#fff)!important;
+ }
 }

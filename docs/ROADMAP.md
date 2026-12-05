@@ -1,3 +1,7 @@
+# DK Media Window 1.229.0 — Player toolbar custom colours
+
+1.229.0: Fix Metro player custom colours being saved but not displayed on upper app-bar actions. The legacy ID-specific toolbar colour rule now respects the saved custom background and contrast ink, including the Library/Windows action. Explicit custom styling follows each personalised action between rows and is removed on reset; existing settings and layouts are preserved. JavaScript syntax checked; installed colour/menu-state acceptance pending.
+
 # DK Media Window 1.228.0 · Cinematic app icon
 
 1.228.0: Replace launcher and packaged app branding with the approved cinematic DK Media Window artwork. The 512×512 centre crop of the approved image is stored losslessly as docs/assets/dk-media-window-brand.png; all existing PNG/ICO sizes are generated from it during runtime staging. Calendar variants retain existing dates and preference, recolouring the new artwork rather than reverting to the former window symbol. Fresh icon cache names and HTML asset versions preserve launcher identity and dock position. Installed acceptance pending.

@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Cinematic logo and calendar icon staging; installed visual acceptance pending.",
+  "reason": "Player toolbar custom colour cascade corrected; installed acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.228.0",
+  "development_version": "1.229.0",
   "owner_accepted": true,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

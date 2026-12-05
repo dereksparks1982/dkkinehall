@@ -17,8 +17,8 @@ function applyAppearance(layout){
   if(s.label)n.setAttribute("aria-label",s.label+" ("+(o.aria||o.label)+")");
   else if(o.aria)n.setAttribute("aria-label",o.aria);
   n.title=s.label?s.label+" · "+o.title:o.title;
-  if(s.color){n.style.setProperty("--dk-personal-custom",s.color);n.style.setProperty("--dk-personal-custom-ink",api.ink(s.color));}
-  else{n.style.removeProperty("--dk-personal-custom");n.style.removeProperty("--dk-personal-custom-ink");}
+  if(s.color){n.style.setProperty("--dk-personal-custom",s.color);n.style.setProperty("--dk-personal-custom-ink",api.ink(s.color));n.dataset.dkPersonalColour="custom";}
+  else{n.style.removeProperty("--dk-personal-custom");n.style.removeProperty("--dk-personal-custom-ink");delete n.dataset.dkPersonalColour;}
  }
 }
 let state=api.defaults(),touch=null,suppressUntil=0,holdTimer=null;

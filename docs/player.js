@@ -612,7 +612,7 @@
       if(node.parentElement!==screen)screen.append(node);
       clearTimeout(statusTimer);
       node.classList.toggle("dk-notice-visible",Boolean(message));
-      if(message&&!persistent)statusTimer=setTimeout(()=>{
+      if(message)statusTimer=setTimeout(()=>{
         node.classList.remove("dk-notice-visible");
       },5000);
     }

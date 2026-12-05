@@ -1,3 +1,7 @@
+# DK Media Window 1.213.0 — P03 appearance tokens and notification housekeeping
+
+Add validated profile-local background colour and font presets, live apply and reset. Add opt-in four-second global Library/Player notifications, bounded 200-entry local history, refresh/export/clear in Diagnostic Centre. Existing scan history and server checks remain separate; no claim of complete secret redaction, review before sharing. Inline dialog/task feedback remains visible where needed. No Home layout, playback engine or local update changes. Source syntax and appearance validation checked; installed notification timing/export pending.
+
 # DK Media Window 1.212.0 — P02 Player action personalisation
 
 Extend the stable Player layout registry with validated individual labels and colour overrides, automatic contrast, original action/ARIA identity, appearance reset and profile-local persistence. Existing layout version migrates without rewriting order or lock. Right-click/long-press uses the existing customisation dialog; non-Metro restores original styling. Home/sidebar and other surfaces retain their original editors. Source model fixtures and JS syntax checks passed; installed acceptance pending. No local update.

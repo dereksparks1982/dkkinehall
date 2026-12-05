@@ -63,3 +63,17 @@ html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-densit
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrows:not([hidden]){opacity:1}
 html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) #dkCinemaSidebar.dk-sidebar-tiles-active button:not(.dk-sidebar-dragging) .dk-sidebar-live-arrow:not([aria-disabled="true"]){pointer-events:auto}
+
+/* P03: validated profile-local background/font; video stays black during playback. */
+@layer dk-metro-controls{
+ html.dk-standalone[data-dk-custom-background="yes"][data-dk-appearance] body:not(.dk-cinematic-menus-hidden){background:var(--dk-custom-background)!important}
+ html.dk-standalone[data-dk-custom-font="yes"][data-dk-appearance] body{font-family:var(--dk-custom-font)!important}
+ html.dk-standalone[data-dk-show-notices="no"] body #libraryStatus,
+ html.dk-standalone[data-dk-show-notices="no"] body #status,
+ html.dk-standalone body #libraryStatus.dk-notice-expired,
+ html.dk-standalone body #status.dk-notice-expired{display:none!important;visibility:hidden!important}
+}
+html.dk-standalone[data-dk-show-notices="no"] body #libraryStatus,
+html.dk-standalone[data-dk-show-notices="no"] body #status,
+html.dk-standalone body #libraryStatus.dk-notice-expired,
+html.dk-standalone body #status.dk-notice-expired{display:none!important;visibility:hidden!important}

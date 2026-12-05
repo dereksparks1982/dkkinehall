@@ -30,3 +30,5 @@ HTML/CSS editors, custom assets and full .dktheme sharing remain in the dedicate
 ## Rotation requirement (owner addition)
 
 Recognise portrait and landscape changes when Ubuntu rotates the display; adapt to actual viewport dimensions independently of physical screen orientation. Keep native playback, user layouts and current page unchanged. Portrait uses fewer media columns, wrapping guide details and viewport-bounded menus. Do not require root, force compositor rotation or override an OS rotation lock. Verify physical rotation on the Surface. Long-press starts with Player toolbar controls; remaining surfaces retain native context menus until their gesture acceptance is checked.
+
+Owner addition: global transient notifications must never remain permanently on screen. Default off; opt-in brief messages, local Diagnostic Centre history and export. Inline task/dialog status and detailed existing scan reports are distinct from transient notices.

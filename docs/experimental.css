@@ -200,3 +200,12 @@
 
 /* Proportional fit keeps saved grid coordinates and centers the complete workspace. */
 #dkExperimental.dk-metro .dk-metro-grid[data-fit="true"]{justify-content:safe center}
+
+/* Larger touch targets within existing tile bounds. A touchscreen laptop can
+   still report a fine primary pointer, so any-pointer is deliberate. */
+#dkExperimental.dk-metro .dk-metro-tile .dk-tile-arrow,#dkExperimental.dk-metro .dk-metro-tile[data-compact="true"] .dk-tile-arrow{box-sizing:border-box;width:min(44px,calc(50% - 4px));height:min(44px,90%);font-size:30px;touch-action:manipulation}
+@media(any-pointer:coarse){
+ #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrows{opacity:1}
+ #dkExperimental.dk-metro .dk-metro-tile:not(.dk-metro-dragging) .dk-tile-arrow:not([aria-disabled="true"]){pointer-events:auto}
+ #dkExperimental.dk-metro .dk-metro-tile .dk-tile-favorite:not([hidden]){width:min(44px,48%);height:min(44px,38%);font-size:28px;touch-action:manipulation}
+}

@@ -63,24 +63,49 @@ function catalogueSeries(series){ensureCatalogueIndex();return seriesIndex.get(s
 function catalogueItem(id){ensureCatalogueIndex();const i=rowById.get(id);return i===undefined?null:all[i];}
 function updateCatalogueRow(row){ensureCatalogueIndex();const i=rowById.get(row.id);if(i===undefined)return false;const old=all[i];if(old.kind!==row.kind||seriesIdentity(old)!==seriesIdentity(row)){all[i]=row;indexSource=null;}else Object.assign(old,row);facetRevision++;return true;}
 const uiYield=()=>new Promise(resolve=>setTimeout(resolve,0));
-async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&connectedLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;if(nativeBridge)await handoffDuplicateHistory();ensureCatalogueIndex();window.DKCollections?.rebuildLocal(rows);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;}
+async function loadCatalogue(){if(catalogueLoaded===catalogueRevision)return;if(catalogueLoad){await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();return;}const revision=catalogueRevision;catalogueLoad=(async()=>{const [nextFolders,raw]=await Promise.all([store.folders(),store.entries()]);const rows=[];for(let i=0;i<raw.length;i++){const row=raw[i];if((!nativeBridge||!store.excludedDiscovery?.(row))&&visibleLibraryItem(row))rows.push(row);if(i&&i%2048===0)await uiYield();}if(revision!==catalogueRevision)return;folders=nextFolders;all=nativeBridge?suppressExactDuplicates(rows):rows;if(nativeBridge)await handoffDuplicateHistory();ensureCatalogueIndex();window.DKCollections?.rebuildLocal(rows);if(nativeBridge)legacyProgressById=recoverLegacyProgress(all);await readSeriesMetadata();catalogueLoaded=revision;publishViewerCatalog();scheduleDuplicateVerification();})().finally(()=>{catalogueLoad=null;});await catalogueLoad;if(catalogueLoaded!==catalogueRevision)return loadCatalogue();}
 // Only filter the visible catalog. Preserve records, art and resume data.
-let sourceConnectivity=new Map();
+let sourceConnectivity=new Map(),sourceMounts=new Map(),sourceTopologySignature="",sourceRefreshSerial=0,availabilityRenderTimer=null;
 async function refreshSourceConnectivity(){
  if(!nativeBridge?.sourceStatuses)return false;
- const statuses=await nativeBridge.sourceStatuses();
+ const serial=++sourceRefreshSerial,statuses=await nativeBridge.sourceStatuses();
+ if(serial!==sourceRefreshSerial)return false;
  if(!Array.isArray(statuses))return false;
  const next=new Map(statuses.filter(s=>typeof s?.id==="string"&&typeof s.connected==="boolean").map(s=>[s.id,s.connected]));
- const changed=next.size!==sourceConnectivity.size||[...next].some(([id,value])=>sourceConnectivity.get(id)!==value);
- if(newlyConnectedSource(sourceConnectivity,next))requestAutomaticScan();
- sourceConnectivity=next;if(changed)invalidateCatalogue();return changed;
+ const mounts=new Map(statuses.filter(s=>typeof s?.id==="string").map(s=>[s.id,Array.isArray(s.mounts)?s.mounts:[]]));
+ const signature=JSON.stringify([...mounts]);
+ const topologyChanged=signature!==sourceTopologySignature;
+ const changed=topologyChanged||next.size!==sourceConnectivity.size||[...next].some(([id,value])=>sourceConnectivity.get(id)!==value);
+ const reconnected=newlyConnectedSource(sourceConnectivity,next)||topologyChanged&&[...next.values()].some(Boolean);
+ sourceConnectivity=next;sourceMounts=mounts;sourceTopologySignature=signature;
+ if(changed){
+  invalidateCatalogue();
+  // Remove cached rows immediately, even if an automatic scan noticed the
+  // disconnect first or a long catalogue refresh is already in progress.
+  all=all.filter(visibleLibraryItem);indexSource=null;metroPools=null;
+  if(discoverSelection?.local&&!connectedLibraryItem(discoverSelection.local)){clearFeature();if(homePage==="home")nextLocal();}
+  window.dispatchEvent(new Event("dk-library-availability-changed"));
+  clearTimeout(availabilityRenderTimer);availabilityRenderTimer=setTimeout(()=>{availabilityRenderTimer=null;void render().catch(()=>{});},0);
+ }
+ if(reconnected)requestAutomaticScan();
+ return changed;
 }
-function connectedLibraryItem(row){
- if(!nativeBridge||row.source!=="native")return true;
- const source=assignedSources.find(src=>src.id===row.sourceId||src.path===row.nativeRoot||
-  typeof row.nativePath==="string"&&(row.nativePath===src.path||row.nativePath.startsWith(src.path+"/")));
- return !source||sourceConnectivity.get(source.id)!==false;
+function mountedCatalogueRow(row,sources,connectivity,mounts){
+ if(row.source!=="native")return true;
+ const within=(root,target)=>typeof root==="string"&&typeof target==="string"&&(target===root||target.startsWith(root==="/"?"/":root+"/"));
+ // Match the actual file location rather than trusting an old source ID.
+ const source=sources.find(src=>within(src.path,row.nativePath));
+ if(!source||connectivity.get(source.id)!==true)return false;
+ const points=mounts.get(source.id)||[];
+ if(row.volumeIdentity&&points.length){
+  const actual=points.find(m=>within(m.point,row.nativePath));
+  if(!actual||actual.identity!==row.volumeIdentity)return false;
+ }
+ return true;
 }
+function connectedLibraryItem(row){return !nativeBridge||mountedCatalogueRow(row,assignedSources,sourceConnectivity,sourceMounts);}
+function visibleLibraryItem(row){return connectedLibraryItem(row)&&(!nativeBridge||row.source!=="native"||!row.missing&&!row.unavailable);}
+window.DKLibraryMediaAvailable=item=>!item?.selection?.local||visibleLibraryItem(item.selection.local);
 let scanning=false,controller=null,repaintTimer=null;
 let maintaining=false,refreshCancelled=false,maintenanceCatalogueDirty=false,metadataRepairActive=false;
 function flushMaintenanceCatalogue(){if(maintenanceCatalogueDirty){maintenanceCatalogueDirty=false;invalidateCatalogue();}}
@@ -2029,6 +2054,7 @@ async function recoverFile(row,manual=false){
  finally{recoveringFile=false;}
 }
 async function openVideo(row){
+  if(!connectedLibraryItem(row))return;
   if(row.source==="native"&&nativeBridge?.playbackAvailability){row=await recoverFile(row);if(!row)return;}
   if(row.missing||row.unavailable){
     status("File unavailable. Reconnect its drive and scan again.",
@@ -5049,8 +5075,8 @@ async function readMetroFace(id,exclude){
  }catch(_){return null;}
 }
 async function metroMedia(id,exclude=[],previous){
- if(!metroStartupSeen.has(id)){metroStartupSeen.add(id);const cached=await readMetroFace(id,exclude);if(cached)return cached;}
- const result=await resolveMetroMedia(id,exclude,previous);rememberMetroFace(id,result);return result;
+ if(!metroStartupSeen.has(id)){metroStartupSeen.add(id);const cached=await readMetroFace(id,exclude);if(cached&&window.DKLibraryMediaAvailable(cached))return cached;}
+ const result=await resolveMetroMedia(id,exclude,previous);if(!window.DKLibraryMediaAvailable(result))return null;rememberMetroFace(id,result);return result;
 }
 async function resolveMetroMedia(id,exclude=[],previous){
  if(id==="showPlayer"){try{const p=await nativeBridge?.metroNowPlaying?.();if(!p?.name)return null;let blob=null;const dataBlob=src=>{const m=/^data:(image\/(?:jpeg|png|webp|svg\+xml));base64,([A-Za-z0-9+/=]+)$/.exec(src||"");return m&&src.length<400000?new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]}):null;};blob=dataBlob(p.radio?p.art:p.frame)||dataBlob(p.art);const row=p.id&&catalogueItem(p.id);if(!blob&&row){for(const k of [backdropKey(row,row.kind==="tv"?"series":"item"),artId(row,row.kind==="tv"),row.id]){try{const a=await store.artwork(k);if(a?.blob){blob=a.blob;break;}}catch(_){}}}return {key:"player:"+p.key,selection:{name:p.name,radio:p.radio,player:true,local:row||null},blob};}catch(_){return null;}}
@@ -5977,14 +6003,14 @@ function connect(){
     if(nativeBridge?.sourceStatuses){
      let checking=false;
      const poll=async()=>{
-      if(checking||document.hidden)return;
+      if(checking)return;
       checking=true;
-      try{if(await refreshSourceConnectivity()){await render();void automaticLibraryTick();}}catch(_){}
+      try{if(await refreshSourceConnectivity())void automaticLibraryTick();}catch(_){}
       finally{checking=false;}
      };
      window.addEventListener("focus",()=>void poll());
      document.addEventListener("visibilitychange",()=>{if(!document.hidden)void poll();});
-     setInterval(()=>void poll(),6000);
+     setInterval(()=>void poll(),3000);
     }
     // Render saved posters immediately. A bounded, one-shot rescan is
     // attempted only after initialization; no daemon or persistent server.

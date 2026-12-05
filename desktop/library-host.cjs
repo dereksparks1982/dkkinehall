@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.195.0";
+const VERSION="1.196.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -98,20 +98,30 @@ function getLibrarySources(){
 function inSource(root,target){
  const rel=path.relative(root,target);return rel===""||(!path.isAbsolute(rel)&&rel!==".."&&!rel.startsWith(".."+path.sep));
 }
+// Mount topology uses the same identity format as library-indexer.cjs.
+// A surviving mount-point directory is not proof that its disk is present.
+function libraryMountTopology(text){
+ const decode=value=>value.replace(/\\([0-7]{3})/g,(_m,v)=>String.fromCharCode(parseInt(v,8)));
+ return String(text||"").trim().split("\n").map(line=>{
+  const fields=line.split(" "),separator=fields.indexOf("-");
+  if(separator<6||!fields[4]||!fields[2])return null;
+  return {point:decode(fields[4]),identity:[fields[2],decode(fields[3]||""),decode(fields[separator+2]||"")].join("|")};
+ }).filter(m=>m?.point.startsWith("/")).sort((a,b)=>b.point.length-a.point.length);
+}
+function currentLibraryMounts(){try{return libraryMountTopology(fs.readFileSync("/proc/self/mountinfo","utf8"));}catch(_){return [];}}
+function sourceMountRows(source,mounts){
+ return mounts.filter(m=>inSource(m.point,source.path)||inSource(source.path,m.point));
+}
 // Media source connection status is transient; it never alters the catalog.
-function sourceMounted(source){
+function sourceMounted(source,mounts){
+ if(!Array.isArray(mounts))mounts=currentLibraryMounts();
  const target=source?.path;
  if(typeof target!=="string"||!path.isAbsolute(target))return false;
  try{
   if(!fs.statSync(target).isDirectory())return false;
   const removable=["/media","/run/media","/mnt"];
   if(!removable.some(root=>inSource(root,target)))return true;
-  const mounts=fs.readFileSync("/proc/self/mountinfo","utf8");
-  for(const line of mounts.split("\n")){
-   const fields=line.split(" "),point=String(fields[4]||"").replace(/\\([0-7]{3})/g,(_m,v)=>String.fromCharCode(parseInt(v,8)));
-   if(point!=="/"&&removable.some(root=>inSource(root,point))&&inSource(point,target))return true;
-  }
-  return false;
+  return mounts.some(m=>m.point!=="/"&&removable.some(root=>inSource(root,m.point))&&inSource(m.point,target));
  }catch(_){return false;}
 }
 function saveLibrarySources(rows){
@@ -7431,7 +7441,8 @@ function install(originalWindow,originalPlayer){
   ipcMain.handle("dk-library:watch-media",(event,enabled)=>{if(!allowed(event))throw Error("Library watch request rejected");setLibraryWatch(enabled);return true;});
   ipcMain.handle("dk-library:source-statuses",event=>{
     if(!allowed(event))throw Error("Library drive status request rejected");
-    return getLibrarySources().map(source=>({id:source.id,connected:sourceMounted(source)}));
+    const mounts=currentLibraryMounts();
+    return getLibrarySources().map(source=>({id:source.id,connected:sourceMounted(source,mounts),mounts:sourceMountRows(source,mounts)}));
   });
   ipcMain.handle("dk-library:add-source",async(event,kind,language)=>{
     if(!allowed(event)||!["movie","tv"].includes(kind)||scanPromise)throw Error("Library source request rejected");

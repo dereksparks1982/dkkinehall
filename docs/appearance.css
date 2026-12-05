@@ -421,3 +421,20 @@ html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .control
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek:hover::-webkit-slider-thumb{background:#ffda54!important}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls #seek::-moz-range-track{background:#ffffff25}
 html.dk-standalone[data-dk-appearance="metro"] body:has(#media) .screen .controls button.dk-chapter-marker::after{background:#fff!important}
+
+/* Volume is a level indicator, independent of the seek bar and skin palette. */
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn:is(.is-muted,:not(.is-muted)){background-image:none!important;background-color:#161b24!important;border-color:var(--dk-volume-colour,#f5f7fb)!important;color:var(--dk-volume-colour,#f5f7fb)!important;box-shadow:none!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volumeValue{color:var(--dk-volume-colour,#f5f7fb)!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume{accent-color:var(--dk-volume-colour,#f5f7fb)!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--dk-volume-colour,#f5f7fb) 0%,var(--dk-volume-colour,#f5f7fb) var(--dk-volume-progress,0%),#ffffff25 var(--dk-volume-progress,0%),#ffffff25 100%)!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume::-webkit-slider-thumb,html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .volume #volume:hover::-webkit-slider-thumb{background:var(--dk-volume-colour,#f5f7fb)!important}
+html.dk-standalone[data-dk-appearance] .screen>#volumeOverlay{color:var(--dk-volume-colour,#f5f7fb)!important}
+
+/* Muted is distinct from high volume: white speaker, red X. */
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted .speaker-body{fill:#f5f7fb!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted .speaker-off{stroke:#ff4545!important;stroke-width:2.5}
+
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn:is(.is-muted,:not(.is-muted)):is(:hover,:focus-visible,:active){background-image:none!important;background-color:#161b24!important;border-color:var(--dk-volume-colour,#f5f7fb)!important;color:var(--dk-volume-colour,#f5f7fb)!important}
+/* Keep the muted speaker white and its X red regardless of hover. */
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted:is(:hover,:focus-visible,:active) .speaker-body{fill:#f5f7fb!important}
+html.dk-standalone[data-dk-appearance] body:has(#media) .screen .controls .extras .volume #mute.icon-btn.is-muted:is(:hover,:focus-visible,:active) .speaker-off{stroke:#ff4545!important}

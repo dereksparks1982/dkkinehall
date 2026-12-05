@@ -7,7 +7,7 @@
 "use strict";
 function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
                  onChaptersChanged=()=>{},onOffsetChanged=()=>{},
-                 onTracksChanged=()=>{},onBeforeAutoplay=()=>false,hardwareEnabled=()=>true}) {
+                 onTracksChanged=()=>{},onBeforeAutoplay=()=>false,hardwareEnabled=()=>true,resolveAudioIndex=async(_item,index)=>index}) {
   if(!bridge||typeof bridge.start!=="function"||!media)return null;
   let generation=0,active=null,chain=Promise.resolve();
   // Only the browser's real playing event proves the native output is
@@ -49,6 +49,9 @@ function attach({media,bridge,current,onStatus=()=>{},onClockChanged=()=>{},
           throw Error(capability?.reason||"Bundled decoder is unavailable");
         if(token!==generation||current()!==item)return false;
         onStatus("Preparing video with included codecs…");
+        audioIndex=await resolveAudioIndex(item,audioIndex);
+        if(token!==generation||current()!==item)return false;
+        item.codecAudioIndex=audioIndex;
         const result=await bridge.start(source,Math.max(0,Number(offset)||0),
           format,audioIndex,frameStep,item.deinterlaceMode||"off",item.smoothingMode||"off",Number.isInteger(item.dvdSubtitleIndex)?item.dvdSubtitleIndex:-1,hardwareEnabled()!==false&&!(item.kind==="network"&&item.networkSoftwareOnly),item.hdrMode||"off",item.restorationMode||"off",item.spatialOptions||null,item.audioAdvanceMs||0,item.styledSubtitleOptions||null,item.codecVideoIndex||0);
         if(token!==generation||current()!==item||!result?.url)return false;

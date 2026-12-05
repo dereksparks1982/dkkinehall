@@ -9,7 +9,7 @@
   "use strict";
   const normalizeLanguage = value => {
     const lang = String(value || "").toLowerCase().trim().replace(/_/g,"-").split("-")[0];
-    return {eng:"en",spa:"es",fre:"fr",fra:"fr",ger:"de",deu:"de",
+    return {english:"en",eng:"en",spa:"es",fre:"fr",fra:"fr",ger:"de",deu:"de",
       rus:"ru",ita:"it",por:"pt",jpn:"ja",kor:"ko",chi:"zh",zho:"zh",
       dut:"nl",nld:"nl",pol:"pl",ukr:"uk",und:""}[lang] || lang;
   };
@@ -63,6 +63,22 @@
       preference.index >= 0 && preference.index < tracks.length ?
       preference.index : -1;
   };
+  const auxiliary=t=>/commentary|audio description|descriptive audio|described video|director.s comments|narration/i.test([t.title,t.label,t.name,t.kind].filter(Boolean).join(" "));
+  const english=t=>normalizeLanguage(t.language)==="en"||(!normalizeLanguage(t.language)&&/\b(?:english|eng)\b/i.test([t.title,t.label,t.name].filter(Boolean).join(" ")));
+  function sourceIndex(tracks,saved,embedded=[]){
+    if(!tracks.length)return -1;
+    if(saved?.mode==="mkv"){const n=embedded.findIndex(t=>t.number===saved.number);if(n>=0&&n<tracks.length)return n;}
+    if(saved?.mode==="source"||saved&&!saved.mode){
+      const index=preferredIndex(tracks.map(t=>({id:t.id,label:t.title||t.label||t.name||"",language:t.language})),saved);
+      if(index>=0)return index;
+    }
+    const ordinary=tracks.map((t,i)=>({t,i})).filter(x=>english(x.t)&&!auxiliary(x.t));
+    if(ordinary.length)return (ordinary.find(x=>x.t.default||x.t.enabled)||ordinary[0]).i;
+    const existing=tracks.findIndex(t=>t.default||t.enabled);
+    return existing>=0?existing:0;
+  }
+  const sourcePreference=(track,index)=>({...preferenceFor({id:track.id,label:track.title||track.label||track.name||"",language:track.language},index),mode:"source"});
+  const volumeColour=(level,muted=false)=>muted||level>100?"#ff4545":level>50?"#ffd329":"#f5f7fb";
   const selectNative = (media, index) => {
     const tracks = nativeTracks(media);
     if (!tracks.length || !Number.isInteger(index) || index < 0 || index >= tracks.length)
@@ -79,5 +95,5 @@
     }
   };
   return {normalizeLanguage,nativeTracks,labelNative,labelEmbedded,
-    preferenceFor,preferredIndex,selectNative};
+    preferenceFor,preferredIndex,sourceIndex,sourcePreference,volumeColour,selectNative};
 });

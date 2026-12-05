@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.195.0  
+**Current version:** 1.196.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -96,3 +96,7 @@ DK Media Window is under active development. Codec coverage, hardware reception,
 Copyright © 2026 DK Softworks.
 
 DK Softworks' original software is free for personal and business use under the [DK Softworks Original Work License](LICENSE). Selling, paywalling or repackaging the covered software for distribution requires prior written permission. Third-party components retain their respective licenses; see [Third-Party Notices](THIRD_PARTY_NOTICES.md).
+
+### Library availability and touch controls
+
+Disconnected native volumes are excluded from the visible library, including Favourites, while cached metadata and profile history remain stored. Mount topology is checked every three seconds, with live tile faces and navigation history invalidated on availability changes. Reconnect at the original mount path to restore visibility; a changed device identity may require the existing incremental scan. Live tile arrow targets are enlarged up to 44 CSS pixels and remain visible on touch-capable devices. Local films prefer a main English soundtrack unless a saved manual selection takes precedence. The volume indicator, slider and speaker use white (0–50%), yellow (above 50–100%) and red (above 100%). Muted uses a white speaker with a red X.

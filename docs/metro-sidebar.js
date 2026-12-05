@@ -161,7 +161,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(b){const label=b.querySelector(".dk-cinema-nav-label")?.textContent||id;b.title=label;b.setAttribute("aria-label",label);}
  }
  function setFace(id,item){
-  const b=byId.get(id);if(!b||!item?.selection)return;clearFace(id);
+  const b=byId.get(id);if(!b||!item?.selection||window.DKLibraryMediaAvailable?.(item)===false)return;clearFace(id);
   const art=document.createElement("img"),caption=document.createElement("span");caption.className="dk-sidebar-live-caption";caption.textContent=item.selection.name||"";
   let url="";if(item.blob instanceof Blob){url=URL.createObjectURL(item.blob);art.className="dk-sidebar-live-art";art.alt="";art.draggable=false;art.src=url;b.prepend(art);}
   b.append(caption);b.classList.add("dk-sidebar-live-face");b.classList.toggle("dk-sidebar-live-radio",id==="libraryRadio"||item.selection.radio===true);
@@ -178,7 +178,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   const token=generation;pending.add(id);syncArrows(id);
   try{const item=await getMedia(id,[...faces.entries()].filter(([k])=>k!==id).map(([,v])=>v.item?.key).filter(Boolean),faces.get(id)?.item?.key);
    if(token!==generation||!liveActive()||tile(id)?.live===false||(!force&&id!=="showPlayer"&&faces.has(id)&&b.matches(":hover")))return;
-   if(!item?.selection){clearFace(id);return;}
+   if(!item?.selection||window.DKLibraryMediaAvailable?.(item)===false){clearFace(id);return;}
    if(id!=="showPlayer"){let h=histories.get(id)||{items:[],index:-1};if(h.items[h.index]?.key!==item.key){h.items=h.items.slice(0,h.index+1);h.items.push(item);if(h.items.length>5)h.items.shift();h.index=h.items.length-1;}else h.items[h.index]=item;histories.set(id,h);}
    setFace(id,item);
   }catch(_){}finally{pending.delete(id);due.set(id,Date.now()+(!faces.has(id)||faces.get(id)?.item?.cached?1500:delay(id)));syncArrows(id);}
@@ -223,7 +223,8 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
   if(pending.size>=2)return;
   for(const id of liveIDs){if(id==="libraryLiveTV"||!byId.has(id)||tile(id)?.live===false)continue;if(!due.has(id))due.set(id,now);if(now>=due.get(id)&&!(id!=="showPlayer"&&byId.get(id)?.matches(":hover"))){void refreshFace(id);break;}}
  }
- const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);window.removeEventListener("dk-favorites-changed",refreshFavorites);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
+ const refreshAvailability=()=>{for(const [id,h] of histories){const current=h.items[h.index];h.items=h.items.filter(item=>window.DKLibraryMediaAvailable?.(item)!==false);h.index=h.items.indexOf(current);if(h.index<0)h.index=h.items.length-1;syncArrows(id);}for(const [id,face] of faces)if(window.DKLibraryMediaAvailable?.(face.item)===false){clearFace(id);due.set(id,Date.now());}};window.addEventListener("dk-library-availability-changed",refreshAvailability);
+ const liveTimer=setInterval(liveTick,500);document.addEventListener("visibilitychange",liveTick);new MutationObserver(liveTick).observe(shell,{attributes:true,attributeFilter:["class"]});window.addEventListener("pagehide",()=>{generation++;clearInterval(liveTimer);window.removeEventListener("dk-favorites-changed",refreshFavorites);window.removeEventListener("dk-library-availability-changed",refreshAvailability);stopPreview();for(const id of faces.keys())clearFace(id);},{once:true});
  save();new ResizeObserver(draw).observe(wrap);new MutationObserver(draw).observe(shell,{attributes:true,attributeFilter:["class"]});new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-dk-appearance"]});window.addEventListener("resize",draw);draw();
 }
 return {attach,defaults,normalize,normalizeProfiles,cleanName};

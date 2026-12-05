@@ -685,6 +685,11 @@
     onTracksChanged:()=>updateSubtitleStatus(),
     onBeforeAutoplay:item=>isStream(item)&&primeStream(item,"startup"),
     hardwareEnabled:()=>playbackSettings.hardware,
+    resolveAudioIndex:async(item,index)=>{
+      if(item.kind!=="file"||item.file?.dvdToken||item.sourceAudioResolved||!audioApi)return index;
+      const epoch=item.playbackEpoch;
+      try{const info=await localCodecBridge.probe(item.file);if(current()!==item||state.stopped||item.playbackEpoch!==epoch)return index;const tracks=info.audioTracks||[];item.sourceAudioResolved=true;return Math.max(0,audioApi.sourceIndex(tracks,state.audioPreferences[item.key],item.embeddedAudio));}catch(_){return index;}
+    },
     onOffsetChanged:(item,at)=>{
       const native=state.nativeSubtitle;
       if(native?.item===item)installSubtitleVTT(
@@ -2198,7 +2203,7 @@
     item.compatAttempted = false;
     item.codecAttempted = false;
     item.dvdSubtitleIndex=-1;item.styledSubtitleOptions=null;item.externalStyledFile=null;
-    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.codecAudioIndex=0;item.codecVideoIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
+    item.sourceVideoExpected=false;item.sourceAudioExpected=false;item.audioWatch=null;item.nativeSubtitleTracks=[];item.sourceAudioResolved=false;item.codecAudioIndex=0;item.codecVideoIndex=0;item.audioAdvanceMs=codecPlayback&&!item.file?.dvdToken?Math.max(0,-audioDelayFor(item)):0;
     item.localStallRecovery=false;item.localStallPending=false;item.localStallEvents=[];item.localStallTimer=0;
     item.networkStarting=false;item.networkRetries=0;item.networkResume=0;item.networkLastPosition=0;item.networkKnownDuration=0;item.networkError="";item.networkSoftwareOnly=false;resetStreamClock(item.kind==="network"?item:null);
     item.nativeAlternateAttempted = false;
@@ -2303,8 +2308,8 @@
         mergeChapters(item,info.chapters);
         const preferred=state.audioPreferences[item.key];
         const tracks=info.audioTracks||[];
-        const explicit=preferred?.mode==="mkv"?(item.embeddedAudio||[]).findIndex(t=>t.number===preferred.number):-1;
-        const ordinal=explicit>=0?explicit:Math.max(0,tracks.findIndex(t=>t.default));
+        const ordinal=Math.max(0,audioApi?.sourceIndex(tracks,preferred,item.embeddedAudio)||0);
+        item.sourceAudioResolved=true;
         const track=tracks[ordinal]||{codec:info.audioCodec||""};
         item.codecAudioIndex=ordinal;
         item.sourceAudioExpected=info.hasAudio===true;
@@ -2324,7 +2329,7 @@
           if(!stillCurrent())return;
           status("Included video decoder unavailable.");
         }
-        if(item.sourceAudioExpected&&needsNativeAudio(track)){
+        if(item.sourceAudioExpected&&(needsNativeAudio(track)||ordinal!==Math.max(0,tracks.findIndex(t=>t.default)))){
           item.codecAudioIndex=Math.max(0,ordinal);
           if(await tryNativeCodec(item))return;
           if(!stillCurrent())return;
@@ -6413,6 +6418,9 @@
     updateVoiceoverGain();
     volumeSlider.value=String(volumePercent);volumeSlider.style.setProperty("--dk-volume-progress",Math.max(0,Math.min(100,100*volumePercent/Number(volumeSlider.max||200)))+"%");
     byId("volumeValue").textContent=(userMuted?0:volumePercent)+"%";
+    const colour=window.DKAudioTracks?.volumeColour(volumePercent,userMuted)||(userMuted||volumePercent>100?"#ff4545":volumePercent>50?"#ffd329":"#f5f7fb");
+    volumeSlider.closest(".volume")?.style.setProperty("--dk-volume-colour",colour);
+    byId("volumeOverlay")?.style.setProperty("--dk-volume-colour",colour);
     updateButtons();
   };
   // Read tagged loudness once per local video, without delaying playback.
@@ -7225,7 +7233,9 @@
     if (!item || !item.file) return;
     if (codecPlayback?.isActive(item)) {
       const ordinal=(item.embeddedAudio || []).findIndex(t=>t.number===track.number);
-      if (ordinal<0 || item.codecAudioIndex===ordinal) return;
+      if (ordinal<0) return;
+      if(remember){item.sourceAudioResolved=true;state.audioPreferences[item.key]={mode:"mkv",number:track.number};write(store.audioPreferences,state.audioPreferences);}
+      if(item.codecAudioIndex===ordinal)return;
       item.codecAudioIndex=ordinal;
       if (remember) {
         state.audioPreferences[item.key]={mode:"mkv",number:track.number};
@@ -7237,7 +7247,7 @@
       return;
     }
     if (!mkvAudio || !mkvAudio.canAttempt(track)) return;
-    if (mkvAudio.selectedNumber() === track.number && current() === item) return;
+    if (mkvAudio.selectedNumber() === track.number && current() === item) {if(remember){state.audioPreferences[item.key]={mode:"mkv",number:track.number};write(store.audioPreferences,state.audioPreferences);}return;}
     status("Opening embedded MKV audio…");
     try {
       mkvAudio.setOffset?.(audioDelayFor(item)/1000);
@@ -7271,8 +7281,8 @@
     if (!item || !audioApi) return;
     state.audioPreferences[item.key] = audioApi.preferenceFor(track,index);
     const keys = Object.keys(state.audioPreferences);
-    if (keys.length > 120)
-      keys.slice(0,keys.length-120).forEach(key => delete state.audioPreferences[key]);
+    if (keys.length > 10000)
+      keys.slice(0,keys.length-10000).forEach(key => delete state.audioPreferences[key]);
     write(store.audioPreferences,state.audioPreferences);
   };
   const selectAudioTrack = (index, remember = true) => {
@@ -7296,14 +7306,14 @@
     const item = current(), tracks = audioTracks();
     if (!item || state.stopped || codecPlayback?.isActive(item)) return;
     const saved = state.audioPreferences[item.key];
-    if (!saved) return;
-    if (saved.mode === "mkv") {
+    if (!saved&&item.kind!=="file") return;
+    if (saved?.mode === "mkv") {
       const track = (item.embeddedAudio || []).find(t => t.number === saved.number);
       if (track && mkvAudio) void chooseEmbeddedAudio(item,track,false);
       return;
     }
     if (!audioApi || !tracks.length) return;
-    const target = audioApi.preferredIndex(tracks,saved);
+    const target = item.kind==="file"?audioApi.sourceIndex(tracks,saved,item.embeddedAudio):audioApi.preferredIndex(tracks,saved);
     if (target >= 0 && !tracks[target].enabled)
       selectAudioTrack(target,false);
   };
@@ -8198,11 +8208,9 @@
             (track.codec?" · "+track.codec:""),
           ()=>{
             item.codecAudioIndex=index;
-            const info=(item.embeddedAudio||[])[index];
-            if(info){
-              state.audioPreferences[item.key]={mode:"mkv",number:info.number};
-              write(store.audioPreferences,state.audioPreferences);
-            }
+            item.sourceAudioResolved=true;
+            state.audioPreferences[item.key]=audioApi.sourcePreference(track,index);
+            write(store.audioPreferences,state.audioPreferences);
             void codecPlayback.start(item,playbackSeconds(),!media.paused,
               ["mp4","webm"].includes(item.requestedFormat)?
           item.requestedFormat:"auto",index);

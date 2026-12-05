@@ -1,3 +1,7 @@
+# DK Media Window 1.226.0 — Collection and series transport
+
+1.226.0: Previous/Next player transport and context-menu actions navigate the recognized movie collection or TV series, independently of the queue. Automatic franchise membership is preferred over unrelated manual collections, with provider collection name preferred when available; custom collection ordering is respected. Duplicate movie editions collapse to the preferred available copy; unavailable/hidden files are excluded. TV episodes follow season/episode order. Boundaries disable transport buttons, and unrelated standalone files retain queue controls. Source syntax and movie/TV sequence fixtures passed; installed playback acceptance pending.
+
 # DK Media Window 1.225.0 — Hover-only live tile arrows
 
 1.225.0: Remove all four tablet/large control-density rules forcing Home and sidebar navigation arrows visible, plus the sidebar any-pointer override. Both surfaces hide arrows and disable hit-testing by default; only the explicitly hovered or touch-revealed tile shows them. Actual pointer hit-testing clears stale hover states even during pointer capture; outside tap, Escape and blur dismiss controls. Keyboard arrow navigation remains available. Arrow appearance, size, layout and captions unchanged. Installed visual acceptance pending.

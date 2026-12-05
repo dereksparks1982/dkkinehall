@@ -1347,6 +1347,57 @@
     for(const id of ["previous","rewind10","forward10","stop","next"])setTransportGlyph(id,id);
     setTransportGlyph("playPause","pause");
   }
+  // A single franchise, not a union of unrelated custom collections.
+  function collectionNeighbours(rows,finished,groups,identity,preferred){
+    const eligible=r=>r&&!r.missing&&!r.unavailable&&!r.userHidden&&!r.resetArchived&&!r.scopeExcluded&&!/(?:^|[ ._-])sample(?:[ ._-]|$)/i.test(r.filename||"");
+    if(!finished||!eligible(finished))return null;
+    const norm=v=>String(v||"").normalize("NFKC").trim().toLocaleLowerCase();
+    const available=rows.filter(eligible),movieKey=r=>identity(r)||r.id;
+    let ordered=[],label="";
+    if(finished.kind==="tv"){
+      const valid=r=>r.kind==="tv"&&norm(r.series||r.title)===norm(finished.series||finished.title)&&Number.isInteger(Number(r.season))&&Number(r.season)>0&&Number.isInteger(Number(r.episode))&&Number(r.episode)>0;
+      if(!valid(finished))return null;
+      const slots=new Map();for(const r of available.filter(valid)){const key=Number(r.season)+":"+Number(r.episode);if(!slots.has(key)||r.id===finished.id)slots.set(key,r);}
+      ordered=[...slots.values()].sort((a,b)=>Number(a.season)-Number(b.season)||Number(a.episode)-Number(b.episode));
+      label=finished.series||finished.title;
+    }else if(finished.kind==="movie"){
+      const key=movieKey(finished),copies=available.filter(r=>r.kind==="movie"&&movieKey(r)===key),ids=new Set(copies.map(r=>r.id));
+      const candidates=(groups||[]).filter(g=>!g.smart&&!/^(favorites|favourites)$/i.test(g.name||"")&&g.members?.some(id=>ids.has(id)));
+      const explicit=norm(finished.movieDetails?.collectionName);
+      candidates.sort((a,b)=>Number(norm(b.name)===explicit&&!!explicit)-Number(norm(a.name)===explicit&&!!explicit)||Number(!!b.automatic)-Number(!!a.automatic)||String(a.name).localeCompare(String(b.name)));
+      const group=candidates[0];if(!group)return null;label=group.name;
+      const members=new Set(group.members),keys=new Set(available.filter(r=>r.kind==="movie"&&members.has(r.id)).map(movieKey));keys.add(key);
+      const slots=new Map();for(const r of available){if(r.kind!=="movie"||!keys.has(movieKey(r)))continue;const k=movieKey(r);if(!slots.has(k))slots.set(k,[]);slots.get(k).push(r);}
+      ordered=[...slots.values()].map(c=>c.find(r=>r.id===finished.id)||preferred(c)[0]||c[0]);
+      const release=(a,b)=>(Number(a.year)||9999)-(Number(b.year)||9999)||String(a.movieDetails?.releaseDate||"").localeCompare(String(b.movieDetails?.releaseDate||""))||String(a.title||"").localeCompare(String(b.title||""));
+      ordered.sort(group.order==="title"?(a,b)=>String(a.title||"").localeCompare(String(b.title||"")):group.order==="newest"?(a,b)=>(Number(b.year)||0)-(Number(a.year)||0)||release(a,b):release);
+    }else return null;
+    const at=ordered.findIndex(r=>r.id===finished.id);
+    if(at<0)return null;
+    return {label,previous:ordered[at-1]||null,next:ordered[at+1]||null};
+  }
+  let collectionNavigation=null,collectionNavigationEpoch=0,collectionNavigationBusy=false;
+  function refreshCollectionNavigation(item){
+    const epoch=++collectionNavigationEpoch;collectionNavigation=null;
+    if(!item||item.kind!=="file"||item.audio||!window.DKLibraryBridge?.internalPages||!window.DKLibraryStore||!(item.libraryId||item.file?.nativeId))return;
+    void (async()=>{
+      try{
+        const rows=await window.DKLibraryStore.entries();
+        if(epoch!==collectionNavigationEpoch||current()!==item)return;
+        const finished=rows.find(r=>r.id===(item.libraryId||item.file?.nativeId));if(!finished)return;
+        const api=window.DKCollections;api?.reload?.();api?.rebuildLocal(rows);
+        const neighbours=collectionNeighbours(rows,finished,api?.groups()||[],r=>api?.movieIdentity(r)||r.id,c=>api?.choosePreferredVersion(c)||c);
+        if(epoch!==collectionNavigationEpoch||current()!==item)return;
+        if(neighbours)collectionNavigation={item,...neighbours};updateButtons();
+      }catch(_){}
+    })();
+  }
+  function collectionStep(direction){
+    const nav=collectionNavigation;if(nav?.item!==current()||!nav)return false;
+    const row=direction<0?nav.previous:nav.next;if(!row||collectionNavigationBusy)return true;
+    collectionNavigationBusy=true;updateButtons();cancelNextCountdown();episodeFlow?.reset();
+    void openFromLibrary(row.id).finally(()=>{collectionNavigationBusy=false;updateButtons();});return true;
+  }
   const updateButtons = () => {
     const item = current();
     const isPlaying = !!item && (!media.paused&&!media.ended||item.kind==="network"&&item.autoplayRequested&&item.streamBuffering&&!state.stopped);
@@ -1364,6 +1415,13 @@
     byId("next").disabled = !antennaNavigation&&(state.current < 0 ||
       (state.current >= state.queue.length - 1 &&
        !(playbackOrder.loop === "all" && state.queue.length > 1)));
+    const nav=collectionNavigation?.item===item?collectionNavigation:null;
+    // For a known franchise or series, these two buttons navigate that sequence.
+    // The explicit Up Next queue remains independently selectable.
+    for(const [id,row] of [["previous",nav?.previous],["next",nav?.next]]){
+      const b=byId(id);if(nav&&!antennaNavigation)b.disabled=!row||collectionNavigationBusy;
+      const title=id==="previous"?"Previous":"Next";b.title=row?title+": "+(row.title||row.filename):title;b.setAttribute("aria-label",b.title);
+    }
     byId("clearQueue").disabled = state.current >= 0 ? state.current >= state.queue.length - 1 : state.queue.length === 0;
     byId("addSubtitles").disabled = !item;
     const muted = userMuted || volumePercent === 0;
@@ -2186,7 +2244,7 @@
     media.pause();
     if(seamlessHandoff?.next===state.queue[index])media.muted=true;
     state.current = index;
-    const item = current();refreshLiveControls();
+    const item = current();refreshLiveControls();refreshCollectionNavigation(item);
     refreshPictureProfile?.();
     // Restore this file’s remembered subtitle offset immediately, including
     // for non-MKV files before any subtitle track is loaded.
@@ -5744,6 +5802,7 @@
   };
   byId("previous").addEventListener("click", () => {
     if(surfAntenna(-1))return;
+    if(collectionStep(-1))return;
     if (state.current<0) return;
     const previous = state.current===0 && playbackOrder.loop==="all"
       ? state.queue.length-1 : state.current-1;
@@ -5751,6 +5810,7 @@
   });
   byId("next").addEventListener("click", () => {
     if(surfAntenna(1))return;
+    if(collectionStep(1))return;
     if (state.current<0) return;
     const next = state.current===state.queue.length-1 && playbackOrder.loop==="all"
       ? 0 : state.current+1;
@@ -8206,8 +8266,8 @@
     if(isLiveRadio(current())&&current()?.radioWiki)addMenuItem("Station Wiki",openStationWiki);
     addMenuItem(isLiveRadio(current())?(state.stopped?"Power On":"Power Off"):media.paused ? "▶  Play" : "⏸  Pause", togglePlayback);
     addMenuItem("⏹  Stop", () => byId("stop").click());
-    addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled:current()?.networkTransport!=="atsc"&&state.current <= 0});
-    addMenuItem("⏭  Next", () => byId("next").click(), {disabled:current()?.networkTransport!=="atsc"&&state.current >= state.queue.length - 1});
+    addMenuItem("⏮  Previous", () => byId("previous").click(), {disabled:byId("previous").disabled});
+    addMenuItem("⏭  Next", () => byId("next").click(), {disabled:byId("next").disabled});
     addMenuItem("↶  Back 10 seconds", () => skipTen(-10),
       {disabled: !current() || !Number.isFinite(media.duration) || state.stopped});
     addMenuItem("↷  Forward 10 seconds", () => skipTen(10),

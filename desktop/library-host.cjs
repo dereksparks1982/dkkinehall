@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.238.0";
+const VERSION="1.239.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -1666,23 +1666,36 @@ function normalizeWorldRadio(raw){
  }
  return rows;
 }
-let worldRadioRows=null,worldRadioAt=0,worldRadioPending=null,worldRadioMap=new Map();
+// Radio Browser mirrors are discovered through its DNS pool; never accept arbitrary renderer URLs.
+async function worldRadioScan(fetchResource,normalize,endpoint=worldRadioEndpoint){
+ const candidates=[endpoint.replace("de1.api.radio-browser.info","all.api.radio-browser.info"),endpoint];
+ let lastError;
+ for(const url of [...new Set(candidates)]){
+  try{
+   const data=await fetchResource(url,"catalog");
+   const rows=normalize(JSON.parse(data.text));
+   if(!rows.length)throw Error("Radio Browser returned no stations");
+   return rows;
+  }catch(error){lastError=error;}
+ }
+ throw lastError||Error("Radio directory unavailable");
+}
+let worldRadioRows=null,worldRadioAt=0,worldRadioPending=null,worldRadioMap=new Map(),worldRadioStale=false;
 async function worldRadioDirectory(force=false){
  if(!force&&worldRadioRows&&Date.now()-worldRadioAt<12*3600000)return worldRadioRows;
  if(worldRadioPending)return worldRadioPending;
  worldRadioPending=(async()=>{
   const cached=tvRead("world-radio-v1.json",null);
   const usable=cached&&Array.isArray(cached.rows)&&cached.rows.length>0&&cached.rows.length<=20000&&Number.isFinite(cached.at);
-  const install=(rows,at)=>{worldRadioRows=rows;worldRadioAt=at;worldRadioMap=new Map(rows.map(r=>[r.id,r]));return rows;};
+  const install=(rows,at,stale=false)=>{worldRadioRows=rows;worldRadioAt=at;worldRadioStale=stale;worldRadioMap=new Map(rows.map(r=>[r.id,r]));return rows;};
   if(!force&&usable&&Date.now()-cached.at<12*3600000)return install(cached.rows,cached.at);
   try{
-   const data=await liveResource(worldRadioEndpoint,"catalog");
-   const rows=normalizeWorldRadio(JSON.parse(data.text));if(!rows.length)throw Error("Radio Browser returned no stations");
+   const rows=await worldRadioScan(liveResource,normalizeWorldRadio);
    while(rows.length&&Buffer.byteLength(JSON.stringify(rows))>11*1024*1024)rows.splice(Math.max(0,rows.length-500),500);
    if(!rows.length)throw Error("Radio directory exceeded cache limits");
    const at=Date.now();try{tvWrite("world-radio-v1.json",{at,rows});}catch(_){}
    return install(rows,at);
-  }catch(e){if(usable)return install(cached.rows,cached.at);if(worldRadioRows)return worldRadioRows;throw e;}
+  }catch(e){if(usable)return install(cached.rows,cached.at,true);if(worldRadioRows){worldRadioStale=true;return worldRadioRows;}throw e;}
  })().finally(()=>worldRadioPending=null);
  return worldRadioPending;
 }
@@ -6995,7 +7008,7 @@ function install(originalWindow,originalPlayer){
   });
   ipcMain.handle("dk-live-tv:resource",(event,url,kind,guideNames=[])=>{
     if(!allowed(event)||activePage!=="library")throw Error("TV resource request rejected");
-    if(kind==="playlist"&&(url===worldRadioEndpoint||url===worldRadioEndpoint+"&refresh=1"))return worldRadioDirectory(url.endsWith("&refresh=1")).then(rows=>({text:JSON.stringify(rows),url:worldRadioEndpoint}));
+    if(kind==="playlist"&&(url===worldRadioEndpoint||url===worldRadioEndpoint+"&refresh=1"))return worldRadioDirectory(url.endsWith("&refresh=1")).then(rows=>({text:JSON.stringify(rows),url:worldRadioEndpoint,stale:worldRadioStale,scannedAt:worldRadioAt}));
     if(kind==="catalog")throw Error("Use channel catalog lookup");return liveResource(url,kind,kind==="guide"&&Array.isArray(guideNames)?guideNames:[]);
   });
   ipcMain.handle("dk-live-tv:record-atsc",(event,action,token,title="")=>{

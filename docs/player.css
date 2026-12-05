@@ -2361,3 +2361,8 @@ html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button
 /* Reuse the decoded audio visualiser inside the radio face, not a separate audio source. */
 .dk-radio-viz-slot[hidden]{display:none!important}
 .dk-radio-viz-slot>.dk-viz-panel{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;transform:none!important;pointer-events:auto}
+
+/* Queue cards are always pure white, independent of theme or playback state. */
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play,
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play:is(:hover,:focus,:focus-visible,:active){background:#fff!important;background-image:none!important;color:#17243b!important;border-color:#647fa9!important;}
+html.dk-standalone body .queue li:not(.queue-empty)>.item-play :is(.queue-item-labels,.item-title,.item-meta,.item-episode-name){color:#17243b!important;}

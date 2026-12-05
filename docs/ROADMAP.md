@@ -1,3 +1,7 @@
+# DK Media Window 1.239.0 — Radio catalogue resilience and white queue cards
+
+World Radio catalogue scan: use the Radio Browser DNS pool and fixed de1 fallback, keep the last usable catalogue if the scan fails, and display cached status, directory entry count and last successful scan time. The Scan World Radio action refreshes catalogue entries, not individual stream reachability. Pure white Player queue cards in all interaction states with dark readable labels; retain current-item highlighting and artwork. No Home layout changes. Independent directory sources, per-stream scanning and installed playback/visual acceptance remain pending.
+
 # DK Media Window 1.238.0 — Radio navigation, visualiser and filters
 
 Radio TV: tune in-place from station cards, lists and recent stations, keep existing mini bar and only open Full Player on explicit request. Restore the decoded-audio visualiser inside the radio face; circular mode falls back to spectrum for radio, not music. Add dedicated Radio Guide return control and route tuned station back to radio browser without stopping playback. Fix internet-radio programme rendering. Add World Radio country, region, genre, language and decade-tag filters. Existing Home layout unchanged. Installed audio, visualiser, directory and navigation acceptance pending.

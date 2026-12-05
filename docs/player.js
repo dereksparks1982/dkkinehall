@@ -255,7 +255,10 @@
     }
     const remaining=Number(media.duration)-Number(media.currentTime);
     if(!Number.isFinite(remaining)||remaining<0||remaining>20){if(seamlessWarm){disposeSeamlessAudio(seamlessWarm);seamlessWarm=null;}return;}
-    if(seamlessWarm?.from===from&&seamlessWarm?.next===next&&seamlessWarm.source===next.src)return;
+    if(seamlessWarm?.from===from&&seamlessWarm?.next===next&&seamlessWarm.source===next.src){
+      // A failed warm decoder must not be repeatedly reopened on every timeupdate.
+      return;
+    }
     if(seamlessWarm)disposeSeamlessAudio(seamlessWarm);
     const audio=new Audio();audio.preload="auto";audio.volume=seamlessGain();
     const entry={from,next,audio,source:next.src};
@@ -266,7 +269,7 @@
   const startSeamlessHandoff=(from,next)=>{
     const entry=seamlessWarm;
     if(!entry||entry.from!==from||entry.next!==next||entry.failed||entry.audio.readyState<3||
-       entry.source!==next.src||continuousAudioResume(next,state.resume)||
+       entry.source!==next.src||entry.audio.ended||entry.audio.seeking||continuousAudioResume(next,state.resume)||
        !seamlessAllowed(from,next)||media.playbackRate!==1||!playbackSettings.continuousAudio)return false;
     seamlessWarm=null;
     seamlessHandoff={next,audio:entry.audio,source:entry.source,synchronized:false,started:false};
@@ -291,7 +294,7 @@
     if(!handoff.synchronized){
       handoff.synchronized=true;
       const position=Number(handoff.audio.currentTime);
-      if(Number.isFinite(position)&&position>.08&&Math.abs(position-Number(media.currentTime))>.08){
+      if(Number.isFinite(position)&&Math.abs(position-Number(media.currentTime))>.08){
         try{media.currentTime=Math.min(position,Number.isFinite(media.duration)?Math.max(0,media.duration-.05):position);return;}
         catch(_){}
       }
@@ -301,7 +304,7 @@
     disposeSeamlessAudio(handoff);
     seamlessRestore();
   };
-  for(const event of ["playing","seeked","canplay"])media.addEventListener(event,()=>queueMicrotask(finishSeamlessHandoff));
+  for(const event of ["playing","seeked","canplay","timeupdate"])media.addEventListener(event,()=>{if(seamlessHandoff)queueMicrotask(finishSeamlessHandoff);});
   media.addEventListener("ratechange",()=>{if(media.playbackRate!==1)resetSeamlessAudio();});
   media.addEventListener("error",()=>{if(seamlessHandoff)resetSeamlessAudio();});
   media.addEventListener("pause",()=>{
@@ -10585,7 +10588,7 @@
         respond({ok:true,state:!item?"idle":state.stopped?"stopped":media.ended?"ended":media.paused?"paused":"playing",
           title:item?byId("nowTitle").textContent.slice(0,300):null,position:item?finite(playbackSeconds()):null,
           duration:item?finite(playbackDuration()):null,volume:volumePercent,muted:userMuted,
-          queueLength:state.queue.length,queueIndex:state.current});return;
+          queueLength:state.queue.length,queueIndex:state.current,rate:media.playbackRate});return;
       }
       if(!item){respond({ok:false,error:"no-media"});return;}
       if(command==="play"){if(media.paused||media.ended||state.stopped)playCurrent();}
@@ -10600,10 +10603,18 @@
       else if(command==="stop")stopCurrent(true);
       else if(command==="volume")setVolume(request.value);
       else if(command==="mute")byId("mute").click();
-      else if(command==="seek"){
-        const length=playbackDuration();
-        if(state.stopped||!Number.isFinite(length)||length<=0||request.value>=length){respond({ok:false,error:"not-seekable-or-out-of-range"});return;}
-        setPlaybackPosition(request.value);updateTime();
+      else if(command==="rate"){
+        const control=byId("rate");
+        if(control.disabled||!Array.from(control.options).some(o=>Number(o.value)===request.value)){respond({ok:false,error:"rate-unavailable"});return;}
+        control.value=String(request.value);control.dispatchEvent(new Event("change",{bubbles:true}));
+        if(Math.abs(media.playbackRate-request.value)>.001){respond({ok:false,error:"rate-unavailable"});return;}
+      }else if(["seek","seek-fraction","seek-relative","seek-relative-fraction"].includes(command)){
+        const length=playbackDuration(),at=playbackSeconds();
+        if(state.stopped||!Number.isFinite(length)||length<=0||item.liveChannel&&!item.tvReplay){respond({ok:false,error:"not-seekable-or-out-of-range"});return;}
+        let target=command==="seek"?request.value:command==="seek-fraction"?request.value*length:command==="seek-relative"?at+request.value:at+request.value*length;
+        if(command.startsWith("seek-relative"))target=Math.max(0,Math.min(Math.max(0,length-.001),target));
+        if(!Number.isFinite(target)||target<0||target>=length){respond({ok:false,error:"not-seekable-or-out-of-range"});return;}
+        resetSeamlessAudio();setPlaybackPosition(target);updateTime();
       }else if(command==="next"||command==="previous"){
         const button=byId(command);
         if(button.disabled){respond({ok:false,error:"queue-boundary"});return;}

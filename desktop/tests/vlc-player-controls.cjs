@@ -1,0 +1,12 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+const host=read("desktop/library-host.cjs"),player=read("docs/player.js"),lua=read("docs/kinehall-lua.py");
+const start=host.indexOf("function validateRemoteCommand("),end=host.indexOf("\nlet remoteControlServer",start);
+const validate=new Function(host.slice(start,end)+"\nreturn validateRemoteCommand")();
+for(const [command,value] of [["rate",0.25],["rate",3],["seek-fraction",0.5],["seek-relative",-30],["seek-relative-fraction",-0.5]])assert(validate({command,value}));
+for(const [command,value] of [["rate",4],["rate",1.33],["rate",NaN],["seek-fraction",1],["seek-fraction",-1],["seek-relative",Infinity],["seek-relative-fraction",1.1]])assert.equal(validate({command,value}),null);
+assert(player.includes("resetSeamlessAudio();setPlaybackPosition(target)"));
+assert(lua.includes("seek_by_time_relative(us)"));
+assert(player.includes("entry.audio.ended||entry.audio.seeking"));
+console.log("PASS VLC player command validation and continuous audio source checks");

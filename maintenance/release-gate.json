@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Native network DVB teletext bitmap compositor path added; actual broadcast, decoder and installed acceptance pending.",
+  "reason": "VLC Lua player time/rate subset and continuous audio handoff reliability. Installed Lua/audio, full optical menus and full parity remain pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.259.0",
+  "development_version": "1.260.0",
   "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.259.0";
+const VERSION="1.260.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -5389,6 +5389,10 @@ function validateRemoteCommand(value){
   if(Object.keys(value).length!==2||typeof value.value!=="number"||!Number.isFinite(value.value))return null;
   if(command==="volume"&&Number.isInteger(value.value)&&value.value>=0&&value.value<=200)return {command,value:value.value};
   if(command==="seek"&&value.value>=0&&value.value<=864000)return {command,value:value.value};
+  if(command==="rate"&&[.25,.5,.75,.9,1,1.1,1.25,1.5,1.75,2,2.5,3].includes(value.value))return {command,value:value.value};
+  if(command==="seek-fraction"&&value.value>=0&&value.value<1)return {command,value:value.value};
+  if(command==="seek-relative"&&Math.abs(value.value)<=864000)return {command,value:value.value};
+  if(command==="seek-relative-fraction"&&Math.abs(value.value)<=1)return {command,value:value.value};
   return null;
 }
 let remoteControlServer=null,remoteControlPath=null;
@@ -6063,7 +6067,7 @@ async function luaExtensionRPC(session,op,args){
   if(op==="status"){
     const report=await remoteDispatch({command:"status"});
     if(!report.ok)throw Error(report.error||"Player unavailable");
-    if(!["state","title","duration","position","volume","muted","queueLength","queueIndex"].includes(args[0]))throw Error("VLC status field not implemented");
+    if(!["state","title","duration","position","volume","muted","queueLength","queueIndex","rate"].includes(args[0]))throw Error("VLC status field not implemented");
     return report[args[0]]??null;
   }
   if(op==="command"){

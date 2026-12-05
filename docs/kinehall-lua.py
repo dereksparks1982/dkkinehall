@@ -59,12 +59,32 @@ function vlc.var.get(_, name)
   if name=='length' then return (status('duration') or 0)*1000000 end
   if name=='position' then local d=status('duration') or 0; return d>0 and (status('position') or 0)/d or 0 end
   if name=='state' then return status('state') end
+  if name=='rate' then return status('rate') or 1 end
   error('VLC variable not implemented: '..tostring(name))
 end
 function vlc.var.set(_, name, value)
   if name=='time' then return command('seek',value/1000000) end
-  if name=='position' then return command('seek',value*(status('duration') or 0)) end
+  if name=='position' then return command('seek-fraction',value) end
+  if name=='rate' then return command('rate',value) end
   error('VLC variable not implemented: '..tostring(name))
+end
+-- Modern VLC player subset, with the documented microsecond time units.
+vlc.player={}
+function vlc.player.is_playing() return status('state')=='playing' or status('state')=='paused' end
+function vlc.player.get_time() return (status('position') or 0)*1000000 end
+function vlc.player.get_position() local d=status('duration') or 0;return d>0 and math.max(0,math.min(1,(status('position') or 0)/d)) or 0 end
+function vlc.player.get_rate() return status('rate') or 1 end
+function vlc.player.set_rate(f) return command('rate',f) end
+local supported_rates={.25,.5,.75,.9,1,1.1,1.25,1.5,1.75,2,2.5,3}
+function vlc.player.increment_rate() local r=vlc.player.get_rate();for _,v in ipairs(supported_rates) do if v>r+.0001 then return vlc.player.set_rate(v) end end end
+function vlc.player.decrement_rate() local r=vlc.player.get_rate();for i=#supported_rates,1,-1 do if supported_rates[i]<r-.0001 then return vlc.player.set_rate(supported_rates[i]) end end end
+function vlc.player.seek_by_time_absolute(us) return command('seek',us/1000000) end
+function vlc.player.seek_by_time_relative(us) return command('seek-relative',us/1000000) end
+function vlc.player.seek_by_pos_absolute(f) return command('seek-fraction',f) end
+function vlc.player.seek_by_pos_relative(f) return command('seek-relative-fraction',f) end
+function vlc.player.item()
+  local name=status('title');if not name then return nil end
+  return {name=function() return name end,duration=function() return status('duration') or -1 end,metas=function() return {title=name} end}
 end
 function vlc.misc.mdate() return rpc('clock') end
 function vlc.misc.mwait(t) return rpc('wait',t) end

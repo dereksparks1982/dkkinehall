@@ -943,7 +943,7 @@
   const isStyledSubtitle=(item,track)=>!!item?.file&&!item.file.dvdToken&&item.kind==="file"&&/^(ass|ssa)$/i.test(String(track?.codec||""));
   const authoredOn=item=>dvdSubOn(item)&&(item.dvdSubtitleIndex===-2||isStyledSubtitle(item,item.nativeSubtitleTracks?.[item.dvdSubtitleIndex]));
   const isLiveTeletext=(item,track)=>item?.kind==="network"&&track?.codec==="dvb_teletext";
-  const isDVDSubtitle=(item,track)=>!!item&&(isLiveTeletext(item,track)||track?.codec==="dvb_subtitle"||!!item.file?.dvdToken&&track?.codec==="dvd_subtitle"||isStyledSubtitle(item,track));
+  const isDVDSubtitle=(item,track)=>!!item&&(isLiveTeletext(item,track)||/^(dvb_subtitle|hdmv_pgs_subtitle|dvd_subtitle|xsub)$/.test(track?.codec||"")||isStyledSubtitle(item,track));
   const nativeSubtitleAvailable=item=>!!item&&(codecPlayback?.isActive(item)||item.kind!=="network"&&item.file&&item.requestedFormat!=="original"&&!!item.nativeSubtitleTracks?.length);
   const broadcastTextAllowed=(item,track)=>track?.codec!=="dvb_teletext"||!!item?.file&&!item.file.dvdToken&&item.kind!=="network";
   const subtitleIsOn = () => dvdSubOn(current()) || !!state.activePgsTrack ||
@@ -4700,6 +4700,7 @@
     bdDrive.addEventListener("click",()=>void openBluray("blurayDrive"));
     bdChange.addEventListener("click",()=>{if(current()?.file?.bluray&&window.DKCodecBridge.changeBluray)void openBluray("change");});
     const bdNote=document.createElement("p");bdNote.className="helper";section.append(bdNote);
+    const bdCapabilities=document.createElement("p");bdCapabilities.className="helper";bdCapabilities.hidden=true;bdCapabilities.setAttribute("role","status");section.append(bdCapabilities);
     const translateBD=()=>{
       const say=(en,ru)=>window.DKLocale?.pair(en,ru)||(window.DKLocale?.get()==="ru"?ru:en);
       bdLabel.textContent=say("Blu-ray playlist (blank = automatic)","Список Блю-рей (пусто = автоматически)");
@@ -4786,6 +4787,10 @@
       bdAngle.value=file?.bluray?String(file.dvdAngle||1):"1";
       bdAvailable=file?.bluray&&Array.isArray(file.blurayPlaylists)?file.blurayPlaylists:[];bdDirectoryRows=[];bdSearch.value="";bdOrder.value="number";paintBDPlaylists();showBDInfo();
       const directoryRevision=++bdDirectoryRevision;
+      bdCapabilities.hidden=!file?.bluray;bdCapabilities.textContent="Checking native Blu-ray menu capabilities…";
+      if(file?.bluray){const token=file.dvdToken;const currentCheck=()=>directoryRevision===bdDirectoryRevision&&dvdDialog.open&&current()?.file?.dvdToken===token;const unavailable=()=>{if(currentCheck())bdCapabilities.textContent="Native menu capability information unavailable.";};
+        if(window.DKCodecBridge.blurayCapabilities)void window.DKCodecBridge.blurayCapabilities(token).then(r=>{if(!currentCheck())return;if(!r){unavailable();return;}bdCapabilities.textContent="libbluray "+r.version+" · HDMV titles: "+r.hdmv+" · BD-J titles: "+r.bdj+" · First play: "+(r.firstPlay?"available":"not reported")+" · Top menu: "+(r.topMenu?"available":"not reported")+(r.bdj?" · Java: "+(r.javaHandled?"runtime detected and usable":"runtime unavailable or unsupported"):"")+(r.noMenu?" · Disc menu support unavailable":"")+". Interactive menu playback is not yet implemented.";}).catch(unavailable);else queueMicrotask(unavailable);
+      }
       if(file?.bluray&&window.DKCodecBridge.blurayDirectory){const token=file.dvdToken;void window.DKCodecBridge.blurayDirectory(token).then(rows=>{if(directoryRevision!==bdDirectoryRevision||!dvdDialog.open||current()?.file?.dvdToken!==token||!Array.isArray(rows)||!rows.length)return;bdDirectoryRows=rows;paintBDPlaylists();showBDInfo();}).catch(()=>{});}
       knownTitles=Array.isArray(file?.dvdTitles)?file.dvdTitles:[];
       fillNumbers(titleNumber,knownTitles.length||99,file?.dvdTitle||1);

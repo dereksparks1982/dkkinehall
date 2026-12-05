@@ -7,7 +7,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.262.0  
+**Current version:** 1.263.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -356,3 +356,7 @@ Add native DVD VM reset/first-play and menu escape/resume commands; resume only 
 ### 1.262.0 · VLC Blu-ray angle and authored chapter reliability
 
 Correct one-based camera angle selection to FFmpeg's zero-based libbluray index (chapter input remains one-based). Read native authored chapter start times for Blu-ray images and drives using the libbluray title/chapter structure; bound directory timestamps to 16,000 entries and reject incomplete, nonzero-origin, out-of-range or unordered chapter tables without discarding the authoritative count. Existing grants and folder MPLS parser remain intact. Sources: https://ffmpeg.org/doxygen/trunk/bluray_8c_source.html and https://github.com/ShiftMediaProject/libbluray/blob/master/src/libbluray/bluray.h. JavaScript syntax and isolated angle/chapter model checks passed. Native Python ABI, real media and full authored interactive Blu-ray menus remain unverified or incomplete.
+
+### 1.263.0 · VLC native bitmap captions and Blu-ray menu diagnostics
+
+Expand the existing native bitmap compositor to Blu-ray PGS, DVD bitmap subtitles in regular files, and XSUB, including per-codec decoder availability checks. Preserve local browser-based MKV caption support and native playback fallback. Add read-only libbluray 1.1+ capability inspection for authorized Blu-ray folders, images and drives: HDMV/BD-J title counts, first-play/top-menu availability and Java runtime status. Bound the subprocess, reject unexpected ABI versions and invalid results, and ignore stale dialog responses. This does not execute BD-J applications or implement an interactive menu renderer. Source: https://videolan.videolan.me/libbluray/bluray_8h_source.html. System FFmpeg decoder inventory and JavaScript syntax/model tests checked; actual subtitle composition, bundled libbluray ABI and physical media remain unverified.

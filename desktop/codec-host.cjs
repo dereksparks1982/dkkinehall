@@ -1310,6 +1310,29 @@ async function adjacentFrame(localPath,position,direction){
     return null;
   }finally{frameProbeBusy=false;}
 }
+function nativeBitmapDecoder(codec,network=false){
+ const codecs={dvb_subtitle:"dvbsub",hdmv_pgs_subtitle:"pgssub",dvd_subtitle:"dvdsub",xsub:"xsub"};
+ return typeof codec==="string"&&Object.hasOwn(codecs,codec)?codecs[codec]:network&&codec==="dvb_teletext"?"libzvbi_teletextdec":null;
+}
+function normalizeBlurayCapabilities(r){
+ if(!r||typeof r.version!=="string"||!/^1\.\d+\.\d+$/.test(r.version)||!["firstPlay","topMenu","noMenu","javaDetected","javaHandled"].every(k=>typeof r[k]==="boolean")||!["hdmv","bdj","unsupported"].every(k=>Number.isInteger(r[k])&&r[k]>=0&&r[k]<=100000))return null;
+ return {version:r.version,firstPlay:r.firstPlay,topMenu:r.topMenu,noMenu:r.noMenu,javaDetected:r.javaDetected,javaHandled:r.javaHandled,hdmv:r.hdmv,bdj:r.bdj,unsupported:r.unsupported};
+}
+const blurayCapabilitiesPython="import ctypes as C, ctypes.util, json, os, sys\nfrom pathlib import Path\nP=C.c_void_p\nU=C.c_uint32\nB=C.c_uint8\nclass Disc(C.Structure):\n    _fields_=[(\"detected\",B),(\"name\",P),(\"volume\",P),(\"id\",B*20),\n      (\"no_menu\",B),(\"first_play\",B),(\"top_menu\",B),(\"titles\",U),\n      (\"title_table\",P),(\"first_title\",P),(\"top_title\",P),\n      (\"hdmv\",U),(\"bdj\",U),(\"unsupported\",U),(\"bdj_detected\",B),\n      (\"bdj_supported\",B),(\"jvm\",B),(\"bdj_handled\",B)]\ndef main():\n    names=[str(p) for p in sorted(Path(sys.argv[2]).glob(\"libbluray.so*\")) if p.is_file()]\n    names.append(ctypes.util.find_library(\"bluray\"))\n    lib=None\n    for name in names:\n        if not name: continue\n        try:\n            candidate=C.CDLL(name)\n            if all(hasattr(candidate,k) for k in (\"bd_open\",\"bd_close\",\"bd_get_version\",\"bd_get_disc_info\")):\n                lib=candidate\n                break\n        except OSError: pass\n    if lib is None: return None\n    def bind(n,r,*args):\n        f=getattr(lib,n);f.restype=r;f.argtypes=args;return f\n    version=bind(\"bd_get_version\",None,C.POINTER(C.c_int),C.POINTER(C.c_int),C.POINTER(C.c_int))\n    a,b,c=C.c_int(),C.c_int(),C.c_int()\n    version(C.byref(a),C.byref(b),C.byref(c))\n    # This public struct prefix matches the modern libbluray 1.x ABI.\n    if a.value!=1 or b.value<1: return None\n    op=bind(\"bd_open\",P,C.c_char_p,C.c_char_p)\n    close=bind(\"bd_close\",None,P)\n    get=bind(\"bd_get_disc_info\",C.POINTER(Disc),P)\n    disc=op(os.fsencode(sys.argv[1]),None)\n    if not disc: return None\n    try:\n        ptr=get(disc)\n        if not ptr: return None\n        d=ptr.contents\n        if d.detected!=1 or any(v>100000 for v in (d.titles,d.hdmv,d.bdj,d.unsupported)): return None\n        return {\"version\":f\"{a.value}.{b.value}.{c.value}\",\"firstPlay\":bool(d.first_play),\"topMenu\":bool(d.top_menu),\n                \"noMenu\":bool(d.no_menu),\"hdmv\":d.hdmv,\"bdj\":d.bdj,\"unsupported\":d.unsupported,\n                \"javaDetected\":bool(d.jvm),\"javaHandled\":bool(d.bdj_handled)}\n    finally: close(disc)\ntry: print(json.dumps(main(),separators=(\",\",\":\")))\nexcept Exception: print(\"null\")\n";
+let blurayCapabilitiesBusy=false;
+async function blurayCapabilities(id){
+ if(blurayCapabilitiesBusy)throw Error("Blu-ray capability check is busy");
+ const source=await resolvePlaybackSource({kind:"dvd",id});
+ if(!source.bluray||process.platform!=="linux")return null;
+ if(blurayCapabilitiesBusy)throw Error("Blu-ray capability check is busy");
+ blurayCapabilitiesBusy=true;
+ try{
+  verifyDVD(source);
+  const result=JSON.parse(await processOutput("/usr/bin/python3",["-I","-c",blurayCapabilitiesPython,source.path,path.join(app.getAppPath(),"lib")],15000,8192));
+  verifyDVD(source);return normalizeBlurayCapabilities(result);
+ }finally{blurayCapabilitiesBusy=false;}
+}
+
 function teletextPage(value="subtitle"){
  if(value==="subtitle"||value===undefined)return "subtitle";
  if(typeof value!=="string"||!/^[1-8][0-9]{2}$/.test(value))throw Error("Enter a teletext page from 100 to 899");
@@ -1624,16 +1647,11 @@ async function start(localPath,offset=0,format="auto",audioIndex=0,frameStep=fal
     styledSubtitle={source,ordinal:external?0:subtitleIndex,delay:Number.isFinite(d)?Math.max(-30,Math.min(30,d)):0,rate:Number.isFinite(r)&&r>=.5&&r<=2?r:1};
   }else if(subtitleIndex!==-1){
     const track=info.subtitleTracks[subtitleIndex];
-    if(!info.hasVideo||!Number.isInteger(subtitleIndex)||!track||!(track.codec==="dvb_subtitle"||dvd&&track.codec==="dvd_subtitle"||network&&track.codec==="dvb_teletext")||!Number.isInteger(track.streamIndex)||track.streamIndex<0)throw Error("Unsupported bitmap subtitle selection");
-    if(track.codec==="dvb_subtitle"){
-      const decoders=await processOutput(binary("ffmpeg"),["-hide_banner","-decoders"],8000);
-      if(!/\bdvbsub\b/.test(decoders))throw Error("Bundled DVB subtitle decoder unavailable");
-    }
-    if(track.codec==="dvb_teletext"){
-      const decoders=await processOutput(binary("ffmpeg"),["-hide_banner","-decoders"],8000);
-      if(!/\blibzvbi_teletextdec\b/.test(decoders))throw Error("Bundled teletext decoder unavailable");
-      liveTeletext={ordinal:subtitleIndex,page:teletextPage(styledOptions?.teletextPage)};
-    }
+    const decoder=nativeBitmapDecoder(track?.codec,network);
+    if(!info.hasVideo||!Number.isInteger(subtitleIndex)||!decoder||!Number.isInteger(track.streamIndex)||track.streamIndex<0)throw Error("Unsupported bitmap subtitle selection");
+    const decoders=await processOutput(binary("ffmpeg"),["-hide_banner","-decoders"],8000);
+    if(!decoders.split("\n").some(line=>line.trim().split(/\s+/)[1]===decoder))throw Error("Bundled "+decoder+" subtitle decoder unavailable");
+    if(track.codec==="dvb_teletext")liveTeletext={ordinal:subtitleIndex,page:teletextPage(styledOptions?.teletextPage)};
     bitmapSubtitle=track.streamIndex;
   }
   const chosen=Number(audioIndex);
@@ -2635,6 +2653,7 @@ function install(win,contents=win?.webContents) {
     if(!onlyWindow(event))throw Error("Rejected DVD request");
     return previewDVDMenu(windowRef,String(id),menu,language==="ru"?"ru":"en");
   });
+  ipcMain.handle("dk-codec:bluray-capabilities",async(event,id)=>{if(!onlyWindow(event))throw Error("Rejected Blu-ray request");return blurayCapabilities(String(id));});
   ipcMain.handle("dk-codec:bluray-directory",async(event,id)=>{if(!onlyWindow(event))throw Error("Rejected Blu-ray request");return blurayDirectory(String(id));});
   ipcMain.handle("dk-codec:bluray-change",async(event,id,playlist,chapter=1,angle=1)=>{
     if(!onlyWindow(event))throw Error("Rejected Blu-ray request");

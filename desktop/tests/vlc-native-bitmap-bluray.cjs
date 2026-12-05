@@ -1,0 +1,10 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const host=fs.readFileSync(path.join(__dirname,"../codec-host.cjs"),"utf8");
+const a=host.indexOf("function nativeBitmapDecoder("),b=host.indexOf("const blurayCapabilitiesPython=",a);
+const api=new Function(host.slice(a,b)+"return {nativeBitmapDecoder,normalizeBlurayCapabilities};")();
+for(const [codec,network,want] of [["hdmv_pgs_subtitle",false,"pgssub"],["dvd_subtitle",false,"dvdsub"],["xsub",false,"xsub"],["dvb_subtitle",true,"dvbsub"],["dvb_teletext",true,"libzvbi_teletextdec"],["dvb_teletext",false,null],["constructor",true,null],["ass",true,null]])assert.equal(api.nativeBitmapDecoder(codec,network),want);
+const row={"version":"1.3.4","firstPlay":true,"topMenu":true,"noMenu":false,"javaDetected":false,"javaHandled":false,"hdmv":5,"bdj":2,"unsupported":0};
+assert.deepEqual(api.normalizeBlurayCapabilities(row),row);
+for(const r of [{...row,hdmv:-1},{...row,version:"2.0.0"},{...row,topMenu:"yes"}])assert.equal(api.normalizeBlurayCapabilities(r),null);
+console.log("PASS native bitmap decoder mapping and Blu-ray capability validation");

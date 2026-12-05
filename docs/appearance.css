@@ -43,7 +43,7 @@ html.dk-standalone[data-dk-appearance="metro"] #discover{--metro-role:#6a00ad;}
 html.dk-standalone[data-dk-appearance="metro"] #resume{--metro-role:#0078c6;}
 html.dk-standalone[data-dk-appearance="metro"] #next{--metro-role:#008577;}
 
-html[data-dk-appearance="metro"]{--dk-bg-a:#1d1b20;--dk-bg-b:#242128;--dk-bg-c:#101014;--dk-theme-panel:#252329;--dk-theme-button:#565656;--dk-theme-line:#59565e;--dk-theme-accent:#00a5a5;--dk-spectrum-a:#fff;--dk-spectrum-b:#00a5a5;--dk-spectrum-c:#f4a12c}
+html[data-dk-appearance="metro"]{--dk-bg-a:#1d1b20;--dk-bg-b:#242128;--dk-bg-c:#101014;--dk-theme-panel:#252329;--dk-theme-button:#565656;--dk-theme-line:#59565e;--dk-theme-accent:#a855f7;--dk-spectrum-a:#fff;--dk-spectrum-b:#a855f7;--dk-spectrum-c:#d8b4fe}
 html.dk-standalone[data-dk-appearance="metro"],html.dk-standalone[data-dk-appearance="metro"] body{font-family:"Segoe UI","Noto Sans",sans-serif!important;background:#1d1b20!important;color:#fff!important}
 html.dk-standalone[data-dk-appearance="metro"] body :is(.topbar,.dk-cinema-sidebar,.panel,.queue-panel,.dk-live-panel,.dk-dvr-center,.dk-studio-dialog,.dk-radio-settings,.dk-app-menu-panel,.player-settings-panel,.playback-settings-panel,dialog,.player-context-menu,.library-context-menu){background:#252329!important;border-color:#55515a!important;border-radius:0!important;box-shadow:none!important}
 html.dk-standalone[data-dk-appearance="metro"] body :is(h1,h2,.media-title,.dk-cinema-title){font-weight:300}
@@ -478,3 +478,13 @@ html.dk-standalone[data-dk-appearance="metro"] [data-dk-personal-toolbar]>button
 /* Insertion edge remains visible without moving the original button during a drag. */
 .dk-personal-before{outline:2px solid #a855f7!important;outline-offset:-2px;box-shadow:inset 5px 0 #a855f7!important}
 .dk-personal-after{outline:2px solid #a855f7!important;outline-offset:-2px;box-shadow:inset -5px 0 #a855f7!important}
+
+/* DK Purple: shared Metro accents, preserving user layouts and transport semantics. */
+html.dk-standalone[data-dk-appearance="metro"]{--dk-brand-purple:#a855f7;--dk-brand-royal:#7935b8;--dk-brand-panel:#30213f;--dk-theme-line:#51465b}
+@layer dk-metro-controls{
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page{background:#19171e!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page :is(.dk-radio-network-tabs,.dk-live-card-actions) button:not(.dk-live-save){background:#30213f!important;border-color:#51465b!important;border-radius:9px!important;color:#fff!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page :is(.dk-radio-network-tabs button[aria-pressed="true"],.dk-live-card-actions .dk-live-watch){background:#7935b8!important;color:white!important;border-color:#a855f7!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-radio-card{background:#25212d!important;border-color:#493b55!important;border-radius:12px!important}
+ html.dk-standalone[data-dk-appearance="metro"] body #liveTvPanel.dk-radio-page .dk-radio-card.dk-station-tuned{outline-color:#a855f7!important}
+}

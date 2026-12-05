@@ -13,7 +13,7 @@ from pathlib import Path
 # New identity bypasses GNOME's cached black-corner icon.
 DESKTOP_ID = "dk-kinehall-metro-gold.desktop"
 OLD_DESKTOP_IDS = ("dk-kinehall.desktop", "dk-kinehall-approved.desktop", "dk-kinehall-faceted.desktop")
-APP_ICON_NAME = "dk-media-window-standard-v1"
+APP_ICON_NAME = "dk-media-window-standard-v2"
 
 def optional(*args):
     try:

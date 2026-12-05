@@ -108,7 +108,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  for(const b of buttons){
   const ns="http://www.w3.org/2000/svg",glyph=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
   glyph.setAttribute("viewBox","0 0 24 24");glyph.setAttribute("aria-hidden","true");glyph.setAttribute("class","dk-sidebar-metro-glyph");
-  path.setAttribute("fill","currentColor");path.setAttribute("fill-rule","evenodd");path.setAttribute("d",b.id==="dkNavHome"?"M177 387 563 313 563 606 177 606Z M606 306 1073 213 1073 606 606 606Z M177 643 563 643 563 973 177 903Z M606 643 1073 643 1073 1058 606 980Z M738 695 962 819 738 940Z":window.DKExperimental?.glyphs?.[b.id]||"M5 2l17 10L5 22z");if(b.id==="dkNavHome"){glyph.setAttribute("viewBox","0 0 1248 1248");path.setAttribute("fill","#fff");}glyph.append(path);b.prepend(glyph);
+  path.setAttribute("fill","currentColor");path.setAttribute("fill-rule","evenodd");path.setAttribute("d",b.id==="dkNavHome"?"M10 25L38 19L38 48L10 48Z M10 52L38 52L38 81L10 75Z M42 18L90 10L90 90L42 82Z M13 31L16 31L16 43L13 43Z M16 31L20 31L23 34L23 40L20 43L16 43L16 40L19 40L20 38L20 36L19 34L16 34Z M25 30L28 30L28 43L25 43Z M28 35L32 30L35 30L31 36L35 43L32 43L28 39Z M56 35L79 50L56 65Z":window.DKExperimental?.glyphs?.[b.id]||"M5 2l17 10L5 22z");if(b.id==="dkNavHome"){glyph.setAttribute("viewBox","0 0 100 100");path.setAttribute("fill","#fff");}glyph.append(path);b.prepend(glyph);
   const handle=document.createElement("span");handle.className="dk-sidebar-tile-grip";handle.title="Drag to resize";handle.setAttribute("aria-hidden","true");b.append(handle);
   b.addEventListener("pointerdown",e=>{if(!active()||layout.locked||e.button!==0||drag||e.target.closest(".dk-sidebar-live-arrows,.dk-sidebar-live-favorite"))return;const t=tile(b.id),p=rects.get(b.id);if(!p||t.locked)return;drag={b,t,p,id:e.pointerId,x:e.clientX,y:e.clientY,scroll:side.scrollTop,resize:e.target===handle,old:{...t},priority:layout.priority,moved:false,initial:new Map(rects),bounds:b.getBoundingClientRect(),target:null,ghost:null};b.setPointerCapture(e.pointerId);});
   b.addEventListener("pointermove",e=>{
@@ -162,7 +162,7 @@ function attach({shell,side,nav,bottom,pack,getMedia,openMedia}){
  }
  function setFace(id,item){
   const b=byId.get(id);if(!b||!item?.selection||window.DKLibraryMediaAvailable?.(item)===false)return;clearFace(id);
-  const art=document.createElement("img"),caption=document.createElement("span");caption.className="dk-sidebar-live-caption";caption.textContent=item.selection.name||"";
+  const art=document.createElement("img"),caption=document.createElement("span");caption.className="dk-sidebar-live-caption";caption.textContent=[item.selection.name,item.selection.music?[item.selection.music.artist,item.selection.music.title].filter(Boolean).join(" · "):""].filter(Boolean).join(" · ");
   let url="";if(item.blob instanceof Blob){url=URL.createObjectURL(item.blob);art.className="dk-sidebar-live-art";art.alt="";art.draggable=false;art.src=url;b.prepend(art);}
   b.append(caption);b.classList.add("dk-sidebar-live-face");b.classList.toggle("dk-sidebar-live-radio",id==="libraryRadio"||item.selection.radio===true);
   b.title=(b.querySelector(".dk-cinema-nav-label")?.textContent||id)+" · "+caption.textContent;b.setAttribute("aria-label",b.title);

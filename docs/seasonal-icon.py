@@ -81,19 +81,18 @@ def palette_for(now,enabled=True):
         return "maslenitsa"
     return "standard"
 
-# Exact silhouette proportions measured from the existing 512px logo.
+# Approved three-pane silhouette: two left panes, one cinema pane.
 WINDOW=(
-    ((14.2,31),(45.1,25.1),(45.1,48.5),(14.2,48.5)),
-    ((48.5,24.5),(86,17.1),(86,48.5),(48.5,48.5)),
-    ((14.2,51.5),(45.1,51.5),(45.1,78),(14.2,72.4)),
-    ((48.5,51.5),(86,51.5),(86,84.8),(48.5,78.5)),
+    ((10,25),(38,19),(38,48),(10,48)),
+    ((10,52),(38,52),(38,81),(10,75)),
+    ((42,18),(90,10),(90,90),(42,82)),
 )
-# Font-independent DK vector monogram, inside the first pane.
+# Font-independent DK monogram.
 LETTERS=(
-    ((19,33),(23,33),(23,45),(19,45)),
-    ((23,33),(27,33),(31,37),(31,41),(27,45),(23,45),(23,42),(26,42),(28,40),(28,38),(26,36),(23,36)),
-    ((33,32),(36.5,32),(36.5,45),(33,45)),
-    ((36.5,37),(40.5,32),(44,32),(39,38),(44,45),(40,45),(36.5,40.5)),
+    ((13,31),(16,31),(16,43),(13,43)),
+    ((16,31),(20,31),(23,34),(23,40),(20,43),(16,43),(16,40),(19,40),(20,38),(20,36),(19,34),(16,34)),
+    ((25,30),(28,30),(28,43),(25,43)),
+    ((28,35),(32,30),(35,30),(31,36),(35,43),(32,43),(28,39)),
 )
 def shapes(palette):
     bg,pane,ink=PALETTES[palette]
@@ -102,7 +101,7 @@ def shapes(palette):
         yield pane,polygon
     for polygon in LETTERS:
         yield ink,polygon
-    yield bg,((59.2,55.7),(77,65.6),(59.2,75.3))
+    yield bg,((56,35),(79,50),(56,65))
 
 def render_png(palette,size=256):
     # Supersample the single vector master and encode a standard RGB PNG.
@@ -151,7 +150,7 @@ def preference(home):
 def icon_for(home,now=None,enabled=None):
     enabled=preference(home) if enabled is None else enabled
     palette=palette_for(now or dt.datetime.now(),enabled)
-    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v2-"+palette+".png")
+    target=home/".local"/"share"/"icons"/"hicolor"/"256x256"/"apps"/("dk-media-window-calendar-v3-"+palette+".png")
     if not target.is_file():
         atomic_write(target,render_png(palette))
     return target,palette
@@ -200,6 +199,7 @@ def self_test():
         assert palette_for(dt.datetime(2026,12,5,hour))=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour),False)=="standard"
         assert palette_for(dt.datetime(2026,12,24,hour))=="christmas"
+    assert len(WINDOW)==3
     assert PALETTES["standard"][1]=="#a855f7"
     for key in PALETTES:
         png=render_png(key,32)

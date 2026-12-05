@@ -121,7 +121,7 @@ class Art:
         return png(w,h,output)
 
 
-# Use the same charcoal-and-gold vector master as the holiday icon engine.
+# Use the same charcoal-and-purple three-pane vector master as the holiday icon engine.
 # Preserve existing asset names and all six transport button textures.
 def metro_icon(n):
     master=Path(__file__).resolve().parents[1]/"docs"/"seasonal-icon.py"
@@ -158,7 +158,7 @@ def stage(source,docs):
         art=Art(source/MASTERS[color],button=True)
         (buttons/f"{color}.png").write_bytes(art.render(480,144,button=True))
         (buttons/f"{color}-square.png").write_bytes(art.render(144,144,button=True,square=True))
-    print("Approved charcoal-and-gold DK icon, ICO and six existing button textures staged.")
+    print("Approved charcoal-and-purple three-pane DK icon, ICO and six existing button textures staged.")
 
 if __name__=="__main__":
     if len(sys.argv)!=3: raise SystemExit("Usage: stage_faceted_art.py SOURCE_ROOT DOCS")

@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.214.0";
+const VERSION="1.217.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -6717,7 +6717,7 @@ function install(originalWindow,originalPlayer){
   viewerStart();
   try{if(fs.existsSync(path.join(__dirname,"codec-host.cjs")))require("./codec-host.cjs").startScheduledBroadcastWorker?.();}catch(error){console.warn("DK Kinehall broadcast startup:",error.message);}
   cleanVoiceCacheTemporary();
-  app.on("second-instance",(_event,argv,cwd)=>enqueueExternal(argv,cwd));
+  app.on("second-instance",(_event,argv,cwd)=>{try{if(home&&!home.isDestroyed()){if(home.isMinimized())home.restore();home.show();home.focus();}}catch(_){}enqueueExternal(argv,cwd);});
   ipcMain.handle("dk-library:language-get",(event,fallback)=>{
     if(!allowed(event)&&!onlyPlayer(event))throw Error("Language request rejected");
     return {language:readInterfaceLanguage(fallback),revision:languageRevision};

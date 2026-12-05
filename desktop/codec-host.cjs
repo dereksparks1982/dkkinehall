@@ -93,8 +93,27 @@ function parseBlurayPlaylist(b,playlist){
  }
  return {playlist,duration:total/45000,clips:count,angles,chapters:[...new Set(chapters)].sort((a,b)=>a-b)};
 }
+const blurayDirectoryPython="import ctypes as C, ctypes.util, json, os, sys\nfrom pathlib import Path\nclass Title(C.Structure):\n    _fields_=[(\"idx\",C.c_uint32),(\"playlist\",C.c_uint32),(\"duration\",C.c_uint64),(\"clips\",C.c_uint32),(\"angles\",C.c_uint8),(\"chapters\",C.c_uint32)]\ndef main():\n    root=Path(sys.argv[2])\n    names=[str(p) for p in sorted(root.glob(\"libbluray.so*\")) if p.is_file()]+[ctypes.util.find_library(\"bluray\")]\n    lib=None\n    for name in names:\n        if not name:continue\n        try:\n            lib=C.CDLL(name)\n            if all(hasattr(lib,k) for k in (\"bd_open\",\"bd_close\",\"bd_get_titles\",\"bd_get_title_info\",\"bd_free_title_info\",\"bd_get_playlist_info\")):break\n            lib=None\n        except OSError:pass\n    if lib is None:return []\n    def bind(n,r,*a):\n        f=getattr(lib,n);f.restype=r;f.argtypes=a;return f\n    P=C.c_void_p;U=C.c_uint32;T=C.POINTER(Title)\n    open_disc=bind(\"bd_open\",P,C.c_char_p,C.c_char_p)\n    close=bind(\"bd_close\",None,P)\n    count=bind(\"bd_get_titles\",U,P,C.c_uint8,U)\n    info=bind(\"bd_get_title_info\",T,P,U,C.c_uint)\n    playlist_info=bind(\"bd_get_playlist_info\",T,P,U,C.c_uint)\n    free=bind(\"bd_free_title_info\",None,T)\n    disc=open_disc(os.fsencode(sys.argv[1]),None)\n    if not disc:return []\n    out=[]\n    def add(p):\n        if not p:return\n        try:\n            t=p.contents\n            if 0<=t.playlist<=99999 and 0<t.duration<=90000*86400*7 and 0<t.clips<=4096 and 1<=t.angles<=9 and t.chapters<=4096:\n                out.append({\"playlist\":t.playlist,\"duration\":t.duration/90000,\"clips\":t.clips,\"angles\":t.angles,\"chapterCount\":t.chapters})\n        finally:free(p)\n    try:\n        chosen=int(sys.argv[3])\n        if chosen>=0:add(playlist_info(disc,chosen,0))\n        else:\n            for i in range(min(count(disc,0,0),2000)):add(info(disc,i,0))\n        return out\n    finally:close(disc)\ntry:print(json.dumps(main(),separators=(\",\",\":\")))\nexcept Exception:print(\"[]\")\n";
+function normalizeNativeBluray(rows){
+ const unique=new Map();if(!Array.isArray(rows))return [];
+ for(const r of rows.slice(0,2000)){
+  if(!r||!Number.isInteger(r.playlist)||r.playlist<0||r.playlist>99999||!Number.isFinite(r.duration)||r.duration<=0||r.duration>604800||!Number.isInteger(r.clips)||r.clips<1||r.clips>4096||!Number.isInteger(r.angles)||r.angles<1||r.angles>9||!Number.isInteger(r.chapterCount)||r.chapterCount<0||r.chapterCount>4096)continue;
+  unique.set(r.playlist,{playlist:r.playlist,duration:r.duration,clips:r.clips,angles:r.angles,chapterCount:r.chapterCount,chapters:[]});
+ }
+ return [...unique.values()].sort((a,b)=>b.duration-a.duration||a.playlist-b.playlist);
+}
+async function nativeBlurayDirectory(source,playlist=-1){
+ if(!source?.bluray||(!source.iso&&!source.drive)||process.platform!=="linux")return [];
+ try{
+  verifyDVD(source);
+  const rows=JSON.parse(await processOutput("/usr/bin/python3",["-I","-c",blurayDirectoryPython,source.path,path.join(app.getAppPath(),"lib"),String(playlist)],30000,1024*1024));
+  verifyDVD(source);return normalizeNativeBluray(rows);
+ }catch(_){return [];}
+}
+
 async function readSelectedMPLS(source){
- if(!source?.bluray||source.iso||source.playlist<0)return null;
+ if(!source?.bluray||source.playlist<0)return null;
+ if(source.iso||source.drive)return (await nativeBlurayDirectory(source,source.playlist))[0]||null;
  let handle;
  try{
   const dir=path.join(source.path,"BDMV","PLAYLIST"),stem=String(source.playlist).padStart(5,"0"),entry=(await fs.promises.readdir(dir,{withFileTypes:true})).find(e=>e.isFile()&&e.name.toLowerCase()===stem+".mpls");
@@ -106,7 +125,8 @@ async function readSelectedMPLS(source){
 }
 async function blurayDirectory(id){
  const source=await resolvePlaybackSource({kind:"dvd",id});
- if(!source.bluray||source.iso)return [];
+ if(!source.bluray)return [];
+ if(source.iso||source.drive)return nativeBlurayDirectory(source);
  verifyDVD(source);
  const dir=path.join(source.path,"BDMV","PLAYLIST"),names=(await fs.promises.readdir(dir,{withFileTypes:true})).filter(e=>e.isFile()&&/^\d{5}\.mpls$/i.test(e.name)).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,2000);
  const result=[];let bytes=0;
@@ -180,6 +200,7 @@ function verifyDVD(source){
     return stat;
   }
   if(source.bluray){
+    if(source.drive){if(!stat.isBlockDevice()||!opticalDrives().includes(source.path)||stat.rdev!==source.rdev)throw Error("Blu-ray drive unavailable");return stat;}
     if(source.iso){
       if(!stat.isFile()||! /\.iso$/i.test(source.path)||stat.dev!==source.device||stat.ino!==source.inode||stat.size!==source.size||stat.mtimeMs!==source.modified)throw Error("Blu-ray image unavailable or changed");
       return stat;
@@ -310,7 +331,7 @@ async function dvdDiscTitles(source){return source.folder?dvdFolderTitles(source
 
 async function selectDVD(win,kind,title,chapter,angle,language){
   if(dvdPicking)throw Error("DVD selection already open");
-  if(kind==="bluray"||kind==="blurayIso")return selectBluray(win,title,language,kind==="blurayIso",chapter,angle);
+  if(["bluray","blurayIso","blurayDrive"].includes(kind))return selectBluray(win,title,language,kind==="blurayIso",chapter,angle,kind==="blurayDrive");
   if(kind==="audioCD")return selectAudioCD(win,language);
   if(kind==="vcd"||kind==="svcd")return selectVideoCD(win,kind,language);
   if(!["drive","iso","folder"].includes(kind)||!Number.isInteger(title)||title<1||title>99||
@@ -515,19 +536,26 @@ async function selectVideoCD(win,kind,language){
  }finally{dvdPicking=false;}
 }
 function validBlurayPlaylist(playlist){try{validateBluraySelection(playlist);return true;}catch(_){return false;}}
-async function selectBluray(win,playlist,language,iso=false,chapter=1,angle=1){
+async function selectBluray(win,playlist,language,iso=false,chapter=1,angle=1,drive=false){
  validateBluraySelection(playlist,chapter,angle);
  if(!await blurayAvailable())return {unavailable:true};
  if(dvdPicking)throw Error("Disc selection already open");
  dvdPicking=true;
  const t=(en,ru)=>language==="ru"?ru:en;
  try{
-  const pick=await dialog.showOpenDialog(win,{title:iso?t("Open Blu-ray image","Открыть образ Блю-рей"):t("Open Blu-ray folder","Открыть папку Блю-рей"),properties:[iso?"openFile":"openDirectory"],...(iso?{filters:[{name:t("Blu-ray image","Образ Блю-рей"),extensions:["iso"]}]}:{})});
-  if(pick.canceled||!pick.filePaths[0])return null;
-  let target=fs.realpathSync(pick.filePaths[0]);
-  if(!iso&&path.basename(target).toUpperCase()==="BDMV")target=fs.realpathSync(path.dirname(target));
+  let target;
+  if(drive){
+   const drives=opticalDrives();if(!drives.length)return {noDrive:true};
+   const pick=await dialog.showMessageBox(win,{type:"question",message:"Choose Blu-ray drive",buttons:[...drives,"Cancel"],cancelId:drives.length,noLink:true});
+   if(pick.response>=drives.length)return null;target=drives[pick.response];
+  }else{
+   const pick=await dialog.showOpenDialog(win,{title:iso?t("Open Blu-ray image","Открыть образ Блю-рей"):t("Open Blu-ray folder","Открыть папку Блю-рей"),properties:[iso?"openFile":"openDirectory"],...(iso?{filters:[{name:t("Blu-ray image","Образ Блю-рей"),extensions:["iso"]}]}:{})});
+   if(pick.canceled||!pick.filePaths[0])return null;
+   target=fs.realpathSync(pick.filePaths[0]);
+   if(!iso&&path.basename(target).toUpperCase()==="BDMV")target=fs.realpathSync(path.dirname(target));
+  }
   const stat=fs.statSync(target),id="dvd:"+crypto.randomBytes(24).toString("hex");
-  const source={kind:"dvd",bluray:true,iso,id,path:target,folder:!iso,playlist,device:stat.dev,inode:stat.ino,size:stat.size,modified:stat.mtimeMs,title:1,chapter,angle};
+  const source={kind:"dvd",bluray:true,iso,drive,id,path:target,folder:!iso&&!drive,playlist,device:stat.dev,inode:stat.ino,rdev:stat.rdev,size:stat.size,modified:stat.mtimeMs,title:1,chapter,angle};
   verifyDVD(source);
   const authored=await readSelectedMPLS(source);
   validateBluraySelection(playlist,chapter,angle,authored);
@@ -541,8 +569,8 @@ async function selectBluray(win,playlist,language,iso=false,chapter=1,angle=1){
  }finally{dvdPicking=false;}
 }
 function blurayResult(source,info){
- const playlists=source.iso?[]:blurayPlaylists(source.path);
- return {id:source.id,name:path.basename(source.path)+(source.playlist>=0?" · "+String(source.playlist).padStart(5,"0"):""),bluray:true,blurayIso:source.iso===true,playlist:source.playlist,playlists:playlists.slice(0,2000),title:1,chapter:source.chapter,angle:source.angle,titles:[],chapters:info.chapters||[]};
+ const playlists=source.iso||source.drive?[]:blurayPlaylists(source.path);
+ return {id:source.id,name:path.basename(source.path)+(source.playlist>=0?" · "+String(source.playlist).padStart(5,"0"):""),bluray:true,blurayIso:source.iso===true,blurayDrive:source.drive===true,playlist:source.playlist,playlists:playlists.slice(0,2000),title:1,chapter:source.chapter,angle:source.angle,titles:[],chapters:info.chapters||[]};
 }
 async function changeBluray(win,id,playlist,chapter=1,angle=1){
  validateBluraySelection(playlist,chapter,angle);

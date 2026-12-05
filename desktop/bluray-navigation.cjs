@@ -14,6 +14,7 @@ function validate(playlist,chapter=1,angle=1,authoring=null){
   if(authoring&&authoring.playlist===playlist){
     if(integer(authoring.angles,1,MAX_ANGLE)&&angle>authoring.angles)
       throw Error("Selected Blu-ray angle does not exist");
+    if(integer(authoring.chapterCount,1,4096)&&chapter>authoring.chapterCount)throw Error("Selected Blu-ray chapter does not exist");
     // MPLS entry marks are not guaranteed to include the opening chapter.
     // Do not guess an exact chapter count; the FFmpeg/libbluray backend
     // verifies the selected chapter while probing the authorized disc.

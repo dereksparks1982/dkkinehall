@@ -9,6 +9,7 @@ import sys
 import runpy
 import base64
 import mimetypes
+import tempfile
 import urllib.parse
 import urllib.request
 
@@ -67,6 +68,9 @@ end
 function vlc.misc.mdate() return rpc('clock') end
 function vlc.misc.mwait(t) return rpc('wait',t) end
 vlc.version=function() return 'DK Kinehall VLC API bridge 1' end
+function vlc.deactivate() return rpc('deactivate-request') end
+-- This worker has no fixed callback watchdog; explicit stop still terminates it.
+function vlc.keep_alive() return true end
 -- Network data stays in the Lua worker, including non-UTF-8 bytes.
 local function native(op,...)
   return __dk_rpc(op,...)
@@ -391,6 +395,42 @@ def runtime():
         if lib: return lib
     raise RuntimeError('Lua 5.4/5.3 runtime unavailable')
 
+def prepare_package(request,root):
+    package=request.get('package')
+    if package is None:
+        return None,None
+    if not isinstance(package,dict) or not isinstance(package.get('entry'),str) or not isinstance(package.get('files'),list) or not 1<=len(package['files'])<=512:
+        raise ValueError('Invalid Lua package')
+    def valid(name):
+        return isinstance(name,str) and len(name)<=512 and name.lower().endswith('.lua') and all(part not in ('','.','..') for part in name.split('/')) and not any(c in '\\\\;?' or ord(c)<32 or ord(c)==127 for c in name)
+    seen={}
+    total=0
+    for row in package['files']:
+        if not isinstance(row,dict) or not valid(row.get('path')) or not isinstance(row.get('source'),str) or row['path'] in seen:
+            raise ValueError('Invalid Lua module')
+        data=row['source'].encode('utf-8')
+        total+=len(data)
+        if len(data)>2*1024*1024 or total>8*1024*1024:
+            raise ValueError('Lua package is too large')
+        seen[row['path']]=data
+    entry=package['entry']
+    if not valid(entry) or seen.get(entry)!=request['source'].encode('utf-8'):
+        raise ValueError('Invalid Lua package entry')
+    for name in seen:
+        parts=name.split('/')
+        if any('/'.join(parts[:i]) in seen for i in range(1,len(parts))):
+            raise ValueError('Lua package path conflict')
+    for name,data in seen.items():
+        target=root.joinpath(*name.split('/'))
+        target.parent.mkdir(parents=True,exist_ok=True)
+        with target.open('xb') as handle:
+            handle.write(data)
+    target=root.joinpath(*entry.split('/'))
+    folders=list(dict.fromkeys((target.parent,target.parent/'modules',root,root/'modules')))
+    module_path=';'.join(str(folder/pattern) for folder in folders for pattern in ('?.lua','?/init.lua'))
+    return target,module_path
+
+
 def main():
     incoming=os.fdopen(os.dup(0),'r',encoding='utf-8')
     outgoing=os.fdopen(os.dup(1),'w',encoding='utf-8',buffering=1)
@@ -407,11 +447,17 @@ def main():
         result=receive()
         if not result.get('ok'): raise RuntimeError(result.get('error','VLC API failed'))
         return result.get('value')
-    lua=None; network=None
+    lua=None; network=None; workspace=None; deactivate_requested=False; module_path=None
     try:
         network=runpy.run_path(str(Path(__file__).resolve().with_name('kinehall-lua-network.py')))['Network']()
         dir_entries=[]
         def dispatch(op,*args):
+            nonlocal deactivate_requested
+            if op=='deactivate-request':
+                deactivate_requested=True
+                return True
+            if op=='module-path':
+                return module_path
             if op=='xml-escape':
                 from xml.sax.saxutils import escape
                 return escape(args[0],{'"':'&quot;',"'":'&apos;'})
@@ -481,9 +527,29 @@ def main():
                 return 'data:'+mime+';base64,'+base64.b64encode(data).decode('ascii')
             if op.startswith(('net-','stream-','url-','directory-','xml-')): return network.dispatch(op,*args)
             return rpc(op,*args)
-        request=receive(); lua=Lua(runtime(),dispatch)
-        lua.execute(BOOT,'bridge'); lua.execute(request['source']); lua.execute('__dk_activate()','activate')
-        send({'type':'ready'})
+        request=receive()
+        entry=None
+        if request.get('package') is not None:
+            owned=os.environ.get('DK_LUA_PACKAGE_DIR')
+            if owned:
+                package_root=Path(owned)
+                if package_root.is_symlink() or not package_root.is_dir() or any(package_root.iterdir()):
+                    raise ValueError('Invalid package workspace')
+            else:
+                workspace=tempfile.TemporaryDirectory(prefix='dk-lua-package-')
+                package_root=Path(workspace.name)
+            entry,module_path=prepare_package(request,package_root)
+        lua=Lua(runtime(),dispatch)
+        lua.execute(BOOT,'bridge')
+        if module_path:
+            lua.execute("local p,e=__dk_rpc('module-path'); if e then error(e) end; package.path=p..';'..package.path",'module-path')
+        lua.execute(request['source'],'@'+str(entry) if entry else 'extension')
+        lua.execute('__dk_activate()','activate')
+        def ready_or_stop():
+            if deactivate_requested:
+                lua.execute('__dk_deactivate()','deactivate'); send({'type':'stopped'}); return True
+            send({'type':'ready'}); return False
+        if ready_or_stop(): return
         while True:
             command=receive()
             try:
@@ -492,18 +558,20 @@ def main():
                 if command.get('action')=='invoke':
                     n=command.get('id');
                     if not isinstance(n,int): raise ValueError('Invalid menu ID')
-                    lua.execute('__dk_trigger('+str(n)+')','trigger_menu'); send({'type':'ready'})
+                    lua.execute('__dk_trigger('+str(n)+')','trigger_menu')
+                    if ready_or_stop(): break
                 elif command.get('action')=='dialog-event':
                     n=command.get('id'); kind=command.get('kind')
                     if not isinstance(n,int) or kind not in ('close','click'): raise ValueError('Invalid dialog event')
-                    lua.execute('__dk_dialog_event('+str(n)+','+repr(kind)+')','dialog_event'); send({'type':'ready'})
+                    lua.execute('__dk_dialog_event('+str(n)+','+repr(kind)+')','dialog_event')
+                    if ready_or_stop(): break
                 elif command.get('action')=='player-event':
                     kind=command.get('kind')
                     state=command.get('state',0)
                     if kind not in ('input','playing','meta') or not isinstance(state,int):
                         raise ValueError('Invalid player event')
                     lua.execute('__dk_event('+repr(kind)+','+str(state)+')','player_event')
-                    send({'type':'ready'})
+                    if ready_or_stop(): break
                 else: raise ValueError('Unknown worker action')
             except Exception as exc: send({'type':'error','error':str(exc)}); break
     except EOFError: pass
@@ -511,5 +579,6 @@ def main():
     finally:
         if lua: lua.shutdown()
         if network: network.shutdown()
+        if workspace: workspace.cleanup()
 
 if __name__=='__main__': main()

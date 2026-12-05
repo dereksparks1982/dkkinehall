@@ -9982,18 +9982,22 @@
     const title=document.createElement("h2");title.textContent=t("VLC extensions","Расширения VLC");
     const help=document.createElement("p");help.textContent=t("Extensions run as your Linux user in a separate Lua process. Only start extensions you trust.","Расширения запускаются от имени вашего пользователя Linux в отдельном процессе Lua. Запускайте только доверенные расширения.");
     const picker=document.createElement("input");picker.type="file";picker.accept=".lua";picker.setAttribute("aria-label",t("Choose Lua extension","Выбрать расширение Lua"));
+    const folderPicker=document.createElement("input");folderPicker.type="file";folderPicker.webkitdirectory=true;folderPicker.multiple=true;folderPicker.hidden=true;
+    const entryPicker=document.createElement("select");entryPicker.hidden=true;entryPicker.setAttribute("aria-label","Lua package entry script");
     const info=document.createElement("p");info.setAttribute("role","status");
     const list=document.createElement("div");list.className="inline-buttons";
     const row=document.createElement("div");row.className="inline-buttons";
     const button=(parent,en,ru)=>{const b=document.createElement("button");b.type="button";b.className="btn";b.textContent=t(en,ru);parent.append(b);return b;};
     const install=button(row,"Install extension","Установить расширение"),start=button(row,"Run once","Запустить один раз"),close=button(row,"Close","Закрыть");
+    const chooseFolder=button(row,"Choose extension folder…","Выбрать папку расширения…");
+    const packageNote=document.createElement("p");packageNote.className="helper";packageNote.textContent="Optional: import a folder of Lua source modules, then choose its entry script. Other resources are not copied.";
     install.classList.add("primary");install.disabled=start.disabled=true;
-    dialog.append(title,help,picker,info,row,list);document.body.append(dialog);
-    let selected=null,pending=false,epoch=0,signature="";
+    dialog.append(title,help,picker,folderPicker,entryPicker,packageNote,info,row,list);document.body.append(dialog);
+    let selected=null,packageFiles=null,pending=false,epoch=0,signature="";
     const render=report=>{
       if(!dialog.isConnected)return;
       install.disabled=start.disabled=pending||!selected;
-      picker.disabled=pending;
+      picker.disabled=chooseFolder.disabled=entryPicker.disabled=pending;
       const extensions=report.extensions||[],installed=report.installed||[];
       renderLuaDialogs(report);
       info.textContent=report.error||t("Installed: ","Установлено: ")+installed.length+" · "+t("Active: ","Активно: ")+extensions.length;
@@ -10001,9 +10005,9 @@
       if(key!==signature){signature=key;list.replaceChildren();
         const installedTitle=document.createElement("h3");installedTitle.textContent=t("Installed extensions","Установленные расширения");list.append(installedTitle);
         for(const entry of installed){
-          const section=document.createElement("section"),label=document.createElement("p");label.textContent=entry.name+(entry.invalid?" · "+t("Invalid record","Повреждённая запись"):"");section.append(label);list.append(section);
+          const section=document.createElement("section"),label=document.createElement("p");label.textContent=entry.name+(entry.moduleCount>1?" · "+entry.moduleCount+" Lua files":"")+(entry.invalid?" · "+t("Invalid record","Повреждённая запись"):"");section.append(label);list.append(section);
           const launch=button(section,"Start","Запустить"),remove=button(section,"Remove","Удалить");
-          launch.disabled=Boolean(entry.invalid);launch.onclick=()=>void action("start-installed",{installedId:entry.id});
+          launch.disabled=Boolean(entry.invalid)||extensions.some(e=>e.installedId===entry.id);launch.onclick=()=>void action("start-installed",{installedId:entry.id});
           remove.disabled=extensions.some(e=>e.installedId===entry.id);remove.onclick=()=>void action("remove-installed",{installedId:entry.id});
         }
         const activeTitle=document.createElement("h3");activeTitle.textContent=t("Active extensions","Активные расширения");list.append(activeTitle);
@@ -10020,13 +10024,29 @@
     const refresh=async()=>{if(pending||!dialog.isConnected)return;try{render(await bridge.luaExtension("status"));}catch(_){info.textContent=t("Extension runtime unavailable","Среда выполнения расширений недоступна");}};
     const action=async(name,data=null)=>{
       if(pending)return;pending=true;install.disabled=start.disabled=true;
-      try{const report=await bridge.luaExtension(name,data);if(name==="install"){selected=null;picker.value="";}pending=false;render(report);}
+      try{const report=await bridge.luaExtension(name,data);if(name==="install"){selected=null;packageFiles=null;picker.value="";folderPicker.value="";entryPicker.hidden=true;entryPicker.replaceChildren();}pending=false;render(report);}
       catch(e){pending=false;install.disabled=start.disabled=!selected;info.textContent=String(e.message||e);}
       finally{pending=false;}
     };
-    picker.onchange=async()=>{const ticket=++epoch;selected=null;install.disabled=start.disabled=true;const file=picker.files?.[0];if(!file)return;
+    picker.onchange=async()=>{const ticket=++epoch;selected=null;packageFiles=null;entryPicker.hidden=true;entryPicker.replaceChildren();folderPicker.value="";install.disabled=start.disabled=true;const file=picker.files?.[0];if(!file)return;
       try{const source=await file.text();if(ticket!==epoch||!dialog.isConnected)return;selected={name:file.name,source};void refresh();}
       catch(_){info.textContent=t("Could not read extension","Не удалось прочитать расширение");}
+    };
+    const selectPackageEntry=()=>{const entry=packageFiles?.find(file=>file.path===entryPicker.value);selected=entry?{name:entry.path.split("/").pop(),source:entry.source,package:{entry:entry.path,files:packageFiles}}:null;install.disabled=start.disabled=!selected;};
+    entryPicker.onchange=selectPackageEntry;
+    chooseFolder.onclick=()=>{if(!pending){folderPicker.value="";folderPicker.click();}};
+    folderPicker.onchange=async()=>{
+      const ticket=++epoch;selected=null;packageFiles=null;picker.value="";entryPicker.hidden=true;entryPicker.replaceChildren();install.disabled=start.disabled=true;
+      const rows=Array.from(folderPicker.files||[]).filter(file=>/\.lua$/i.test(file.name));if(!rows.length){info.textContent="No Lua source files found.";return;}
+      try{
+        if(rows.length>512||rows.some(file=>file.size>2*1024*1024)||rows.reduce((sum,file)=>sum+file.size,0)>8*1024*1024)throw Error("Lua package is too large");
+        const files=await Promise.all(rows.map(async file=>({path:file.webkitRelativePath.split("/").slice(1).join("/"),source:await file.text()})));
+        if(ticket!==epoch||!dialog.isConnected)return;
+        if(files.some(file=>!file.path))throw Error("Folder paths unavailable");
+        packageFiles=files.sort((a,b)=>a.path.localeCompare(b.path));
+        for(const file of packageFiles){const option=document.createElement("option");option.value=file.path;option.textContent=file.path;entryPicker.append(option);}
+        const suggested=packageFiles.find(file=>/^main\.lua$/i.test(file.path))||packageFiles.find(file=>!file.path.includes("/"))||packageFiles[0];entryPicker.value=suggested.path;entryPicker.hidden=false;selectPackageEntry();info.textContent="Choose the entry script, then install or run once.";
+      }catch(error){if(ticket===epoch&&dialog.isConnected)info.textContent=String(error.message||error);}
     };
     install.onclick=()=>{if(selected)void action("install",selected);};
     start.onclick=()=>{if(selected)void action("start",selected);};

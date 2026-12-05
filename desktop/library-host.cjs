@@ -6,7 +6,7 @@ const path=require("node:path");
 const fs=require("node:fs");
 const {fileURLToPath,pathToFileURL}=require("node:url");
 const {randomBytes}=require("node:crypto");
-const VERSION="1.189.0";
+const VERSION="1.190.0";
 
 // Disc Studio uses the installed BSD-licensed libarchive frontend, never a shell.
 // Native pickers exclusively authorize paths; no arbitrary renderer paths.
@@ -5265,6 +5265,24 @@ function startRemoteControl(){
 const luaExtensions=new Map();let luaLastError="";
 
 const luaCatalogFolder=()=>path.join(app.getPath("userData"),"lua-extensions-v1");
+// Owner-selected source-only packages. No archive extraction or executable
+// native modules are performed by the installer.
+function normalizeLuaPackage(source,value){
+  if(value==null)return null;
+  if(!value||typeof value.entry!=="string"||!Array.isArray(value.files)||!value.files.length||value.files.length>512)throw Error("Invalid Lua package");
+  const validPath=name=>typeof name==="string"&&name.length<=512&&/\.lua$/i.test(name)&&
+    !/[\\\\;?\x00-\x1f\x7f]/.test(name)&&name.split("/").every(part=>part&&part!=="."&&part!=="..");
+  const files=[],seen=new Set();let total=0;
+  for(const row of value.files){
+    if(!row||!validPath(row.path)||typeof row.source!=="string"||seen.has(row.path))throw Error("Invalid Lua package module");
+    const bytes=Buffer.byteLength(row.source,"utf8");total+=bytes;
+    if(bytes>2*1024*1024||total>8*1024*1024)throw Error("Lua package is too large");
+    seen.add(row.path);files.push({path:row.path,source:row.source});
+  }
+  if(!validPath(value.entry)||files.find(row=>row.path===value.entry)?.source!==source)throw Error("Invalid Lua package entry");
+  for(const name of seen){const parts=name.split("/");while(parts.length>1){parts.pop();if(seen.has(parts.join("/")))throw Error("Lua package path conflict");}}
+  return {entry:value.entry,files};
+}
 function luaRecordValid(record,id){
   return Boolean(record&&record.version===1&&record.id===id&&/^[a-f0-9]{32}$/.test(id)&&
     typeof record.name==="string"&&record.name.trim()&&typeof record.source==="string"&&record.source.trim()&&
@@ -5280,6 +5298,7 @@ function readInstalledLua(id){
   if(!stat.isFile())throw Error("Extension record is not a regular file");
   const record=JSON.parse(fs.readFileSync(filename,"utf8"));
   if(!luaRecordValid(record,id))throw Error("Invalid installed extension record");
+  if(record.package!=null)record.package=normalizeLuaPackage(record.source,record.package);
   return record;
 }
 function listInstalledLua(){
@@ -5288,18 +5307,19 @@ function listInstalledLua(){
   for(const file of files){
     if(!/^[a-f0-9]{32}\.json$/.test(file))continue;
     const id=file.slice(0,-5);
-    try{const {name,installedAt}=readInstalledLua(id);rows.push({id,name,installedAt});}
+    try{const {name,installedAt,package:pkg}=readInstalledLua(id);rows.push({id,name,installedAt,moduleCount:pkg?.files.length||1});}
     catch(error){rows.push({id,name:file,invalid:true,error:String(error.message)});}
   }
   return rows.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }
-function installLuaSource(source,name){
+function installLuaSource(source,name,packageData=null){
   if(typeof source!=="string"||!source.trim()||typeof name!=="string"||!name.trim())throw Error("Invalid Lua extension");
   // Installing saves source only; it never executes it or enables startup.
   const folder=luaCatalogFolder();
   fs.mkdirSync(folder,{recursive:true,mode:0o700});
   const id=randomBytes(16).toString("hex"),filename=luaCatalogPath(id),temp=filename+".tmp";
-  const record={version:1,id,name:path.basename(name),source,installedAt:Date.now()};
+  const pkg=normalizeLuaPackage(source,packageData);
+  const record={version:1,id,name:path.basename(name),source,installedAt:Date.now(),...(pkg?{package:pkg}:{})};
   try{
     fs.writeFileSync(temp,JSON.stringify(record),{flag:"wx",mode:0o600});
     fs.linkSync(temp,filename);
@@ -5822,12 +5842,17 @@ async function luaExtensionRPC(session,op,args){
   }
   throw Error("VLC API not implemented: "+String(op));
 }
-function startLuaExtension(source,name,installedId=null){
+function startLuaExtension(source,name,installedId=null,packageData=null){
   if(typeof source!=="string"||!source.trim())throw Error("Empty Lua source");
+  if(installedId&&[...luaExtensions.values()].some(session=>session.installedId===installedId))throw Error("This extension is already active");
+  const pkg=normalizeLuaPackage(source,packageData);
   const worker=path.join(path.dirname(playerFile),"kinehall-lua.py");
   const env={...process.env,DK_LUA_USER_DATA:app.getPath("userData"),LD_LIBRARY_PATH:[path.join(app.getAppPath(),"lib"),path.join(app.getAppPath(),"digital-audio","lib")].join(path.delimiter)};
-  delete env.LD_PRELOAD;delete env.LD_AUDIT;
-  const child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});
+  delete env.LD_PRELOAD;delete env.LD_AUDIT;delete env.DK_LUA_PACKAGE_DIR;
+  const packageDir=pkg?fs.mkdtempSync(path.join(app.getPath("temp"),"dk-lua-package-")):null;
+  const cleanPackage=()=>{if(packageDir)try{fs.rmSync(packageDir,{recursive:true,force:true});}catch(_){}};
+  if(packageDir)env.DK_LUA_PACKAGE_DIR=packageDir;
+  let child;try{child=spawn("/usr/bin/python3",["-I",worker],{shell:false,stdio:["pipe","pipe","pipe"],env});}catch(error){cleanPackage();throw error;}
   const session={id:randomBytes(16).toString("hex"),installedId,child,busy:true,title:String(name||"Lua"),author:"",version:"",menu:new Map(),dialogs:new Map(),dialogSerial:0,capabilities:new Set(),pendingEvents:new Map(),stopping:false,message:"",waitTimer:null,waitResolve:null,stopTimer:null};
   luaExtensions.set(session.id,session);luaLastError="";
   const finish=error=>{
@@ -5835,10 +5860,10 @@ function startLuaExtension(source,name,installedId=null){
     clearTimeout(session.waitTimer);clearTimeout(session.stopTimer);session.waitResolve?.();
     luaExtensions.delete(session.id);if(error)luaLastError=session.title+": "+String(error);
   };
-  child.on("error",error=>finish(error.message));
+  child.on("error",error=>{cleanPackage();finish(error.message);});
   child.stdin.on("error",()=>{});
   child.stderr.on("data",chunk=>{session.message=String(chunk).slice(-4096);});
-  child.on("close",(code,signal)=>finish(code&& !signal?"Lua worker exited ("+code+")":""));
+  child.on("close",(code,signal)=>{cleanPackage();finish(code&& !signal?"Lua worker exited ("+code+")":"");});
   const lines=require("node:readline").createInterface({input:child.stdout,crlfDelay:Infinity});
   lines.on("line",line=>{
     if(luaExtensions.get(session.id)!==session)return;
@@ -5849,7 +5874,7 @@ function startLuaExtension(source,name,installedId=null){
     else if(row.type==="error"){luaLastError=String(row.error);child.kill("SIGTERM");finish(luaLastError);}
     else if(row.type==="stopped"){session.busy=true;}
   });
-  luaWrite(session,{source});return luaSnapshot();
+  luaWrite(session,{source,...(pkg?{package:pkg}:{})});return luaSnapshot();
 }
 
 function onlyPlayer(event){
@@ -6502,11 +6527,11 @@ function install(originalWindow,originalPlayer){
       return picked.canceled?foreignAddonAction("list"):foreignAddonAction("import",picked.filePaths[0]);
     })();
     if(action==="status")return luaSnapshot();
-    if(action==="start")return startLuaExtension(data?.source,data?.name);
-    if(action==="install")return installLuaSource(data?.source,data?.name);
+    if(action==="start")return startLuaExtension(data?.source,data?.name,null,data?.package);
+    if(action==="install")return installLuaSource(data?.source,data?.name,data?.package);
     if(action==="start-installed"){
       const record=readInstalledLua(data?.installedId);
-      return startLuaExtension(record.source,record.name,record.id);
+      return startLuaExtension(record.source,record.name,record.id,record.package);
     }
     if(action==="remove-installed")return removeInstalledLua(data?.installedId);
     if(action==="stop")return stopLuaExtension(data?.extensionId);

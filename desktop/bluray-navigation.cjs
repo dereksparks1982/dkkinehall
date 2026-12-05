@@ -31,4 +31,14 @@ function inputArgs(source){
     ...(chapter>1?["-chapter",String(chapter)]:[]),
     "-f","mpegts"];
 }
-module.exports={validate,inputArgs,MAX_CHAPTER,MAX_ANGLE};
+
+// Only native, complete chapter tables establish the segment's origin.
+// Folder MPLS entry marks alone cannot establish the native chapter ordinal.
+function segmentTimeline(source,authored){
+ if(!source?.bluray||!authored||source.playlist!==authored.playlist)return null;
+ const chapter=source.chapter??1,count=authored.chapterCount,times=authored.chapters,duration=authored.duration;
+ if(!integer(chapter,1,MAX_CHAPTER)||!integer(count,1,MAX_CHAPTER)||chapter>count||!Number.isFinite(duration)||duration<=0||!Array.isArray(times)||times.length!==count||!times.every((v,i)=>Number.isFinite(v)&&v>=0&&v<duration&&(i===0?v===0:v>times[i-1])))return null;
+ const origin=times[chapter-1];
+ return {origin,duration:duration-origin,chapters:times.slice(chapter-1).map((time,index)=>({startTime:time-origin,text:"Chapter "+(chapter+index)}))};
+}
+module.exports={validate,inputArgs,segmentTimeline,MAX_CHAPTER,MAX_ANGLE};

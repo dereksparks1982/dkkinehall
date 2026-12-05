@@ -29,7 +29,7 @@ const {resolveSource}=require("./codec-source.cjs");
 const {inspect:inspectDigitalRoute}=require("./digital-audio-route.cjs");
 const {read:readAdjacentSubtitle}=require("./subtitle-sidecar.cjs");
 const {sequencePlan,sequenceInput}=require("./sequence-source.cjs");
-const {validate:validateBluraySelection,inputArgs:blurayInputArgs}=require("./bluray-navigation.cjs");
+const {validate:validateBluraySelection,inputArgs:blurayInputArgs,segmentTimeline:bluraySegmentTimeline}=require("./bluray-navigation.cjs");
 const checkVideo=(id,filePath)=>require("./library-host.cjs").checkPlayableSource(id,filePath);
 
 const BIND_ADDRESS="127.0.0.1";
@@ -104,7 +104,7 @@ function normalizeNativeBluray(rows){
  return [...unique.values()].sort((a,b)=>b.duration-a.duration||a.playlist-b.playlist);
 }
 async function nativeBlurayDirectory(source,playlist=-1){
- if(!source?.bluray||(!source.iso&&!source.drive)||process.platform!=="linux")return [];
+ if(!source?.bluray||process.platform!=="linux")return [];
  try{
   verifyDVD(source);
   const rows=JSON.parse(await processOutput("/usr/bin/python3",["-I","-c",blurayDirectoryPython,source.path,path.join(app.getAppPath(),"lib"),String(playlist)],30000,1024*1024));
@@ -114,7 +114,8 @@ async function nativeBlurayDirectory(source,playlist=-1){
 
 async function readSelectedMPLS(source){
  if(!source?.bluray||source.playlist<0)return null;
- if(source.iso||source.drive)return (await nativeBlurayDirectory(source,source.playlist)).find(row=>row.playlist===source.playlist)||null;
+ const native=(await nativeBlurayDirectory(source,source.playlist)).find(row=>row.playlist===source.playlist)||null;
+ if(native||source.iso||source.drive)return native;
  let handle;
  try{
   const dir=path.join(source.path,"BDMV","PLAYLIST"),stem=String(source.playlist).padStart(5,"0"),entry=(await fs.promises.readdir(dir,{withFileTypes:true})).find(e=>e.isFile()&&e.name.toLowerCase()===stem+".mpls");
@@ -1185,7 +1186,8 @@ async function probe(localPath) {
   if(!hasVideo&&!hasAudio)throw new Error("The selected file has no playable media streams");
   const cdEnd=dvd?.audioCD?Math.max(0,...(Array.isArray(json.chapters)?json.chapters:[]).map(c=>Number(c.end_time)||0)):0;
   const authored=await readSelectedMPLS(dvd);
-  const seconds=sequence?sequence.count/sequence.fps:cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration)||authored?.duration;
+  const discSegment=bluraySegmentTimeline(dvd,authored);
+  const seconds=sequence?sequence.count/sequence.fps:discSegment?.duration??(cdEnd||Number(json.format?.duration)||Number(streams.find(s=>s.codec_type==="audio")?.duration)||(dvd?.bluray&&dvd.chapter>1?null:authored?.duration));
   const fps=frameRate(video?.avg_frame_rate)||frameRate(video?.r_frame_rate);
   const cores=typeof os.availableParallelism==="function"?os.availableParallelism():os.cpus().length;
   const autoSmoothing=Boolean(!sequence&&fps&&fps<59.5&&video?.width<=1280&&video?.height<=720&&
@@ -1241,7 +1243,7 @@ async function probe(localPath) {
         title:String(s.tags?.title||"").slice(0,100)
       })),
     ...(dvd?.audioCD?{discMetadata:{title:String(json.format?.tags?.title||"").slice(0,180),artist:String(json.format?.tags?.artist||"").slice(0,180)},cdTracks:(Array.isArray(json.chapters)?json.chapters:[]).slice(0,99).map((chapter,index)=>({number:index+1,start:Number(chapter.start_time),end:Number(chapter.end_time),title:String(chapter.tags?.title||"").slice(0,180),artist:String(chapter.tags?.artist||"").slice(0,180)})).filter(track=>Number.isFinite(track.start)&&Number.isFinite(track.end)&&track.start>=0&&track.end>track.start)}:{}),
-    chapters:(Array.isArray(json.chapters)&&json.chapters.length?json.chapters:(authored?.chapters||[]).map(start_time=>({start_time}))).slice(0,500)
+    chapters:discSegment?discSegment.chapters.slice(0,500):(Array.isArray(json.chapters)&&json.chapters.length?json.chapters:(dvd?.bluray&&dvd.chapter>1?[]:(authored?.chapters||[])).map(start_time=>({start_time}))).slice(0,500)
       .map((chapter,index)=>({
         startTime:Number(chapter.start_time),
         text:String(chapter.tags?.title||"Chapter "+(index+1)).slice(0,180)

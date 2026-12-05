@@ -32,10 +32,10 @@
     "digital_audio_runtime_packaged_verified": false,
     "digital_audio_receiver_and_sync_verified": false
   },
-  "reason": "Native PGS/DVD/XSUB subtitle compositor coverage and Blu-ray menu capability diagnostics. Physical disc and compositor tests pending; interactive menu engine not implemented.",
+  "reason": "Blu-ray segment-relative duration and chapter navigation from verified native chapter tables; real disc seeking and native ABI acceptance pending.",
   "codec_bundle_asset_url": null,
   "codec_bundle_asset_sha256": null,
-  "development_version": "1.263.0",
+  "development_version": "1.264.0",
   "owner_accepted": false,
   "acceptance_policy": "owner_approval",
   "testing_required": false,

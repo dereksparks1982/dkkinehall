@@ -507,3 +507,11 @@ html.dk-standalone[data-dk-appearance="metro"]{--dk-brand-purple:#a855f7;--dk-br
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden]),
  html.dk-standalone[data-dk-appearance="metro"] body:has(#page-player) .shell :is(.header-tools,.dk-metro-player-actions)[data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden])> :is(span,svg){color:#fff!important}
 }
+
+/* Keep the title star outside the Metro rectangular button treatment. */
+@layer dk-metro-controls{
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite,
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite:is(:hover,:focus,:focus-visible,:active,[aria-pressed="true"]){background:transparent!important;background-image:none!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;color:#fff!important;text-shadow:none!important;filter:none!important}
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite[aria-pressed="true"]{color:#ffda36!important}
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite:focus-visible{text-shadow:0 0 5px currentColor!important;text-decoration:underline!important;text-underline-offset:3px}
+}

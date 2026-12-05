@@ -2351,3 +2351,9 @@ html body .now-playing .dk-now-title-line #dkNowFavourite[hidden]{display:none!i
 html body #screen #dkMiniTVFavourite{display:none!important}
 html.dk-guide-mini-player body #screen #dkMiniTVFavourite:not([hidden]){position:absolute!important;top:8px!important;left:8px!important;right:auto!important;bottom:auto!important;z-index:10001!important;display:grid!important;place-items:center;width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;padding:0!important;margin:0!important;background:#171717d9!important;color:white!important;border:1px solid #ffffff80!important;border-radius:4px!important;font-size:28px!important;line-height:1!important;cursor:pointer!important;transform:none!important;pointer-events:auto!important}
 html.dk-guide-mini-player body #screen #dkMiniTVFavourite[aria-pressed="true"]{color:#ffda36!important}
+
+/* Full Player favourite: glyph only, with an underline for keyboard focus. */
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite,
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite:is(:hover,:focus,:focus-visible,:active,[aria-pressed="true"]){background:transparent!important;background-image:none!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;color:#fff!important;text-shadow:none!important;filter:none!important}
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite[aria-pressed="true"]{color:#ffda36!important}
+html.dk-standalone body:has(#page-player) .now-playing .dk-now-title-line button#dkNowFavourite:focus-visible{text-shadow:0 0 5px currentColor!important;text-decoration:underline!important;text-underline-offset:3px}

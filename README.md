@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.235.0  
+**Current version:** 1.236.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -236,3 +236,8 @@ VLC subtitle and optical navigation increment: TTML/DFXP plain-text captions sup
 ### 1.235.0 · White Player toolbar lettering
 
 Player toolbar colour correction: all nine Metro Player actions retain white lettering and white currentColor glyphs in either toolbar, including light custom backgrounds, menu-open states and saved layouts. The Player-specific colour preview uses white ink; other shared colour-picker users retain their existing contrast logic. No changes to backgrounds, action order, Home, Library tile styling, transport status icons or favourite stars. Source syntax and scoped colour checks passed; installed visual acceptance pending.
+
+
+### 1.236.0 · Borderless Player favourite star
+
+Full Player Now Playing favourite star is a bare white outline or gold filled glyph, including selected, hovered, active and focused states. Override both the legacy and Metro important-layer rectangular button styles; retain keyboard focus with a glyph glow and underline rather than a box. Preserve its existing click target, title position, saved state and profile storage. Mini-player star and all other buttons, Home and toolbar colours unchanged. Installed visual acceptance pending.

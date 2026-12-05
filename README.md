@@ -7,7 +7,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.250.0  
+**Current version:** 1.256.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -328,3 +328,7 @@ Extend the existing Metro personalisation experience and shared seven-colour pic
 Extend the original TTML decoder with explicitly timed sequential inline spans (including finite nested sequences), fractional offsets without a leading zero, existing parallel spans and ancestor clipping. Ambiguous untimed sequential children and animation remain rejected. Improve synchronized LRC: empty time markers clear lyrics, identical timestamps group and deduplicate lines, and short intervals are not artificially extended. Avoid repeated scans of duplicate timestamps in legacy dialogue. Reject reversed SRT timing, skip reversed ASS dialogue, and enforce the existing byte limit for every text encoding. Adjacent .sub and .xml are offered only for recognized text subtitle signatures, not binary VobSub or unrelated XML; newer rescan requests supersede older results and unreadable preferred sidecars no longer block remaining choices. Expand native subtitle track selection to SubViewer/SubViewer1, MPL2, JACOsub, PJS, VPlayer, Spruce STL and demuxed EIA-608/CEA captions where the bundled FFmpeg can decode and convert them. Report empty converted tracks/teletext pages instead of claiming success. Continuous audio discards stale warm decoders after seeks outside the preload window, checks source presence, and avoids a handoff at the auxiliary decoder's end. No new menus, layout, dependencies or sample-accurate gapless claim. TTML reference: https://www.w3.org/TR/ttml1/ (time containers). Syntax, synthetic subtitle/sidecar checks and system FFmpeg decoder inventory verified; installed media, physical devices, real native subtitle extraction and full browser tests pending. Live teletext and interactive optical menus remain partial.
 
 Live TV and Radio navigation hotfix: remove the obsolete gridChoice.dataset assignment that threw a ReferenceError during first guide initialization following the Grid Guide removal. Retain Card and List views. Refresh guide script cache version. Installed navigation acceptance pending.
+
+### 1.256.0 · Direct Radio Guide navigation
+
+Retain the 1.255.0 guide initialization fix. Home and sidebar Radio tiles open the Radio Guide before waiting for the native preview release, including the first touch. Preserve the Home autoplay preference and selected station handoff; wait for preview release before playback, and avoid tuning after the guide is closed or replaced. Favourite and arrow targets retain their separate actions. The existing local updater no longer attempts Git version tag publication. No new layout, controls or codec changes. Installed navigation acceptance pending.

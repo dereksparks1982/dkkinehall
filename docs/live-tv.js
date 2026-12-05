@@ -1162,11 +1162,24 @@ async function metroRadioTile(previous,exclude=[]){
 let metroTuning=false;
 const metroRadioAutoplayKey="dk-kinehall.radio.home-autoplay.v1";
 const metroRadioAutoplay=()=>read(metroRadioAutoplayKey,true)!==false;
-async function playMetroRadio(selection){
- if(metroTuning||!selection?.radioStationId)return;
+async function playMetroRadio(selection,releasePreview){
+ if(metroTuning){if(!active||mode!=="radio")$("libraryRadio")?.click();return;}
  metroTuning=true;
- try{const kind=selection.internetRadio||selection.radioStationId.startsWith("rb:")?"radio":"virtual";revealMetroGuide({kind,value:selection.radioStationId},true);if(metroRadioAutoplay()){await bridge.liveTvPlay(kind,selection.radioStationId,selection.name,selection.radioArtwork||"",[],null,true);report("Station sent to Player.","Station sent to Player.");void refreshStationStatus();}}
- catch(error){const status=document.getElementById("libraryStatus");if(status){status.classList.remove("dk-cinema-idle","dk-scan-quiet");status.classList.add("error");status.textContent="Radio station unavailable: "+String(error?.message||error).slice(0,150);}}
+ try{
+  // Begin release before Home can dispose its tiles, but do not wait for
+  // the native preview bridge before making the Radio Guide visible.
+  let released=Promise.resolve();
+  try{released=Promise.resolve(releasePreview?.());}catch(error){released=Promise.reject(error);}
+  released=released.then(()=>true,()=>false);
+  if(!selection?.radioStationId){$("libraryRadio")?.click();await released;return;}
+  const kind=selection.internetRadio||selection.radioStationId.startsWith("rb:")?"radio":"virtual";
+  revealMetroGuide({kind,value:selection.radioStationId},true);
+  const rev=serial;
+  const ready=await released;
+  if(!ready||!epoch(rev)||mode!=="radio"||!metroRadioAutoplay())return;
+  await bridge.liveTvPlay(kind,selection.radioStationId,selection.name,selection.radioArtwork||"",[],null,true);
+  if(epoch(rev)){report("Station sent to Player.","Station sent to Player.");void refreshStationStatus();}
+ }catch(error){const status=document.getElementById("libraryStatus");if(status){status.classList.remove("dk-cinema-idle","dk-scan-quiet");status.classList.add("error");status.textContent="Radio station unavailable: "+String(error?.message||error).slice(0,150);}}
  finally{metroTuning=false;}
 }
 let metroTVCache=[],metroTVAt=0,metroTVPending=null,metroSourceWarmup=null;const metroTVFailed=new Map();

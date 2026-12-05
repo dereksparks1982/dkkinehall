@@ -1,0 +1,23 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const root=path.join(__dirname,"../../docs");
+const read=f=>fs.readFileSync(path.join(root,f),"utf8");
+const js=read("live-tv.js");assert(!/\bgridChoice\b/.test(js));
+for(const name of ["live-tv.js","experimental.js","metro-sidebar.js"])new Function(read(name));
+const start=js.indexOf("async function playMetroRadio("),end=js.indexOf("\nlet metroTVCache",start);
+assert(start>=0&&end>start);
+const make=new Function(`let metroTuning=false,active=false,mode="tv",serial=0,autoplay=true,tunes=0,opens=0;
+const $=()=>({click(){active=true;mode="radio";serial++;opens++;}});
+const revealMetroGuide=()=>$().click(),epoch=rev=>active&&serial===rev,metroRadioAutoplay=()=>autoplay;
+const bridge={async liveTvPlay(){tunes++;}},report=()=>{},refreshStationStatus=()=>{};
+`+js.slice(start,end)+`
+return {playMetroRadio,stats:()=>({tunes,opens}),leave:()=>{active=false;serial++;},disable:()=>{autoplay=false;}};
+`);
+(async()=>{const row={radioStationId:"rb:123",internetRadio:true,name:"Example"};
+ const a=make();let release;const task=a.playMetroRadio(row,()=>new Promise(r=>release=r));assert.deepEqual(a.stats(),{tunes:0,opens:1});release();await task;assert.deepEqual(a.stats(),{tunes:1,opens:1});
+ const b=make();b.disable();await b.playMetroRadio(row,()=>Promise.resolve());assert.deepEqual(b.stats(),{tunes:0,opens:1});
+ const c=make();await c.playMetroRadio(row,()=>Promise.reject(Error("preview failed")));assert.deepEqual(c.stats(),{tunes:0,opens:1});
+ const d=make();let finish;const pending=d.playMetroRadio(row,()=>new Promise(r=>finish=r));d.leave();finish();await pending;assert.deepEqual(d.stats(),{tunes:0,opens:1});
+ const e=make();await e.playMetroRadio(null);assert.deepEqual(e.stats(),{tunes:0,opens:1});
+ console.log("PASS Radio Guide opens independently of preview release");
+})().catch(error=>{console.error(error);process.exitCode=1;});

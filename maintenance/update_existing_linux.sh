@@ -261,10 +261,4 @@ echo "Backup: $BACKUP"
 # so a terminal updater invoked from Python can exit normally.
 launch_player
 
-# Owner-requested Git version labels are handled only on local updates.
-# App installation, rollback and launch have already finished above; a tag
-# push failure must never roll back a working player or prevent launching.
-if [[ -f "$WORK/repo/maintenance/publish_version_tags.sh" ]]; then
-  bash "$WORK/repo/maintenance/publish_version_tags.sh" "$WORK/repo" ||
-    echo "Version tag publishing skipped; DK Kinehall remains updated."
-fi
+# Version tags are no longer published by the local updater.

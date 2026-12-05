@@ -131,11 +131,28 @@ function deleteCustomCollection(name){
  return persist({...custom,groups:manualGroups().filter(g=>collectionNameKey(g.name)!==collectionNameKey(name))});
 }
 
+const editionTypes=["director","extended","theatrical","unrated","special","standard","uncut","final","alternate","restored","colour","blackwhite","imax","3d","fanedit","collector"];
+function editionOverride(row){const v=custom.editions[row.id];return editionTypes.includes(v)?v:"";}
 function setEdition(row,value){
- const allowed=["director","extended","theatrical","unrated","special","standard",""];
- if(!allowed.includes(value)||row.kind!=="movie"||typeof row.id!=="string")return false;
+ if(![...editionTypes,""].includes(value)||row.kind!=="movie"||typeof row.id!=="string")return false;
  const editions={...custom.editions};if(value)editions[row.id]=value;else delete editions[row.id];
  return persist({...custom,editions});
+}
+const versionPreferenceKey="dk-kinehall.library.preferred-versions.v1";
+function readVersionPreferences(){
+ const raw=localStorage.getItem(versionPreferenceKey);if(raw===null)return new Map();
+ const data=JSON.parse(raw);if(!Array.isArray(data)||data.some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=="string"||typeof x[1]!=="string"))throw Error("Invalid preferred versions");
+ return new Map(data);
+}
+function preferredVersion(row){try{return readVersionPreferences().get(movieIdentity(row))||"";}catch(_){return "";}}
+function setPreferredVersion(row,id,copies){
+ const key=movieIdentity(row);if(!key||typeof id!=="string"||id&&!copies.some(r=>r.id===id&&movieIdentity(r)===key&&!r.missing&&!r.unavailable))return false;
+ try{const next=readVersionPreferences();if(id)next.set(key,id);else next.delete(key);localStorage.setItem(versionPreferenceKey,JSON.stringify([...next]));return true;}catch(_){return false;}
+}
+function choosePreferredVersion(copies){
+ if(!copies.length||copies[0].kind!=="movie")return copies;
+ const id=preferredVersion(copies[0]),i=copies.findIndex(r=>r.id===id&&!r.missing&&!r.unavailable);
+ return i>0?[copies[i],...copies.slice(0,i),...copies.slice(i+1)]:copies;
 }
 function movieIdentity(row){
  if(row.kind!=="movie")return "";
@@ -146,13 +163,9 @@ function movieIdentity(row){
 function relatedEditions(row,rows){const key=movieIdentity(row);return key?rows.filter(x=>movieIdentity(x)===key):[];}
 
 const edition=row=>{
- const override=custom.editions[row.id];if(typeof override==="string"&&["director","extended","theatrical","unrated","special","standard"].includes(override))return override;
+ const override=editionOverride(row);if(override)return override;
  const s=String(row.filename||"").replace(/[._-]+/g," ").toLowerCase();
- if(/\bdirector(?:'s|s)? cut\b/.test(s))return "director";
- if(/\bextended(?: cut| edition)?\b/.test(s))return "extended";
- if(/\btheatrical(?: cut| edition)?\b/.test(s))return "theatrical";
- if(/\bunrated(?: cut| edition)?\b/.test(s))return "unrated";
- if(/\bspecial edition\b/.test(s))return "special";
+ for(const [key,re] of [["director",/\bdirector(?:['’]s|s)? cut\b/],["extended",/\bextended(?: cut| edition| version)\b/],["theatrical",/\btheatrical(?: cut| edition| version)\b/],["unrated",/\b(?:unrated|uncensored)\b/],["uncut",/\buncut\b/],["final",/\bfinal cut\b/],["alternate",/\balternate (?:cut|ending|edition)\b/],["collector",/\bcollector(?:['’]s|s)? edition\b/],["special",/\bspecial edition\b/],["restored",/\b(?:restored|remastered)\b/],["colour",/\bcolou?ri[sz]ed\b/],["blackwhite",/\bblack (?:and )?white\b/],["imax",/\bimax\b/],["3d",/\b(?:3d|half sbs|full sbs)\b/],["fanedit",/\b(?:fan edit|fanedit)\b/]])if(re.test(s))return key;
  return "";
 };
 function values(row,kind,ratings=null){
@@ -205,5 +218,5 @@ const smartKey="dk-kinehall.library.smart-filters.v1",smartKinds=new Set(["","ge
 function smartFilters(){try{const data=JSON.parse(localStorage.getItem(smartKey)||"[]");return Array.isArray(data)?data.filter(x=>x&&typeof x.name==="string"&&x.name.trim()&&smartKinds.has(x.kind)&&typeof x.value==="string"&&typeof x.query==="string").slice(0,100):[];}catch(_){return [];}}
 function saveSmartFilter(name,f){name=String(name||"").trim().slice(0,60);if(!name||!smartKinds.has(f.kind))return false;const rows=smartFilters().filter(x=>norm(x.name)!==norm(name));if(rows.length>=100)return false;rows.push({name,kind:f.kind,value:String(f.value||"").slice(0,250),query:String(f.query||"").slice(0,250),saved:!!f.saved});try{localStorage.setItem(smartKey,JSON.stringify(rows));return true;}catch(_){return false;}}
 function deleteSmartFilter(name){try{localStorage.setItem(smartKey,JSON.stringify(smartFilters().filter(x=>norm(x.name)!==norm(name))));return true;}catch(_){return false;}}
-window.DKCollections=Object.freeze({smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,editableCollection,saveCustomCollection,deleteCustomCollection,setEdition,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
+window.DKCollections=Object.freeze({smartFilters,saveSmartFilter,deleteSmartFilter,personalRating,setPersonalRating,relatedMovies,setVersionGroups,radioHas,radioToggle,has,toggle,reloadFavorites,options,filter,edition,groups,groupNames,setMembership,editableCollection,saveCustomCollection,deleteCustomCollection,setEdition,editionOverride,preferredVersion,setPreferredVersion,choosePreferredVersion,relatedEditions,movieIdentity,setAutomatic,rebuildLocal,displayName,reload});
 })();

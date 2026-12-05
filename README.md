@@ -4,7 +4,7 @@
 
 DK Media Window is a free, offline-first desktop media player, personal cinema library and entertainment centre from **DK Softworks**. Watch films and television, listen to music and radio, build your own channels and manage your media from one application.
 
-**Current version:** 1.207.0  
+**Current version:** 1.208.0  
 **Platform:** Linux desktop
 
 Local playback does not require an account, a subscription or an internet connection. Online metadata, streaming and discovery services require connectivity.
@@ -87,6 +87,8 @@ The Metro Player top and bottom toolbars are now directly rearrangeable by dragg
 Touch-first design follows the Windows 8 approach: comfortable targets, readable menus, no hover-only essentials. History shelf arrows are 64px, live tile arrows up to 52px, history shelf wheel-to-horizontal conversion removed, search inputs white. See [Tablet roadmap](docs/TABLET_ROADMAP.md). These changes do not modify the Home tile arrangement.
 
 The Linux posture bridge reads SW_TABLET_MODE only when permitted and identifies an attached Surface Type Cover by kernel input name. Missing or inaccessible signals return unknown, not a guessed detached state. No permission changes or input capture. Automatic control density now consumes this bridge. Settings > Appearance offers Automatic, Desktop, Tablet and Large, saved per profile. Unknown native posture falls back to touch capability. Two consecutive readings debounce attachment changes.
+
+Larger Player transport hit areas, app menus, settings, dialogs, checkboxes, sliders and scrollbars; narrow transport row remains scrollable. Preserve video and existing seek/volume colours. Desktop density unchanged.
 
 ## Getting Started
 

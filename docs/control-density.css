@@ -5,3 +5,22 @@ html.dk-standalone[data-dk-control-density="large"]{--dk-touch-target:56px;--dk-
 .dk-control-density-settings label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .dk-control-density-settings select{max-width:100%}
 .dk-control-density-settings small{color:inherit;opacity:.85}
+
+/* T04: increase interactive hit areas without changing playback colours. */
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .screen .controls .buttons-row{
+ --dk-control-size:var(--dk-touch-target);--dk-control-gap:var(--dk-touch-gap);scrollbar-width:auto;justify-content:safe center;
+}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .screen .controls .buttons-row :is(#floatPlayer,#subtitleToggle){min-width:var(--dk-touch-target);min-height:var(--dk-touch-target)}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) .screen .controls .buttons-row .volume input{min-height:var(--dk-touch-target)}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-settings-category-nav,.dk-settings-extra,.dk-app-menu-panel,.context-section-items,.player-context-menu,.dk-player-personal-menu,.player-settings-panel,.playback-settings-panel,.dk-inline-settings-panel,dialog) :is(button,select,summary[role="button"],input[type="text"],input[type="search"],input[type="number"],input[type="url"],input[type="password"]):not(.dk-chapter-marker):not([hidden]){
+ min-height:var(--dk-touch-target)!important;font-size:var(--dk-touch-font)!important;box-sizing:border-box;touch-action:manipulation;
+}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-settings-category-nav,.dk-app-menu-panel,.context-section-items,.dk-player-personal-menu){gap:var(--dk-touch-gap)}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.player-settings-panel,.playback-settings-panel,.dk-inline-settings-panel,dialog) input:is([type="checkbox"],[type="radio"]){width:24px;height:24px;vertical-align:middle}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.player-settings-panel,.playback-settings-panel,.dk-inline-settings-panel,dialog) input[type="range"]{min-height:var(--dk-touch-target)}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(.dk-app-menu-panel,.player-context-menu,.dk-player-personal-menu){max-height:75vh;overflow:auto;overscroll-behavior:contain}
+html.dk-standalone:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) :is(dialog,.dk-app-menu-panel,.player-context-menu,.dk-inline-settings-panel,.dk-settings-extra){scrollbar-width:auto}
+@layer dk-metro-controls{
+ html.dk-standalone[data-dk-appearance="metro"]:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) body:has(#page-player){--dk-metro-action-height:var(--dk-touch-target)!important}
+ html.dk-standalone[data-dk-appearance="metro"]:is([data-dk-control-density="tablet"],[data-dk-control-density="large"]) [data-dk-personal-toolbar]>button[data-dk-personal-action]:not([hidden]){font-size:clamp(12px,1.5vw,var(--dk-touch-font))!important}
+}

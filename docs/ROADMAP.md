@@ -1,3 +1,7 @@
+# DK Media Window 1.208.0 — T04 Player and menu touch sizing
+
+Larger Player transport hit areas, app menus, settings, dialogs, checkboxes, sliders and scrollbars; narrow transport row remains scrollable. Preserve video and existing seek/volume colours. Desktop density unchanged. Source stylesheet and integration checks; installed visual acceptance pending. No local update.
+
 # DK Media Window 1.207.0 — T03 control density framework
 
 Profile-local Automatic/Desktop/Tablet/Large preferences; shared density tokens; two consecutive native posture readings before changing effective mode; touch fallback, periodic and focus refresh, live storage propagation, Appearance selector. No playback restart or Home layout change. Surface-specific styles follow in T04–T06. Source decision tests and JS syntax checks passed; installed hardware acceptance pending. No local update.
